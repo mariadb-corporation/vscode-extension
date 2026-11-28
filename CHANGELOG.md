@@ -6,6 +6,8 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+## [26.11.3] - 2026-11-28
+
 ### Added
 
 - **Dumps to one ZIP file.** The Dump dialogs have a new option, Dump to
@@ -28,19 +30,37 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   Dump from Disk on a connection says to use it for a table dump.
 - **The Actions tab comes up as a dump or load starts**, at the task's
   row, which follows its stages - extracting and packing a zip included.
+- **More in the Connections view's menus.** A connection has Duplicate
+  Connection... (the password is not copied), Load SQL Script from Disk...
+  and Show / Hide System Schemas. Schemas and their objects have Copy to
+  Clipboard and Send to SQL Editor, each with the name or the CREATE
+  statement, and Drop Schema... / Drop Table... and the other kinds, after
+  a confirmation.
+- **A current schema per connection.** Set As Current Schema, or a `USE`
+  you run, makes a schema the connection's current one: its row is marked,
+  SQL editors run in it, and the language server completes against it.
+- **Dump REST Client SDK Files... on an MSM project's REST services.** The
+  SDK is written from the project alone, with no server; Rebuild MRS SDK
+  rebuilds such a folder from its project.
 
 ### Changed
 
+- **Requires MariaDB Shell 26.11.3** (was 26.11.2), which the extension
+  installs when there is none.
+- **GitHub Copilot's MariaDB skills** come from ai-plugins v26.11.1 (was
+  v26.11.0): the same 85 skills, updated.
 - The Load dialog's typed include and exclude lists are replaced by the
   Objects tab, and its User accounts box by the tree's.
+- Saving a connection whose URI another connection already has is refused,
+  instead of overwriting that connection's password.
 
 ### Fixed
 
 - **GitHub Copilot gets the MariaDB MCP server's tools.** VS Code drops
   tools whose names contain a dot, which all of the server's did
   (`db.list_connections`), so Copilot had none. Copilot's server now names
-  them with an underscore (`db_list_connections`). This needs MariaDB Shell
-  26.11.3 or later; with an older shell the names stay as they were.
+  them with an underscore (`db_list_connections`), which MariaDB Shell
+  26.11.3 makes possible.
 
 ## [26.11.2] - 2026-11-14
 
