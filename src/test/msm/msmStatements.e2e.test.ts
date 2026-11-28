@@ -26,7 +26,7 @@ import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
-    dropRestItemSql, dropSchemaObjectSql, MsmApi, type IMsmSchemaEditResult,
+    isCreated, MsmApi, type IMsmSchemaEditResult,
 } from "../../mcp/msmApi.js";
 import { createSdkConnector } from "../../mcp/sdkConnector.js";
 import type { IMcpConnection } from "../../mcp/session.js";
@@ -36,6 +36,7 @@ import {
 import { buildDocument } from "../../mrs/dataMapping.js";
 import { RestToolsApi } from "../../mrs/mrsApi.js";
 import { objectDefaults, objectStatements } from "../../mrs/mrsDialogs.js";
+import { dropObjectSql, dropServiceSql } from "../../mrs/restSql.js";
 import {
     outlineRestObject, outlineRestSchema, outlineRestService,
     type IOutlineRest,
@@ -45,6 +46,7 @@ import {
 } from "../../msm/projectRestSource.js";
 import { fillTemplate } from "../../msm/schemaObjects.js";
 import { MCP_SERVER_ARGS } from "../../shell/constants.js";
+import { dropInSchemaSql } from "../../sql/objectStatements.js";
 import { LspEdit } from "../../tableEditor/lspEdit.js";
 
 /**
@@ -157,7 +159,7 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
             const result = await msm.setSchemaStatements(project,
                 [SERVICE, SCHEMA, ORDERS, CUSTOMERS], baseHash);
             next(result);
-            expect(result.statements.map((statement) => {
+            expect(result.statements.filter(isCreated).map((statement) => {
                 return [statement.kind, statement.object ?? statement.schema
                     ?? statement.service, statement.replaced];
             })).toEqual([["service", "/svc", false], ["schema", "/shop", false],
@@ -278,9 +280,8 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
         it("deletes an object, then the service with what is on it",
             async () => {
                 const object = await msm.setSchemaStatements(project,
-                    [dropRestItemSql({ kind: "object", service: "/svc",
-                        schema: "/shop", object: "/customers",
-                        objectType: "VIEW" })], baseHash);
+                    [dropObjectSql("VIEW", "/customers", "/svc", "/shop")],
+                    baseHash);
                 next(object);
                 expect(object.removed).toHaveLength(1);
                 expect(object.statements).toEqual([expect.objectContaining({
@@ -289,8 +290,7 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
                     "/customers")).toBeUndefined();
 
                 const service = await msm.setSchemaStatements(project,
-                    [dropRestItemSql({ kind: "service", service: "/svc" })],
-                    baseHash);
+                    [dropServiceSql("/svc")], baseHash);
                 next(service);
                 // The service, its schema and the object left on it.
                 expect(service.removed).toHaveLength(3);
@@ -317,11 +317,11 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
         it("adds a view and a trigger from msm's templates", async () => {
             const view = await addFromTemplate("view", "recent");
             next(view);
-            const [added] = view.statements;
+            const [added] = view.statements.filter(isCreated);
             expect(added).toMatchObject({ action: "added", kind: "view",
                 name: "recent", replaced: false });
-            const lines = readFileSync(added!.file!, "utf8").split("\n");
-            expect(lines[added!.line! - 1]).toMatch(/VIEW `recent`/u);
+            const lines = readFileSync(added!.file, "utf8").split("\n");
+            expect(lines[added!.line - 1]).toMatch(/VIEW `recent`/u);
 
             const trigger = await addFromTemplate("trigger", "orders_bi",
                 "orders");
@@ -361,7 +361,7 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
         it("deletes a view, then a table with its trigger", async () => {
             // With a DROP ... IF EXISTS of what the project lacks, skipped.
             const view = await msm.setSchemaStatements(project,
-                [dropSchemaObjectSql("view", "recent"),
+                [dropInSchemaSql("view", "recent"),
                     "DROP VIEW IF EXISTS `nothing`"], baseHash);
             next(view);
             expect(view.statements).toEqual([
@@ -373,7 +373,7 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
             expect(readFileSync(script, "utf8")).not.toMatch(/VIEW `recent`/u);
 
             const table = await msm.setSchemaStatements(project,
-                [dropSchemaObjectSql("table", "orders")], baseHash);
+                [dropInSchemaSql("table", "orders")], baseHash);
             next(table);
             const outline = await lsp.outline(script) as {
                 schemas: Array<{ tables: Array<{ name: string }>;

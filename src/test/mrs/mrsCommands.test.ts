@@ -2359,7 +2359,7 @@ describe("an MSM project's rows", () => {
             writes: [] as Array<{ statements: string[];
                 replaces?: IObjectPlace; }>,
             /** What was sent to msm to remove from it. */
-            drops: [] as IMsmRestItem[],
+            drops: [] as Array<[IMsmRestItem, string]>,
             /** The SDKs msm was asked to write. */
             sdks: [] as Array<{ service: string; directory: string;
                 options: IMsmRestSdkOptions; }> };
@@ -2389,8 +2389,8 @@ describe("an MSM project's rows", () => {
 
                 return Promise.resolve();
             },
-            drop: (item) => {
-                state.drops.push(item);
+            drop: (item, statement) => {
+                state.drops.push([item, statement]);
 
                 return Promise.resolve();
             },
@@ -2771,11 +2771,12 @@ describe("an MSM project's rows", () => {
             projectPath: PROJECT, service: row.service });
 
         expect(state.drops).toEqual([
-            // Its type, for the DROP REST VIEW|PROCEDURE|FUNCTION.
-            { kind: "object", service: "/svc", schema: "/shop",
-                object: "/item", objectType: expect.any(String) },
-            { kind: "schema", service: "/svc", schema: "/shop" },
-            { kind: "service", service: "/svc" },
+            [{ kind: "object", service: "/svc", schema: "/shop",
+                object: "/item" },
+            "DROP REST VIEW /item FROM SERVICE /svc SCHEMA /shop;"],
+            [{ kind: "schema", service: "/svc", schema: "/shop" },
+                "DROP REST SCHEMA /shop FROM SERVICE /svc;"],
+            [{ kind: "service", service: "/svc" }, "DROP REST SERVICE /svc;"],
         ]);
         expect(state.saved).toBe(3);
         // Nothing goes to a server.

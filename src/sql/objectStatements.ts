@@ -73,6 +73,18 @@ export const dropSql = (target: IObjectTarget): string => {
 };
 
 /**
+ * @param type An object's type.
+ * @param name Its name.
+ *
+ * @returns The statement that drops it, named without its schema: as an
+ *          MSM project's development script names its objects.
+ */
+export const dropInSchemaSql = (type: ObjectType, name: string): string => {
+    return `DROP ${keywordOf({ schema: "", object: { type, name } })} `
+        + `${quoteIdentifier(name)};`;
+};
+
+/**
  * @param target The schema or object.
  *
  * @returns The `SHOW CREATE` that answers its definition.

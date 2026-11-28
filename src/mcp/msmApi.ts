@@ -31,12 +31,6 @@ import type {
     IOnlineAlterOptions,
     IOnlineAlterSetting,
 } from "../tableEditor/onlineAlter.js";
-import {
-    dropObjectSql,
-    dropSchemaSql,
-    dropServiceSql,
-    quoteIdentifier,
-} from "../mrs/restSql.js";
 import type { ITaskStarted } from "./taskApi.js";
 import {
     CONNECTION_COLORS, type ConnectionColor, type ObjectType,
@@ -458,38 +452,56 @@ export interface IMsmRestItem {
     schema?: string;
     /** An object's. */
     object?: string;
-    /**
-     * An object's type, as the server names it (`VIEW`, `PROCEDURE`,
-     * `FUNCTION`): its DROP says which. A view where it is not given.
-     */
-    objectType?: string;
 }
 
-/** What `msm.set_schema_statements` did with one statement, in order. */
-export interface IMsmStatementSet {
-    action: "added" | "replaced" | "unchanged" | "dropped" | "skipped";
+/** What `msm.set_schema_statements` did with a CREATE. */
+export interface IMsmStatementCreated {
+    action: "added" | "replaced" | "unchanged";
     /**
-     * A schema object's kind; a REST CREATE's `service`, `schema` or the
-     * object's type (`view`, `procedure`, `function`); a REST DROP's
-     * `service`, `schema` or `object`.
+     * A schema object's kind; a REST item's `service`, `schema` or the
+     * object's type (`view`, `procedure`, `function`).
      */
     kind: string;
-    /** The object a CREATE of a schema object made. */
+    /** A schema object's name, and whether the CREATE changed it. */
     name?: string;
-    /** Whether that CREATE changed the object it replaced. */
     changed?: boolean;
-    /** The objects a DROP of schema objects dropped, and those it skipped. */
-    names?: string[];
-    skipped?: string[];
-    /** A REST statement's paths. */
+    /** A REST item's paths. */
     service?: string;
     schema?: string;
     object?: string;
-    /** Where a CREATE went, 1-based, and whether it replaced one. */
-    file?: string;
-    line?: number;
-    replaced?: boolean;
+    /** Where it went, 1-based, and whether it replaced one. */
+    file: string;
+    line: number;
+    replaced: boolean;
 }
+
+/** What `msm.set_schema_statements` did with a DROP. */
+export interface IMsmStatementDropped {
+    action: "dropped" | "skipped";
+    /** A schema object's kind; a REST item's `service`, `schema`, `object`. */
+    kind: string;
+    /** The schema objects dropped, and those an IF EXISTS skipped. */
+    names?: string[];
+    skipped?: string[];
+    /** A REST item's paths. */
+    service?: string;
+    schema?: string;
+    object?: string;
+}
+
+/** What `msm.set_schema_statements` did with one statement, in order. */
+export type IMsmStatementSet = IMsmStatementCreated | IMsmStatementDropped;
+
+/**
+ * @param statement What msm did with a statement.
+ *
+ * @returns Whether it was a CREATE, which says where it went.
+ */
+export const isCreated = (
+    statement: IMsmStatementSet,
+): statement is IMsmStatementCreated => {
+    return statement.action !== "dropped" && statement.action !== "skipped";
+};
 
 /** What `msm.set_schema_statements` answers with. */
 export interface IMsmStatementsSet extends IMsmSchemaEditResult {
@@ -513,39 +525,6 @@ export interface IMsmStatementsOptions {
      */
     replaces?: IMsmRestItem;
 }
-
-/**
- * @param kind A schema object's kind.
- * @param name Its name, without the schema.
- *
- * @returns The DROP of it that `msm.set_schema_statements` takes.
- */
-export const dropSchemaObjectSql = (kind: ObjectType, name: string): string => {
-    return `DROP ${kind.toUpperCase()} ${quoteIdentifier(name)}`;
-};
-
-/**
- * @param item A REST service, schema or object of a project.
- *
- * @returns The DROP of it that `msm.set_schema_statements` takes, its
- *          paths quoted as the REST dialogs write them.
- */
-export const dropRestItemSql = (item: IMsmRestItem): string => {
-    switch (item.kind) {
-        case "service": {
-            return dropServiceSql(item.service);
-        }
-
-        case "schema": {
-            return dropSchemaSql(item.schema ?? "", item.service);
-        }
-
-        default: {
-            return dropObjectSql(item.objectType ?? "VIEW", item.object ?? "",
-                item.service, item.schema ?? "");
-        }
-    }
-};
 
 /**
  * What `msm.dump_rest_sdk` writes, by the keys `rest.dump_sdk_service_files`
@@ -957,20 +936,12 @@ export const msmToolArgs = {
         baseHash: string,
         options: IMsmStatementsOptions = {},
     ): Record<string, unknown> => {
-        const replaces = options.replaces;
-
         return given({
             schema_project_path: projectPath,
             statements,
             base_hash: baseHash,
             expect: options.expect,
-            // msm names a REST object by its paths alone.
-            replaces: replaces === undefined ? undefined : given({
-                kind: replaces.kind,
-                service: replaces.service,
-                schema: replaces.schema,
-                object: replaces.object,
-            }),
+            replaces: options.replaces,
         });
     },
     dumpRestSdk: (

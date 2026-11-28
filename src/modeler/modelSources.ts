@@ -25,19 +25,18 @@ import type {
     IMsmRestSdkDumped,
     IMsmRestSdkOptions,
     IMsmSchemaEdit,
-    IMsmStatementSet,
+    IMsmStatementCreated,
+    IMsmStatementsOptions,
+    IMsmStatementsSet,
 } from "../mcp/msmApi.js";
-import {
-    dropRestItemSql,
-    dropSchemaObjectSql,
-    msmToolArgs,
-} from "../mcp/msmApi.js";
+import { isCreated, msmToolArgs } from "../mcp/msmApi.js";
 import {
     callArguments,
     GENERAL_ACTIONS,
 } from "../connections/connectionActivity.js";
 import type { ObjectType } from "../mcp/types.js";
 import { schemaNameOfFolder } from "../msm/msmFields.js";
+import { dropInSchemaSql } from "../sql/objectStatements.js";
 import { ActionGroup, type ActionPutter } from "../restd/actionGroup.js";
 import { counted, errorText } from "../text.js";
 import type { DiagramDrafts } from "./diagramDrafts.js";
@@ -690,25 +689,15 @@ export class ProjectModelSource implements IModelSource {
         statements: string[],
         baseHash: string,
         expect: IMsmExpectedObject[],
-    ): Promise<IMsmStatementSet[]> {
-        await this.flush();
+    ): Promise<IMsmStatementCreated[]> {
         const objects = `${expect.map((object) => {
             return `the ${object.kind} ${object.name}`;
         }).join(", ")} to ${this.#schema}`;
-        const set = await this.#enqueuedAction({
+        const set = await this.#setStatements({
             doing: `Adding ${objects}`, done: `Added ${objects}`,
-        },
-            "msm.set_schema_statements", { expect }, (api) => {
-                return this.#against(baseHash, (hash) => {
-                    return api.setSchemaStatements(this.projectPath,
-                        statements, hash, { expect });
-                });
-            }, (result) => {
-                return result.statements.map((statement) => {
-                    return `${statement.file}:${String(statement.line)}`;
-                }).join(", ");
-            });
-        return set.statements;
+        }, statements, baseHash, { expect }, { expect });
+
+        return set.statements.filter(isCreated);
     }
 
     /**
@@ -728,18 +717,10 @@ export class ProjectModelSource implements IModelSource {
         words: { doing: string; done: string },
         replaces?: IMsmRestItem,
     ): Promise<number> {
-        await this.flush();
-        const set = await this.#enqueuedAction(words,
-            "msm.set_schema_statements", { statements: statements.length,
-                ...(replaces === undefined ? {} : { replaces }) },
-            (api) => {
-                return this.#against(baseHash, (hash) => {
-                    return api.setSchemaStatements(this.projectPath,
-                        statements, hash, { replaces });
-                });
-            }, (result) => {
-                return counted(result.statements.length, "statement");
-            });
+        const set = await this.#setStatements(words, statements, baseHash,
+            { replaces }, { statements: statements.length,
+                ...(replaces === undefined ? {} : { replaces }) });
+
         return set.statements.length;
     }
 
@@ -771,31 +752,21 @@ export class ProjectModelSource implements IModelSource {
 
     /**
      * Removes a REST service, schema or object from the project's MSM
-     * Section 180, with what is on it, in turn with the viewer's edits: a
-     * DROP REST of it.
+     * Section 180, with what is on it, in turn with the viewer's edits.
      *
-     * @param item What to remove.
+     * @param statement Its DROP REST.
      * @param baseHash The snapshot's `source_hash` it was named against.
      * @param words What the Actions tab says of it.
      *
      * @returns msm's notes: one where the project only names the item.
      */
     public async dropRestObject(
-        item: IMsmRestItem,
+        statement: string,
         baseHash: string,
         words: { doing: string; done: string },
     ): Promise<string[]> {
-        const statement = dropRestItemSql(item);
-
-        return this.#dropFromProject(words, "msm.set_schema_statements",
-            { statements: [statement] }, (api) => {
-                return this.#against(baseHash, (hash) => {
-                    return api.setSchemaStatements(this.projectPath,
-                        [statement], hash);
-                });
-            }, (result) => {
-                return counted(result.removed.length, "statement");
-            });
+        return notesOf(await this.#setStatements(words, [statement],
+            baseHash, {}, { statements: [statement] }));
     }
 
     /**
@@ -814,45 +785,42 @@ export class ProjectModelSource implements IModelSource {
         baseHash: string,
     ): Promise<string[]> {
         const object = `the ${kind} ${name}`;
-        const statement = dropSchemaObjectSql(kind, name);
+        const statement = dropInSchemaSql(kind, name);
 
-        return this.#dropFromProject({
+        return notesOf(await this.#setStatements({
             doing: `Removing ${object} from ${this.#schema}`,
             done: `Removed ${object} from ${this.#schema}`,
-        }, "msm.set_schema_statements", { statements: [statement] }, (api) => {
-            return this.#against(baseHash, (hash) => {
-                return api.setSchemaStatements(this.projectPath, [statement],
-                    hash);
-            });
-        }, (result) => {
-            return counted(result.files.length, "file");
-        });
+        }, [statement], baseHash, {}, { statements: [statement] }));
     }
 
     /**
-     * Drops something from the project after the edits waiting, in turn
-     * with the viewer's.
+     * Writes statements into the project with `msm.set_schema_statements`
+     * after the edits waiting, in turn with the viewer's.
      *
      * @param words What the Actions tab says of it.
-     * @param tool The msm tool.
-     * @param args Its arguments, for the Actions tab.
-     * @param call The call.
-     * @param detail What the Actions tab says it did.
+     * @param statements The statements.
+     * @param baseHash The snapshot's `source_hash` they were made against.
+     * @param options What each must create, the REST object one replaces.
+     * @param args The arguments the Actions tab shows.
      *
-     * @returns msm's notes, for a person.
+     * @returns msm's answer.
      */
-    async #dropFromProject<T extends { notes: Array<{ message: string }> }>(
+    async #setStatements(
         words: { doing: string; done: string },
-        tool: string,
+        statements: string[],
+        baseHash: string,
+        options: IMsmStatementsOptions,
         args: Record<string, unknown>,
-        call: (api: IMsmApi) => Promise<T>,
-        detail: (value: T) => string,
-    ): Promise<string[]> {
+    ): Promise<IMsmStatementsSet> {
         await this.flush();
-        const dropped = await this.#enqueuedAction(words, tool, args, call,
-            detail);
 
-        return dropped.notes.map((note) => { return note.message; });
+        return this.#enqueuedAction(words, "msm.set_schema_statements", args,
+            (api) => {
+                return this.#against(baseHash, (hash) => {
+                    return api.setSchemaStatements(this.projectPath,
+                        statements, hash, options);
+                });
+            }, statementsDetail);
     }
 
     /**
@@ -1019,6 +987,29 @@ export class ProjectModelSource implements IModelSource {
 export const sdkDetail = (dumped: IMsmRestSdkDumped): string => {
     return [counted(dumped.files.length, "file"), ...dumped.warnings]
         .join("; ");
+};
+
+/**
+ * @param set What `msm.set_schema_statements` did.
+ *
+ * @returns It in a few words for its Actions row: where each CREATE went,
+ *          and what each DROP did.
+ */
+const statementsDetail = (set: IMsmStatementsSet): string => {
+    return set.statements.map((statement) => {
+        return isCreated(statement)
+            ? `${statement.file}:${String(statement.line)}`
+            : `${statement.action} ${statement.kind}`;
+    }).join(", ");
+};
+
+/**
+ * @param set What `msm.set_schema_statements` did.
+ *
+ * @returns msm's notes, for a person.
+ */
+const notesOf = (set: IMsmStatementsSet): string[] => {
+    return set.notes.map((note) => { return note.message; });
 };
 
 /**
