@@ -107,7 +107,8 @@ as possible.
   `11-msm-diagrams` UI test dumps one from the view.
 - **Deleting** a project's REST service, schema or object: the Connections
   view's Delete commands on the MSM Projects rows, confirmed, then a
-  `DROP REST SERVICE|SCHEMA|VIEW|PROCEDURE|FUNCTION` (`dropRestItemSql`,
+  `DROP REST SERVICE|SCHEMA|VIEW|PROCEDURE|FUNCTION` (`dropServiceSql`,
+  `dropSchemaSql`, `dropObjectSql` of `restSql.ts`, built by `mrsCommands.ts`;
   paths quoted as the dialogs' CREATEs; an object's type from its row)
   through `msm.set_schema_statements` (`IProjectRestSource.drop`,
   `dropRestItem`; `msm.drop_rest_object` before 2026-11-28, its notes now

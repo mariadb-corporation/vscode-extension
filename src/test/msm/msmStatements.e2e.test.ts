@@ -63,9 +63,9 @@ import { LspEdit } from "../../tableEditor/lspEdit.js";
  * The shell runs with a configuration home of its own, whose plugins are a
  * mariadb-shell-plugins checkout (MARIADB_SHELL_PLUGINS, else the one next
  * to this repository). MARIADB_LSP is a mariadb-lsp with `rest_statements`,
- * `describe` and the replace_* edit ops, set with `mcp setup --lspPath` for msm to
- * use: without it msm takes the one next to the shell, and refuses one
- * without them.
+ * `describe` and the replace_* edit ops, set with `mcp setup --lspPath`
+ * for msm to use: without it msm takes the one next to the shell, and
+ * refuses one without them.
  */
 
 const shell = process.env.MARIADB_SHELL_E2E;

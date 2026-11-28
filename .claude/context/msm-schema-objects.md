@@ -108,7 +108,7 @@ Each object row of a project's schema in the MSM Projects view
 `mariadb.msm.deleteTable` ... `deleteSequence`; hidden from the palette).
 `SchemaObjectCommands.delete` asks in a modal warning (a table's says its
 triggers go with it), then sends ``DROP <KIND> `name` ``
-(`dropSchemaObjectSql`) to `msm.set_schema_statements(statements,
+(`dropInSchemaSql`, `src/sql/objectStatements.ts`) to `msm.set_schema_statements(statements,
 base_hash)` (formerly `msm.drop_schema_object`, mariadb-shell-plugins
 #118; merged into the one tool 2026-11-28) through
 `ProjectModelSource.dropSchemaObject`, in the project's queue after the
