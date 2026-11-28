@@ -23,6 +23,8 @@ import { describe, expect, it } from "vitest";
 
 import type { IToolCaller } from "../../mcp/mariaDbApi.js";
 import {
+    dropRestItemSql,
+    dropSchemaObjectSql,
     MSM_DEPLOY_TIMEOUT_MS,
     MSM_LICENSES,
     MSM_SDK_TIMEOUT_MS,
@@ -542,6 +544,66 @@ describe("MsmApi", () => {
                 args: { diagram: "Main", new_name: "Overview",
                     schema_project_path: PROJECT } });
         });
+
+    it("writes CREATEs and DROPs of schema objects and REST items with "
+        + "one tool, its REST notes with msm's", async () => {
+        const result = {
+            rows: [], files: ["/p/a.sql"], migration: ["DROP VIEW `v`"],
+            migration_file: null,
+            notes: [{ kind: "string-reference", message: "Look." }],
+            rest_notes: ["The service is only named."],
+            removed: [{ file: "/p/a.sql", line: 9 }],
+            statements: [
+                { action: "dropped", kind: "view", names: ["v"], skipped: [] },
+                { action: "dropped", kind: "service", service: "/svc" },
+            ],
+        };
+        const caller = createCaller({ "msm.set_schema_statements": {
+            content: [{ type: "text", text: JSON.stringify(result) }],
+            structuredContent: { result }, isError: false,
+        } });
+        const api = new MsmApi(caller);
+        const statements = [dropSchemaObjectSql("view", "v"),
+            dropRestItemSql({ kind: "service", service: "/svc" })];
+
+        expect(await api.setSchemaStatements(PROJECT, statements, "sha256:x"))
+            .toEqual({
+                rows: [], files: ["/p/a.sql"], migration: ["DROP VIEW `v`"],
+                notes: [{ kind: "string-reference", message: "Look." },
+                    { kind: "rest", message: "The service is only named." }],
+                removed: result.removed, statements: result.statements,
+            });
+        await api.setSchemaStatements(PROJECT, ["CREATE VIEW `w` AS SELECT 1"],
+            "sha256:x", { expect: [{ kind: "view", name: "w" }],
+                replaces: { kind: "object", service: "/svc", schema: "/s",
+                    object: "/o", objectType: "PROCEDURE" } });
+        expect(caller.calls.map((call) => { return call.args; })).toEqual([
+            { schema_project_path: PROJECT, base_hash: "sha256:x",
+                statements: ["DROP VIEW `v`", "DROP REST SERVICE /svc;"] },
+            { schema_project_path: PROJECT, base_hash: "sha256:x",
+                statements: ["CREATE VIEW `w` AS SELECT 1"],
+                expect: [{ kind: "view", name: "w" }],
+                // msm names a REST object by its paths alone.
+                replaces: { kind: "object", service: "/svc", schema: "/s",
+                    object: "/o" } },
+        ]);
+    });
+
+    it("drops schema objects and REST items as msm reads them", () => {
+        expect(dropSchemaObjectSql("procedure", "a`b"))
+            .toBe("DROP PROCEDURE `a``b`");
+        expect(dropRestItemSql({ kind: "service", service: "mike,anna@/svc" }))
+            .toBe("DROP REST SERVICE mike,anna@/svc;");
+        expect(dropRestItemSql({ kind: "schema", service: "/svc",
+            schema: "/my-shop" }))
+            .toBe("DROP REST SCHEMA `/my-shop` FROM SERVICE /svc;");
+        expect(dropRestItemSql({ kind: "object", service: "/svc",
+            schema: "/shop", object: "/orders" }))
+            .toBe("DROP REST VIEW /orders FROM SERVICE /svc SCHEMA /shop;");
+        expect(dropRestItemSql({ kind: "object", service: "/svc",
+            schema: "/shop", object: "/calc", objectType: "FUNCTION" }))
+            .toBe("DROP REST FUNCTION /calc FROM SERVICE /svc SCHEMA /shop;");
+    });
 
     it("renames a schema, asking first, a name or none", async () => {
         const moved = "/work/store.msm.project";

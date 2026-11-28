@@ -47,8 +47,9 @@ as possible.
   `rest_current_schema`, `rest_declared`). The extension writes nothing
   for it.
 - **Writing** (`extension.ts`, `writeRestStatements`): msm's
-  `msm.set_rest_statements(statements, base_hash, replaces)`
-  (mariadb-shell-plugins, agreed 2026-11-12; user's decision: "only the
+  `msm.set_schema_statements(statements, base_hash, replaces)`
+  (mariadb-shell-plugins, agreed 2026-11-12, as `msm.set_rest_statements`
+  until msm took schema and REST statements in one tool, 2026-11-28; user's decision: "only the
   MSM project should know where exactly in the MSM project to add/modify
   them"). The extension sends each CREATE the dialog built, each naming
   its service and schema (`ON SERVICE ... SCHEMA ...`), against the
@@ -105,9 +106,12 @@ as possible.
   tool and reads the folder's options back as Rebuild does; the
   `11-msm-diagrams` UI test dumps one from the view.
 - **Deleting** a project's REST service, schema or object: the Connections
-  view's Delete commands on the MSM Projects rows, confirmed, then
-  `msm.drop_rest_object(kind, service, schema, object, base_hash)`
-  (`IProjectRestSource.drop`, `dropRestItem`): msm removes every statement
+  view's Delete commands on the MSM Projects rows, confirmed, then a
+  `DROP REST SERVICE|SCHEMA|VIEW|PROCEDURE|FUNCTION` (`dropRestItemSql`,
+  paths quoted as the dialogs' CREATEs; an object's type from its row)
+  through `msm.set_schema_statements` (`IProjectRestSource.drop`,
+  `dropRestItem`; `msm.drop_rest_object` before 2026-11-28, its notes now
+  msm's `rest_notes`): msm removes every statement
   of it and of what is on it, their leading comments too, and writes no
   DROP (a release's Section 280 drops it from servers); an item the
   section only names keeps it, with a note shown. Gated as writing is.

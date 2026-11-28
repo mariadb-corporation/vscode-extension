@@ -1533,7 +1533,7 @@ export const activate = (context: vscode.ExtensionContext): void => {
         const project = `the MSM project ${projectDiagrams(projectPath)
             .schemaTitle}`;
         const baseHash = await projectBaseHash(projectPath);
-        await restTool("msm.set_rest_statements", () => {
+        await restTool("msm.set_schema_statements", () => {
             return projectDiagrams(projectPath).setRestStatements(statements,
                 baseHash, {
                     doing: `${said.doing.replace(/\u2026$/u, "")} in ${project}`,
@@ -1562,7 +1562,7 @@ export const activate = (context: vscode.ExtensionContext): void => {
         const project = `the MSM project ${projectDiagrams(projectPath)
             .schemaTitle}`;
         const baseHash = await projectBaseHash(projectPath);
-        const notes = await restTool("msm.drop_rest_object", () => {
+        const notes = await restTool("msm.set_schema_statements", () => {
             return projectDiagrams(projectPath).dropRestObject(item, baseHash, {
                 doing: `Removing the REST ${item.kind} ${named} from ${project}`,
                 done: `Removed the REST ${item.kind} ${named} from ${project}`,
@@ -1781,17 +1781,17 @@ export const activate = (context: vscode.ExtensionContext): void => {
                     return projectDiagrams(projectPath).setSchemaStatements(
                         [statement], baseHash, [expect]);
                 });
-            if (added === undefined) {
+            if (added?.file === undefined || added.line === undefined) {
                 throw new Error(`msm did not say where it added the `
                     + `${expect.kind} ${expect.name}.`);
             }
 
-            return added;
+            return { file: added.file, line: added.line };
         },
         dropObject: async (projectPath, kind, name) => {
             const baseHash = await projectBaseHash(projectPath);
 
-            return msmTool("msm.drop_schema_object",
+            return msmTool("msm.set_schema_statements",
                 "Deleting schema objects of an MSM project", () => {
                     return projectDiagrams(projectPath).dropSchemaObject(kind,
                         name, baseHash);

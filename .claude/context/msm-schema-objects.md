@@ -107,8 +107,10 @@ Each object row of a project's schema in the MSM Projects view
 `9_delete@0` as the REST rows' (`MSM_DELETE_COMMANDS`,
 `mariadb.msm.deleteTable` ... `deleteSequence`; hidden from the palette).
 `SchemaObjectCommands.delete` asks in a modal warning (a table's says its
-triggers go with it), then calls `msm.drop_schema_object(kind, name,
-base_hash)` (mariadb-shell-plugins #118) through
+triggers go with it), then sends ``DROP <KIND> `name` ``
+(`dropSchemaObjectSql`) to `msm.set_schema_statements(statements,
+base_hash)` (formerly `msm.drop_schema_object`, mariadb-shell-plugins
+#118; merged into the one tool 2026-11-28) through
 `ProjectModelSource.dropSchemaObject`, in the project's queue after the
 diagrams' changes. msm turns it into `msm.edit_schema`'s one `drop_*` op
 (lsp-server's `drop_table` takes the table's triggers, ALTERs and indexes),

@@ -31,6 +31,12 @@ import type {
     IOnlineAlterOptions,
     IOnlineAlterSetting,
 } from "../tableEditor/onlineAlter.js";
+import {
+    dropObjectSql,
+    dropSchemaSql,
+    dropServiceSql,
+    quoteIdentifier,
+} from "../mrs/restSql.js";
 import type { ITaskStarted } from "./taskApi.js";
 import {
     CONNECTION_COLORS, type ConnectionColor, type ObjectType,
@@ -440,16 +446,6 @@ export interface IMsmSchemaEditResult {
     notes: Array<{ kind?: string; message: string }>;
 }
 
-/** What `msm.set_schema_statements` answers with. */
-export interface IMsmSchemaStatementsSet extends IMsmSchemaEditResult {
-    /**
-     * Where each statement went, 1-based; whether it replaced an object
-     * the project has, and whether that changed it.
-     */
-    statements: Array<{ kind: ObjectType; name: string; file: string;
-        line: number; replaced: boolean; changed: boolean }>;
-}
-
 /**
  * A REST service, schema or object of a project's MSM Section 180, by its
  * paths as the section writes them (a service with its developers,
@@ -462,24 +458,94 @@ export interface IMsmRestItem {
     schema?: string;
     /** An object's. */
     object?: string;
-}
-
-/** What `msm.set_rest_statements` answers with. */
-export interface IMsmRestStatementsSet extends IMsmSchemaEditResult {
     /**
-     * Where each statement went, 1-based, and whether it replaced one; its
-     * kind is `service`, `schema`, or an object's type (`view`,
-     * `procedure`, `function`).
+     * An object's type, as the server names it (`VIEW`, `PROCEDURE`,
+     * `FUNCTION`): its DROP says which. A view where it is not given.
      */
-    statements: Array<{ kind: string; service: string; schema?: string;
-        object?: string; file: string; line: number; replaced: boolean }>;
+    objectType?: string;
 }
 
-/** What `msm.drop_rest_object` answers with. */
-export interface IMsmRestDropped extends IMsmSchemaEditResult {
-    /** Where each statement removed stood, 1-based. */
+/** What `msm.set_schema_statements` did with one statement, in order. */
+export interface IMsmStatementSet {
+    action: "added" | "replaced" | "unchanged" | "dropped" | "skipped";
+    /**
+     * A schema object's kind; a REST CREATE's `service`, `schema` or the
+     * object's type (`view`, `procedure`, `function`); a REST DROP's
+     * `service`, `schema` or `object`.
+     */
+    kind: string;
+    /** The object a CREATE of a schema object made. */
+    name?: string;
+    /** Whether that CREATE changed the object it replaced. */
+    changed?: boolean;
+    /** The objects a DROP of schema objects dropped, and those it skipped. */
+    names?: string[];
+    skipped?: string[];
+    /** A REST statement's paths. */
+    service?: string;
+    schema?: string;
+    object?: string;
+    /** Where a CREATE went, 1-based, and whether it replaced one. */
+    file?: string;
+    line?: number;
+    replaced?: boolean;
+}
+
+/** What `msm.set_schema_statements` answers with. */
+export interface IMsmStatementsSet extends IMsmSchemaEditResult {
+    /** What each statement did, in order. */
+    statements: IMsmStatementSet[];
+    /** Where each REST statement a DROP removed stood, 1-based. */
     removed: Array<{ file: string; line: number }>;
 }
+
+/** What `msm.set_schema_statements` is told besides its statements. */
+export interface IMsmStatementsOptions {
+    /**
+     * What each statement must create, or null: given only for a CREATE
+     * of a schema object; a mismatch is refused before anything is
+     * written.
+     */
+    expect?: Array<IMsmExpectedObject | null>;
+    /**
+     * The REST object the one REST object CREATE stands in for (one
+     * renamed in its dialog).
+     */
+    replaces?: IMsmRestItem;
+}
+
+/**
+ * @param kind A schema object's kind.
+ * @param name Its name, without the schema.
+ *
+ * @returns The DROP of it that `msm.set_schema_statements` takes.
+ */
+export const dropSchemaObjectSql = (kind: ObjectType, name: string): string => {
+    return `DROP ${kind.toUpperCase()} ${quoteIdentifier(name)}`;
+};
+
+/**
+ * @param item A REST service, schema or object of a project.
+ *
+ * @returns The DROP of it that `msm.set_schema_statements` takes, its
+ *          paths quoted as the REST dialogs write them.
+ */
+export const dropRestItemSql = (item: IMsmRestItem): string => {
+    switch (item.kind) {
+        case "service": {
+            return dropServiceSql(item.service);
+        }
+
+        case "schema": {
+            return dropSchemaSql(item.schema ?? "", item.service);
+        }
+
+        default: {
+            return dropObjectSql(item.objectType ?? "VIEW", item.object ?? "",
+                item.service, item.schema ?? "");
+        }
+    }
+};
 
 /**
  * What `msm.dump_rest_sdk` writes, by the keys `rest.dump_sdk_service_files`
@@ -505,7 +571,7 @@ export interface IMsmRestSdkDumped {
 
 /**
  * @param error Why a call of an msm tool failed.
- * @param tool The tool, `msm.drop_rest_object`.
+ * @param tool The tool, `msm.dump_rest_sdk`.
  *
  * @returns Whether the MariaDB Shell has no such tool yet: it answers
  *          `Unknown tool: <name>`, the name with the server's tool-name
@@ -568,16 +634,9 @@ export interface IMsmApi {
     getObjectTemplates(): Promise<IMsmObjectTemplates>;
     setSchemaStatements(projectPath: string, statements: string[],
         baseHash: string,
-        expect: IMsmExpectedObject[]): Promise<IMsmSchemaStatementsSet>;
-    setRestStatements(projectPath: string, statements: string[],
-        baseHash: string,
-        replaces?: IMsmRestItem): Promise<IMsmRestStatementsSet>;
-    dropRestObject(projectPath: string, item: IMsmRestItem,
-        baseHash: string): Promise<IMsmRestDropped>;
+        options?: IMsmStatementsOptions): Promise<IMsmStatementsSet>;
     dumpRestSdk(projectPath: string, service: string, directory: string,
         options: IMsmRestSdkOptions): Promise<IMsmRestSdkDumped>;
-    dropSchemaObject(projectPath: string, kind: ObjectType, name: string,
-        baseHash: string): Promise<IMsmSchemaEditResult>;
 }
 
 /** `msm.edit_schema`'s answer, by the server's names. */
@@ -587,10 +646,12 @@ interface IEditResultOnTheWire {
     migration?: string[];
     migration_file?: string | null;
     notes?: Array<{ kind?: string; message: string }>;
+    /** msm.set_schema_statements' notes of its REST statements. */
+    rest_notes?: string[];
 }
 
 /**
- * @param result What msm.edit_schema, or a set_*_statements tool, said.
+ * @param result What msm.edit_schema, or msm.set_schema_statements, said.
  *
  * @returns It as the extension reads it, every list there.
  */
@@ -601,7 +662,10 @@ const editResultOf = (result: IEditResultOnTheWire): IMsmSchemaEditResult => {
         migration: result.migration ?? [],
         ...(typeof result.migration_file === "string"
             ? { migrationFile: result.migration_file } : {}),
-        notes: result.notes ?? [],
+        notes: [...result.notes ?? [],
+            ...(result.rest_notes ?? []).map((message) => {
+                return { kind: "rest", message };
+            })],
     };
 };
 
@@ -891,40 +955,22 @@ export const msmToolArgs = {
         projectPath: string,
         statements: string[],
         baseHash: string,
-        expect: IMsmExpectedObject[],
+        options: IMsmStatementsOptions = {},
     ): Record<string, unknown> => {
+        const replaces = options.replaces;
+
         return given({
             schema_project_path: projectPath,
             statements,
             base_hash: baseHash,
-            expect,
-        });
-    },
-    setRestStatements: (
-        projectPath: string,
-        statements: string[],
-        baseHash: string,
-        replaces?: IMsmRestItem,
-    ): Record<string, unknown> => {
-        return given({
-            schema_project_path: projectPath,
-            statements,
-            base_hash: baseHash,
-            replaces,
-        });
-    },
-    dropRestObject: (
-        projectPath: string,
-        item: IMsmRestItem,
-        baseHash: string,
-    ): Record<string, unknown> => {
-        return given({
-            schema_project_path: projectPath,
-            kind: item.kind,
-            service: item.service,
-            schema: item.schema,
-            object: item.object,
-            base_hash: baseHash,
+            expect: options.expect,
+            // msm names a REST object by its paths alone.
+            replaces: replaces === undefined ? undefined : given({
+                kind: replaces.kind,
+                service: replaces.service,
+                schema: replaces.schema,
+                object: replaces.object,
+            }),
         });
     },
     dumpRestSdk: (
@@ -939,19 +985,6 @@ export const msmToolArgs = {
             directory,
             options,
         });
-    },
-    dropSchemaObject: (
-        projectPath: string,
-        kind: ObjectType,
-        name: string,
-        baseHash: string,
-    ): Record<string, unknown> => {
-        return {
-            schema_project_path: projectPath,
-            kind,
-            name,
-            base_hash: baseHash,
-        };
     },
     deploySchema: (options: IMsmDeployOptions): Record<string, unknown> => {
         return given({
@@ -1511,88 +1544,42 @@ export class MsmApi implements IMsmApi {
     }
 
     /**
-     * Puts CREATE statements of schema objects into the project where msm
-     * keeps each kind: a new object is added, a view, routine, trigger or
-     * event the project has is replaced where it stands, and a table or
-     * sequence it has is refused (`msm.edit_schema` changes those). One
-     * edit of the schema: all of them or none.
+     * Writes statements into the project, all of them or none, as one edit
+     * of the schema: CREATEs and DROPs of schema objects (named without
+     * the schema), and of REST services, schemas and objects (Section
+     * 180). msm places each where it keeps its kind: a view, routine,
+     * trigger or event the project has is replaced where it stands, a
+     * table or sequence it has is refused (`msm.edit_schema` changes
+     * those), a REST item's statement is replaced where it stands. A DROP
+     * removes the object's statements (a table's triggers with it, a REST
+     * item's with what is on it) and, once the project has a release,
+     * keeps the DROP for the next update script; DROP ... IF EXISTS of an
+     * object the project lacks is skipped.
      *
      * @param projectPath The project folder.
-     * @param statements One CREATE each, named without the schema.
+     * @param statements One statement each, without DELIMITER lines.
      * @param baseHash The snapshot's `source_hash` they were made against.
-     * @param expect What each statement must create; a mismatch is
-     *        refused before anything is written.
+     * @param options What each must create, and the REST object a renamed
+     *        one stands in for.
      *
-     * @returns The edit's result, and where each statement went.
+     * @returns The edit's result, and what each statement did.
      */
     public async setSchemaStatements(
         projectPath: string,
         statements: string[],
         baseHash: string,
-        expect: IMsmExpectedObject[],
-    ): Promise<IMsmSchemaStatementsSet> {
+        options?: IMsmStatementsOptions,
+    ): Promise<IMsmStatementsSet> {
         const tool = "msm.set_schema_statements";
         const result = decodeObject<IEditResultOnTheWire & {
-            statements?: IMsmSchemaStatementsSet["statements"]; }>(tool,
+            statements?: IMsmStatementSet[];
+            removed?: IMsmStatementsSet["removed"]; }>(tool,
             await this.caller.callTool(tool, msmToolArgs.setSchemaStatements(
-                projectPath, statements, baseHash, expect)));
+                projectPath, statements, baseHash, options)));
 
         return { ...editResultOf(result),
-            statements: result.statements ?? [] };
-    }
-
-    /**
-     * Puts REST statements into the project's MSM Section 180, where msm
-     * keeps them: an item the section creates has its statement replaced
-     * where it stands, a new one goes after its siblings or its parent.
-     *
-     * @param projectPath The project folder.
-     * @param statements One CREATE of a REST service, schema or object
-     *        each, naming its service and schema.
-     * @param baseHash The snapshot's `source_hash` they were made against.
-     * @param replaces The REST object a statement of another path stands
-     *        in for (one renamed in its dialog).
-     *
-     * @returns The edit's result, and where each statement went.
-     */
-    public async setRestStatements(
-        projectPath: string,
-        statements: string[],
-        baseHash: string,
-        replaces?: IMsmRestItem,
-    ): Promise<IMsmRestStatementsSet> {
-        const tool = "msm.set_rest_statements";
-        const result = decodeObject<IEditResultOnTheWire & {
-            statements?: IMsmRestStatementsSet["statements"]; }>(tool,
-            await this.caller.callTool(tool, msmToolArgs.setRestStatements(
-                projectPath, statements, baseHash, replaces)));
-
-        return { ...editResultOf(result),
-            statements: result.statements ?? [] };
-    }
-
-    /**
-     * Removes a REST service, schema or object from the project's MSM
-     * Section 180: every statement of it, and of what is on it.
-     *
-     * @param projectPath The project folder.
-     * @param item What to remove.
-     * @param baseHash The snapshot's `source_hash` it was named against.
-     *
-     * @returns The edit's result, and where the statements removed stood.
-     */
-    public async dropRestObject(
-        projectPath: string,
-        item: IMsmRestItem,
-        baseHash: string,
-    ): Promise<IMsmRestDropped> {
-        const tool = "msm.drop_rest_object";
-        const result = decodeObject<IEditResultOnTheWire & {
-            removed?: IMsmRestDropped["removed"]; }>(tool,
-            await this.caller.callTool(tool, msmToolArgs.dropRestObject(
-                projectPath, item, baseHash)));
-
-        return { ...editResultOf(result), removed: result.removed ?? [] };
+            statements: result.statements ?? [],
+            removed: result.removed ?? [] };
     }
 
     /**
@@ -1620,31 +1607,5 @@ export class MsmApi implements IMsmApi {
             MSM_SDK_TIMEOUT_MS));
 
         return { files: result.files ?? [], warnings: result.warnings ?? [] };
-    }
-
-    /**
-     * Drops a schema object from the project: msm removes its statements
-     * (a table's triggers with it) and, once the project has a release,
-     * keeps the DROP for the next update script. Refused for an object
-     * another one needs.
-     *
-     * @param projectPath The project folder.
-     * @param kind The object's kind.
-     * @param name Its name.
-     * @param baseHash The snapshot's `source_hash` it was named against.
-     *
-     * @returns The edit's result.
-     */
-    public async dropSchemaObject(
-        projectPath: string,
-        kind: ObjectType,
-        name: string,
-        baseHash: string,
-    ): Promise<IMsmSchemaEditResult> {
-        const tool = "msm.drop_schema_object";
-
-        return editResultOf(decodeObject<IEditResultOnTheWire>(tool,
-            await this.caller.callTool(tool, msmToolArgs.dropSchemaObject(
-                projectPath, kind, name, baseHash))));
     }
 }

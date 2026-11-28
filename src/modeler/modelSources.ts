@@ -25,9 +25,13 @@ import type {
     IMsmRestSdkDumped,
     IMsmRestSdkOptions,
     IMsmSchemaEdit,
-    IMsmSchemaStatementsSet,
+    IMsmStatementSet,
 } from "../mcp/msmApi.js";
-import { msmToolArgs } from "../mcp/msmApi.js";
+import {
+    dropRestItemSql,
+    dropSchemaObjectSql,
+    msmToolArgs,
+} from "../mcp/msmApi.js";
 import {
     callArguments,
     GENERAL_ACTIONS,
@@ -686,7 +690,7 @@ export class ProjectModelSource implements IModelSource {
         statements: string[],
         baseHash: string,
         expect: IMsmExpectedObject[],
-    ): Promise<IMsmSchemaStatementsSet["statements"]> {
+    ): Promise<IMsmStatementSet[]> {
         await this.flush();
         const objects = `${expect.map((object) => {
             return `the ${object.kind} ${object.name}`;
@@ -697,7 +701,7 @@ export class ProjectModelSource implements IModelSource {
             "msm.set_schema_statements", { expect }, (api) => {
                 return this.#against(baseHash, (hash) => {
                     return api.setSchemaStatements(this.projectPath,
-                        statements, hash, expect);
+                        statements, hash, { expect });
                 });
             }, (result) => {
                 return result.statements.map((statement) => {
@@ -726,12 +730,12 @@ export class ProjectModelSource implements IModelSource {
     ): Promise<number> {
         await this.flush();
         const set = await this.#enqueuedAction(words,
-            "msm.set_rest_statements", { statements: statements.length,
+            "msm.set_schema_statements", { statements: statements.length,
                 ...(replaces === undefined ? {} : { replaces }) },
             (api) => {
                 return this.#against(baseHash, (hash) => {
-                    return api.setRestStatements(this.projectPath,
-                        statements, hash, replaces);
+                    return api.setSchemaStatements(this.projectPath,
+                        statements, hash, { replaces });
                 });
             }, (result) => {
                 return counted(result.statements.length, "statement");
@@ -767,7 +771,8 @@ export class ProjectModelSource implements IModelSource {
 
     /**
      * Removes a REST service, schema or object from the project's MSM
-     * Section 180, with what is on it, in turn with the viewer's edits.
+     * Section 180, with what is on it, in turn with the viewer's edits: a
+     * DROP REST of it.
      *
      * @param item What to remove.
      * @param baseHash The snapshot's `source_hash` it was named against.
@@ -780,10 +785,13 @@ export class ProjectModelSource implements IModelSource {
         baseHash: string,
         words: { doing: string; done: string },
     ): Promise<string[]> {
-        return this.#dropFromProject(words, "msm.drop_rest_object", { ...item },
-            (api) => {
+        const statement = dropRestItemSql(item);
+
+        return this.#dropFromProject(words, "msm.set_schema_statements",
+            { statements: [statement] }, (api) => {
                 return this.#against(baseHash, (hash) => {
-                    return api.dropRestObject(this.projectPath, item, hash);
+                    return api.setSchemaStatements(this.projectPath,
+                        [statement], hash);
                 });
             }, (result) => {
                 return counted(result.removed.length, "statement");
@@ -806,13 +814,14 @@ export class ProjectModelSource implements IModelSource {
         baseHash: string,
     ): Promise<string[]> {
         const object = `the ${kind} ${name}`;
+        const statement = dropSchemaObjectSql(kind, name);
 
         return this.#dropFromProject({
             doing: `Removing ${object} from ${this.#schema}`,
             done: `Removed ${object} from ${this.#schema}`,
-        }, "msm.drop_schema_object", { kind, name }, (api) => {
+        }, "msm.set_schema_statements", { statements: [statement] }, (api) => {
             return this.#against(baseHash, (hash) => {
-                return api.dropSchemaObject(this.projectPath, kind, name,
+                return api.setSchemaStatements(this.projectPath, [statement],
                     hash);
             });
         }, (result) => {

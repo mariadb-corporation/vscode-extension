@@ -2771,8 +2771,9 @@ describe("an MSM project's rows", () => {
             projectPath: PROJECT, service: row.service });
 
         expect(state.drops).toEqual([
+            // Its type, for the DROP REST VIEW|PROCEDURE|FUNCTION.
             { kind: "object", service: "/svc", schema: "/shop",
-                object: "/item" },
+                object: "/item", objectType: expect.any(String) },
             { kind: "schema", service: "/svc", schema: "/shop" },
             { kind: "service", service: "/svc" },
         ]);

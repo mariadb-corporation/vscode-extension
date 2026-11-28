@@ -22,7 +22,7 @@
  * keeps that kind (`msm.set_schema_statements`). The templates are msm's,
  * unless the user changed one: a changed template is a file of the
  * extension's own storage. Deleting one from its object row, which msm
- * does (`msm.drop_schema_object`).
+ * does from its DROP (`msm.set_schema_statements`).
  */
 
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";

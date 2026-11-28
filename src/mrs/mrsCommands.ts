@@ -1502,7 +1502,8 @@ export class MrsCommands {
             await this.#dropFromProject(node.projectPath, { kind: "object",
                 service: node.service.full_service_path,
                 schema: node.schema.request_path,
-                object: node.object.request_path }, "Delete REST Object");
+                object: node.object.request_path,
+                objectType: node.object.object_type }, "Delete REST Object");
 
             return;
         }
