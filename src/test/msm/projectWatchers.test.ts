@@ -127,4 +127,17 @@ describe("ProjectWatchers", () => {
 
         expect(work).toEqual([[SHOP, "script"]]);
     });
+
+    it("keeps following a folder a save named when the list is read "
+        + "without it, until it is removed", () => {
+        watchers.run(SHOP, "script");
+        watchers.set([WORLD]);
+
+        expect([...watching.keys()].sort()).toEqual([SHOP, WORLD]);
+
+        watchers.remove(SHOP);
+        watchers.set([WORLD]);
+
+        expect([...watching.keys()]).toEqual([WORLD]);
+    });
 });

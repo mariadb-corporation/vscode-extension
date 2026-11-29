@@ -300,7 +300,12 @@ export class ModelerPanel {
         source.onSaveState = (save) => {
             current.#post({ type: "saveState", save });
         };
-        current.#toFront();
+        // A panel restored behind another tab is not the one in front.
+        if (panel.active || ModelerPanel.#front === undefined) {
+            current.#toFront();
+        } else {
+            ModelerPanel.#contextMayChange();
+        }
         current.#disposables.push(
             panel.onDidChangeViewState(() => {
                 if (panel.active) {
@@ -836,8 +841,14 @@ export class ModelerPanel {
         }
         this.source.onSaveState = undefined;
         if (ModelerPanel.#front === this) {
-            ModelerPanel.#front = [...ModelerPanel.#open.values()]
-                .find((panel) => { return panel.#isProject; });
+            // The one the user sees, where one is; else any project's.
+            const projects = [...ModelerPanel.#open.values()]
+                .filter((panel) => { return panel.#isProject; });
+            ModelerPanel.#front = projects.find((panel) => {
+                return panel.#panel.active;
+            }) ?? projects.find((panel) => {
+                return panel.#panel.visible;
+            }) ?? projects[0];
             ModelerPanel.#contextMayChange();
         }
         void this.source.flush?.().catch((error: unknown) => {

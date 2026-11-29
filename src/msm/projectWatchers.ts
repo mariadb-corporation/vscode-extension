@@ -63,6 +63,11 @@ export type ProjectWatchFactory = (projectPath: string,
  */
 export class ProjectWatchers {
     readonly #watchers = new Map<string, vscode.Disposable>();
+    /**
+     * Folders followed from a change known otherwise (`run`): kept by
+     * `set`, which the server's list alone does not name.
+     */
+    readonly #ran = new Set<string>();
     readonly #settled: SettledSaves;
 
     /**
@@ -85,12 +90,13 @@ export class ProjectWatchers {
     }
 
     /**
-     * Follows exactly these project folders: new ones start, others stop.
+     * Follows exactly these project folders, and those a change known
+     * otherwise (`run`) named: new ones start, others stop.
      *
      * @param projectPaths The folders.
      */
     public set(projectPaths: readonly string[]): void {
-        const wanted = new Set(projectPaths);
+        const wanted = new Set([...projectPaths, ...this.#ran]);
         for (const path of [...this.#watchers.keys()]) {
             if (!wanted.has(path)) {
                 this.remove(path);
@@ -111,7 +117,7 @@ export class ProjectWatchers {
             return;
         }
         this.#watchers.set(projectPath, this.watch(projectPath, (path) => {
-            this.run(projectPath, projectFileKind(path));
+            this.#settled.run(`${projectFileKind(path)}\n${projectPath}`);
         }));
     }
 
@@ -124,6 +130,7 @@ export class ProjectWatchers {
      * @param kind Which of its files changed.
      */
     public run(projectPath: string, kind: ProjectFileKind): void {
+        this.#ran.add(projectPath);
         this.add(projectPath);
         this.#settled.run(`${kind}\n${projectPath}`);
     }
@@ -136,6 +143,7 @@ export class ProjectWatchers {
     public remove(projectPath: string): void {
         this.#watchers.get(projectPath)?.dispose();
         this.#watchers.delete(projectPath);
+        this.#ran.delete(projectPath);
         this.cancel(projectPath);
     }
 

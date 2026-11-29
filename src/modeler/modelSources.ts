@@ -547,20 +547,30 @@ export class ProjectModelSource implements IModelSource {
         try {
             saved = await this.#setDiagram(pending.document);
         } catch (error) {
-            if (isStaleDiagram(errorText(error))) {
-                // Changed outside (an agent) since it was read: the user
-                // decides, before anything is written over it.
-                const kept = await this.#savedOverOutside(pending);
-                if (kept === undefined) {
-                    return;
-                }
-                saved = kept;
-            } else {
+            if (!isStaleDiagram(errorText(error))) {
                 // The draft stays, for the next change or the next start.
                 this.onSaveState?.({ state: "failed",
                     message: errorText(error) });
                 throw error;
             }
+            // Changed outside (an agent) since it was read: the user
+            // decides, before anything is written over it.
+            let kept: IMsmDiagramSet | undefined;
+            try {
+                kept = await this.#savedOverOutside(pending);
+            } catch (overError) {
+                this.onSaveState?.({ state: "failed",
+                    message: errorText(overError) });
+                throw overError;
+            }
+            if (kept === undefined) {
+                if (this.#pending.size === 0) {
+                    this.onSaveState?.({ state: "saved" });
+                }
+
+                return;
+            }
+            saved = kept;
         }
         this.#msmHashes.set(name, saved.hash);
         const base = diagramHash(pending.document);

@@ -1361,8 +1361,11 @@ export const activate = (
                 // its snapshot made again.
                 const listing = await (await msmApi())
                     .listSchemaDiagrams(projectPath);
-                if (listing.schemaDefinition?.current === false) {
-                    await projectDiagrams(projectPath).updateSnapshot();
+                // Checked again in the source's queue: a run of the same
+                // project settled meanwhile may have made it already.
+                if (listing.schemaDefinition?.current === false
+                    && await projectDiagrams(projectPath)
+                        .updateSnapshot(true)) {
                     await snapshotUpdated(projectPath);
                 } else {
                     msmProjects.refreshProject(projectPath);
@@ -1374,9 +1377,8 @@ export const activate = (
             // Before a save waiting writes over a diagram changed outside:
             // the user decides about those.
             const changes = await source.outsideChanges();
-            if (changes.stale) {
+            if (changes.stale && await source.updateSnapshot(true)) {
                 // Read again whole, Section 180 with it.
-                await source.updateSnapshot();
                 await snapshotUpdated(projectPath);
 
                 return;
