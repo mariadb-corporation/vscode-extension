@@ -15,8 +15,6 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import type { ShellVersion } from "./version.js";
-
 /**
  * The oldest MariaDB Shell this extension can talk to. The MCP plugin's
  * stdio transport and the tool set the extension relies on only exist from
@@ -48,6 +46,8 @@ export const MINIMUM_SHELL_VERSION = "26.11.3";
 /** Name of the shell executable, without a platform specific extension. */
 export const SHELL_BINARY_NAME = "mariadb-shell";
 
+const STDIO_MCP_SERVER_ARGS = ["--", "mcp", "start-server", "--transport=stdio"];
+
 /**
  * Arguments that make the shell host the MCP server over stdin/stdout for an
  * autonomous agent - Copilot. It is the same server the MariaDB AI plugins
@@ -57,17 +57,20 @@ export const SHELL_BINARY_NAME = "mariadb-shell";
  * before touching a path outside it; it opens only the connections that
  * allow MCP access; and it serves none of the tools that write the
  * connection list or try credentials against any host.
+ *
+ * `--toolNameSeparator=_` names its tools `db_connect` rather than
+ * `db.connect`, over what `mcp setup --toolNameSeparator` saved for every
+ * server: VS Code - Copilot - takes only names made of `[a-z0-9_-]` and
+ * drops the rest (issue #56).
  */
 export const AGENT_MCP_SERVER_ARGS = [
-    "--",
-    "mcp",
-    "start-server",
-    "--transport=stdio",
+    ...STDIO_MCP_SERVER_ARGS,
+    "--toolNameSeparator=_",
 ];
 
 /**
- * Arguments that make the shell host the MCP server for this extension:
- * {@link AGENT_MCP_SERVER_ARGS} plus `--gui`.
+ * Arguments that make the shell host the MCP server over stdin/stdout for
+ * this extension.
  *
  * `--gui` tells the server its client is this extension rather than an
  * autonomous agent, which is what gives it access to every local path - the
@@ -76,23 +79,16 @@ export const AGENT_MCP_SERVER_ARGS = [
  * writable, through the `db.add_connection` and `db.delete_connection` tools
  * that only a `--gui` server serves.
  *
+ * It needs no `--toolNameSeparator`: a `--gui` server keeps the dotted tool
+ * names (`db.connect`) this extension calls, whatever `mcp setup` saved.
+ *
  * The shell's command line refuses an option the plugin function does not
  * declare (`ERROR: The following option is invalid: --...`) and the server
  * never starts, so an option is only ever passed to a shell known to take
- * it: {@link MINIMUM_SHELL_VERSION} for `--gui`,
- * {@link TOOL_NAME_SEPARATOR_SHELL_VERSION} for `--toolNameSeparator`.
+ * it: the {@link MINIMUM_SHELL_VERSION} shell takes every option in both
+ * lists.
  */
-export const MCP_SERVER_ARGS = [...AGENT_MCP_SERVER_ARGS, "--gui"];
-
-/**
- * The first shell whose `mcp start-server` takes `--toolNameSeparator`.
- *
- * A bridge until {@link MINIMUM_SHELL_VERSION} reaches it: then the option
- * belongs in the argument lists above, and this gate goes.
- */
-export const TOOL_NAME_SEPARATOR_SHELL_VERSION: ShellVersion = {
-    major: 26, minor: 11, patch: 3,
-};
+export const MCP_SERVER_ARGS = [...STDIO_MCP_SERVER_ARGS, "--gui"];
 
 /**
  * Where a release's install script is: the one in the shell repository at

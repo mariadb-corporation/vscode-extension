@@ -1507,12 +1507,10 @@ describe("activate", () => {
 
         const roots = await provider.getChildren();
 
-        // The floor's shell takes --toolNameSeparator.
         expect(runtime.connector?.commands).toEqual([{
             command: "mariadb-shell",
             args: [
                 "--", "mcp", "start-server", "--transport=stdio", "--gui",
-                "--toolNameSeparator=.",
             ],
         }]);
         expect(roots.map((node) => {

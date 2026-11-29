@@ -166,9 +166,8 @@ autonomous agent, and that changes two things about the server:
 The shell's command line **refuses an option the plugin function does not
 declare** (`ERROR: The following option is invalid: --bogusOption`, and no
 server), checked against 26.11.2. So an option goes only to a shell known to
-take it: `--gui` is safe above `MINIMUM_SHELL_VERSION`, and
-`--toolNameSeparator` is passed from `TOOL_NAME_SEPARATOR_SHELL_VERSION` on
-(`buildMcpServerCommand` checks the located shell's version).
+take it: `--gui` and `--toolNameSeparator` are both safe from
+`MINIMUM_SHELL_VERSION` on, so `buildMcpServerCommand` checks no version.
 `MariaDbApi.listConnections`/`addConnection`/`deleteConnection` leave `kind`
 and `verify` out of the call entirely when they were not given, so a tool
 older than those parameters still accepts the call.
@@ -179,16 +178,12 @@ The server names a tool `<group><separator><name>`. `mcp setup
 --toolNameSeparator` saves a separator for every server, and `mcp
 start-server --toolNameSeparator` sets it for one. This extension's client
 calls the dotted names (`db.connect`). A `--gui` server keeps those
-whatever `mcp setup` saved; its `--toolNameSeparator=.` only says so
-outright, and is no safeguard of its own. Copilot's server gets `_` (see
-[copilot.md](copilot.md)).
+whatever `mcp setup` saved, so `MCP_SERVER_ARGS` passes no separator.
+Copilot's server gets `_` (see [copilot.md](copilot.md)).
 
 `start-server --toolNameSeparator` comes with mariadb-shell-plugins #134,
-first in shell 26.11.3. `TOOL_NAME_SEPARATOR_SHELL_VERSION` gates it in
-`buildMcpServerCommand` until `MINIMUM_SHELL_VERSION` reaches that release;
-then the option moves into `AGENT_MCP_SERVER_ARGS` (`_`) and
-`MCP_SERVER_ARGS` (`.`), and the gate and its tests go. If the release
-that ships #134 gets another number, the gate follows it.
+first in shell 26.11.3, the floor since extension 26.11.3, so
+`AGENT_MCP_SERVER_ARGS` carries `--toolNameSeparator=_` itself.
 
 To see what names a server serves, pipe `initialize`,
 `notifications/initialized` and `tools/list` into
