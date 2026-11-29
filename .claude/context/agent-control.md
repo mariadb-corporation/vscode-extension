@@ -29,9 +29,10 @@ the `createFileSystemWatcher` factory is passed in from `extension.ts`.
   workspace.
 - **Which folders:** the projects of the server's list, through the tree
   provider's `listed` hook, which `#list` calls each time the list is
-  read. Also every project that has a `ProjectModelSource`, such as one
-  opened from the Explorer. The watcher stops when a project's folder
-  moves (`moved`).
+  read. Also every project that has a `ProjectModelSource`, and every
+  project a script save named (`run`, kept in `#ran`, so a list read
+  without it does not drop it). The watcher stops when a project's folder
+  moves (`moved`); Rename Schema cancels what waits first (`cancel`).
 - **Settling:** changes settle for 300 ms per project and per kind of file
   (`SettledSaves`), because msm writes the script and its sections one
   after the other.
@@ -63,8 +64,11 @@ those to `projectWatchers.run`).
        diagram's `diagramHash` and the snapshot's `source_hash` are then
        compared.
      - It answers `{ changed, reload, stale, diagrams }`.
-  2. **`stale`:** `updateSnapshot()` makes the snapshot again (it flushes
-     waiting saves only then), and `snapshotUpdated` reloads everything.
+  2. **`stale`:** `updateSnapshot(true)` makes the snapshot again where
+     it still is stale when its turn in the queue comes (two settled runs
+     make it once; it flushes waiting saves only then), and
+     `snapshotUpdated` reloads everything. The no-source branch does the
+     same.
   3. **`changed`:** the tree (`refreshProject`) and Object Details are
      refreshed.
   4. **`reload`:** the open viewer reads the project again
@@ -97,8 +101,8 @@ Its own writes keep the baseline current:
 
 Without a baseline (a source that never read anything), `outsideChanges`
 answers `changed` without `reload`, and the caller refreshes the tree and
-Object Details only. A diagram created by a tree command outside the source counts as an
-outside change. That costs one extra refresh, and nothing is lost.
+Object Details only. A diagram created by a tree command outside the
+source counts as an outside change. That costs one extra refresh, and nothing is lost.
 
 ## Unsaved viewer changes against an agent's
 
@@ -140,7 +144,9 @@ IMsmContext = { project, schema, diagram, active, visible,
 
 - `#front` is the project panel last in front. It changes on
   `onDidChangeViewState`; a live schema's viewer never becomes `#front`.
-  When `#front` closes, another open project panel takes its place.
+  A panel restored behind another tab after a restart does not take it.
+  When `#front` closes, the active project panel takes its place, else a
+  visible one, else any.
 - `#selected` comes from the page's `selection` message, converted by
   `selectedOf`:
   - the selected figures' schema objects, with `kind` set to their
@@ -152,7 +158,9 @@ IMsmContext = { project, schema, diagram, active, visible,
   group shows it. A chat opened as an editor beside the diagram takes
   `active` away while the user types into it, so mariadb-shell-agent sends
   its line while `visible`.
-- `onDidChangeContext` fires on each of these changes.
+- `onDidChangeContext` fires only where `msmContext()` answers
+  differently (`#contextMayChange` compares it as JSON): a selection
+  redrawn or a tab clicked in again fires nothing.
 
 mariadb-shell-agent reads this API in its patch
 `0020-mariadb-extension-context` and adds a line such as
@@ -160,35 +168,35 @@ mariadb-shell-agent reads this API in its patch
 to the prompt, so the agent knows what "this" means. The ai-plugins skill
 tells agents what that line is.
 
-## Waiting for msm (agreed with mariadb-shell-plugins)
+## What msm provides (mariadb-shell-plugins #146)
+
+Agreed with mariadb-shell-plugins; the shell floor has to reach the first
+release carrying it (see Known gaps in the index).
 
 - **Project write lock:** taken by the outermost `@changes_project`
   call, on a file outside the project
   (`<temp>/mariadb-shell-msm-locks-<uid>/<hash of the real path>.lock`).
   Writes become atomic: a temp file `.<file>.<random>.tmp` in the same
   folder, then `os.replace`. The watcher sees a replace, not a modify,
-  and its glob skips the temp files. The lock
-  protects only against servers that also lock, so the agent's shell needs
-  the new release too: the dev plugin's `MARIADB_SHELL_VERSION` pin has to
-  move.
+  and its glob skips the temp files. The lock protects only against
+  servers that also lock, so the agent's shell needs that release too:
+  the dev plugin's `MARIADB_SHELL_VERSION` pin names it.
 - **A `hash` per diagram:** in the summary (`diagrams[i].hash`), in each
   row (`msm.edit_schema`'s rows too, which `#against` takes), and in every
   `edit_schema_diagram` answer except `remove`. The
   summary's `schema_definition` also carries `source_hash`.
 - **`base_hash` on `set` and `edit`:** a stale one is refused with
   "The diagram `X` changed since the version the change was made
-  against ...". Recognise it by that prefix.
-  This extension uses it already, see above.
-- **Where:** mariadb-shell-plugins PR #146. The shell function
-  `msm.set.schemaDiagram` takes `base_hash` too, and
-  `set_development_version` and `rename_schema` hold the lock.
+  against ...". Recognise it by that prefix. `#setDiagram` sends it, see
+  above. The shell function `msm.set.schemaDiagram` takes it too.
+- `set_development_version` and `rename_schema` hold the lock as well.
 - **Feature gate:** `"edit"` appears in the `action` enum of
   `msm.edit_schema_diagram` in tools/list.
 - **`action="edit"`:** fine-grained diagram ops in page coordinates, with
   figures named by their object. This is for agents; the viewer keeps
   `set`.
-- **`msm.edit_schema` loses `gui_only`:** agents change columns with
-  `modify_column`.
+- **`msm.edit_schema` is not `gui_only`:** agents change columns with
+  `modify_column`, `base_hash` from the summary's `source_hash`.
 
 ## Gaps
 

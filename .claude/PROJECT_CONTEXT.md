@@ -126,13 +126,17 @@ change belongs to up to date, and this table with it.
   deployment scripts; the separate version tools are gone) and #141
   (`msm.get_schema_diagrams` reads and `msm.edit_schema_diagram` writes
   diagrams; the other diagram tools are gone), which no shell up to
-  26.11.3 ships. On such a shell, deleting a schema object or any REST
+  26.11.3 ships. The safe editing of a project by an agent and this
+  extension at once needs #146 too (the project lock, diagram hashes,
+  `base_hash`, the `edit` action; see
+  [`context/agent-control.md`](context/agent-control.md)); without it,
+  saves overwrite as before. On such a shell, deleting a schema object or any REST
   change in an MSM project fails with msm's own error; reading a project
   (Release, Generate Deployment Script, Deploy Schema, Show MSM Project
   Information) and New Schema Diagram are refused with Update the MariaDB
   Shell; the Diagrams folder shows none; saving, laying out, renaming and
   deleting a diagram fail with msm's unknown-tool error. Raise the floor
-  to the first shell release with all three.
+  to the first shell release with all four (#139, #140, #141, #146).
 - The result grid edits every value as text; there is no type-aware editor
   (date picker, BLOB viewer) yet. Its cell menu has Save / Load Value and
   Set Field to Null only - none of the MySQL Shell's Copy items.
