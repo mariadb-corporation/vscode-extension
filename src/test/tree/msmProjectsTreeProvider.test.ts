@@ -576,8 +576,8 @@ describe("the MSM Projects view", () => {
                 return Promise.resolve({
                     listSchemaDiagrams: () => {
                         return Promise.reject(new McpToolError(
-                            "msm.list_schema_diagrams",
-                            "Unknown tool: msm.list_schema_diagrams"));
+                            "msm.get_schema_diagrams",
+                            "Unknown tool: msm.get_schema_diagrams"));
                     },
                 } as unknown as IMsmApi);
             },

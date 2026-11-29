@@ -31,8 +31,9 @@ import {
 import { reportError } from "../errorMessages.js";
 import { McpToolError } from "../mcp/protocol.js";
 import type { IServerStatus } from "../mcp/serverStarter.js";
-import type {
-    IMsmApi, IMsmDiagramListing, IMsmListedProject,
+import {
+    OutdatedMsmError,
+    type IMsmApi, type IMsmDiagramListing, type IMsmListedProject,
 } from "../mcp/msmApi.js";
 import { OBJECT_TYPES, type ConnectionColor } from "../mcp/types.js";
 import { schemaNameOfFolder } from "../msm/msmFields.js";
@@ -120,11 +121,13 @@ export const MSM_PROJECTS_VIEW_STATE_CONTEXT_KEY = "mariadb.msmProjectsView";
  * @returns Whether it failed because the MariaDB Shell is too old to have
  *          the MSM Projects list, which answers `Unknown tool: <name>`: the
  *          name with the server's tool-name separator, `.` by default
- *          (`msm.list_projects`), `_` with `--toolNameSeparator=_`.
+ *          (`msm.list_projects`), `_` with `--toolNameSeparator=_`; or
+ *          whose tool answers in an older shape ({@link OutdatedMsmError}).
  */
 export const isUnsupportedShell = (error: unknown): boolean => {
-    return error instanceof McpToolError
-        && /Unknown tool: msm[._]/u.test(error.message);
+    return error instanceof OutdatedMsmError
+        || (error instanceof McpToolError
+            && /Unknown tool: msm[._]/u.test(error.message));
 };
 
 /** What a drag in the view carries: the rows dragged. */

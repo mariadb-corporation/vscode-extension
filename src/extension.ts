@@ -1894,8 +1894,11 @@ export const activate = (context: vscode.ExtensionContext): void => {
                     if (name === undefined) {
                         return;
                     }
-                    await (await msmApi()).createEmptySchemaDiagram(
-                        projectPath, name);
+                    await msmTool("msm.edit_schema_diagram",
+                        "Creating a schema diagram", async () => {
+                            return (await msmApi()).createEmptySchemaDiagram(
+                                projectPath, name);
+                        });
                     await diagramViews.forget(projectSourceKey(projectPath),
                         name);
                     msmProjects.refresh();
