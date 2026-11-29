@@ -16,6 +16,14 @@ The agent's MCP server is a shell process of its own, started by the
 ai-plugins dev plugin, so two processes write the same project: that one
 and this extension's `--gui` server.
 
+An agent reaches a project only where both of these allow it:
+- **The project's MCP access** (`mcp_access`, set in Edit MSM Project).
+  Without it msm refuses the agent's server ("... which its owner keeps
+  to the MariaDB VS Code extension"). A project added back to the view
+  starts without it.
+- **The server's allowed paths** (`mcp setup --addPaths`). A server
+  without `--gui` touches nothing outside them.
+
 ## The project watcher
 
 `src/msm/projectWatchers.ts` is `ProjectWatchers`. It is free of `vscode`;
