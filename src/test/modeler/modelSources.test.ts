@@ -106,6 +106,10 @@ interface IFake {
     failEdit: (error?: Error) => void;
     /** What msm lists of the project's snapshot. */
     listing: { schemaDefinition?: { tables: number; current: boolean } };
+    /** The diagrams the user was asked about, changed outside. */
+    changesAsked: string[];
+    /** Answers the next questions about changes made outside. */
+    keepMine: (keep: boolean) => void;
 }
 
 /**
@@ -210,7 +214,14 @@ const setUp = (keep = false): IFake => {
     const actions: IActionRow[] = [];
     const asked: string[] = [];
     const saved: string[] = [];
+    const changesAsked: string[] = [];
+    let keepMine = false;
     const source = new ProjectModelSource(PROJECT, {
+        keepChanges: (name) => {
+            changesAsked.push(name);
+
+            return Promise.resolve(keepMine);
+        },
         msmApi: () => { return Promise.resolve(api); },
         put: (_connection, row) => { actions.push(row); },
         drafts,
@@ -228,6 +239,8 @@ const setUp = (keep = false): IFake => {
 
     return {
         source, calls, rows, drafts, states, actions, asked, saved, listing,
+        changesAsked,
+        keepMine: (keep) => { keepMine = keep; },
         failSave: (error = new Error("disk full")) => { saveError = error; },
         failRemove: (error = new Error("unknown tool")) => {
             removeError = error;
@@ -679,5 +692,95 @@ describe("sdkDetail", () => {
                 .toBe("2 files");
             expect(sdkDetail({ files: ["a"], warnings: ["flag: text"] }))
                 .toBe("1 file; flag: text");
+        });
+});
+
+describe("ProjectModelSource.outsideChanges", () => {
+    let fake: IFake;
+
+    beforeEach(() => {
+        fake = setUp();
+    });
+
+    it("has nothing to compare with before it read the project", async () => {
+        expect(await fake.source.outsideChanges()).toBeUndefined();
+        // The project as read then is what the next look compares with.
+        expect(await fake.source.outsideChanges())
+            .toEqual({ diagrams: [], kept: [], snapshot: false });
+        // A change on disk is not an action of its own.
+        expect(fake.actions).toEqual([]);
+    });
+
+    it("finds nothing new in its own saves", async () => {
+        await fake.source.read();
+        fake.source.changed(diagram("Main", 50));
+        await settle(fake);
+        // msm has what the viewer saved.
+        fake.rows[1] = { name: "Main", format: DIAGRAM_FORMAT,
+            document: diagram("Main", 50) };
+
+        expect(await fake.source.outsideChanges())
+            .toEqual({ diagrams: [], kept: [], snapshot: false });
+    });
+
+    it("finds the diagrams changed, added and removed outside, and a new "
+        + "snapshot", async () => {
+        await fake.source.read();
+        fake.rows[0] = snapshot("sha256:two");
+        fake.rows[1] = { name: "Main", format: DIAGRAM_FORMAT,
+            document: diagram("Main", 99) };
+        fake.rows.push({ name: "Other", format: DIAGRAM_FORMAT,
+            document: diagram("Other") });
+
+        expect(await fake.source.outsideChanges()).toEqual({
+            diagrams: ["Main", "Other"], kept: [], snapshot: true });
+
+        fake.rows.pop();
+
+        expect(await fake.source.outsideChanges())
+            .toEqual({ diagrams: ["Other"], kept: [], snapshot: false });
+        expect(fake.changesAsked).toEqual([]);
+    });
+
+    it("drops the viewer's changes of a diagram changed outside, unless "
+        + "the user keeps them", async () => {
+        await fake.source.read();
+        fake.rows[1] = { name: "Main", format: DIAGRAM_FORMAT,
+            document: diagram("Main", 99) };
+        fake.source.changed(diagram("Main", 50));
+
+        expect(await fake.source.outsideChanges())
+            .toEqual({ diagrams: ["Main"], kept: [], snapshot: false });
+        expect(fake.changesAsked).toEqual(["Main"]);
+        await expect(fake.drafts.list(PROJECT)).resolves.toEqual([]);
+        await vi.waitFor(() => {
+            expect(fake.states.at(-1)?.state).toBe("saved");
+        });
+        expect(fake.calls.some((call) => { return call[0] === "set"; }))
+            .toBe(false);
+
+        fake.keepMine(true);
+        fake.rows[1] = { name: "Main", format: DIAGRAM_FORMAT,
+            document: diagram("Main", 77) };
+        fake.source.changed(diagram("Main", 60));
+
+        expect(await fake.source.outsideChanges()).toEqual({
+            diagrams: ["Main"], kept: ["Main"], snapshot: false });
+        await settle(fake);
+        expect(fake.calls).toContainEqual(["set", "Main"]);
+    });
+
+    it("takes what its own layout and snapshot wrote as the project's",
+        async () => {
+            await fake.source.read();
+            await fake.source.layoutDiagram("Main");
+            fake.rows[1] = { name: "Main", format: DIAGRAM_FORMAT,
+                document: diagram("Main", 300) };
+            fake.listing.schemaDefinition = { tables: 1, current: false };
+            await fake.source.updateSnapshot(true);
+            fake.rows[0] = snapshot("sha256:two");
+
+            expect(await fake.source.outsideChanges())
+                .toEqual({ diagrams: [], kept: [], snapshot: false });
         });
 });

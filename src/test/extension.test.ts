@@ -56,6 +56,7 @@ import {
     Uri,
     withProgressCalls,
     fileSystemProviders,
+    fileWatchers,
 } from "./mocks/vscode.js";
 
 // The Node backed runtime and the MCP SDK are replaced wholesale, so
@@ -1100,6 +1101,41 @@ describe("activate", () => {
                 });
             });            expect(errorMessages).toEqual([]);
         });
+
+    it("exports the API other extensions read: no project diagram open yet",
+        () => {
+            const api = activate(createContext() as never);
+
+            expect(api.version).toBe(1);
+            expect(api.msm.getContext()).toBeUndefined();
+            expect(typeof api.msm.onDidChangeContext).toBe("function");
+        });
+
+    it("follows a project's files once its diagrams are used, and reads "
+        + "them again when they change on disk", async () => {
+        activate(createContext() as never);
+        inputBoxAnswers.push("Overview");
+        await mockCommands.executeCommand("mariadb.msm.renameSchemaDiagram",
+            { kind: "diagram", projectPath: "/work/shop", name: "Main" });
+        const watcher = [...fileWatchers].reverse().find((entry) => {
+            return entry.pattern.baseUri.path === "/work/shop";
+        });
+        expect(watcher?.pattern.pattern)
+            .toBe("{development/**/*.sql,msm.project.json}");
+        const reads = (): number => {
+            return toolCalls().filter((call) => {
+                return call.name === "msm.get_schema_diagrams"
+                    && (call.args as { all_rows?: boolean }).all_rows
+                        === true;
+            }).length;
+        };
+        const before = reads();
+
+        watcher!.change("/work/shop/development/shop_next.sql");
+
+        await vi.waitFor(() => { expect(reads()).toBe(before + 1); });
+        expect(errorMessages).toEqual([]);
+    });
 
     it("renames a project's diagram to the name entered", async () => {
         activate(createContext() as never);

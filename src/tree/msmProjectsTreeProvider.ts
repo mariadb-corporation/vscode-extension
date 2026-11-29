@@ -325,6 +325,11 @@ export interface IMsmProjectsHost {
     status?: IServerStatus;
     /** Where the folders, collapsed folders and colors persist. */
     memento?: IFolderMemento;
+    /**
+     * Called with the project folders each time the server's list is
+     * read: the extension follows their files.
+     */
+    listed?(projectPaths: string[]): void;
     log(message: string): void;
 }
 
@@ -468,6 +473,18 @@ export class MsmProjectsTreeProvider
         this.#snapshots.clear();
         this.#rest.clear();
         this.#diagrams.clear();
+        this.#onDidChangeTreeData.fire(undefined);
+    }
+
+    /**
+     * Reads the list of projects again and redraws the view; each
+     * project's diagrams and snapshot are kept: what a project's settings
+     * changed on disk (its version, its MCP access) shows in its row.
+     *
+     * @returns Nothing.
+     */
+    public relist(): void {
+        this.#listing = undefined;
         this.#onDidChangeTreeData.fire(undefined);
     }
 
@@ -1245,6 +1262,9 @@ export class MsmProjectsTreeProvider
      */
     async #list(): Promise<IMsmProjectNode[]> {
         const listed = await (await this.host.msmApi()).listProjects();
+        this.host.listed?.(listed.map((project) => {
+            return project.projectPath;
+        }));
         // The rows of projects no longer listed are not kept open.
         void this.expandedRows.prune((id) => {
             return listed.some((project) => {

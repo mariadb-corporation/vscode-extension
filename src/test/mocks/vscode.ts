@@ -714,7 +714,10 @@ export class MockWebviewPanel {
     public iconPath?: unknown;
     public disposed = false;
     public revealed = 0;
+    /** Whether it is the active editor; `setActive` changes it. */
+    public active = true;
     #onDispose?: () => void;
+    readonly #viewState = new Set<() => void>();
 
     public constructor(
         public readonly viewType: string,
@@ -731,6 +734,24 @@ export class MockWebviewPanel {
         }
     }
 
+    public onDidChangeViewState(handler: () => void): Disposable {
+        this.#viewState.add(handler);
+
+        return { dispose: () => { this.#viewState.delete(handler); } };
+    }
+
+    /**
+     * Makes it the active editor, or not, as a click on another tab does.
+     *
+     * @param active Whether it is.
+     */
+    public setActive(active: boolean): void {
+        this.active = active;
+        for (const handler of [...this.#viewState]) {
+            handler();
+        }
+    }
+
     public onDidDispose(handler: () => void): Disposable {
         this.#onDispose = handler;
 
@@ -742,6 +763,60 @@ export class MockWebviewPanel {
         this.#onDispose?.();
     }
 }
+
+/** A glob below a folder, as `workspace.createFileSystemWatcher` takes. */
+export class RelativePattern {
+    public readonly baseUri: Uri;
+
+    public constructor(base: Uri | string, public readonly pattern: string) {
+        this.baseUri = typeof base === "string" ? Uri.file(base) : base;
+    }
+}
+
+/** A file system watcher, which a test fires with `change`. */
+export class MockFileWatcher {
+    public disposed = false;
+    readonly #listeners = new Set<(uri: Uri) => void>();
+
+    public constructor(public readonly pattern: RelativePattern) { }
+
+    public onDidChange(listener: (uri: Uri) => void): Disposable {
+        return this.#listen(listener);
+    }
+
+    public onDidCreate(listener: (uri: Uri) => void): Disposable {
+        return this.#listen(listener);
+    }
+
+    public onDidDelete(listener: (uri: Uri) => void): Disposable {
+        return this.#listen(listener);
+    }
+
+    /**
+     * Reports a file below the folder as changed.
+     *
+     * @param path The file.
+     */
+    public change(path: string): void {
+        for (const listener of [...this.#listeners]) {
+            listener(Uri.file(path));
+        }
+    }
+
+    public dispose(): void {
+        this.disposed = true;
+        fileWatchers.delete(this);
+    }
+
+    #listen(listener: (uri: Uri) => void): Disposable {
+        this.#listeners.add(listener);
+
+        return { dispose: () => { this.#listeners.delete(listener); } };
+    }
+}
+
+/** The file system watchers made and not disposed. */
+export const fileWatchers = new Set<MockFileWatcher>();
 
 /** The editor `window.activeTextEditor` reports. */
 export let activeTextEditor: unknown;
@@ -1326,6 +1401,13 @@ export const workspace = {
                 closeDocumentListeners.delete(listener);
             },
         };
+    },
+
+    createFileSystemWatcher: (pattern: RelativePattern): MockFileWatcher => {
+        const watcher = new MockFileWatcher(pattern);
+        fileWatchers.add(watcher);
+
+        return watcher;
     },
 
     onDidSaveTextDocument: (

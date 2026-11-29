@@ -61,7 +61,16 @@ import { closeEditorsIn, openEditorsAt } from "./msm/projectEditors.js";
 import {
     renameSchema, renameSummary, renameWords,
 } from "./msm/schemaRename.js";
+import {
+    createExtensionApi,
+    type IMariaDbShellApi,
+} from "./api/extensionApi.js";
 import { SettledSaves } from "./msm/settledSaves.js";
+import {
+    PROJECT_WATCH_GLOB,
+    ProjectWatchers,
+    type ProjectFileKind,
+} from "./msm/projectWatchers.js";
 import { SqlEditorBinding } from "./editor/sqlEditorBinding.js";
 import { StatementDecorator } from "./editor/statementDecorations.js";
 import { guard, reportError } from "./errorMessages.js";
@@ -443,9 +452,11 @@ const projectPathOrPick = async (
  *
  * @param context The extension context.
  *
- * @returns Nothing.
+ * @returns The API other extensions read (`src/api/extensionApi.ts`).
  */
-export const activate = (context: vscode.ExtensionContext): void => {
+export const activate = (
+    context: vscode.ExtensionContext,
+): IMariaDbShellApi => {
     const output = vscode.window.createOutputChannel("MariaDB");
     context.subscriptions.push(output);
 
@@ -963,8 +974,28 @@ export const activate = (context: vscode.ExtensionContext): void => {
     const vendorsView = vscode.window.createTreeView(VENDORS_VIEW_ID, {
         treeDataProvider: new VendorsTreeProvider(),
     });
+    // The files of the projects listed, and of those whose diagrams are
+    // open, are followed: what an agent's msm calls write shows here.
+    const projectWatchers = new ProjectWatchers((projectPath, changed) => {
+        const watcher = vscode.workspace.createFileSystemWatcher(
+            new vscode.RelativePattern(vscode.Uri.file(projectPath),
+                PROJECT_WATCH_GLOB));
+        const report = (uri: vscode.Uri): void => { changed(uri.fsPath); };
+        watcher.onDidChange(report);
+        watcher.onDidCreate(report);
+        watcher.onDidDelete(report);
+
+        return watcher;
+    }, (projectPath, kind) => {
+        return projectChangedOnDisk(projectPath, kind);
+    });
+    context.subscriptions.push(projectWatchers);
     // The MSM Projects list the server keeps, in folders of its own.
     const msmProjects = new MsmProjectsTreeProvider({
+        listed: (projectPaths) => {
+            // Called once the list is read, long after activation.
+            projectWatchers.set([...projectPaths, ...projectSources.keys()]);
+        },
         restDefinition: restDefinitionOf,
         msmApi: () => { return serverApi(() => { return session.msmApi; }); },
         status: starter,
@@ -1251,12 +1282,23 @@ export const activate = (context: vscode.ExtensionContext): void => {
 
                     return answer === keep;
                 },
+                keepChanges: async (diagram) => {
+                    const keep = "Keep My Changes";
+                    const answer = await vscode.window.showWarningMessage(
+                        `The diagram ${diagram} was changed outside VS Code `
+                        + "(by an agent, for example) while it had changes "
+                        + "here that were not saved yet.",
+                        { modal: true }, keep, "Use the Project's");
+
+                    return answer === keep;
+                },
                 diagramSaved: (path, document) => {
                     msmProjects.diagramSaved(path, document);
                 },
                 log,
             });
             projectSources.set(projectPath, source);
+            projectWatchers.add(projectPath);
         }
 
         return source;
@@ -1312,6 +1354,61 @@ export const activate = (context: vscode.ExtensionContext): void => {
         }
     });
     context.subscriptions.push(scriptSaves);
+    /**
+     * Shows what changed in a project's files on disk: an agent's msm
+     * call, a text editor, or the extension's own write, which the source
+     * finds nothing new in.
+     *
+     * @param projectPath The project folder.
+     * @param kind Which of its files changed.
+     */
+    const projectChangedOnDisk = async (
+        projectPath: string,
+        kind: ProjectFileKind,
+    ): Promise<void> => {
+        if (kind === "settings") {
+            // Its version or MCP access, which its row shows.
+            msmProjects.relist();
+
+            return;
+        }
+        const source = projectDiagrams(projectPath);
+        try {
+            // First, before a save waiting writes over a diagram changed
+            // outside: the user decides about those.
+            const changes = await source.outsideChanges();
+            // A script changed outside msm leaves the snapshot behind,
+            // as a save in an editor does.
+            if (await source.updateSnapshot(true)) {
+                await snapshotUpdated(projectPath);
+
+                return;
+            }
+            if (changes !== undefined && changes.diagrams.length === 0
+                && !changes.snapshot) {
+                return;
+            }
+            if (changes !== undefined) {
+                log(`The project ${projectPath} changed outside VS Code: `
+                    + (changes.diagrams.length === 0 ? "its schema"
+                        : `the diagrams ${changes.diagrams.join(", ")}`));
+            }
+            msmProjects.refreshProject(projectPath);
+            objectDetails.refreshed();
+            if (changes !== undefined && (changes.snapshot
+                || changes.diagrams.some((name) => {
+                    return !changes.kept.includes(name);
+                }))) {
+                await ModelerPanel.reload(source);
+            }
+            await ModelerPanel.restChanged(source);
+        } catch (error) {
+            // Not a notification for every write on disk: the next one,
+            // or Refresh, reads it again.
+            log(`Could not follow the changes of '${projectPath}' on disk: `
+                + errorText(error));
+        }
+    };
     /**
      * @param projectPath A project folder.
      *
@@ -1967,6 +2064,7 @@ export const activate = (context: vscode.ExtensionContext): void => {
                         },
                         moved: async (from, to) => {
                             projectSources.delete(from);
+                            projectWatchers.remove(from);
                             await diagramViews.moveSource(
                                 projectSourceKey(from), projectSourceKey(to));
                             await msmProjects.projectMoved(from, to);
@@ -3123,6 +3221,13 @@ export const activate = (context: vscode.ExtensionContext): void => {
     // something actually needs it, which keeps an editor that never
     // touches MariaDB from paying for a shell process.
     log("MariaDB extension activated.");
+
+    // Read by other extensions: mariadb-shell-agent puts the diagram in
+    // front into what the user asks its agent.
+    return createExtensionApi({
+        msmContext: () => { return ModelerPanel.msmContext(); },
+        onDidChangeMsmContext: ModelerPanel.onDidChangeContext,
+    });
 };
 
 /**

@@ -25,6 +25,7 @@ import type {
 import {
     MODELER_VIEW_TYPE,
     ModelerPanel,
+    selectedOf,
     type IModelerHost,
 } from "../../modeler/modelerPanel.js";
 import type {
@@ -565,5 +566,83 @@ describe("ModelerPanel", () => {
             "MRS", host());
         expect(again.disposed).toBe(true);
         restored.dispose();
+    });
+});
+
+describe("ModelerPanel.msmContext", () => {
+    beforeEach(() => {
+        resetVscodeMock();
+    });
+
+    const project = (name: string): IFakeSource => {
+        const path = `/work/${name}.msm.project`;
+
+        return source(name, {
+            key: `project:${path}`,
+            editable: true,
+            target: (diagram): ModelerTarget => {
+                return { kind: "project", projectPath: path, diagram };
+            },
+        });
+    };
+
+    it("reports the project diagram last in front, and what is selected",
+        async () => {
+            let changes = 0;
+            const listening = ModelerPanel.onDidChangeContext(() => {
+                changes += 1;
+            });
+            const shop = show("Orders", project("shop"));
+            await ready(shop);
+            (shop.webview as MockWebview).receive({ type: "selection",
+                objects: [{ type: "table", name: "orders" },
+                    { type: "table", name: "customer" }] });
+            await flush();
+
+            expect(ModelerPanel.msmContext()).toEqual({
+                project: "/work/shop.msm.project",
+                schema: "shop",
+                diagram: "Orders",
+                active: true,
+                selection: [{ kind: "table", name: "orders" },
+                    { kind: "table", name: "customer" }],
+            });
+            expect(changes).toBeGreaterThan(0);
+
+            // A live schema's viewer is no project's: the project's stays.
+            const live = show("Main", source("world"));
+            shop.setActive(false);
+            expect(ModelerPanel.msmContext()).toMatchObject({
+                diagram: "Orders", active: false });
+
+            // Another diagram shown has nothing selected yet.
+            (shop.webview as MockWebview).receive({ type: "diagramShown",
+                name: "Billing" });
+            await flush();
+            expect(ModelerPanel.msmContext()).toMatchObject({
+                diagram: "Billing", selection: [] });
+
+            const world = show("Main", project("world"));
+            expect(ModelerPanel.msmContext()?.project)
+                .toBe("/work/world.msm.project");
+            world.dispose();
+            expect(ModelerPanel.msmContext()?.project)
+                .toBe("/work/shop.msm.project");
+            shop.dispose();
+            live.dispose();
+            expect(ModelerPanel.msmContext()).toBeUndefined();
+            listening.dispose();
+        });
+
+    it("names a layer selected, and a REST object figure by its path", () => {
+        expect(selectedOf([], { kind: "layer", id: "l1", name: "Sales",
+            x: 0, y: 0, z: 0, width: 10, height: 10, tables: [],
+            color: "", editable: true }))
+            .toEqual([{ kind: "layer", name: "Sales" }]);
+        expect(selectedOf([], { kind: "figure", id: "f1", x: 0, y: 0, z: 0,
+            width: 10, height: 10, autoHeight: true, upright: true,
+            color: "", editable: true,
+            rest: { service: "/shop", schema: "/api", object: "/orders" } }))
+            .toEqual([{ kind: "rest", name: "/orders" }]);
     });
 });

@@ -87,6 +87,50 @@ export interface IModelerHost {
     views?: DiagramViews;
 }
 
+/** Something selected on a project's diagram, as the extension API has it. */
+export interface IMsmSelected {
+    /**
+     * What it is: a schema object's type (`table`, `view`, `routine`,
+     * ...) for the figures showing one, `rest` for a REST object figure,
+     * `layer` for a layer.
+     */
+    kind: string;
+    /** Its name; a REST object's request path. */
+    name: string;
+}
+
+/** The MSM project diagram in front, as the extension API has it. */
+export interface IMsmContext {
+    /** The project folder. */
+    project: string;
+    schema: string;
+    /** The diagram shown. */
+    diagram: string;
+    /** Whether its tab is the active editor. */
+    active: boolean;
+    selection: IMsmSelected[];
+}
+
+/**
+ * @param objects The schema objects of the figures selected.
+ * @param item The one item selected, where only one is.
+ *
+ * @returns What the extension API says is selected.
+ */
+export const selectedOf = (objects: readonly ISchemaObjectRef[],
+    item?: DiagramItem): IMsmSelected[] => {
+    const selected: IMsmSelected[] = objects.map((object) => {
+        return { kind: object.type, name: object.name };
+    });
+    if (item?.kind === "layer") {
+        selected.push({ kind: "layer", name: item.name });
+    } else if (item?.kind === "figure" && item.rest !== undefined) {
+        selected.push({ kind: "rest", name: item.rest.object });
+    }
+
+    return selected;
+};
+
 /** The view type the panels are registered under. */
 export const MODELER_VIEW_TYPE = "mariadb.modelViewer";
 
@@ -145,6 +189,12 @@ export const layOutDiagram = async (
 /** A schema diagram viewer. */
 export class ModelerPanel {
     static readonly #open = new Map<string, ModelerPanel>();
+    /** The project panel last in front, which the extension API reports. */
+    static #front?: ModelerPanel;
+    static readonly #contextChanged = new vscode.EventEmitter<void>();
+    /** Fires as the project diagram in front, or its selection, changes. */
+    public static readonly onDidChangeContext =
+        ModelerPanel.#contextChanged.event;
 
     #panel: vscode.WebviewPanel;
     #disposables: vscode.Disposable[] = [];
@@ -166,6 +216,8 @@ export class ModelerPanel {
     #toPlace: DiagramObjectRef[] = [];
     /** An item to show once the page has the model. */
     #toReveal?: { diagram: string; id: string };
+    /** What is selected on the diagram shown. */
+    #selected: IMsmSelected[] = [];
     #schema: string;
 
     private constructor(
@@ -269,7 +321,15 @@ export class ModelerPanel {
         source.onSaveState = (save) => {
             current.#post({ type: "saveState", save });
         };
+        current.#toFront();
         current.#disposables.push(
+            panel.onDidChangeViewState(() => {
+                if (panel.active) {
+                    current.#toFront();
+                } else {
+                    ModelerPanel.#contextChanged.fire();
+                }
+            }),
             panel.webview.onDidReceiveMessage((message: unknown) => {
                 void current.#handle(message as ModelerWebviewMessage);
             }),
@@ -283,8 +343,42 @@ export class ModelerPanel {
 
     /** The diagram shown, and the tab's title with it. */
     #setDiagram(name: string): void {
+        if (name !== this.#diagram) {
+            this.#selected = [];
+        }
         this.#diagram = name;
         this.#panel.title = modelerTitle(this.#schema, name);
+        ModelerPanel.#contextChanged.fire();
+    }
+
+    /** Makes this panel the one the extension API reports, if a project's. */
+    #toFront(): void {
+        if (this.source.target(this.#diagram).kind === "project") {
+            ModelerPanel.#front = this;
+        }
+        ModelerPanel.#contextChanged.fire();
+    }
+
+    /**
+     * @returns The MSM project diagram last in front, for the extension
+     *          API; undefined where no project's diagram is open.
+     */
+    public static msmContext(): IMsmContext | undefined {
+        const panel = ModelerPanel.#front;
+        const target = panel?.source.target(panel.#diagram);
+        if (panel === undefined || target?.kind !== "project") {
+            return undefined;
+        }
+
+        return {
+            project: target.projectPath,
+            schema: panel.#schema,
+            diagram: panel.#diagram,
+            active: panel.#panel.active,
+            selection: panel.#selected.map((selected) => {
+                return { ...selected };
+            }),
+        };
     }
 
     #showDiagram(name: string): void {
@@ -321,6 +415,8 @@ export class ModelerPanel {
             }
 
             case "selection": {
+                this.#selected = selectedOf(message.objects, message.item);
+                ModelerPanel.#contextChanged.fire();
                 this.host.selected?.(this.source.target(this.#diagram),
                     message.objects, message.item, (id, change) => {
                         // Object Details outlives a panel closed meanwhile.
@@ -741,6 +837,14 @@ export class ModelerPanel {
             ModelerPanel.#open.delete(this.source.key);
         }
         this.source.onSaveState = undefined;
+        if (ModelerPanel.#front === this) {
+            ModelerPanel.#front = [...ModelerPanel.#open.values()]
+                .find((panel) => {
+                    return panel.source.target(panel.#diagram).kind
+                        === "project";
+                });
+            ModelerPanel.#contextChanged.fire();
+        }
         void this.source.flush?.().catch((error: unknown) => {
             this.host.log(`Could not save the diagrams of ${this.#schema}: `
                 + errorText(error));

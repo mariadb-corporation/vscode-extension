@@ -122,9 +122,10 @@ viewer is [`modeler.md`](modeler.md), its palette
   diagrams' waiting saves and in the project's queue, so a viewer edit
   never runs against the old snapshot (the command uses it too). No cycle:
   msm writes the script on disk for every viewer edit and for the
-  snapshot itself, which fires no save (a `FileSystemWatcher` would see
-  them), and a current snapshot is never made again (msm's hash leaves
-  Section 160 out). A project without a snapshot waits for the command. A
+  snapshot itself, which fires no save, and a current snapshot is never
+  made again (msm's hash leaves Section 160 out). Those writes do reach
+  the project watcher, which finds nothing new in them (see
+  [agent-control.md](agent-control.md)). A project without a snapshot waits for the command. A
   failure is logged, not notified; the row then says the snapshot is
   older. Not handled: an editor of the script left dirty while msm
   rewrites it gets VS Code's "file is newer" on its next save.
