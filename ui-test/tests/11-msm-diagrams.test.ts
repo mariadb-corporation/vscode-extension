@@ -16,8 +16,12 @@
  */
 
 import * as assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 import {
     By,
@@ -42,11 +46,14 @@ import {
     inDialog,
     inputUp,
     inResults,
+    isDialogOpen,
     menuAction,
     modalUp,
     openSection,
     screenshot,
+    selectTab,
     SERVER_TIMEOUT,
+    setChecked,
     sleep,
     submitDialog,
     treeItem,
@@ -99,6 +106,45 @@ CREATE TABLE IF NOT EXISTS \`orders\` (
         REFERENCES \`customer\` (\`id\`)
 );
 `;
+
+/**
+ * Starts the MCP server a coding agent runs: a shell of its own, without
+ * `--gui`, through the run's `mariadb-shell` wrapper on the PATH, which
+ * takes the run's configuration home. Its tools are named with `_`.
+ *
+ * @returns A client of it.
+ */
+const startAgent = async (): Promise<Client> => {
+    // An agent's server reaches allowed paths only.
+    execFileSync("mariadb-shell", ["--", "mcp", "setup",
+        `--addPaths=${join(WORKSPACE, "projects")}`]);
+    const client = new Client({ name: "ui-test-agent", version: "1.0.0" });
+    await client.connect(new StdioClientTransport({
+        command: "mariadb-shell",
+        args: ["--", "mcp", "start-server", "--transport=stdio",
+            "--toolNameSeparator=_"],
+        env: process.env as Record<string, string>,
+        stderr: "ignore",
+    }));
+
+    return client;
+};
+
+/**
+ * Calls a tool of the agent's server on the project.
+ *
+ * @param agent The agent's client.
+ * @param name The tool.
+ * @param args Its arguments besides the project.
+ */
+const agentCall = async (agent: Client, name: string,
+    args: Record<string, unknown>): Promise<void> => {
+    const result = await agent.callTool({ name,
+        arguments: { schema_project_path: PROJECT, ...args } });
+    if (result.isError === true) {
+        throw new Error(`${name}: ${JSON.stringify(result.content)}`);
+    }
+};
 
 const view = (): Promise<CustomTreeSection> => {
     return openSection(VIEW, CONTAINER);
@@ -264,6 +310,58 @@ describe("MSM schema diagrams", () => {
         });
         await screenshot("11-auto-layout-toolbar");
     });
+
+    it("follows an agent changing the project while its diagram is open",
+        async () => {
+            // A coding agent changes the project through msm, from a shell
+            // of its own, as it does next to VS Code: the project watcher
+            // shows its changes, and the open viewer, reloaded, does not
+            // save its own diagram over them. The user lets agents in
+            // first: msm refuses them a project without MCP access.
+            const title = `Edit MSM Project - ${SCHEMA}`;
+            await menuAction(await view(), [PROJECT_ROW],
+                ["Edit MSM Project..."], async () => {
+                    return await isDialogOpen(title);
+                }, "the Edit MSM Project dialog");
+            await inDialog(title, async (dialog) => {
+                await selectTab(dialog, "MSM Projects View");
+                await setChecked(dialog, "mcpAccess", true);
+                await submitDialog(dialog, "Update", SERVER_TIMEOUT,
+                    "Updating the project...");
+            });
+            await waitForAction(/^Updated MSM project msm_view/u);
+            const agent = await startAgent();
+            try {
+                await agentCall(agent, "msm_edit_schema_diagram", {
+                    action: "edit", diagram: DIAGRAM,
+                    edits: [{ op: "add_layer", name: "Sales",
+                        figures: ["customer"] }] });
+                await waitFor(async () => {
+                    return hasTreeItem(await view(),
+                        [PROJECT_ROW, "Diagrams", DIAGRAM, "Sales"]);
+                }, "the agent's layer under the diagram's row",
+                SERVER_TIMEOUT);
+                assert.match(extensionLog(80),
+                    /changed outside VS Code: the diagrams Main/u);
+                // Longer than the viewer's save delay: had it saved its
+                // own diagram over the agent's, the layer would be gone.
+                await sleep(3000);
+                assert.match(scriptText(), /"name": "Sales"/u,
+                    "the agent's layer kept in the project");
+
+                await agentCall(agent, "msm_set_schema_statements", {
+                    statements: ["CREATE TABLE `invoice` (`id` INT UNSIGNED "
+                        + "NOT NULL AUTO_INCREMENT, PRIMARY KEY (`id`));"] });
+                await waitFor(async () => {
+                    return hasTreeItem(await view(),
+                        [...SCHEMA_ROW, "Tables", "invoice"]);
+                }, "the agent's table under the schema's row",
+                SERVER_TIMEOUT);
+                await screenshot("11-agent-changes");
+            } finally {
+                await agent.close();
+            }
+        });
 
     it("dumps a project's REST service's client SDK, with no server",
         async () => {

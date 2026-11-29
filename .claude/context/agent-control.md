@@ -214,6 +214,11 @@ release carrying it (see Known gaps in the index).
   run msmConcurrent.e2e`; the plugins are a mariadb-shell-plugins
   checkout (`MARIADB_SHELL_PLUGINS`, else the one next to this
   repository), which needs #146.
+- The UI test `11-msm-diagrams` ("follows an agent changing the project
+  while its diagram is open") does it in a real VS Code: the agent's own
+  MCP server adds a layer and a table; the watcher shows both, and the
+  open viewer does not save its diagram over the layer. Needs a shell
+  with #146.
 
 ## Gaps
 
