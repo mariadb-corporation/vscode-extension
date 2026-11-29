@@ -655,11 +655,6 @@ const editResultOf = (result: IEditResultOnTheWire): IMsmSchemaEditResult => {
 };
 
 /**
- * @param version `[major, minor, patch]`, as the msm tools list versions.
- *
- * @returns It as "major.minor.patch".
- */
-/**
  * @param pairs A tool's arguments.
  *
  * @returns Them without those that were not given: undefined, or a flag

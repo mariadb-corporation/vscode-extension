@@ -90,7 +90,7 @@ const info = (changes: Partial<IMsmProjectInfo> = {}): IMsmProjectInfo => {
         schemaDevelopmentFilePath: `${PROJECT}/development/sakila_next.sql`,
         releasedVersions: ["0.9.0", "1.0.0"],
         deploymentScriptVersions: ["0.9.0"],
-        missingDeploymentScripts: ["1.0.0"],
+        missingDeploymentScripts: [],
         unreleasedDeploymentScripts: [],
         ...changes,
     };
@@ -872,6 +872,8 @@ describe("MSM Project Information", () => {
             currentDevelopmentVersion: "1.0.1",
             lastReleasedVersion: "1.0.0", releasedVersions: ["0.9.0", "1.0.0"],
             deploymentScriptVersions: ["0.9.0"],
+            missingDeploymentScripts: [],
+            unreleasedDeploymentScripts: [],
             schemaDevelopmentFilePath: `${PROJECT}/development/sakila_next.sql`,
         });
     });

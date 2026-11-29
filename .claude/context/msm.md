@@ -262,9 +262,9 @@ first four with input boxes one after another; Deploy is new.
   and deployment scripts too (mariadb-shell-plugins #140; msm has no
   separate version tools, and a shell whose answer lacks
   `releasedVersions` is refused with Update the MariaDB Shell). Its
-  `missingDeploymentScripts` and `unreleasedDeploymentScripts` are read
-  but not shown: `msm.deploy_schema` refuses while either is non-empty,
-  and that error is shown. File work is filed under General Actions;
+  `missingDeploymentScripts` and `unreleasedDeploymentScripts` go to Deploy
+  Schema's form check (`deployProblem`), as `msm.deploy_schema` refuses
+  while either is non-empty. File work is filed under General Actions;
   a deploy under its connection, with `db.connect` as its first step.
 - **A deploy runs on a session of its own** (`MSM Deploy <n>`, numbered as
   deploys may overlap), closed once it is done however it went, never on

@@ -59,6 +59,8 @@ const PROJECT: IMsmProjectContext = {
     lastReleasedVersion: "1.0.0",
     releasedVersions: ["0.9.0", "1.0.0"],
     deploymentScriptVersions: ["0.9.0"],
+    missingDeploymentScripts: [],
+    unreleasedDeploymentScripts: [],
     schemaDevelopmentFilePath:
         "/work/sakila.msm.project/development/sakila_next.sql",
 };
@@ -392,6 +394,20 @@ describe("Deploy Schema", () => {
             .toBe("version");
         expect(deployProblem(PROJECT, { ...values, version: "" })?.field)
             .toBe("version");
+    });
+
+    it("waits for every release to have its deployment script, and for no "
+        + "other", () => {
+        const values = {
+            ...deployDefaults(PROJECT, connections), connection: "c",
+        };
+
+        expect(deployProblem({ ...PROJECT,
+            missingDeploymentScripts: ["1.0.0"] }, values)?.message)
+            .toMatch(/generate one for 1\.0\.0\./u);
+        expect(deployProblem({ ...PROJECT,
+            unreleasedDeploymentScripts: ["1.1.0", "1.2.0"] }, values)
+            ?.message).toMatch(/remove the one for 1\.1\.0, 1\.2\.0 /u);
     });
 });
 

@@ -102,6 +102,10 @@ export interface IMsmProjectContext {
     releasedVersions: string[];
     /** The versions a deployment script was generated for. */
     deploymentScriptVersions: string[];
+    /** Released versions with no deployment script: no deploy until made. */
+    missingDeploymentScripts: string[];
+    /** Deployment scripts of no release: no deploy until removed. */
+    unreleasedDeploymentScripts: string[];
     schemaDevelopmentFilePath: string;
 }
 
@@ -1125,6 +1129,21 @@ export const deployProblem = (
         return {
             message: "There is no deployment script yet. Generate one for "
                 + "a released version first.",
+        };
+    }
+    if (project.missingDeploymentScripts.length > 0) {
+        return {
+            message: "Every released version needs a deployment script "
+                + "first: generate one for "
+                + `${project.missingDeploymentScripts.join(", ")}.`,
+        };
+    }
+    if (project.unreleasedDeploymentScripts.length > 0) {
+        return {
+            message: "A deployment script of no release is in the way: "
+                + "remove the one for "
+                + `${project.unreleasedDeploymentScripts.join(", ")} from `
+                + "releases/deployment first.",
         };
     }
     if (values.connection === "") {

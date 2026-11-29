@@ -519,6 +519,8 @@ export const projectContext = (
             ? {} : { lastReleasedVersion: info.lastReleasedVersion }),
         releasedVersions: info.releasedVersions,
         deploymentScriptVersions: info.deploymentScriptVersions,
+        missingDeploymentScripts: info.missingDeploymentScripts,
+        unreleasedDeploymentScripts: info.unreleasedDeploymentScripts,
         schemaDevelopmentFilePath: info.schemaDevelopmentFilePath,
     };
 };
@@ -1261,8 +1263,8 @@ export class MsmCommands {
     }
 
     /**
-     * Reads a project, as one action: its information, then its releases
-     * and its deployment scripts, side by side.
+     * Reads a project, as one action: its information, with its releases
+     * and its deployment scripts.
      *
      * @param projectPath The project folder.
      *
@@ -1278,7 +1280,6 @@ export class MsmCommands {
         try {
             return await group.run(async () => {
                 const api = await this.host.msmApi();
-                // First, as it says whether the folder is a project at all.
                 const info = await group.step({
                     doing: "Reading the project information",
                     done: "Read the project information",
@@ -1618,7 +1619,7 @@ export class MsmCommands {
  * @param versions The versions.
  *
  * @returns What a list of versions came to: "2 released versions: 1.0.0,
- *          1.0.1", or "No released versions".
+ *          1.0.1", or "no released versions".
  */
 const versionsDetail = (what: string, versions: string[]): string => {
     return versions.length === 0 ? `no ${what}s`
