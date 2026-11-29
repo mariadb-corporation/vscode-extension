@@ -203,8 +203,11 @@ vi.mock("../mcp/sdkConnector.js", async () => {
                 }
 
                 if (name === "msm.get_schema_diagrams") {
-                    const result = { schema_definition: null,
-                        diagrams: [{ name: "Main" }, { name: "Other" }] };
+                    // The summary without arguments, else the rows.
+                    const result = args.all_rows === true
+                        || args.diagram !== undefined ? []
+                        : { schema_definition: null,
+                            diagrams: [{ name: "Main" }, { name: "Other" }] };
 
                     return {
                         content: [{ type: "text",

@@ -776,10 +776,6 @@ const newProjectArgs = (
 };
 
 /**
- * The arguments each `msm.*` tool is called with, by the server's names:
- * what `MsmApi` sends, and what the Actions tab shows a call with.
- */
-/**
  * @param action `msm.edit_schema_diagram`'s action.
  * @param projectPath The project folder.
  * @param rest The action's own arguments.
@@ -794,6 +790,10 @@ const diagramEdit = (
     return { action, ...rest, schema_project_path: projectPath };
 };
 
+/**
+ * The arguments each `msm.*` tool is called with, by the server's names:
+ * what `MsmApi` sends, and what the Actions tab shows a call with.
+ */
 export const msmToolArgs = {
     project: (projectPath: string): Record<string, unknown> => {
         return { schema_project_path: projectPath };
@@ -1169,10 +1169,12 @@ export class MsmApi implements IMsmApi {
         const listing = decodeObject<{
             schema_definition?: { tables: number; current: boolean } | null;
             diagrams?: IMsmDiagramSummary[];
-        } | unknown[]>(name, await this.caller.callTool(name,
+        } | unknown[] | null>(name, await this.caller.callTool(name,
             msmToolArgs.project(projectPath)));
-        if (Array.isArray(listing)) {
-            // The rows: a shell before mariadb-shell-plugins #141.
+        if (Array.isArray(listing) || typeof listing !== "object"
+            || listing === null || "format" in listing) {
+            // The rows (or the first of them, one text per row): a shell
+            // before mariadb-shell-plugins #141.
             throw new OutdatedMsmError(name, "diagram summary");
         }
 
@@ -1233,8 +1235,8 @@ export class MsmApi implements IMsmApi {
         projectPath: string,
         document: IDiagramDocument,
     ): Promise<string[]> {
-        return (await this.#editDiagram<{ files: string[] }>(
-            msmToolArgs.setSchemaDiagram(projectPath, document))).files;
+        return this.#editedFiles(
+            msmToolArgs.setSchemaDiagram(projectPath, document));
     }
 
     /**
@@ -1249,8 +1251,8 @@ export class MsmApi implements IMsmApi {
         projectPath: string,
         name: string,
     ): Promise<string[]> {
-        return (await this.#editDiagram<{ files: string[] }>(
-            msmToolArgs.removeSchemaDiagram(projectPath, name))).files;
+        return this.#editedFiles(
+            msmToolArgs.removeSchemaDiagram(projectPath, name));
     }
 
     /**
@@ -1258,12 +1260,25 @@ export class MsmApi implements IMsmApi {
      *
      * @returns What the action answered: every answer has `files`.
      */
-    async #editDiagram<T extends object>(
+    async #editDiagram<T extends object | null>(
         args: Record<string, unknown>,
     ): Promise<T> {
         const tool = "msm.edit_schema_diagram";
 
         return decodeObject<T>(tool, await this.caller.callTool(tool, args));
+    }
+
+    /**
+     * @param args `msm.edit_schema_diagram`'s arguments, its `action` one.
+     *
+     * @returns The files the action wrote; none where it names none.
+     */
+    async #editedFiles(args: Record<string, unknown>): Promise<string[]> {
+        const answer = await this.#editDiagram<{ files?: unknown } | null>(
+            args);
+        const files = answer?.files;
+
+        return Array.isArray(files) ? files as string[] : [];
     }
 
     /**
@@ -1412,8 +1427,8 @@ export class MsmApi implements IMsmApi {
         name: string,
         newName: string,
     ): Promise<string[]> {
-        return (await this.#editDiagram<{ files: string[] }>(
-            msmToolArgs.renameSchemaDiagram(projectPath, name, newName))).files;
+        return this.#editedFiles(
+            msmToolArgs.renameSchemaDiagram(projectPath, name, newName));
     }
 
     /**
