@@ -604,6 +604,7 @@ describe("ModelerPanel.msmContext", () => {
                 schema: "shop",
                 diagram: "Orders",
                 active: true,
+                visible: true,
                 selection: [{ kind: "table", name: "orders" },
                     { kind: "table", name: "customer" }],
             });
@@ -613,7 +614,11 @@ describe("ModelerPanel.msmContext", () => {
             const live = show("Main", source("world"));
             shop.setActive(false);
             expect(ModelerPanel.msmContext()).toMatchObject({
-                diagram: "Orders", active: false });
+                diagram: "Orders", active: false, visible: true });
+            shop.setVisible(false);
+            expect(ModelerPanel.msmContext()).toMatchObject({
+                active: false, visible: false });
+            shop.setVisible(true);
 
             // Another diagram shown has nothing selected yet.
             (shop.webview as MockWebview).receive({ type: "diagramShown",

@@ -115,7 +115,7 @@ version goes up only when a member changes or is removed.
 { version: 1,
   msm: { getContext(): IMsmContext | undefined,
          onDidChangeContext: Event<void> } }
-IMsmContext = { project, schema, diagram, active,
+IMsmContext = { project, schema, diagram, active, visible,
                 selection: { kind, name }[] }
 ```
 
@@ -131,6 +131,10 @@ IMsmContext = { project, schema, diagram, active,
   - a selected layer, as `layer`;
   - a REST object figure, as `rest` with its request path.
 - Showing another diagram clears the selection.
+- `active` says the diagram's tab is the active editor; `visible` that its
+  group shows it. A chat opened as an editor beside the diagram takes
+  `active` away while the user types into it, so mariadb-shell-agent sends
+  its line while `visible`.
 - `onDidChangeContext` fires on each of these changes.
 
 mariadb-shell-agent reads this API in its patch

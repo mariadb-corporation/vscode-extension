@@ -716,6 +716,8 @@ export class MockWebviewPanel {
     public revealed = 0;
     /** Whether it is the active editor; `setActive` changes it. */
     public active = true;
+    /** Whether its group shows it; `setVisible` changes it. */
+    public visible = true;
     #onDispose?: () => void;
     readonly #viewState = new Set<() => void>();
 
@@ -747,6 +749,21 @@ export class MockWebviewPanel {
      */
     public setActive(active: boolean): void {
         this.active = active;
+        for (const handler of [...this.#viewState]) {
+            handler();
+        }
+    }
+
+    /**
+     * Shows it in its group, or not, as another tab of the group does.
+     *
+     * @param visible Whether its group shows it.
+     */
+    public setVisible(visible: boolean): void {
+        this.visible = visible;
+        if (!visible) {
+            this.active = false;
+        }
         for (const handler of [...this.#viewState]) {
             handler();
         }

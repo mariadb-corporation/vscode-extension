@@ -108,6 +108,11 @@ export interface IMsmContext {
     diagram: string;
     /** Whether its tab is the active editor. */
     active: boolean;
+    /**
+     * Whether its tab is the one shown in its editor group: still true
+     * while the user types into a chat opened as an editor beside it.
+     */
+    visible: boolean;
     selection: IMsmSelected[];
 }
 
@@ -375,6 +380,7 @@ export class ModelerPanel {
             schema: panel.#schema,
             diagram: panel.#diagram,
             active: panel.#panel.active,
+            visible: panel.#panel.visible,
             selection: panel.#selected.map((selected) => {
                 return { ...selected };
             }),
