@@ -141,14 +141,18 @@ tells agents what that line is.
 
 ## Waiting for msm (agreed with mariadb-shell-plugins)
 
-- **Project write lock:** `<project>/.msm-project.lock`, taken by the
-  outermost `@changes_project` call. Writes become atomic (temp file plus
-  `os.replace`), so the watcher sees a replace, not a modify. The lock
+- **Project write lock:** taken by the outermost `@changes_project`
+  call, on a file outside the project
+  (`<temp>/mariadb-shell-msm-locks-<uid>/<hash of the real path>.lock`).
+  Writes become atomic: a temp file `.<file>.<random>.tmp` in the same
+  folder, then `os.replace`. The watcher sees a replace, not a modify,
+  and its glob skips the temp files. The lock
   protects only against servers that also lock, so the agent's shell needs
   the new release too: the dev plugin's `MARIADB_SHELL_VERSION` pin has to
   move.
 - **A `hash` per diagram:** in the summary (`diagrams[i].hash`), in each
-  row, and in every `edit_schema_diagram` answer except `remove`. The
+  row (`msm.edit_schema`'s rows too, which `#against` takes), and in every
+  `edit_schema_diagram` answer except `remove`. The
   summary's `schema_definition` also carries `source_hash`.
 - **`base_hash` on `set` and `edit`:** a stale one is refused with
   "The diagram `X` changed since the version the change was made
