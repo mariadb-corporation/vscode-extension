@@ -38,49 +38,66 @@ the `createFileSystemWatcher` factory is passed in from `extension.ts`.
 
 ## What a change on disk leads to
 
-`projectChangedOnDisk` in `extension.ts` handles each settled change.
+`projectChangedOnDisk` in `extension.ts` handles each settled change. It is
+the one path from a write on disk to the views: an agent's msm call, a
+text editor, or a script saved in VS Code (`onDidSaveTextDocument` hands
+those to `projectWatchers.run`).
 
 - **`msm.project.json` changed:** `msmProjects.relist()` reads the project
   list again, for the version and MCP access on the project's row. Each
   project's diagram and snapshot caches are kept.
-- **A script file changed:** the steps run in this order.
+- **A script file of a project with nothing open** (no `ProjectModelSource`):
+  one summary call. A stale snapshot is made again (`snapshotUpdated`);
+  otherwise the tree and Object Details are refreshed, as they read
+  lazily. No source is made, and no rows are read.
+- **A script file of a project with a source:**
   1. `ProjectModelSource.outsideChanges()` runs in the source's queue,
-     before a waiting save can write over an agent's diagram. It is one
-     quiet `msm.get_schema_diagrams` call with `all_rows`. It compares each
-     diagram's `diagramHash` and the snapshot's `source_hash` with what the
-     source last read or wrote.
-  2. `updateSnapshot(true)` runs: a script changed outside msm (a text
-     editor, or an agent writing the file) leaves the snapshot stale, the
-     same as a save in an editor does. If it makes the snapshot again,
-     `snapshotUpdated` reloads everything and nothing more is done.
-  3. If nothing changed, it was the extension's own write: done.
-  4. Otherwise the tree (`refreshProject`), Object Details and the REST
-     objects are refreshed. The open viewer is reloaded (`ModelerPanel.reload`)
-     where the snapshot changed, or a diagram changed whose unsaved changes
-     the user did not keep.
+     before a waiting save can write over an agent's diagram. It is quiet.
+     - **The summary comes first** (`listSchemaDiagrams`). It says whether
+       the snapshot is stale.
+     - **From a shell with diagram hashes,** the summary also says whether
+       anything changed (`#unchangedBy`: each diagram's `hash` and the
+       snapshot's `source_hash`, against what the source last had). That
+       makes the extension's own saves cost one summary call.
+     - **Only where the summary cannot tell** are all the rows read. Each
+       diagram's `diagramHash` and the snapshot's `source_hash` are then
+       compared.
+     - It answers `{ changed, reload, stale, diagrams }`.
+  2. **`stale`:** `updateSnapshot()` makes the snapshot again (it flushes
+     waiting saves only then), and `snapshotUpdated` reloads everything.
+  3. **`changed`:** the tree (`refreshProject`) and Object Details are
+     refreshed.
+  4. **`reload`:** the open viewer reads the project again
+     (`ModelerPanel.reload`). Otherwise only its REST objects are checked
+     (`restChanged`), since Section 180 is not what the snapshot is made
+     from.
 
-  A failure is logged, not notified.
+  A failure is logged, not notified, and the tree is refreshed.
 
 ## Telling the extension's own writes apart
 
 The source keeps a baseline:
 
-- `#bases`: each diagram's hash.
+- `#bases`: each diagram's `diagramHash`.
+- `#msmHashes`: each diagram's hash as msm stores it (see below).
 - `#snapshotHash`.
-- `#known`: whether the baseline came from msm's rows. It is set by
-  `read()` and by every `#against` answer, which carries all the rows.
+- `#known`: whether the baseline came from msm's rows.
+
+`#takeRows(rows)` is the one place that sets them from msm's rows. It is
+called by `read()`, by `outsideChanges`, and by every `#against` answer,
+which carries all the rows.
 
 Its own writes keep the baseline current:
 
-- A save sets the diagram's hash.
-- A remove deletes it.
+- A save sets the diagram's hashes.
+- A remove forgets them (`#forget`).
 - A layout and the new name of a rename are put in `#adopt`, so their next
   hash is taken as the project's.
 - An `updateSnapshot` sets `#adoptSnapshot`.
 
 Without a baseline (a source that never read anything), `outsideChanges`
-returns undefined, and the caller refreshes the tree and Object Details
-only. A diagram created by a tree command outside the source counts as an
+answers `changed` without `reload`, and the caller refreshes the tree and
+Object Details only. A diagram created by a tree command outside the source counts as an
 outside change. That costs one extra refresh, and nothing is lost.
 
 ## Unsaved viewer changes against an agent's
@@ -176,5 +193,8 @@ tells agents what that line is.
   step 2 applies an outside diagram change as one undo step.
 - The table editor does not follow outside changes yet.
 - Watching folders outside the workspace is untested in Theia.
-- Each of the extension's own saves costs one quiet all-rows read. Once
-  msm's hashes are released, the summary call will be enough.
+- With a shell before diagram hashes, each of the extension's own saves
+  costs a quiet summary call and an all-rows read; with hashes, the
+  summary call alone.
+- A reload after an outside change reads the rows `outsideChanges` just
+  read once more.

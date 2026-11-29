@@ -114,20 +114,26 @@ viewer is [`modeler.md`](modeler.md), its palette
   (`msm.update_schema_definition`) makes it again and reloads the project's
   open viewer (`ModelerPanel.reload`). Not done on expand: making the
   snapshot writes the script's Section 160.
-- **Saving the script** in an editor (`onDidSaveTextDocument`, any `.sql`
-  under `<project>.msm.project/development/`, `projectOfScriptFile`) makes
-  the snapshot again where msm says it is stale, then refreshes the tree,
-  Object Details and the open viewer. `SettledSaves` waits 300 ms so Save
-  All makes one. `ProjectModelSource.updateSnapshot` runs after the
-  diagrams' waiting saves and in the project's queue, so a viewer edit
-  never runs against the old snapshot (the command uses it too). No cycle:
-  msm writes the script on disk for every viewer edit and for the
-  snapshot itself, which fires no save, and a current snapshot is never
-  made again (msm's hash leaves Section 160 out). Those writes do reach
-  the project watcher, which finds nothing new in them (see
-  [agent-control.md](agent-control.md)). A project without a snapshot waits for the command. A
-  failure is logged, not notified; the row then says the snapshot is
-  older. Not handled: an editor of the script left dirty while msm
+- **Saving the script** in an editor (any `.sql` under
+  `<project>.msm.project/development/`) is a change on disk like an
+  agent's, handled by the project watcher's `projectChangedOnDisk` (see
+  [agent-control.md](agent-control.md)). The watcher settles writes for
+  300 ms, so Save All makes one snapshot.
+  - `onDidSaveTextDocument` (`projectOfScriptFile`) hands the save to
+    `projectWatchers.run`. That covers a project the watcher does not
+    follow yet (one opened from the Explorer), and the watcher's own
+    report of the same write settles with it.
+  - Where msm says the snapshot is stale, it is made again; then the
+    tree, Object Details and the open viewer are refreshed.
+  - `ProjectModelSource.updateSnapshot` runs after the diagrams' waiting
+    saves and in the project's queue, so a viewer edit never runs against
+    the old snapshot. The command uses it too.
+  - No cycle: msm's own writes (a viewer edit, the snapshot itself) are
+    found to be nothing new, and a current snapshot is never made again
+    (msm's hash leaves Section 160 out).
+  - A project without a snapshot waits for the command.
+  - A failure is logged, not notified; the schema row then says the
+    snapshot is older. Not handled: an editor of the script left dirty while msm
   rewrites it gets VS Code's "file is newer" on its next save.
 - **The tree refreshes** after every schema edit a viewer makes, and
   after one msm refused as the project changed meanwhile

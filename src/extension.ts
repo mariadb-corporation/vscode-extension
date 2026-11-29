@@ -65,7 +65,6 @@ import {
     createExtensionApi,
     type IMariaDbShellApi,
 } from "./api/extensionApi.js";
-import { SettledSaves } from "./msm/settledSaves.js";
 import {
     PROJECT_WATCH_GLOB,
     ProjectWatchers,
@@ -1257,6 +1256,21 @@ export const activate = (
     // closed in between loses nothing.
     const diagramDrafts = new DiagramDrafts(path.join(
         context.globalStorageUri.fsPath, "diagramDrafts"));
+    /**
+     * Asks whether a diagram's changes in the viewer are kept over the
+     * project's.
+     *
+     * @param message What happened.
+     *
+     * @returns Whether to keep them.
+     */
+    const askKeepMine = async (message: string): Promise<boolean> => {
+        const keep = "Keep My Changes";
+        const answer = await vscode.window.showWarningMessage(message,
+            { modal: true }, keep, "Use the Project's");
+
+        return answer === keep;
+    };
     /** One source per project, so its msm calls run one at a time. */
     const projectSources = new Map<string, ProjectModelSource>();
     const projectDiagrams = (projectPath: string): ProjectModelSource => {
@@ -1272,25 +1286,15 @@ export const activate = (
                     return section === undefined
                         ? [] : restObjectDefinitions(section.sql);
                 },
-                keepDraft: async (diagram, when) => {
-                    const keep = "Keep My Changes";
-                    const answer = await vscode.window.showWarningMessage(
-                        `The diagram ${diagram} has changes from `
-                        + `${when.toLocaleString()} that were not saved, `
-                        + "and the project's diagram changed since.",
-                        { modal: true }, keep, "Use the Project's");
-
-                    return answer === keep;
+                keepDraft: (diagram, when) => {
+                    return askKeepMine(`The diagram ${diagram} has changes `
+                        + `from ${when.toLocaleString()} that were not `
+                        + "saved, and the project's diagram changed since.");
                 },
-                keepChanges: async (diagram) => {
-                    const keep = "Keep My Changes";
-                    const answer = await vscode.window.showWarningMessage(
-                        `The diagram ${diagram} was changed outside VS Code `
-                        + "(by an agent, for example) while it had changes "
-                        + "here that were not saved yet.",
-                        { modal: true }, keep, "Use the Project's");
-
-                    return answer === keep;
+                keepChanges: (diagram) => {
+                    return askKeepMine(`The diagram ${diagram} was changed `
+                        + "outside VS Code (by an agent, for example) while "
+                        + "it had changes here that were not saved yet.");
                 },
                 diagramSaved: (path, document) => {
                     msmProjects.diagramSaved(path, document);
@@ -1331,33 +1335,10 @@ export const activate = (
 
         return await msmProjects.snapshot(projectPath);
     };
-    const scriptSaves = new SettledSaves(async (projectPath) => {
-        try {
-            if (await projectDiagrams(projectPath).updateSnapshot(true)) {
-                // Read again whole, Section 180 with it.
-                await snapshotUpdated(projectPath);
-
-                return;
-            }
-        } catch (error) {
-            // Not a notification on every save: the schema row says the
-            // snapshot is older than the script, the Actions tab why.
-            log(`Could not update the schema snapshot of '${projectPath}' `
-                + `after a save: ${errorText(error)}`);
-            msmProjects.refreshProject(projectPath);
-        }
-        // Section 180 is not what the snapshot is made from: a save may
-        // have changed its REST objects alone.
-        const source = projectSources.get(projectPath);
-        if (source !== undefined) {
-            await ModelerPanel.restChanged(source);
-        }
-    });
-    context.subscriptions.push(scriptSaves);
     /**
      * Shows what changed in a project's files on disk: an agent's msm
-     * call, a text editor, or the extension's own write, which the source
-     * finds nothing new in.
+     * call, a script saved in an editor or changed by a text editor, or
+     * the extension's own write, which the source finds nothing new in.
      *
      * @param projectPath The project folder.
      * @param kind Which of its files changed.
@@ -1372,41 +1353,55 @@ export const activate = (
 
             return;
         }
-        const source = projectDiagrams(projectPath);
         try {
-            // First, before a save waiting writes over a diagram changed
-            // outside: the user decides about those.
+            const source = projectSources.get(projectPath);
+            if (source === undefined) {
+                // Nothing of it open, nothing to compare: the trees read it
+                // again as drawn, after a script changed outside msm gets
+                // its snapshot made again.
+                const listing = await (await msmApi())
+                    .listSchemaDiagrams(projectPath);
+                if (listing.schemaDefinition?.current === false) {
+                    await projectDiagrams(projectPath).updateSnapshot();
+                    await snapshotUpdated(projectPath);
+                } else {
+                    msmProjects.refreshProject(projectPath);
+                    objectDetails.refreshed();
+                }
+
+                return;
+            }
+            // Before a save waiting writes over a diagram changed outside:
+            // the user decides about those.
             const changes = await source.outsideChanges();
-            // A script changed outside msm leaves the snapshot behind,
-            // as a save in an editor does.
-            if (await source.updateSnapshot(true)) {
+            if (changes.stale) {
+                // Read again whole, Section 180 with it.
+                await source.updateSnapshot();
                 await snapshotUpdated(projectPath);
 
                 return;
             }
-            if (changes !== undefined && changes.diagrams.length === 0
-                && !changes.snapshot) {
-                return;
-            }
-            if (changes !== undefined) {
+            if (changes.changed) {
                 log(`The project ${projectPath} changed outside VS Code: `
                     + (changes.diagrams.length === 0 ? "its schema"
                         : `the diagrams ${changes.diagrams.join(", ")}`));
+                msmProjects.refreshProject(projectPath);
+                objectDetails.refreshed();
             }
-            msmProjects.refreshProject(projectPath);
-            objectDetails.refreshed();
-            if (changes !== undefined && (changes.snapshot
-                || changes.diagrams.some((name) => {
-                    return !changes.kept.includes(name);
-                }))) {
+            if (changes.reload) {
                 await ModelerPanel.reload(source);
+            } else {
+                // Section 180 is not what the snapshot is made from: a save
+                // may have changed its REST objects alone.
+                await ModelerPanel.restChanged(source);
             }
-            await ModelerPanel.restChanged(source);
         } catch (error) {
-            // Not a notification for every write on disk: the next one,
-            // or Refresh, reads it again.
+            // Not a notification for every write on disk: the schema row
+            // says a snapshot is older than the script, the log why; the
+            // next write, or Refresh, reads it again.
             log(`Could not follow the changes of '${projectPath}' on disk: `
                 + errorText(error));
+            msmProjects.refreshProject(projectPath);
         }
     };
     /**
@@ -1721,7 +1716,8 @@ export const activate = (
             },
             // The script's save has the snapshot and the schema's rows
             // follow; what the dialog changed is the REST rows.
-            // The script's save shows it on the diagram too (scriptSaves).
+            // The script's save shows it on the diagram too (the project
+            // watcher).
             saved: () => { msmProjects.refreshRest(projectPath); },
             failed: () => { void resultView.showActions(GENERAL_ACTIONS); },
         });
@@ -2047,7 +2043,7 @@ export const activate = (
                             const places = await closeEditorsIn(folder);
                             // Its scripts' saves would make the snapshot
                             // again in the folder msm is about to move.
-                            scriptSaves.cancel(folder);
+                            projectWatchers.cancel(folder);
 
                             return places;
                         },
@@ -2165,15 +2161,14 @@ export const activate = (
                     reportError(log, error, "update the schema snapshot");
                 }
             }),
-        // A script saved in an editor makes the snapshot the trees and
-        // diagrams show again. Only a save in VS Code does: msm writes the
-        // script on disk for every diagram edit and for the snapshot
-        // itself (Section 160), which fires no save, so neither comes back
-        // here; and only a stale snapshot is made again.
+        // A script saved in an editor is a change on disk like any other;
+        // said here too for a project not followed yet (opened from the
+        // Explorer), which is followed from now on. The watcher's report of
+        // the same write settles with it.
         vscode.workspace.onDidSaveTextDocument((document) => {
             const projectPath = projectOfScriptFile(document.uri.fsPath);
             if (projectPath !== undefined) {
-                scriptSaves.run(projectPath);
+                projectWatchers.run(projectPath, "script");
             }
         }),
         vscode.commands.registerCommand(ADD_TO_DIAGRAM_COMMAND,
@@ -3225,8 +3220,8 @@ export const activate = (
     // Read by other extensions: mariadb-shell-agent puts the diagram in
     // front into what the user asks its agent.
     return createExtensionApi({
-        msmContext: () => { return ModelerPanel.msmContext(); },
-        onDidChangeMsmContext: ModelerPanel.onDidChangeContext,
+        getContext: () => { return ModelerPanel.msmContext(); },
+        onDidChangeContext: ModelerPanel.onDidChangeContext,
     });
 };
 

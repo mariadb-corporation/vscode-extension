@@ -15,10 +15,15 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+import type * as vscode from "vscode";
+
 import { SettledSaves } from "./settledSaves.js";
 
+/** The kinds of file of a project a watcher tells apart. */
+const PROJECT_FILE_KINDS = ["script", "settings"] as const;
+
 /** What changed in a project folder. */
-export type ProjectFileKind = "script" | "settings";
+export type ProjectFileKind = typeof PROJECT_FILE_KINDS[number];
 
 /**
  * The files of a project a watcher follows, relative to its folder: the
@@ -36,11 +41,6 @@ export const projectFileKind = (path: string): ProjectFileKind => {
     return /[\\/]msm\.project\.json$/u.test(path) ? "settings" : "script";
 };
 
-/** Something to stop. */
-export interface IStoppable {
-    dispose(): void;
-}
-
 /**
  * Starts following a project folder's files.
  *
@@ -50,7 +50,7 @@ export interface IStoppable {
  * @returns What stops it.
  */
 export type ProjectWatchFactory = (projectPath: string,
-    changed: (path: string) => void) => IStoppable;
+    changed: (path: string) => void) => vscode.Disposable;
 
 /**
  * Follows the files of MSM projects on disk, so what msm writes for an
@@ -62,7 +62,7 @@ export type ProjectWatchFactory = (projectPath: string,
  * sections one after the other, and one look is enough for them.
  */
 export class ProjectWatchers {
-    readonly #watchers = new Map<string, IStoppable>();
+    readonly #watchers = new Map<string, vscode.Disposable>();
     readonly #settled: SettledSaves;
 
     /**
@@ -82,11 +82,6 @@ export class ProjectWatchers {
             return work(key.slice(at + 1),
                 key.slice(0, at) as ProjectFileKind);
         }, delayMs);
-    }
-
-    /** The project folders followed. */
-    public get projects(): string[] {
-        return [...this.#watchers.keys()];
     }
 
     /**
@@ -116,8 +111,21 @@ export class ProjectWatchers {
             return;
         }
         this.#watchers.set(projectPath, this.watch(projectPath, (path) => {
-            this.#settled.run(`${projectFileKind(path)}\n${projectPath}`);
+            this.run(projectPath, projectFileKind(path));
         }));
+    }
+
+    /**
+     * Takes a change of a project's file that is known otherwise (a save
+     * in an editor), and follows the folder from now on: it settles with
+     * the watcher's report of the same write.
+     *
+     * @param projectPath The folder.
+     * @param kind Which of its files changed.
+     */
+    public run(projectPath: string, kind: ProjectFileKind): void {
+        this.add(projectPath);
+        this.#settled.run(`${kind}\n${projectPath}`);
     }
 
     /**
@@ -128,7 +136,16 @@ export class ProjectWatchers {
     public remove(projectPath: string): void {
         this.#watchers.get(projectPath)?.dispose();
         this.#watchers.delete(projectPath);
-        for (const kind of ["script", "settings"] as const) {
+        this.cancel(projectPath);
+    }
+
+    /**
+     * Drops a project folder's changes waiting; it is still followed.
+     *
+     * @param projectPath The folder.
+     */
+    public cancel(projectPath: string): void {
+        for (const kind of PROJECT_FILE_KINDS) {
             this.#settled.cancel(`${kind}\n${projectPath}`);
         }
     }

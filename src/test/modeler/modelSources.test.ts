@@ -23,6 +23,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
     IMsmApi,
+    IMsmDiagramSummary,
     IMsmSchemaEdit,
     IMsmSchemaEditResult,
 } from "../../mcp/msmApi.js";
@@ -106,7 +107,11 @@ interface IFake {
     /** Makes the next schema edit fail. */
     failEdit: (error?: Error) => void;
     /** What msm lists of the project's snapshot. */
-    listing: { schemaDefinition?: { tables: number; current: boolean } };
+    listing: {
+        schemaDefinition?: { tables: number; current: boolean;
+            source_hash?: string };
+        diagrams?: IMsmDiagramSummary[];
+    };
     /** The diagrams the user was asked about, changed outside. */
     changesAsked: string[];
     /** Answers the next questions about changes made outside. */
@@ -146,7 +151,7 @@ const setUp = (keep = false): IFake => {
         listSchemaDiagrams: (path: string) => {
             calls.push(["list", path]);
 
-            return Promise.resolve({ ...listing, diagrams: [] });
+            return Promise.resolve({ diagrams: [], ...listing });
         },
         updateSchemaDefinition: (path: string) => {
             calls.push(["update", path]);
@@ -712,15 +717,19 @@ describe("sdkDetail", () => {
 describe("ProjectModelSource.outsideChanges", () => {
     let fake: IFake;
 
+    /** What a look finds where nothing changed. */
+    const NOTHING = { changed: false, reload: false, stale: false,
+        diagrams: [] };
+
     beforeEach(() => {
         fake = setUp();
     });
 
     it("has nothing to compare with before it read the project", async () => {
-        expect(await fake.source.outsideChanges()).toBeUndefined();
+        expect(await fake.source.outsideChanges()).toEqual({ changed: true,
+            reload: false, stale: false, diagrams: [] });
         // The project as read then is what the next look compares with.
-        expect(await fake.source.outsideChanges())
-            .toEqual({ diagrams: [], kept: [], snapshot: false });
+        expect(await fake.source.outsideChanges()).toEqual(NOTHING);
         // A change on disk is not an action of its own.
         expect(fake.actions).toEqual([]);
     });
@@ -733,8 +742,7 @@ describe("ProjectModelSource.outsideChanges", () => {
         fake.rows[1] = { name: "Main", format: DIAGRAM_FORMAT,
             document: diagram("Main", 50) };
 
-        expect(await fake.source.outsideChanges())
-            .toEqual({ diagrams: [], kept: [], snapshot: false });
+        expect(await fake.source.outsideChanges()).toEqual(NOTHING);
     });
 
     it("finds the diagrams changed, added and removed outside, and a new "
@@ -746,13 +754,13 @@ describe("ProjectModelSource.outsideChanges", () => {
         fake.rows.push({ name: "Other", format: DIAGRAM_FORMAT,
             document: diagram("Other") });
 
-        expect(await fake.source.outsideChanges()).toEqual({
-            diagrams: ["Main", "Other"], kept: [], snapshot: true });
+        expect(await fake.source.outsideChanges()).toEqual({ changed: true,
+            reload: true, stale: false, diagrams: ["Main", "Other"] });
 
         fake.rows.pop();
 
-        expect(await fake.source.outsideChanges())
-            .toEqual({ diagrams: ["Other"], kept: [], snapshot: false });
+        expect(await fake.source.outsideChanges()).toEqual({ changed: true,
+            reload: true, stale: false, diagrams: ["Other"] });
         expect(fake.changesAsked).toEqual([]);
     });
 
@@ -763,8 +771,8 @@ describe("ProjectModelSource.outsideChanges", () => {
             document: diagram("Main", 99) };
         fake.source.changed(diagram("Main", 50));
 
-        expect(await fake.source.outsideChanges())
-            .toEqual({ diagrams: ["Main"], kept: [], snapshot: false });
+        expect(await fake.source.outsideChanges()).toEqual({ changed: true,
+            reload: true, stale: false, diagrams: ["Main"] });
         expect(fake.changesAsked).toEqual(["Main"]);
         await expect(fake.drafts.list(PROJECT)).resolves.toEqual([]);
         await vi.waitFor(() => {
@@ -778,8 +786,9 @@ describe("ProjectModelSource.outsideChanges", () => {
             document: diagram("Main", 77) };
         fake.source.changed(diagram("Main", 60));
 
-        expect(await fake.source.outsideChanges()).toEqual({
-            diagrams: ["Main"], kept: ["Main"], snapshot: false });
+        // The viewer goes on showing the changes kept.
+        expect(await fake.source.outsideChanges()).toEqual({ changed: true,
+            reload: false, stale: false, diagrams: ["Main"] });
         await settle(fake);
         expect(fake.calls).toContainEqual(["set", "Main"]);
     });
@@ -792,11 +801,37 @@ describe("ProjectModelSource.outsideChanges", () => {
                 document: diagram("Main", 300) };
             fake.listing.schemaDefinition = { tables: 1, current: false };
             await fake.source.updateSnapshot(true);
+            fake.listing.schemaDefinition.current = true;
             fake.rows[0] = snapshot("sha256:two");
 
-            expect(await fake.source.outsideChanges())
-                .toEqual({ diagrams: [], kept: [], snapshot: false });
+            expect(await fake.source.outsideChanges()).toEqual(NOTHING);
         });
+
+    it("says the snapshot is stale, and trusts a summary with diagram "
+        + "hashes without reading the rows", async () => {
+        fake.rows[1] = { ...fake.rows[1], hash: "h1" };
+        await fake.source.read();
+        fake.listing.schemaDefinition = { tables: 0, current: true,
+            source_hash: "sha256:one" };
+        fake.listing.diagrams = [{ name: "Main", figures: 2, connections: 0,
+            hash: "h1" }];
+        const reads = (): number => {
+            return fake.calls.filter((call) => {
+                return call[0] === "get";
+            }).length;
+        };
+        const before = reads();
+
+        expect(await fake.source.outsideChanges()).toEqual(NOTHING);
+        expect(reads()).toBe(before);
+
+        fake.listing.schemaDefinition.current = false;
+        fake.listing.diagrams[0].hash = "h2";
+
+        expect(await fake.source.outsideChanges())
+            .toMatchObject({ stale: true });
+        expect(reads()).toBe(before + 1);
+    });
 });
 
 describe("ProjectModelSource saves against msm's diagram hashes", () => {

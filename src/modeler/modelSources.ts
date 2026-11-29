@@ -20,6 +20,8 @@ import { basename } from "node:path";
 
 import type {
     IMsmApi,
+    IMsmDiagramListing,
+    IMsmDiagramSet,
     IMsmExpectedObject,
     IMsmRestItem,
     IMsmRestSdkDumped,
@@ -29,11 +31,7 @@ import type {
     IMsmStatementsOptions,
     IMsmStatementsSet,
 } from "../mcp/msmApi.js";
-import {
-    isCreated,
-    msmToolArgs,
-    type IMsmDiagramSet,
-} from "../mcp/msmApi.js";
+import { isCreated, msmToolArgs } from "../mcp/msmApi.js";
 import {
     callArguments,
     GENERAL_ACTIONS,
@@ -301,15 +299,17 @@ export interface IProjectSourceHost {
  * msm call, a text editor): what `ProjectModelSource.outsideChanges` found.
  */
 export interface IOutsideChanges {
-    /** The diagrams added, changed or removed. */
-    diagrams: string[];
+    /** Whether anything changed outside: the views read the project again. */
+    changed: boolean;
     /**
-     * Those of them whose changes in the viewer, not saved yet, the user
-     * kept over the project's: the viewer goes on showing them.
+     * Whether the viewer reads it again too: the snapshot changed, or a
+     * diagram whose changes in the viewer the user did not keep.
      */
-    kept: string[];
-    /** Whether the schema snapshot changed. */
-    snapshot: boolean;
+    reload: boolean;
+    /** Whether the snapshot is older than the script: to be made again. */
+    stale: boolean;
+    /** The diagrams added, changed or removed outside. */
+    diagrams: string[];
 }
 
 /** How long changes settle before they are saved, in ms. */
@@ -385,7 +385,7 @@ export class ProjectModelSource implements IModelSource {
      * meanwhile. Empty with a shell before diagram hashes: saves then
      * write anyway.
      */
-    #msmHashes = new Map<string, string>();
+    #msmHashes = new Map<string, string | undefined>();
     #schema: string;
 
     /**
@@ -421,11 +421,7 @@ export class ProjectModelSource implements IModelSource {
             return this.#quietCall(`read the diagrams of ${this.#schema}`,
                 (api) => { return api.getSchemaDiagrams(this.projectPath); });
         });
-        this.#known = true;
-        this.#bases = hashesOf(rows);
-        this.#msmHashes = msmHashesOf(rows);
-        this.#snapshotHash = schemaDefinitionOf(rows)?.source_hash;
-        this.#adoptSnapshot = false;
+        this.#takeRows(rows);
         this.#adopt.clear();
         this.#gone.clear();
         const model = assembleSchemaModel(rows);
@@ -530,13 +526,7 @@ export class ProjectModelSource implements IModelSource {
         const pending: IPending = { document, version: this.#version };
         this.#pending.set(document.name, pending);
         if (draft) {
-            try {
-                this.host.drafts.put(this.projectPath, document,
-                    this.#bases.get(document.name) ?? "");
-            } catch (error) {
-                this.host.log(`Could not keep the changes of the diagram `
-                    + `${document.name}: ${errorText(error)}`);
-            }
+            this.#keepDraft(document, this.#bases.get(document.name) ?? "");
         }
         this.onSaveState?.({ state: "pending" });
         pending.timer = setTimeout(() => {
@@ -572,11 +562,7 @@ export class ProjectModelSource implements IModelSource {
                 throw error;
             }
         }
-        if (saved.hash === undefined) {
-            this.#msmHashes.delete(name);
-        } else {
-            this.#msmHashes.set(name, saved.hash);
-        }
+        this.#msmHashes.set(name, saved.hash);
         const base = diagramHash(pending.document);
         this.#bases.set(name, base);
         this.host.diagramSaved?.(this.projectPath, pending.document);
@@ -588,12 +574,7 @@ export class ProjectModelSource implements IModelSource {
             // Changes made while this save ran build on what it saved: their
             // draft says so, or the next start would take the save for a
             // change the project made.
-            try {
-                this.host.drafts.put(this.projectPath, newer.document, base);
-            } catch (error) {
-                this.host.log(`Could not keep the changes of the diagram `
-                    + `${name}: ${errorText(error)}`);
-            }
+            this.#keepDraft(newer.document, base);
         }
         if (this.#pending.size === 0) {
             this.onSaveState?.({ state: "saved" });
@@ -642,12 +623,7 @@ export class ProjectModelSource implements IModelSource {
             + this.#schema, (api) => {
             return api.getSchemaDiagrams(this.projectPath, name);
         });
-        const hash = msmHashesOf(rows).get(name);
-        if (hash === undefined) {
-            this.#msmHashes.delete(name);
-        } else {
-            this.#msmHashes.set(name, hash);
-        }
+        this.#msmHashes.set(name, msmHashesOf(rows).get(name));
 
         return this.#setDiagram(pending.document);
     }
@@ -696,8 +672,7 @@ export class ProjectModelSource implements IModelSource {
             }
             throw error;
         }
-        this.#bases.delete(name);
-        this.#msmHashes.delete(name);
+        this.#forget(name);
     }
 
     /**
@@ -725,8 +700,7 @@ export class ProjectModelSource implements IModelSource {
                         + "added");
         });
         // msm wrote it: the next read takes it as the project's.
-        this.#bases.delete(name);
-        this.#msmHashes.delete(name);
+        this.#forget(name);
         this.#adopt.add(name);
     }
 
@@ -751,8 +725,7 @@ export class ProjectModelSource implements IModelSource {
             return api.renameSchemaDiagram(this.projectPath, name, newName);
         }, (files) => { return counted(files.length, "file"); });
         // The hash takes the name in: the next read has the renamed one's.
-        this.#bases.delete(name);
-        this.#msmHashes.delete(name);
+        this.#forget(name);
         this.#adopt.add(newName);
         const later = this.#pending.get(name);
         this.#drop(name);
@@ -771,34 +744,40 @@ export class ProjectModelSource implements IModelSource {
      * viewer has changes of a diagram changed outside, the user decides
      * which to keep, and the project's drop them.
      *
-     * @returns What changed; undefined where the source had nothing to
-     *          compare with (never read, nothing written), all of it then
-     *          taken as the project's.
+     * Quiet: every change on disk looks, the source's own saves included.
+     * The summary comes first, which says whether the snapshot is stale
+     * and, from a shell with diagram hashes, whether anything changed at
+     * all; the rows are read only where it cannot tell.
+     *
+     * @returns What changed. A source that had nothing to compare with
+     *          (never read, nothing written) takes all of it as changed,
+     *          but has no viewer to read it again.
      */
-    public outsideChanges(): Promise<IOutsideChanges | undefined> {
+    public outsideChanges(): Promise<IOutsideChanges> {
         return this.#enqueue(async () => {
-            // Not an action: every change on disk reads them, the
-            // source's own saves included.
+            const listing = await this.#quietCall(`list the diagrams of `
+                + this.#schema, (api) => {
+                return api.listSchemaDiagrams(this.projectPath);
+            });
+            const stale = listing.schemaDefinition?.current === false;
+            if (this.#unchangedBy(listing)) {
+                return { changed: false, reload: false, stale, diagrams: [] };
+            }
             const rows = await this.#quietCall(`read the diagrams of `
                 + this.#schema, (api) => {
                 return api.getSchemaDiagrams(this.projectPath);
             });
-            const now = hashesOf(rows);
-            const snapshotHash = schemaDefinitionOf(rows)?.source_hash;
             const known = this.#known;
             const before = this.#bases;
             const snapshot = known && !this.#adoptSnapshot
-                && snapshotHash !== this.#snapshotHash;
+                && schemaDefinitionOf(rows)?.source_hash !== this.#snapshotHash;
             const adopt = new Set(this.#adopt);
-            this.#known = true;
-            this.#bases = now;
-            this.#msmHashes = msmHashesOf(rows);
-            this.#snapshotHash = snapshotHash;
-            this.#adoptSnapshot = false;
+            this.#takeRows(rows);
             this.#adopt.clear();
             if (!known) {
-                return undefined;
+                return { changed: true, reload: false, stale, diagrams: [] };
             }
+            const now = this.#bases;
             const names = new Set([...before.keys(), ...now.keys()]);
             const diagrams = [...names].filter((name) => {
                 return !adopt.has(name) && before.get(name) !== now.get(name);
@@ -825,8 +804,53 @@ export class ProjectModelSource implements IModelSource {
                 }
             }
 
-            return { diagrams, kept, snapshot };
+            return {
+                changed: snapshot || diagrams.length > 0,
+                reload: snapshot || diagrams.some((name) => {
+                    return !kept.includes(name);
+                }),
+                stale,
+                diagrams,
+            };
         });
+    }
+
+    /**
+     * @param listing The project's diagram summary.
+     *
+     * @returns Whether it says the project is as this source last had it:
+     *          only a shell with diagram hashes can say so.
+     */
+    #unchangedBy(listing: IMsmDiagramListing): boolean {
+        const snapshot = listing.schemaDefinition?.source_hash;
+        if (!this.#known || this.#adoptSnapshot || this.#adopt.size > 0
+            || snapshot === undefined || snapshot !== this.#snapshotHash
+            || listing.diagrams.length !== this.#msmHashes.size) {
+            return false;
+        }
+
+        return listing.diagrams.every((diagram) => {
+            return diagram.hash !== undefined
+                && this.#msmHashes.get(diagram.name) === diagram.hash;
+        });
+    }
+
+    /**
+     * Takes the project's diagrams and snapshot as msm answered them as
+     * what changes outside are compared with, and saves made against.
+     */
+    #takeRows(rows: readonly IDiagramRow[]): void {
+        this.#known = true;
+        this.#bases = hashesOf(rows);
+        this.#msmHashes = msmHashesOf(rows);
+        this.#snapshotHash = schemaDefinitionOf(rows)?.source_hash;
+        this.#adoptSnapshot = false;
+    }
+
+    /** Forgets a diagram's hashes: msm wrote it, or it is gone. */
+    #forget(name: string): void {
+        this.#bases.delete(name);
+        this.#msmHashes.delete(name);
     }
 
     /** Keeps a diagram's changes as a draft made against a project's hash. */
@@ -1097,12 +1121,8 @@ export class ProjectModelSource implements IModelSource {
             hash = next;
         }
         const result = await call(hash);
-        this.#bases = hashesOf(result.rows);
-        this.#msmHashes = msmHashesOf(result.rows);
-        this.#known = true;
-        const now = schemaDefinitionOf(result.rows)?.source_hash;
-        this.#snapshotHash = now;
-        this.#adoptSnapshot = false;
+        this.#takeRows(result.rows);
+        const now = this.#snapshotHash;
         if (now !== undefined && now !== hash) {
             this.#replaced.set(hash, now);
         }

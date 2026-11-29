@@ -75,12 +75,12 @@ describe("ProjectWatchers", () => {
     it("follows the folders it is given, once each, and stops the others",
         () => {
             watchers.set([SHOP, WORLD, SHOP]);
-            expect(watchers.projects).toEqual([SHOP, WORLD]);
+            expect([...watching.keys()]).toEqual([SHOP, WORLD]);
 
             watchers.add(SHOP);
             watchers.set([WORLD]);
 
-            expect(watchers.projects).toEqual([WORLD]);
+            expect([...watching.keys()]).toEqual([WORLD]);
             expect(stopped).toEqual([SHOP]);
         });
 
@@ -116,6 +116,15 @@ describe("ProjectWatchers", () => {
         watchers.dispose();
 
         expect(stopped.sort()).toEqual([SHOP, WORLD]);
-        expect(watchers.projects).toEqual([]);
+        expect(watching.size).toBe(0);
+    });
+
+    it("settles a save known otherwise with the watcher's report of it, "
+        + "and follows the folder from then on", () => {
+        watchers.run(SHOP, "script");
+        watching.get(SHOP)!(`${SHOP}/development/shop_next.sql`);
+        vi.advanceTimersByTime(300);
+
+        expect(work).toEqual([[SHOP, "script"]]);
     });
 });

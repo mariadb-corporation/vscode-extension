@@ -719,7 +719,8 @@ export class MockWebviewPanel {
     /** Whether its group shows it; `setVisible` changes it. */
     public visible = true;
     #onDispose?: () => void;
-    readonly #viewState = new Set<() => void>();
+    readonly #viewState = new EventEmitter<void>();
+    public readonly onDidChangeViewState = this.#viewState.event;
 
     public constructor(
         public readonly viewType: string,
@@ -736,12 +737,6 @@ export class MockWebviewPanel {
         }
     }
 
-    public onDidChangeViewState(handler: () => void): Disposable {
-        this.#viewState.add(handler);
-
-        return { dispose: () => { this.#viewState.delete(handler); } };
-    }
-
     /**
      * Makes it the active editor, or not, as a click on another tab does.
      *
@@ -749,9 +744,7 @@ export class MockWebviewPanel {
      */
     public setActive(active: boolean): void {
         this.active = active;
-        for (const handler of [...this.#viewState]) {
-            handler();
-        }
+        this.#viewState.fire();
     }
 
     /**
@@ -764,9 +757,7 @@ export class MockWebviewPanel {
         if (!visible) {
             this.active = false;
         }
-        for (const handler of [...this.#viewState]) {
-            handler();
-        }
+        this.#viewState.fire();
     }
 
     public onDidDispose(handler: () => void): Disposable {
@@ -793,21 +784,13 @@ export class RelativePattern {
 /** A file system watcher, which a test fires with `change`. */
 export class MockFileWatcher {
     public disposed = false;
-    readonly #listeners = new Set<(uri: Uri) => void>();
+    readonly #changed = new EventEmitter<Uri>();
+    /** Changed, created or deleted alike: `change` fires all three. */
+    public readonly onDidChange = this.#changed.event;
+    public readonly onDidCreate = this.#changed.event;
+    public readonly onDidDelete = this.#changed.event;
 
     public constructor(public readonly pattern: RelativePattern) { }
-
-    public onDidChange(listener: (uri: Uri) => void): Disposable {
-        return this.#listen(listener);
-    }
-
-    public onDidCreate(listener: (uri: Uri) => void): Disposable {
-        return this.#listen(listener);
-    }
-
-    public onDidDelete(listener: (uri: Uri) => void): Disposable {
-        return this.#listen(listener);
-    }
 
     /**
      * Reports a file below the folder as changed.
@@ -815,20 +798,13 @@ export class MockFileWatcher {
      * @param path The file.
      */
     public change(path: string): void {
-        for (const listener of [...this.#listeners]) {
-            listener(Uri.file(path));
-        }
+        this.#changed.fire(Uri.file(path));
     }
 
     public dispose(): void {
         this.disposed = true;
+        this.#changed.dispose();
         fileWatchers.delete(this);
-    }
-
-    #listen(listener: (uri: Uri) => void): Disposable {
-        this.#listeners.add(listener);
-
-        return { dispose: () => { this.#listeners.delete(listener); } };
     }
 }
 

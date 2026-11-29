@@ -21,6 +21,7 @@ import type {
 } from "../details/objectDetails.js";
 import * as vscode from "vscode";
 
+import type { IMsmContext, IMsmSelected } from "../api/extensionApi.js";
 import { reportError } from "../errorMessages.js";
 import { buildWebviewHtml, webviewOptions } from "../webview/html.js";
 import { errorText } from "../text.js";
@@ -85,35 +86,6 @@ export interface IModelerHost {
     editRestObject?(target: ModelerTarget, object: IRestObjectPaths): void;
     /** How each diagram was last looked at, kept by VS Code. */
     views?: DiagramViews;
-}
-
-/** Something selected on a project's diagram, as the extension API has it. */
-export interface IMsmSelected {
-    /**
-     * What it is: a schema object's type (`table`, `view`, `routine`,
-     * ...) for the figures showing one, `rest` for a REST object figure,
-     * `layer` for a layer.
-     */
-    kind: string;
-    /** Its name; a REST object's request path. */
-    name: string;
-}
-
-/** The MSM project diagram in front, as the extension API has it. */
-export interface IMsmContext {
-    /** The project folder. */
-    project: string;
-    schema: string;
-    /** The diagram shown. */
-    diagram: string;
-    /** Whether its tab is the active editor. */
-    active: boolean;
-    /**
-     * Whether its tab is the one shown in its editor group: still true
-     * while the user types into a chat opened as an editor beside it.
-     */
-    visible: boolean;
-    selection: IMsmSelected[];
 }
 
 /**
@@ -197,6 +169,8 @@ export class ModelerPanel {
     /** The project panel last in front, which the extension API reports. */
     static #front?: ModelerPanel;
     static readonly #contextChanged = new vscode.EventEmitter<void>();
+    /** What `msmContext` answered when the event last fired, as JSON. */
+    static #contextSent = JSON.stringify(undefined);
     /** Fires as the project diagram in front, or its selection, changes. */
     public static readonly onDidChangeContext =
         ModelerPanel.#contextChanged.event;
@@ -332,7 +306,7 @@ export class ModelerPanel {
                 if (panel.active) {
                     current.#toFront();
                 } else {
-                    ModelerPanel.#contextChanged.fire();
+                    ModelerPanel.#contextMayChange();
                 }
             }),
             panel.webview.onDidReceiveMessage((message: unknown) => {
@@ -353,15 +327,33 @@ export class ModelerPanel {
         }
         this.#diagram = name;
         this.#panel.title = modelerTitle(this.#schema, name);
-        ModelerPanel.#contextChanged.fire();
+        ModelerPanel.#contextMayChange();
+    }
+
+    /** Whether the panel shows a project's diagrams, not a live schema's. */
+    get #isProject(): boolean {
+        return this.source.target(this.#diagram).kind === "project";
     }
 
     /** Makes this panel the one the extension API reports, if a project's. */
     #toFront(): void {
-        if (this.source.target(this.#diagram).kind === "project") {
+        if (this.#isProject) {
             ModelerPanel.#front = this;
         }
-        ModelerPanel.#contextChanged.fire();
+        ModelerPanel.#contextMayChange();
+    }
+
+    /**
+     * Tells the extension API's listeners where `msmContext` answers
+     * differently now: a selection redrawn or a tab clicked in again
+     * changes nothing for them.
+     */
+    static #contextMayChange(): void {
+        const now = JSON.stringify(ModelerPanel.msmContext());
+        if (now !== ModelerPanel.#contextSent) {
+            ModelerPanel.#contextSent = now;
+            ModelerPanel.#contextChanged.fire();
+        }
     }
 
     /**
@@ -422,7 +414,7 @@ export class ModelerPanel {
 
             case "selection": {
                 this.#selected = selectedOf(message.objects, message.item);
-                ModelerPanel.#contextChanged.fire();
+                ModelerPanel.#contextMayChange();
                 this.host.selected?.(this.source.target(this.#diagram),
                     message.objects, message.item, (id, change) => {
                         // Object Details outlives a panel closed meanwhile.
@@ -845,11 +837,8 @@ export class ModelerPanel {
         this.source.onSaveState = undefined;
         if (ModelerPanel.#front === this) {
             ModelerPanel.#front = [...ModelerPanel.#open.values()]
-                .find((panel) => {
-                    return panel.source.target(panel.#diagram).kind
-                        === "project";
-                });
-            ModelerPanel.#contextChanged.fire();
+                .find((panel) => { return panel.#isProject; });
+            ModelerPanel.#contextMayChange();
         }
         void this.source.flush?.().catch((error: unknown) => {
             this.host.log(`Could not save the diagrams of ${this.#schema}: `

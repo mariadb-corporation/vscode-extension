@@ -468,12 +468,11 @@ export class MsmProjectsTreeProvider
      * @returns Nothing.
      */
     public refresh(): void {
-        this.#listing = undefined;
         this.#listings.clear();
         this.#snapshots.clear();
         this.#rest.clear();
         this.#diagrams.clear();
-        this.#onDidChangeTreeData.fire(undefined);
+        this.relist();
     }
 
     /**

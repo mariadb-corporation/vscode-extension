@@ -17,9 +17,34 @@
 
 import type * as vscode from "vscode";
 
-import type { IMsmContext } from "../modeler/modelerPanel.js";
+/** Something selected on a project's diagram. */
+export interface IMsmSelected {
+    /**
+     * What it is: a schema object's type (`table`, `view`, `routine`,
+     * ...) for the figures showing one, `rest` for a REST object figure,
+     * `layer` for a layer.
+     */
+    kind: string;
+    /** Its name; a REST object's request path. */
+    name: string;
+}
 
-export type { IMsmContext, IMsmSelected } from "../modeler/modelerPanel.js";
+/** The MSM project diagram in front. */
+export interface IMsmContext {
+    /** The project folder. */
+    project: string;
+    schema: string;
+    /** The diagram shown. */
+    diagram: string;
+    /** Whether its tab is the active editor. */
+    active: boolean;
+    /**
+     * Whether its tab is the one shown in its editor group: still true
+     * while the user types into a chat opened as an editor beside it.
+     */
+    visible: boolean;
+    selection: IMsmSelected[];
+}
 
 /**
  * The API this extension exports from `activate`, for other extensions
@@ -44,25 +69,16 @@ export interface IMariaDbShellApi {
     };
 }
 
-/** What the API is made from, so a test can supply its own. */
-export interface IExtensionApiSource {
-    msmContext(): IMsmContext | undefined;
-    onDidChangeMsmContext: vscode.Event<void>;
-}
-
 /**
- * @param source Where its answers come from.
+ * @param msm Where its MSM answers come from.
  *
- * @returns The API `activate` returns.
+ * @returns The API `activate` returns, frozen.
  */
 export const createExtensionApi = (
-    source: IExtensionApiSource,
+    msm: IMariaDbShellApi["msm"],
 ): IMariaDbShellApi => {
     return Object.freeze({
         version: 1 as const,
-        msm: Object.freeze({
-            getContext: () => { return source.msmContext(); },
-            onDidChangeContext: source.onDidChangeMsmContext,
-        }),
+        msm: Object.freeze({ ...msm }),
     });
 };

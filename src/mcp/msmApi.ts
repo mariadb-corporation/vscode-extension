@@ -377,14 +377,36 @@ export interface IMsmOnlineAlterSettings {
     enabled?: boolean;
 }
 
+/**
+ * @param answer What `msm.edit_schema_diagram` answered.
+ *
+ * @returns The files it says it wrote; none where it names none.
+ */
+const filesOf = (answer: { files?: unknown } | null): string[] => {
+    return Array.isArray(answer?.files) ? answer.files as string[] : [];
+};
+
 /** A diagram of a project, as `msm.get_schema_diagrams` counts it. */
 export interface IMsmDiagramSummary {
     name: string;
     figures: number;
     connections: number;
+    /** Its hash as msm stores it; left out by a shell before hashes. */
+    hash?: string;
 }
 
 /** What `msm.get_schema_diagrams` says of a project's diagrams. */
+export interface IMsmDiagramListing {
+    /**
+     * The snapshot's table count, whether it was made from the
+     * development script as it is now, and its `source_hash` (left out by
+     * a shell before diagram hashes); undefined without a snapshot.
+     */
+    schemaDefinition?: { tables: number; current: boolean;
+        source_hash?: string };
+    diagrams: IMsmDiagramSummary[];
+}
+
 /** What `msm.edit_schema_diagram`'s `set` answers. */
 export interface IMsmDiagramSet {
     /** The files written. */
@@ -394,15 +416,6 @@ export interface IMsmDiagramSet {
      * against; left out by a shell before diagram hashes.
      */
     hash?: string;
-}
-
-export interface IMsmDiagramListing {
-    /**
-     * The snapshot's table count, and whether it was made from the
-     * development script as it is now; undefined without a snapshot.
-     */
-    schemaDefinition?: { tables: number; current: boolean };
-    diagrams: IMsmDiagramSummary[];
 }
 
 /**
@@ -1259,10 +1272,9 @@ export class MsmApi implements IMsmApi {
             hash?: unknown;
         } | null>(msmToolArgs.setSchemaDiagram(projectPath, document,
             baseHash));
-        const files = answer?.files;
 
         return {
-            files: Array.isArray(files) ? files as string[] : [],
+            files: filesOf(answer),
             ...(typeof answer?.hash === "string" ? { hash: answer.hash } : {}),
         };
     }
@@ -1302,11 +1314,8 @@ export class MsmApi implements IMsmApi {
      * @returns The files the action wrote; none where it names none.
      */
     async #editedFiles(args: Record<string, unknown>): Promise<string[]> {
-        const answer = await this.#editDiagram<{ files?: unknown } | null>(
-            args);
-        const files = answer?.files;
-
-        return Array.isArray(files) ? files as string[] : [];
+        return filesOf(await this.#editDiagram<{ files?: unknown } | null>(
+            args));
     }
 
     /**
