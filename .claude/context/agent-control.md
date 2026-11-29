@@ -198,6 +198,23 @@ release carrying it (see Known gaps in the index).
 - **`msm.edit_schema` is not `gui_only`:** agents change columns with
   `modify_column`, `base_hash` from the summary's `source_hash`.
 
+## Tests
+
+- Unit tests run msm as a fake: `projectWatchers.test.ts`, the
+  `outsideChanges` and diagram-hash blocks of `modelSources.test.ts`, the
+  `msmContext` block of `modelerPanel.test.ts`, and the activation tests.
+- `src/test/msm/msmConcurrent.e2e.test.ts` (opt-in) runs the real thing:
+  two shells on one project, the extension's (`--gui`) and an agent's
+  (without it, its projects folder added with `mcp setup --addPaths`).
+  It checks the hashes in the rows and the summary, nothing new after a
+  look or an own save, an agent's `edit` found, a save refused rather
+  than written over the agent's change (and made once the user keeps
+  theirs), and an agent's `modify_column` through `msm.edit_schema`.
+  `MARIADB_SHELL_E2E=<mariadb-shell> MARIADB_LSP=<mariadb-lsp> npx vitest
+  run msmConcurrent.e2e`; the plugins are a mariadb-shell-plugins
+  checkout (`MARIADB_SHELL_PLUGINS`, else the one next to this
+  repository), which needs #146.
+
 ## Gaps
 
 - A reload clears the viewer's undo history and its selection. A planned
