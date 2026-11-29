@@ -78,7 +78,8 @@ hidden from the palette: they need the row).
   `expect: [{kind, name, table?}]`, through
   `ProjectModelSource.setSchemaStatements`, in the project's queue after
   the diagrams' changes (as `edit`), against the snapshot's `source_hash`.
-  msm refuses a statement that creates anything else before writing,
+  msm refuses a statement that creates anything else before writing, and
+  any `CREATE`/`DROP TEMPORARY` (the extension builds neither),
   places it where it keeps that kind (its section, or the section's
   breakout file), and answers with each statement's `file` and `line`:
   the editor opens there for the body to be written, and the tree, Object
@@ -109,8 +110,8 @@ Each object row of a project's schema in the MSM Projects view
 `SchemaObjectCommands.delete` asks in a modal warning (a table's says its
 triggers go with it), then sends ``DROP <KIND> `name` ``
 (`dropInSchemaSql`, `src/sql/objectStatements.ts`) to `msm.set_schema_statements(statements,
-base_hash)` (formerly `msm.drop_schema_object`, mariadb-shell-plugins
-#118; merged into the one tool 2026-11-28) through
+base_hash)` (one tool for CREATEs and DROPs of schema objects and REST
+items, mariadb-shell-plugins #139) through
 `ProjectModelSource.dropSchemaObject`, in the project's queue after the
 diagrams' changes. msm turns it into `msm.edit_schema`'s one `drop_*` op
 (lsp-server's `drop_table` takes the table's triggers, ALTERs and indexes),

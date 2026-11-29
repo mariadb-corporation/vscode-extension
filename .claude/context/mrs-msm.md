@@ -111,8 +111,9 @@ as possible.
   `dropSchemaSql`, `dropObjectSql` of `restSql.ts`, built by `mrsCommands.ts`;
   paths quoted as the dialogs' CREATEs; an object's type from its row)
   through `msm.set_schema_statements` (`IProjectRestSource.drop`,
-  `dropRestItem`; `msm.drop_rest_object` before 2026-11-28, its notes now
-  msm's `rest_notes`): msm removes every statement
+  `dropRestItem`; msm's notes on it come as `rest_notes`, merged into the
+  notes shown). One DROP per call: msm refuses two drops of the same REST
+  item in one call. msm removes every statement
   of it and of what is on it, their leading comments too, and writes no
   DROP (a release's Section 280 drops it from servers); an item the
   section only names keeps it, with a note shown. Gated as writing is.
