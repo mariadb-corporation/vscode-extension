@@ -714,7 +714,13 @@ export class MockWebviewPanel {
     public iconPath?: unknown;
     public disposed = false;
     public revealed = 0;
+    /** Whether it is the active editor; `setActive` changes it. */
+    public active = true;
+    /** Whether its group shows it; `setVisible` changes it. */
+    public visible = true;
     #onDispose?: () => void;
+    readonly #viewState = new EventEmitter<void>();
+    public readonly onDidChangeViewState = this.#viewState.event;
 
     public constructor(
         public readonly viewType: string,
@@ -731,6 +737,29 @@ export class MockWebviewPanel {
         }
     }
 
+    /**
+     * Makes it the active editor, or not, as a click on another tab does.
+     *
+     * @param active Whether it is.
+     */
+    public setActive(active: boolean): void {
+        this.active = active;
+        this.#viewState.fire();
+    }
+
+    /**
+     * Shows it in its group, or not, as another tab of the group does.
+     *
+     * @param visible Whether its group shows it.
+     */
+    public setVisible(visible: boolean): void {
+        this.visible = visible;
+        if (!visible) {
+            this.active = false;
+        }
+        this.#viewState.fire();
+    }
+
     public onDidDispose(handler: () => void): Disposable {
         this.#onDispose = handler;
 
@@ -742,6 +771,45 @@ export class MockWebviewPanel {
         this.#onDispose?.();
     }
 }
+
+/** A glob below a folder, as `workspace.createFileSystemWatcher` takes. */
+export class RelativePattern {
+    public readonly baseUri: Uri;
+
+    public constructor(base: Uri | string, public readonly pattern: string) {
+        this.baseUri = typeof base === "string" ? Uri.file(base) : base;
+    }
+}
+
+/** A file system watcher, which a test fires with `change`. */
+export class MockFileWatcher {
+    public disposed = false;
+    readonly #changed = new EventEmitter<Uri>();
+    /** Changed, created or deleted alike: `change` fires all three. */
+    public readonly onDidChange = this.#changed.event;
+    public readonly onDidCreate = this.#changed.event;
+    public readonly onDidDelete = this.#changed.event;
+
+    public constructor(public readonly pattern: RelativePattern) { }
+
+    /**
+     * Reports a file below the folder as changed.
+     *
+     * @param path The file.
+     */
+    public change(path: string): void {
+        this.#changed.fire(Uri.file(path));
+    }
+
+    public dispose(): void {
+        this.disposed = true;
+        this.#changed.dispose();
+        fileWatchers.delete(this);
+    }
+}
+
+/** The file system watchers made and not disposed. */
+export const fileWatchers = new Set<MockFileWatcher>();
 
 /** The editor `window.activeTextEditor` reports. */
 export let activeTextEditor: unknown;
@@ -1326,6 +1394,13 @@ export const workspace = {
                 closeDocumentListeners.delete(listener);
             },
         };
+    },
+
+    createFileSystemWatcher: (pattern: RelativePattern): MockFileWatcher => {
+        const watcher = new MockFileWatcher(pattern);
+        fileWatchers.add(watcher);
+
+        return watcher;
     },
 
     onDidSaveTextDocument: (

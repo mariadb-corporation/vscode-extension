@@ -433,7 +433,7 @@ describe("MsmApi", () => {
         const document = { format: "msm-diagram/1" as const, name: "Main",
             width: 1, height: 1, layers: [], figures: [], connections: [] };
         expect(await api.setSchemaDiagram(PROJECT, document))
-            .toEqual(["/p/a.sql"]);
+            .toEqual({ files: ["/p/a.sql"] });
         expect(caller.calls.map((call) => { return [call.name, call.args]; }))
             .toEqual([
                 ["msm.get_schema_diagrams", { schema_project_path: PROJECT }],

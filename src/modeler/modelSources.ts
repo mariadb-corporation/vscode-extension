@@ -20,6 +20,8 @@ import { basename } from "node:path";
 
 import type {
     IMsmApi,
+    IMsmDiagramListing,
+    IMsmDiagramSet,
     IMsmExpectedObject,
     IMsmRestItem,
     IMsmRestSdkDumped,
@@ -165,6 +167,19 @@ const hashesOf = (rows: readonly IDiagramRow[]): Map<string, string> => {
 };
 
 /**
+ * @param rows The rows of a diagrams view.
+ *
+ * @returns Each diagram's hash as msm stores it, by its name: none from a
+ *          shell before diagram hashes.
+ */
+const msmHashesOf = (rows: readonly IDiagramRow[]): Map<string, string> => {
+    return new Map(rows.flatMap((row) => {
+        return row.format === DIAGRAM_FORMAT && typeof row.hash === "string"
+            ? [[row.name, row.hash] as const] : [];
+    }));
+};
+
+/**
  * @param connection A connection's URI.
  * @param schema One of its schemas.
  *
@@ -264,9 +279,37 @@ export interface IProjectSourceHost {
      * @returns Whether to keep them over the project's diagram.
      */
     keepDraft(diagram: string, when: Date): Promise<boolean>;
+    /**
+     * Asks whether to keep the viewer's changes of a diagram that was
+     * changed outside VS Code (an agent's msm call) before they were saved.
+     *
+     * @param diagram The diagram.
+     *
+     * @returns Whether to keep them over the project's diagram; left out,
+     *          the project's wins.
+     */
+    keepChanges?(diagram: string): Promise<boolean>;
     /** A diagram was saved: the MSM Projects view draws it as saved. */
     diagramSaved?(projectPath: string, document: IDiagramDocument): void;
     log(message: string): void;
+}
+
+/**
+ * What changed in a project outside this source's own calls (an agent's
+ * msm call, a text editor): what `ProjectModelSource.outsideChanges` found.
+ */
+export interface IOutsideChanges {
+    /** Whether anything changed outside: the views read the project again. */
+    changed: boolean;
+    /**
+     * Whether the viewer reads it again too: the snapshot changed, or a
+     * diagram whose changes in the viewer the user did not keep.
+     */
+    reload: boolean;
+    /** Whether the snapshot is older than the script: to be made again. */
+    stale: boolean;
+    /** The diagrams added, changed or removed outside. */
+    diagrams: string[];
 }
 
 /** How long changes settle before they are saved, in ms. */
@@ -322,6 +365,27 @@ export class ProjectModelSource implements IModelSource {
      * changes the page still sends under such a name would make it again.
      */
     readonly #gone = new Set<string>();
+    /**
+     * Whether `#bases` and `#snapshotHash` were taken from msm's rows, so
+     * a change outside can be told from this source's own.
+     */
+    #known = false;
+    /** The snapshot's `source_hash` as the project has it. */
+    #snapshotHash?: string;
+    /** Whether the next snapshot read is this source's own making. */
+    #adoptSnapshot = false;
+    /**
+     * Diagrams this source's own msm calls wrote without handing back the
+     * document (a layout, a rename): their next hash is taken as is.
+     */
+    readonly #adopt = new Set<string>();
+    /**
+     * Each diagram's hash as msm stores it, which a save is made against
+     * (`base_hash`), so it is refused where an agent changed the diagram
+     * meanwhile. Empty with a shell before diagram hashes: saves then
+     * write anyway.
+     */
+    #msmHashes = new Map<string, string | undefined>();
     #schema: string;
 
     /**
@@ -357,7 +421,8 @@ export class ProjectModelSource implements IModelSource {
             return this.#quietCall(`read the diagrams of ${this.#schema}`,
                 (api) => { return api.getSchemaDiagrams(this.projectPath); });
         });
-        this.#bases = hashesOf(rows);
+        this.#takeRows(rows);
+        this.#adopt.clear();
         this.#gone.clear();
         const model = assembleSchemaModel(rows);
         this.#schema = model.schema;
@@ -461,13 +526,7 @@ export class ProjectModelSource implements IModelSource {
         const pending: IPending = { document, version: this.#version };
         this.#pending.set(document.name, pending);
         if (draft) {
-            try {
-                this.host.drafts.put(this.projectPath, document,
-                    this.#bases.get(document.name) ?? "");
-            } catch (error) {
-                this.host.log(`Could not keep the changes of the diagram `
-                    + `${document.name}: ${errorText(error)}`);
-            }
+            this.#keepDraft(document, this.#bases.get(document.name) ?? "");
         }
         this.onSaveState?.({ state: "pending" });
         pending.timer = setTimeout(() => {
@@ -484,19 +543,36 @@ export class ProjectModelSource implements IModelSource {
             return;
         }
         this.onSaveState?.({ state: "saving" });
+        let saved: IMsmDiagramSet;
         try {
-            // Not an action: the auto-store saves after every change, and
-            // the viewer's status line says how it went.
-            await this.#quietCall(`save the diagram ${name} of `
-                + this.#schema, (api) => {
-                return api.setSchemaDiagram(this.projectPath,
-                    pending.document);
-            });
+            saved = await this.#setDiagram(pending.document);
         } catch (error) {
-            // The draft stays, for the next change or the next start.
-            this.onSaveState?.({ state: "failed", message: errorText(error) });
-            throw error;
+            if (!isStaleDiagram(errorText(error))) {
+                // The draft stays, for the next change or the next start.
+                this.onSaveState?.({ state: "failed",
+                    message: errorText(error) });
+                throw error;
+            }
+            // Changed outside (an agent) since it was read: the user
+            // decides, before anything is written over it.
+            let kept: IMsmDiagramSet | undefined;
+            try {
+                kept = await this.#savedOverOutside(pending);
+            } catch (overError) {
+                this.onSaveState?.({ state: "failed",
+                    message: errorText(overError) });
+                throw overError;
+            }
+            if (kept === undefined) {
+                if (this.#pending.size === 0) {
+                    this.onSaveState?.({ state: "saved" });
+                }
+
+                return;
+            }
+            saved = kept;
         }
+        this.#msmHashes.set(name, saved.hash);
         const base = diagramHash(pending.document);
         this.#bases.set(name, base);
         this.host.diagramSaved?.(this.projectPath, pending.document);
@@ -508,16 +584,58 @@ export class ProjectModelSource implements IModelSource {
             // Changes made while this save ran build on what it saved: their
             // draft says so, or the next start would take the save for a
             // change the project made.
-            try {
-                this.host.drafts.put(this.projectPath, newer.document, base);
-            } catch (error) {
-                this.host.log(`Could not keep the changes of the diagram `
-                    + `${name}: ${errorText(error)}`);
-            }
+            this.#keepDraft(newer.document, base);
         }
         if (this.#pending.size === 0) {
             this.onSaveState?.({ state: "saved" });
         }
+    }
+
+    /**
+     * Saves a diagram through msm against the hash it has of it, quietly:
+     * the auto-store saves after every change, and the viewer's status
+     * line says how it went.
+     */
+    #setDiagram(document: IDiagramDocument): Promise<IMsmDiagramSet> {
+        return this.#quietCall(`save the diagram ${document.name} of `
+            + this.#schema, (api) => {
+            return api.setSchemaDiagram(this.projectPath, document,
+                this.#msmHashes.get(document.name));
+        });
+    }
+
+    /**
+     * Follows a save msm refused as the diagram changed outside since it
+     * was read: the user keeps the viewer's changes, saved over the
+     * project's as it is now, or takes the project's, which the project
+     * watcher then shows.
+     *
+     * @param pending The changes refused.
+     *
+     * @returns What the save over the project's answered; undefined where
+     *          the changes were dropped.
+     */
+    async #savedOverOutside(
+        pending: IPending,
+    ): Promise<IMsmDiagramSet | undefined> {
+        const name = pending.document.name;
+        if (await this.host.keepChanges?.(name) !== true) {
+            this.host.log(`Dropped the unsaved changes of the diagram `
+                + `${name} of ${this.projectPath}: it was changed outside `
+                + "VS Code.");
+            if (this.#pending.get(name) === pending) {
+                this.#drop(name);
+            }
+
+            return undefined;
+        }
+        const rows = await this.#quietCall(`read the diagram ${name} of `
+            + this.#schema, (api) => {
+            return api.getSchemaDiagrams(this.projectPath, name);
+        });
+        this.#msmHashes.set(name, msmHashesOf(rows).get(name));
+
+        return this.#setDiagram(pending.document);
     }
 
     public async flush(): Promise<void> {
@@ -564,7 +682,7 @@ export class ProjectModelSource implements IModelSource {
             }
             throw error;
         }
-        this.#bases.delete(name);
+        this.#forget(name);
     }
 
     /**
@@ -592,7 +710,8 @@ export class ProjectModelSource implements IModelSource {
                         + "added");
         });
         // msm wrote it: the next read takes it as the project's.
-        this.#bases.delete(name);
+        this.#forget(name);
+        this.#adopt.add(name);
     }
 
     /**
@@ -616,13 +735,141 @@ export class ProjectModelSource implements IModelSource {
             return api.renameSchemaDiagram(this.projectPath, name, newName);
         }, (files) => { return counted(files.length, "file"); });
         // The hash takes the name in: the next read has the renamed one's.
-        this.#bases.delete(name);
+        this.#forget(name);
+        this.#adopt.add(newName);
         const later = this.#pending.get(name);
         this.#drop(name);
         this.#gone.add(name);
         this.#gone.delete(newName);
         if (later !== undefined) {
             this.#schedule({ ...later.document, name: newName }, true);
+        }
+    }
+
+    /**
+     * Finds what changed in the project since this source last read it or
+     * wrote it, now that its files changed on disk: an agent's msm call or
+     * a text editor, or this source's own write, which finds nothing. Runs
+     * in the queue, so a save waiting does not write meanwhile; where the
+     * viewer has changes of a diagram changed outside, the user decides
+     * which to keep, and the project's drop them.
+     *
+     * Quiet: every change on disk looks, the source's own saves included.
+     * The summary comes first, which says whether the snapshot is stale
+     * and, from a shell with diagram hashes, whether anything changed at
+     * all; the rows are read only where it cannot tell.
+     *
+     * @returns What changed. A source that had nothing to compare with
+     *          (never read, nothing written) takes all of it as changed,
+     *          but has no viewer to read it again.
+     */
+    public outsideChanges(): Promise<IOutsideChanges> {
+        return this.#enqueue(async () => {
+            const listing = await this.#quietCall(`list the diagrams of `
+                + this.#schema, (api) => {
+                return api.listSchemaDiagrams(this.projectPath);
+            });
+            const stale = listing.schemaDefinition?.current === false;
+            if (this.#unchangedBy(listing)) {
+                return { changed: false, reload: false, stale, diagrams: [] };
+            }
+            const rows = await this.#quietCall(`read the diagrams of `
+                + this.#schema, (api) => {
+                return api.getSchemaDiagrams(this.projectPath);
+            });
+            const known = this.#known;
+            const before = this.#bases;
+            const snapshot = known && !this.#adoptSnapshot
+                && schemaDefinitionOf(rows)?.source_hash !== this.#snapshotHash;
+            const adopt = new Set(this.#adopt);
+            this.#takeRows(rows);
+            this.#adopt.clear();
+            if (!known) {
+                return { changed: true, reload: false, stale, diagrams: [] };
+            }
+            const now = this.#bases;
+            const names = new Set([...before.keys(), ...now.keys()]);
+            const diagrams = [...names].filter((name) => {
+                return !adopt.has(name) && before.get(name) !== now.get(name);
+            });
+            const kept: string[] = [];
+            for (const name of diagrams) {
+                if (!this.#pending.has(name)) {
+                    continue;
+                }
+                if (now.has(name)
+                    && await this.host.keepChanges?.(name) === true) {
+                    // Saved over the project's in their turn; their draft
+                    // is made against the project's diagram now.
+                    kept.push(name);
+                    const pending = this.#pending.get(name);
+                    if (pending !== undefined) {
+                        this.#keepDraft(pending.document, now.get(name)!);
+                    }
+                } else {
+                    this.host.log(`Dropped the unsaved changes of the `
+                        + `diagram ${name} of ${this.projectPath}: it was `
+                        + "changed outside VS Code.");
+                    this.#drop(name);
+                }
+            }
+
+            return {
+                changed: snapshot || diagrams.length > 0,
+                reload: snapshot || diagrams.some((name) => {
+                    return !kept.includes(name);
+                }),
+                stale,
+                diagrams,
+            };
+        });
+    }
+
+    /**
+     * @param listing The project's diagram summary.
+     *
+     * @returns Whether it says the project is as this source last had it:
+     *          only a shell with diagram hashes can say so.
+     */
+    #unchangedBy(listing: IMsmDiagramListing): boolean {
+        const snapshot = listing.schemaDefinition?.source_hash;
+        if (!this.#known || this.#adoptSnapshot || this.#adopt.size > 0
+            || snapshot === undefined || snapshot !== this.#snapshotHash
+            || listing.diagrams.length !== this.#msmHashes.size) {
+            return false;
+        }
+
+        return listing.diagrams.every((diagram) => {
+            return diagram.hash !== undefined
+                && this.#msmHashes.get(diagram.name) === diagram.hash;
+        });
+    }
+
+    /**
+     * Takes the project's diagrams and snapshot as msm answered them as
+     * what changes outside are compared with, and saves made against.
+     */
+    #takeRows(rows: readonly IDiagramRow[]): void {
+        this.#known = true;
+        this.#bases = hashesOf(rows);
+        this.#msmHashes = msmHashesOf(rows);
+        this.#snapshotHash = schemaDefinitionOf(rows)?.source_hash;
+        this.#adoptSnapshot = false;
+    }
+
+    /** Forgets a diagram's hashes: msm wrote it, or it is gone. */
+    #forget(name: string): void {
+        this.#bases.delete(name);
+        this.#msmHashes.delete(name);
+    }
+
+    /** Keeps a diagram's changes as a draft made against a project's hash. */
+    #keepDraft(document: IDiagramDocument, base: string): void {
+        try {
+            this.host.drafts.put(this.projectPath, document, base);
+        } catch (error) {
+            this.host.log(`Could not keep the changes of the diagram `
+                + `${document.name}: ${errorText(error)}`);
         }
     }
 
@@ -854,6 +1101,7 @@ export class ProjectModelSource implements IModelSource {
             }, "msm.update_schema_definition", {}, (api) => {
                 return api.updateSchemaDefinition(this.projectPath);
             }, () => { return ""; });
+            this.#adoptSnapshot = true;
 
             return true;
         });
@@ -883,8 +1131,8 @@ export class ProjectModelSource implements IModelSource {
             hash = next;
         }
         const result = await call(hash);
-        this.#bases = hashesOf(result.rows);
-        const now = schemaDefinitionOf(result.rows)?.source_hash;
+        this.#takeRows(result.rows);
+        const now = this.#snapshotHash;
         if (now !== undefined && now !== hash) {
             this.#replaced.set(hash, now);
         }
@@ -1010,6 +1258,18 @@ const statementsDetail = (set: IMsmStatementsSet): string => {
  */
 const notesOf = (set: IMsmStatementsSet): string[] => {
     return set.notes.map((note) => { return note.message; });
+};
+
+/**
+ * @param message Why msm refused to save a diagram.
+ *
+ * @returns Whether the diagram changed since the hash the save was made
+ *          against (`base_hash`): an agent's msm call wrote it meanwhile.
+ */
+export const isStaleDiagram = (message: string): boolean => {
+    return message.includes("The diagram `")
+        && message.includes(
+            "changed since the version the change was made against");
 };
 
 /**

@@ -23,6 +23,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
     IMsmApi,
+    IMsmDiagramSummary,
     IMsmSchemaEdit,
     IMsmSchemaEditResult,
 } from "../../mcp/msmApi.js";
@@ -39,6 +40,7 @@ import {
     ConnectionModelSource,
     describeEdit,
     sdkDetail,
+    isStaleDiagram,
     isStaleSnapshot,
     type IModelSource,
     diagramHash,
@@ -105,7 +107,19 @@ interface IFake {
     /** Makes the next schema edit fail. */
     failEdit: (error?: Error) => void;
     /** What msm lists of the project's snapshot. */
-    listing: { schemaDefinition?: { tables: number; current: boolean } };
+    listing: {
+        schemaDefinition?: { tables: number; current: boolean;
+            source_hash?: string };
+        diagrams?: IMsmDiagramSummary[];
+    };
+    /** The diagrams the user was asked about, changed outside. */
+    changesAsked: string[];
+    /** Answers the next questions about changes made outside. */
+    keepMine: (keep: boolean) => void;
+    /** The `base_hash` each save was made against. */
+    baseHashes: Array<string | undefined>;
+    /** The hash msm answers each save with; none where left out. */
+    answerHash: (hash: string | undefined) => void;
 }
 
 /**
@@ -130,12 +144,14 @@ const setUp = (keep = false): IFake => {
     let saveError: Error | undefined;
     let removeError: Error | undefined;
     let editError: Error | undefined;
+    const baseHashes: Array<string | undefined> = [];
+    let nextHash: string | undefined;
     const listing: IFake["listing"] = {};
     const api = {
         listSchemaDiagrams: (path: string) => {
             calls.push(["list", path]);
 
-            return Promise.resolve({ ...listing, diagrams: [] });
+            return Promise.resolve({ diagrams: [], ...listing });
         },
         updateSchemaDefinition: (path: string) => {
             calls.push(["update", path]);
@@ -147,8 +163,10 @@ const setUp = (keep = false): IFake => {
 
             return Promise.resolve(structuredClone(rows));
         },
-        setSchemaDiagram: (_path: string, document: IDiagramDocument) => {
+        setSchemaDiagram: (_path: string, document: IDiagramDocument,
+            base?: string) => {
             calls.push(["set", document.name]);
+            baseHashes.push(base);
             if (saveError !== undefined) {
                 const error = saveError;
                 saveError = undefined;
@@ -156,7 +174,10 @@ const setUp = (keep = false): IFake => {
                 return Promise.reject(error);
             }
 
-            return Promise.resolve(["/work/shop.msm.project/development/x.sql"]);
+            return Promise.resolve({
+                files: ["/work/shop.msm.project/development/x.sql"],
+                ...(nextHash === undefined ? {} : { hash: nextHash }),
+            });
         },
         removeSchemaDiagram: (_path: string, name: string) => {
             calls.push(["remove", name]);
@@ -210,7 +231,14 @@ const setUp = (keep = false): IFake => {
     const actions: IActionRow[] = [];
     const asked: string[] = [];
     const saved: string[] = [];
+    const changesAsked: string[] = [];
+    let keepMine = false;
     const source = new ProjectModelSource(PROJECT, {
+        keepChanges: (name) => {
+            changesAsked.push(name);
+
+            return Promise.resolve(keepMine);
+        },
         msmApi: () => { return Promise.resolve(api); },
         put: (_connection, row) => { actions.push(row); },
         drafts,
@@ -228,6 +256,10 @@ const setUp = (keep = false): IFake => {
 
     return {
         source, calls, rows, drafts, states, actions, asked, saved, listing,
+        changesAsked,
+        keepMine: (keep) => { keepMine = keep; },
+        baseHashes,
+        answerHash: (hash) => { nextHash = hash; },
         failSave: (error = new Error("disk full")) => { saveError = error; },
         failRemove: (error = new Error("unknown tool")) => {
             removeError = error;
@@ -679,5 +711,192 @@ describe("sdkDetail", () => {
                 .toBe("2 files");
             expect(sdkDetail({ files: ["a"], warnings: ["flag: text"] }))
                 .toBe("1 file; flag: text");
+        });
+});
+
+describe("ProjectModelSource.outsideChanges", () => {
+    let fake: IFake;
+
+    /** What a look finds where nothing changed. */
+    const NOTHING = { changed: false, reload: false, stale: false,
+        diagrams: [] };
+
+    beforeEach(() => {
+        fake = setUp();
+    });
+
+    it("has nothing to compare with before it read the project", async () => {
+        expect(await fake.source.outsideChanges()).toEqual({ changed: true,
+            reload: false, stale: false, diagrams: [] });
+        // The project as read then is what the next look compares with.
+        expect(await fake.source.outsideChanges()).toEqual(NOTHING);
+        // A change on disk is not an action of its own.
+        expect(fake.actions).toEqual([]);
+    });
+
+    it("finds nothing new in its own saves", async () => {
+        await fake.source.read();
+        fake.source.changed(diagram("Main", 50));
+        await settle(fake);
+        // msm has what the viewer saved.
+        fake.rows[1] = { name: "Main", format: DIAGRAM_FORMAT,
+            document: diagram("Main", 50) };
+
+        expect(await fake.source.outsideChanges()).toEqual(NOTHING);
+    });
+
+    it("finds the diagrams changed, added and removed outside, and a new "
+        + "snapshot", async () => {
+        await fake.source.read();
+        fake.rows[0] = snapshot("sha256:two");
+        fake.rows[1] = { name: "Main", format: DIAGRAM_FORMAT,
+            document: diagram("Main", 99) };
+        fake.rows.push({ name: "Other", format: DIAGRAM_FORMAT,
+            document: diagram("Other") });
+
+        expect(await fake.source.outsideChanges()).toEqual({ changed: true,
+            reload: true, stale: false, diagrams: ["Main", "Other"] });
+
+        fake.rows.pop();
+
+        expect(await fake.source.outsideChanges()).toEqual({ changed: true,
+            reload: true, stale: false, diagrams: ["Other"] });
+        expect(fake.changesAsked).toEqual([]);
+    });
+
+    it("drops the viewer's changes of a diagram changed outside, unless "
+        + "the user keeps them", async () => {
+        await fake.source.read();
+        fake.rows[1] = { name: "Main", format: DIAGRAM_FORMAT,
+            document: diagram("Main", 99) };
+        fake.source.changed(diagram("Main", 50));
+
+        expect(await fake.source.outsideChanges()).toEqual({ changed: true,
+            reload: true, stale: false, diagrams: ["Main"] });
+        expect(fake.changesAsked).toEqual(["Main"]);
+        await expect(fake.drafts.list(PROJECT)).resolves.toEqual([]);
+        await vi.waitFor(() => {
+            expect(fake.states.at(-1)?.state).toBe("saved");
+        });
+        expect(fake.calls.some((call) => { return call[0] === "set"; }))
+            .toBe(false);
+
+        fake.keepMine(true);
+        fake.rows[1] = { name: "Main", format: DIAGRAM_FORMAT,
+            document: diagram("Main", 77) };
+        fake.source.changed(diagram("Main", 60));
+
+        // The viewer goes on showing the changes kept.
+        expect(await fake.source.outsideChanges()).toEqual({ changed: true,
+            reload: false, stale: false, diagrams: ["Main"] });
+        await settle(fake);
+        expect(fake.calls).toContainEqual(["set", "Main"]);
+    });
+
+    it("takes what its own layout and snapshot wrote as the project's",
+        async () => {
+            await fake.source.read();
+            await fake.source.layoutDiagram("Main");
+            fake.rows[1] = { name: "Main", format: DIAGRAM_FORMAT,
+                document: diagram("Main", 300) };
+            fake.listing.schemaDefinition = { tables: 1, current: false };
+            await fake.source.updateSnapshot(true);
+            fake.listing.schemaDefinition.current = true;
+            fake.rows[0] = snapshot("sha256:two");
+
+            expect(await fake.source.outsideChanges()).toEqual(NOTHING);
+        });
+
+    it("says the snapshot is stale, and trusts a summary with diagram "
+        + "hashes without reading the rows", async () => {
+        fake.rows[1] = { ...fake.rows[1], hash: "h1" };
+        await fake.source.read();
+        fake.listing.schemaDefinition = { tables: 0, current: true,
+            source_hash: "sha256:one" };
+        fake.listing.diagrams = [{ name: "Main", figures: 2, connections: 0,
+            hash: "h1" }];
+        const reads = (): number => {
+            return fake.calls.filter((call) => {
+                return call[0] === "get";
+            }).length;
+        };
+        const before = reads();
+
+        expect(await fake.source.outsideChanges()).toEqual(NOTHING);
+        expect(reads()).toBe(before);
+
+        fake.listing.schemaDefinition.current = false;
+        fake.listing.diagrams[0].hash = "h2";
+
+        expect(await fake.source.outsideChanges())
+            .toMatchObject({ stale: true });
+        expect(reads()).toBe(before + 1);
+    });
+});
+
+describe("ProjectModelSource saves against msm's diagram hashes", () => {
+    let fake: IFake;
+
+    const STALE = "The diagram `Main` changed since the version the change "
+        + "was made against (`h1`, now `h2`): read it again and redo the "
+        + "change.";
+
+    beforeEach(() => {
+        fake = setUp();
+        fake.rows[1] = { ...fake.rows[1], hash: "h1" };
+    });
+
+    it("tells a stale diagram from other refusals", () => {
+        expect(isStaleDiagram(STALE)).toBe(true);
+        expect(isStaleDiagram("The schema changed since the snapshot the "
+            + "edits were made against")).toBe(false);
+    });
+
+    it("saves against the hash read, then against the one msm answered",
+        async () => {
+            await fake.source.read();
+            fake.answerHash("h2");
+            fake.source.changed(diagram("Main", 50));
+            await settle(fake);
+            fake.source.changed(diagram("Main", 60));
+            await settle(fake);
+
+            expect(fake.baseHashes).toEqual(["h1", "h2"]);
+        });
+
+    it("writes anyway where the shell has no diagram hashes", async () => {
+        fake.rows[1] = { name: "Main", format: DIAGRAM_FORMAT,
+            document: diagram("Main") };
+        await fake.source.read();
+        fake.source.changed(diagram("Main", 50));
+        await settle(fake);
+
+        expect(fake.baseHashes).toEqual([undefined]);
+    });
+
+    it("drops the changes msm refused as stale, unless the user keeps "
+        + "them: then they are saved against the project's diagram now",
+        async () => {
+            await fake.source.read();
+            fake.failSave(new Error(STALE));
+            fake.source.changed(diagram("Main", 50));
+            await vi.waitFor(() => {
+                expect(fake.changesAsked).toEqual(["Main"]);
+            });
+            await vi.waitFor(() => {
+                expect(fake.states.at(-1)?.state).toBe("saved");
+            });
+            expect(fake.baseHashes).toEqual(["h1"]);
+            await expect(fake.drafts.list(PROJECT)).resolves.toEqual([]);
+
+            fake.keepMine(true);
+            fake.rows[1] = { ...fake.rows[1], hash: "h2" };
+            fake.failSave(new Error(STALE));
+            fake.source.changed(diagram("Main", 60));
+            await vi.waitFor(() => {
+                expect(fake.baseHashes).toEqual(["h1", "h1", "h2"]);
+            });
+            await settle(fake);
+            expect(fake.calls).toContainEqual(["get", PROJECT]);
         });
 });

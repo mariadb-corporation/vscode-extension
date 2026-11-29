@@ -377,21 +377,45 @@ export interface IMsmOnlineAlterSettings {
     enabled?: boolean;
 }
 
+/**
+ * @param answer What `msm.edit_schema_diagram` answered.
+ *
+ * @returns The files it says it wrote; none where it names none.
+ */
+const filesOf = (answer: { files?: unknown } | null): string[] => {
+    return Array.isArray(answer?.files) ? answer.files as string[] : [];
+};
+
 /** A diagram of a project, as `msm.get_schema_diagrams` counts it. */
 export interface IMsmDiagramSummary {
     name: string;
     figures: number;
     connections: number;
+    /** Its hash as msm stores it; left out by a shell before hashes. */
+    hash?: string;
 }
 
 /** What `msm.get_schema_diagrams` says of a project's diagrams. */
 export interface IMsmDiagramListing {
     /**
-     * The snapshot's table count, and whether it was made from the
-     * development script as it is now; undefined without a snapshot.
+     * The snapshot's table count, whether it was made from the
+     * development script as it is now, and its `source_hash` (left out by
+     * a shell before diagram hashes); undefined without a snapshot.
      */
-    schemaDefinition?: { tables: number; current: boolean };
+    schemaDefinition?: { tables: number; current: boolean;
+        source_hash?: string };
     diagrams: IMsmDiagramSummary[];
+}
+
+/** What `msm.edit_schema_diagram`'s `set` answers. */
+export interface IMsmDiagramSet {
+    /** The files written. */
+    files: string[];
+    /**
+     * The diagram's hash as stored now, which the next save is made
+     * against; left out by a shell before diagram hashes.
+     */
+    hash?: string;
 }
 
 /**
@@ -609,8 +633,8 @@ export interface IMsmApi {
         diagram?: string): Promise<IDiagramRow[]>;
     getSchemaDiagramImage(projectPath: string, diagram: string,
         figureId: string): Promise<string>;
-    setSchemaDiagram(projectPath: string,
-        document: IDiagramDocument): Promise<string[]>;
+    setSchemaDiagram(projectPath: string, document: IDiagramDocument,
+        baseHash?: string): Promise<IMsmDiagramSet>;
     createEmptySchemaDiagram(projectPath: string, name: string): Promise<void>;
     removeSchemaDiagram(projectPath: string, name: string): Promise<string[]>;
     getOnlineAlterSettings(projectPath: string,
@@ -861,9 +885,13 @@ export const msmToolArgs = {
     setSchemaDiagram: (
         projectPath: string,
         document: IDiagramDocument,
+        baseHash?: string,
     ): Record<string, unknown> => {
         // The name is the document's: msm refuses a `diagram` with it.
-        return diagramEdit("set", projectPath, { document });
+        return diagramEdit("set", projectPath, {
+            document,
+            ...(baseHash === undefined ? {} : { base_hash: baseHash }),
+        });
     },
     createEmptySchemaDiagram: (
         projectPath: string,
@@ -1228,15 +1256,27 @@ export class MsmApi implements IMsmApi {
      *
      * @param projectPath The project folder.
      * @param document The diagram.
+     * @param baseHash The stored diagram's hash it was made against: msm
+     *                 refuses it where the diagram changed since
+     *                 (`isStaleDiagram`). Left out, it writes anyway.
      *
-     * @returns The files written.
+     * @returns The files written, and the diagram's hash now.
      */
     public async setSchemaDiagram(
         projectPath: string,
         document: IDiagramDocument,
-    ): Promise<string[]> {
-        return this.#editedFiles(
-            msmToolArgs.setSchemaDiagram(projectPath, document));
+        baseHash?: string,
+    ): Promise<IMsmDiagramSet> {
+        const answer = await this.#editDiagram<{
+            files?: unknown;
+            hash?: unknown;
+        } | null>(msmToolArgs.setSchemaDiagram(projectPath, document,
+            baseHash));
+
+        return {
+            files: filesOf(answer),
+            ...(typeof answer?.hash === "string" ? { hash: answer.hash } : {}),
+        };
     }
 
     /**
@@ -1274,11 +1314,8 @@ export class MsmApi implements IMsmApi {
      * @returns The files the action wrote; none where it names none.
      */
     async #editedFiles(args: Record<string, unknown>): Promise<string[]> {
-        const answer = await this.#editDiagram<{ files?: unknown } | null>(
-            args);
-        const files = answer?.files;
-
-        return Array.isArray(files) ? files as string[] : [];
+        return filesOf(await this.#editDiagram<{ files?: unknown } | null>(
+            args));
     }
 
     /**
