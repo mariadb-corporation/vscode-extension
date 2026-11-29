@@ -481,16 +481,12 @@ export const msmAction = async <T>(
 /**
  * @param info What the server read of the project.
  * @param projectPath Its folder.
- * @param released The versions released.
- * @param scripts The versions with a deployment script.
  *
  * @returns What the dialogs show of it.
  */
 export const projectContext = (
     info: IMsmProjectInfo,
     projectPath: string,
-    released: string[],
-    scripts: string[],
 ): IMsmProjectContext => {
     const year = info.yearOfCreation ?? currentYear();
     const listed = (info.copyrights ?? []).filter((copyright) => {
@@ -521,8 +517,10 @@ export const projectContext = (
         currentDevelopmentVersion: info.currentDevelopmentVersion,
         ...(info.lastReleasedVersion === null
             ? {} : { lastReleasedVersion: info.lastReleasedVersion }),
-        releasedVersions: released,
-        deploymentScriptVersions: scripts,
+        releasedVersions: info.releasedVersions,
+        deploymentScriptVersions: info.deploymentScriptVersions,
+        missingDeploymentScripts: info.missingDeploymentScripts,
+        unreleasedDeploymentScripts: info.unreleasedDeploymentScripts,
         schemaDevelopmentFilePath: info.schemaDevelopmentFilePath,
     };
 };
@@ -1265,8 +1263,8 @@ export class MsmCommands {
     }
 
     /**
-     * Reads a project, as one action: its information, then its releases
-     * and its deployment scripts, side by side.
+     * Reads a project, as one action: its information, with its releases
+     * and its deployment scripts.
      *
      * @param projectPath The project folder.
      *
@@ -1282,7 +1280,6 @@ export class MsmCommands {
         try {
             return await group.run(async () => {
                 const api = await this.host.msmApi();
-                // First, as it says whether the folder is a project at all.
                 const info = await group.step({
                     doing: "Reading the project information",
                     done: "Read the project information",
@@ -1291,26 +1288,15 @@ export class MsmCommands {
                 }, {
                     detail: (read) => {
                         return `Schema ${read.schemaName}, development `
-                            + `version ${read.currentDevelopmentVersion}`;
+                            + `version ${read.currentDevelopmentVersion}; `
+                            + versionsDetail("released version",
+                                read.releasedVersions)
+                            + "; " + versionsDetail("deployment script",
+                                read.deploymentScriptVersions);
                     },
                 });
-                const [released, scripts] = await Promise.all([
-                    group.step({
-                        doing: "Listing the released versions",
-                        done: "Listed the released versions",
-                    }, msmCall("msm.get_released_versions", at), () => {
-                        return api.releasedVersions(projectPath);
-                    }, { detail: versionsDetail("released version") }),
-                    group.step({
-                        doing: "Listing the deployment scripts",
-                        done: "Listed the deployment scripts",
-                    }, msmCall("msm.get_deployment_script_versions", at),
-                    () => {
-                        return api.deploymentScriptVersions(projectPath);
-                    }, { detail: versionsDetail("deployment script") }),
-                ]);
 
-                return projectContext(info, projectPath, released, scripts);
+                return projectContext(info, projectPath);
             }, (project) => {
                 return `${project.schemaName} `
                     + project.currentDevelopmentVersion;
@@ -1630,13 +1616,12 @@ export class MsmCommands {
 
 /**
  * @param what What is listed, singular.
+ * @param versions The versions.
  *
  * @returns What a list of versions came to: "2 released versions: 1.0.0,
- *          1.0.1", or "No released versions".
+ *          1.0.1", or "no released versions".
  */
-const versionsDetail = (what: string): (versions: string[]) => string => {
-    return (versions) => {
-        return versions.length === 0 ? `No ${what}s`
-            : `${counted(versions.length, what)}: ${versions.join(", ")}`;
-    };
+const versionsDetail = (what: string, versions: string[]): string => {
+    return versions.length === 0 ? `no ${what}s`
+        : `${counted(versions.length, what)}: ${versions.join(", ")}`;
 };

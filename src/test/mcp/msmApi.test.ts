@@ -58,22 +58,14 @@ const INFO = {
     yearOfCreation: "2026", currentDevelopmentVersion: "0.0.1",
     lastReleasedVersion: null,
     schemaDevelopmentFilePath: `${PROJECT}/development/sakila_next.sql`,
+    releasedVersions: ["0.0.1"], deploymentScriptVersions: [],
+    missingDeploymentScripts: ["0.0.1"], unreleasedDeploymentScripts: [],
 };
 
 const scalar = (value: string): IToolResult => {
     return {
         content: [{ type: "text", text: value }],
         structuredContent: { result: value }, isError: false,
-    };
-};
-
-/** A list of `[major, minor, patch]`: its content is flattened. */
-const versions = (...list: number[][]): IToolResult => {
-    return {
-        content: list.flat().map((part) => {
-            return { type: "text", text: String(part) };
-        }),
-        structuredContent: { result: list }, isError: false,
     };
 };
 
@@ -167,57 +159,18 @@ describe("MsmApi", () => {
         });
     });
 
-    it("reads released versions from the structured result, not the text",
+    it("refuses a shell whose project information lists no versions",
         async () => {
+            const { releasedVersions: _released, ...older } = INFO;
             const caller = createCaller({
-                "msm.get_released_versions": versions([1, 0, 0], [1, 10, 2]),
-            });
-
-            expect(await new MsmApi(caller).releasedVersions(PROJECT))
-                .toEqual(["1.0.0", "1.10.2"]);
-        });
-
-    it("reads no released versions from an empty answer", async () => {
-        const caller = createCaller({
-            "msm.get_released_versions": {
-                content: [], structuredContent: { result: [] }, isError: false,
-            },
-        });
-
-        expect(await new MsmApi(caller).releasedVersions(PROJECT)).toEqual([]);
-    });
-
-    it("reads no versions where the server sent None", async () => {
-        const caller = createCaller({
-            "msm.get_deployment_script_versions": {
-                content: [], structuredContent: { result: null }, isError: false,
-            },
-        });
-
-        expect(await new MsmApi(caller).deploymentScriptVersions(PROJECT))
-            .toEqual([]);
-    });
-
-    it("reads the deployment script versions", async () => {
-        const caller = createCaller({
-            "msm.get_deployment_script_versions": versions([1, 0, 0]),
-        });
-
-        expect(await new MsmApi(caller).deploymentScriptVersions(PROJECT))
-            .toEqual(["1.0.0"]);
-        expect(caller.calls[0].args).toEqual({ schema_project_path: PROJECT });
-    });
-
-    it("reads versions from the text items where no structured result came",
-        async () => {
-            const caller = createCaller({
-                "msm.get_released_versions": {
-                    content: [{ type: "text", text: "[1, 0, 0]" }],
+                "msm.get_project_information": {
+                    content: [{ type: "text", text: JSON.stringify(older) }],
+                    structuredContent: { result: older }, isError: false,
                 },
             });
 
-            expect(await new MsmApi(caller).releasedVersions(PROJECT))
-                .toEqual(["1.0.0"]);
+            await expect(new MsmApi(caller).projectInformation(PROJECT))
+                .rejects.toThrow(/Update the MariaDB Shell/u);
         });
 
     it("prepares a release and answers with the files written", async () => {

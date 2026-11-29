@@ -172,8 +172,8 @@ describe("decodeVoid", () => {
 
 describe("decodeList with a structured result", () => {
     it("keeps a list of lists that the text items flatten", () => {
-        // msm.get_released_versions with one release, 1.0.0.
-        expect(decodeList("msm.get_released_versions", {
+        // One version, [1, 0, 0], as a list of version lists.
+        expect(decodeList("test.list_versions", {
             content: [
                 { type: "text", text: "1" }, { type: "text", text: "0" },
                 { type: "text", text: "0" },

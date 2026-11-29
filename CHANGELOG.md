@@ -6,6 +6,16 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+### Changed
+
+- **One call reads an MSM project.** The project's released versions and
+  deployment scripts now come with its information, as the MariaDB Shell's
+  MSM plugin serves them, rather than from separate calls.
+- **Deploy Schema checks the deployment scripts first.** While a released
+  version has no deployment script, or a deployment script belongs to no
+  release, the dialog says which, instead of starting a deploy that the
+  MSM plugin refuses.
+
 ## [26.11.3] - 2026-11-28
 
 ### Added

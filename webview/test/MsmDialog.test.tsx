@@ -58,6 +58,8 @@ const PROJECT: IMsmProjectContext = {
     lastReleasedVersion: "1.0.0",
     releasedVersions: ["0.9.0", "1.0.0"],
     deploymentScriptVersions: ["0.9.0"],
+    missingDeploymentScripts: [],
+    unreleasedDeploymentScripts: [],
     schemaDevelopmentFilePath:
         "/work/sakila.msm.project/development/sakila_next.sql",
 };

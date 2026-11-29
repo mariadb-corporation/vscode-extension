@@ -257,8 +257,14 @@ first four with input boxes one after another; Deploy is new.
   its child only said the parent's message again (the user: "we should
   remove those child nodes"). A failed one keeps its child, the error
   with the call under "<doing> failed" (the user: "the errors still can
-  be a child node"). Reading a project is "Read MSM project <folder>" with three
-  steps (information, released versions, deployment scripts). File work is filed under General Actions;
+  be a child node"). Reading a project is "Read MSM project <folder>" with one
+  step, `msm.get_project_information`, which lists the released versions
+  and deployment scripts too (mariadb-shell-plugins #140; msm has no
+  separate version tools, and a shell whose answer lacks
+  `releasedVersions` is refused with Update the MariaDB Shell). Its
+  `missingDeploymentScripts` and `unreleasedDeploymentScripts` go to Deploy
+  Schema's form check (`deployProblem`), as `msm.deploy_schema` refuses
+  while either is non-empty. File work is filed under General Actions;
   a deploy under its connection, with `db.connect` as its first step.
 - **A deploy runs on a session of its own** (`MSM Deploy <n>`, numbered as
   deploys may overlap), closed once it is done however it went, never on
