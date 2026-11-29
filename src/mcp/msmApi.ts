@@ -65,6 +65,14 @@ export interface IMsmProjectInfo {
     lastReleasedVersion: string | null;
     /** `development/<schema>_next.sql`. */
     schemaDevelopmentFilePath: string;
+    /** The versions released, "1.0.0", oldest first. */
+    releasedVersions: string[];
+    /** The versions a deployment script was generated for, oldest first. */
+    deploymentScriptVersions: string[];
+    /** Released versions with no deployment script, which deploys refuse. */
+    missingDeploymentScripts: string[];
+    /** Deployment scripts of no release, which deploys refuse. */
+    unreleasedDeploymentScripts: string[];
 }
 
 /** What `msm.create_project` is asked to make. */
@@ -576,8 +584,6 @@ export interface IMsmApi {
     removeProject(projectPath: string): Promise<string>;
     setDevelopmentVersion(projectPath: string, version: string): Promise<void>;
     projectInformation(projectPath: string): Promise<IMsmProjectInfo>;
-    releasedVersions(projectPath: string): Promise<string[]>;
-    deploymentScriptVersions(projectPath: string): Promise<string[]>;
     prepareRelease(options: IMsmReleaseOptions): Promise<string[]>;
     generateDeploymentScript(
         options: IMsmDeploymentScriptOptions): Promise<string>;
@@ -653,12 +659,6 @@ const editResultOf = (result: IEditResultOnTheWire): IMsmSchemaEditResult => {
  *
  * @returns It as "major.minor.patch".
  */
-const versionString = (version: unknown): string => {
-    return Array.isArray(version)
-        ? version.map((part) => { return String(part); }).join(".")
-        : String(version);
-};
-
 /**
  * @param pairs A tool's arguments.
  *
@@ -1066,44 +1066,23 @@ export class MsmApi implements IMsmApi {
      * @param projectPath The project folder.
      *
      * @returns Its settings and versions.
+     *
+     * @throws When the shell's msm answers without the version lists,
+     *         which it had separate tools for before
+     *         mariadb-shell-plugins #140.
      */
     public async projectInformation(
         projectPath: string,
     ): Promise<IMsmProjectInfo> {
         const name = "msm.get_project_information";
+        const info = decodeObject<IMsmProjectInfo>(name,
+            await this.caller.callTool(name, msmToolArgs.project(projectPath)));
+        if (!Array.isArray(info.releasedVersions)) {
+            throw new Error(`This MariaDB Shell's ${name} lists no released `
+                + "versions. Update the MariaDB Shell.");
+        }
 
-        return decodeObject<IMsmProjectInfo>(name, await this.caller.callTool(
-            name, msmToolArgs.project(projectPath)));
-    }
-
-    /**
-     * @param projectPath The project folder.
-     *
-     * @returns The versions released, "1.0.0", oldest first.
-     */
-    public releasedVersions(projectPath: string): Promise<string[]> {
-        return this.#versions("msm.get_released_versions", projectPath);
-    }
-
-    /**
-     * @param projectPath The project folder.
-     *
-     * @returns The versions a deployment script was generated for.
-     */
-    public deploymentScriptVersions(projectPath: string): Promise<string[]> {
-        return this.#versions("msm.get_deployment_script_versions",
-            projectPath);
-    }
-
-    /**
-     * @param name A tool listing versions of a project.
-     * @param projectPath The project folder.
-     *
-     * @returns Them as "major.minor.patch".
-     */
-    async #versions(name: string, projectPath: string): Promise<string[]> {
-        return decodeList<unknown>(name, await this.caller.callTool(name,
-            msmToolArgs.project(projectPath))).map(versionString);
+        return info;
     }
 
     /**

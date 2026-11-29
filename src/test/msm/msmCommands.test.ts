@@ -88,6 +88,10 @@ const info = (changes: Partial<IMsmProjectInfo> = {}): IMsmProjectInfo => {
         license: "MIT", currentDevelopmentVersion: "1.0.1",
         lastReleasedVersion: "1.0.0",
         schemaDevelopmentFilePath: `${PROJECT}/development/sakila_next.sql`,
+        releasedVersions: ["0.9.0", "1.0.0"],
+        deploymentScriptVersions: ["0.9.0"],
+        missingDeploymentScripts: ["1.0.0"],
+        unreleasedDeploymentScripts: [],
         ...changes,
     };
 };
@@ -120,8 +124,6 @@ interface IRecorded {
 interface ISetUp {
     /** A method of the fake API that fails, and its message. */
     fail?: [keyof IMsmApi, string];
-    released?: string[];
-    scripts?: string[];
     /** The paths that exist, for the create checks. */
     existing?: string[];
     connections?: string[];
@@ -183,10 +185,6 @@ const setUp = (options: ISetUp = {}): IRecorded => {
     const api: IMsmApi = {
         createProject: answer("createProject", PROJECT),
         projectInformation: answer("projectInformation", info(options.info)),
-        releasedVersions: answer("releasedVersions",
-            options.released ?? ["0.9.0", "1.0.0"]),
-        deploymentScriptVersions: answer("deploymentScriptVersions",
-            options.scripts ?? ["0.9.0"]),
         prepareRelease: answer("prepareRelease", [
             `${PROJECT}/releases/versions/sakila_1.0.1.sql`,
             `${PROJECT}/releases/updates/sakila_1.0.0_to_1.0.1.sql`,
@@ -405,7 +403,7 @@ describe("projectContext", () => {
                     yearOfLastUpdate: "2026", tracksUpdates: true },
                 { holder: "Bob", yearOfCreation: "2025" },
             ],
-        }), PROJECT, ["1.0.0"], []).copyrights).toEqual([
+        }), PROJECT).copyrights).toEqual([
             { holder: "Ada", yearOfCreation: "2024", yearOfLastUpdate: "2026",
                 tracksUpdates: true },
             { holder: "Bob", yearOfCreation: "2025", yearOfLastUpdate: "",
@@ -415,7 +413,7 @@ describe("projectContext", () => {
 
     it("falls back to the one holder of an older project", () => {
         const context = projectContext(info({ copyrights: [],
-            yearOfCreation: "2023" }), PROJECT, [], []);
+            yearOfCreation: "2023" }), PROJECT);
 
         expect(context.copyrights).toEqual([{ holder: "Ada",
             yearOfCreation: "2023", yearOfLastUpdate: "",
@@ -424,7 +422,7 @@ describe("projectContext", () => {
 
     it("leaves the last release out before there is one", () => {
         const context = projectContext(info({ lastReleasedVersion: null }),
-            PROJECT, [], []);
+            PROJECT);
 
         expect(context.lastReleasedVersion).toBeUndefined();
         expect(context.license).toBe("MIT");
@@ -794,7 +792,7 @@ describe("a project's dialogs", () => {
         await run(MSM_COMMANDS.release, folder(PROJECT));
 
         expect(recorded.calls.map((call) => { return call.name; })).toEqual([
-            "projectInformation", "releasedVersions", "deploymentScriptVersions",
+            "projectInformation",
         ]);
         const { connection, row } = lastAction(recorded);
         expect(connection).toBe(GENERAL_ACTIONS);
@@ -804,10 +802,8 @@ describe("a project's dialogs", () => {
             return [child.message, child.statement];
         })).toEqual([
             ["Read the project information",
-                "Schema sakila, development version 1.0.1"],
-            ["Listed the released versions",
-                "2 released versions: 0.9.0, 1.0.0"],
-            ["Listed the deployment scripts", "1 deployment script: 0.9.0"],
+                "Schema sakila, development version 1.0.1; 2 released "
+                + "versions: 0.9.0, 1.0.0; 1 deployment script: 0.9.0"],
         ]);
     });
 
