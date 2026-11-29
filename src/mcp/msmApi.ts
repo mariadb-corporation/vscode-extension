@@ -779,6 +779,21 @@ const newProjectArgs = (
  * The arguments each `msm.*` tool is called with, by the server's names:
  * what `MsmApi` sends, and what the Actions tab shows a call with.
  */
+/**
+ * @param action `msm.edit_schema_diagram`'s action.
+ * @param projectPath The project folder.
+ * @param rest The action's own arguments.
+ *
+ * @returns The tool's arguments.
+ */
+const diagramEdit = (
+    action: string,
+    projectPath: string,
+    rest: Record<string, unknown>,
+): Record<string, unknown> => {
+    return { action, ...rest, schema_project_path: projectPath };
+};
+
 export const msmToolArgs = {
     project: (projectPath: string): Record<string, unknown> => {
         return { schema_project_path: projectPath };
@@ -829,9 +844,8 @@ export const msmToolArgs = {
         diagram?: string,
     ): Record<string, unknown> => {
         // Without either, msm answers the summary, not the rows.
-        return diagram === undefined
-            ? { all_rows: true, schema_project_path: projectPath }
-            : { diagram, schema_project_path: projectPath };
+        return given({ all_rows: diagram === undefined, diagram,
+            schema_project_path: projectPath });
     },
     getSchemaDiagramImage: (
         projectPath: string,
@@ -849,29 +863,20 @@ export const msmToolArgs = {
         document: IDiagramDocument,
     ): Record<string, unknown> => {
         // The name is the document's: msm refuses a `diagram` with it.
-        return { action: "set", document, schema_project_path: projectPath };
+        return diagramEdit("set", projectPath, { document });
     },
     createEmptySchemaDiagram: (
         projectPath: string,
         name: string,
     ): Record<string, unknown> => {
         // No tables: msm's default is every one of the schema's.
-        return {
-            action: "create",
-            diagram: name,
-            tables: [],
-            schema_project_path: projectPath,
-        };
+        return diagramEdit("create", projectPath, { diagram: name, tables: [] });
     },
     removeSchemaDiagram: (
         projectPath: string,
         name: string,
     ): Record<string, unknown> => {
-        return {
-            action: "remove",
-            diagram: name,
-            schema_project_path: projectPath,
-        };
+        return diagramEdit("remove", projectPath, { diagram: name });
     },
     getOnlineAlterSettings: (
         projectPath: string,
@@ -916,24 +921,16 @@ export const msmToolArgs = {
         name: string,
     ): Record<string, unknown> => {
         // Every figure laid out again, not only the unplaced.
-        return {
-            action: "layout",
-            diagram: name,
-            keep_placed: false,
-            schema_project_path: projectPath,
-        };
+        return diagramEdit("layout", projectPath,
+            { diagram: name, keep_placed: false });
     },
     renameSchemaDiagram: (
         projectPath: string,
         name: string,
         newName: string,
     ): Record<string, unknown> => {
-        return {
-            action: "rename",
-            diagram: name,
-            new_name: newName,
-            schema_project_path: projectPath,
-        };
+        return diagramEdit("rename", projectPath,
+            { diagram: name, new_name: newName });
     },
     renameSchema: (
         projectPath: string,
@@ -1236,8 +1233,8 @@ export class MsmApi implements IMsmApi {
         projectPath: string,
         document: IDiagramDocument,
     ): Promise<string[]> {
-        return this.#editDiagram(
-            msmToolArgs.setSchemaDiagram(projectPath, document));
+        return (await this.#editDiagram<{ files: string[] }>(
+            msmToolArgs.setSchemaDiagram(projectPath, document))).files;
     }
 
     /**
@@ -1252,20 +1249,21 @@ export class MsmApi implements IMsmApi {
         projectPath: string,
         name: string,
     ): Promise<string[]> {
-        return this.#editDiagram(
-            msmToolArgs.removeSchemaDiagram(projectPath, name));
+        return (await this.#editDiagram<{ files: string[] }>(
+            msmToolArgs.removeSchemaDiagram(projectPath, name))).files;
     }
 
     /**
      * @param args `msm.edit_schema_diagram`'s arguments, its `action` one.
      *
-     * @returns The files written.
+     * @returns What the action answered: every answer has `files`.
      */
-    async #editDiagram(args: Record<string, unknown>): Promise<string[]> {
+    async #editDiagram<T extends object>(
+        args: Record<string, unknown>,
+    ): Promise<T> {
         const tool = "msm.edit_schema_diagram";
 
-        return decodeObject<{ files: string[] }>(tool,
-            await this.caller.callTool(tool, args)).files;
+        return decodeObject<T>(tool, await this.caller.callTool(tool, args));
     }
 
     /**
@@ -1405,10 +1403,8 @@ export class MsmApi implements IMsmApi {
         projectPath: string,
         name: string,
     ): Promise<IMsmDiagramLayout> {
-        const tool = "msm.edit_schema_diagram";
-
-        return decodeObject<IMsmDiagramLayout>(tool, await this.caller.callTool(
-            tool, msmToolArgs.layoutSchemaDiagram(projectPath, name)));
+        return this.#editDiagram<IMsmDiagramLayout>(
+            msmToolArgs.layoutSchemaDiagram(projectPath, name));
     }
 
     public async renameSchemaDiagram(
@@ -1416,8 +1412,8 @@ export class MsmApi implements IMsmApi {
         name: string,
         newName: string,
     ): Promise<string[]> {
-        return this.#editDiagram(
-            msmToolArgs.renameSchemaDiagram(projectPath, name, newName));
+        return (await this.#editDiagram<{ files: string[] }>(
+            msmToolArgs.renameSchemaDiagram(projectPath, name, newName))).files;
     }
 
     /**
@@ -1477,9 +1473,8 @@ export class MsmApi implements IMsmApi {
         projectPath: string,
         name: string,
     ): Promise<void> {
-        const tool = "msm.edit_schema_diagram";
-        decodeObject<object>(tool, await this.caller.callTool(tool,
-            msmToolArgs.createEmptySchemaDiagram(projectPath, name)));
+        await this.#editDiagram<object>(
+            msmToolArgs.createEmptySchemaDiagram(projectPath, name));
     }
 
     /**

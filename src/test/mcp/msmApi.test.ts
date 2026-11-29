@@ -70,6 +70,14 @@ const scalar = (value: string): IToolResult => {
     };
 };
 
+/** A result whose text is the JSON of the structured one. */
+const structured = (result: unknown): IToolResult => {
+    return {
+        content: [{ type: "text", text: JSON.stringify(result) }],
+        structuredContent: { result }, isError: false,
+    };
+};
+
 const failure = (message: string): IToolResult => {
     return { content: [{ type: "text", text: message }], isError: true };
 };
@@ -397,12 +405,6 @@ describe("MsmApi", () => {
     });
 
     it("lists, reads and saves a project's schema diagrams", async () => {
-        const structured = (result: unknown): IToolResult => {
-            return {
-                content: [{ type: "text", text: JSON.stringify(result) }],
-                structuredContent: { result }, isError: false,
-            };
-        };
         const rows = [{ name: "Main", format: "msm-diagram/1",
             document: { name: "Main" } }];
         const summary = structured({
@@ -449,10 +451,7 @@ describe("MsmApi", () => {
     it("refuses an older shell's rows where the diagram summary is asked for",
         async () => {
             const caller = createCaller({
-                "msm.get_schema_diagrams": {
-                    content: [{ type: "text", text: "[]" }],
-                    structuredContent: { result: [] }, isError: false,
-                },
+                "msm.get_schema_diagrams": structured([]),
             });
 
             await expect(new MsmApi(caller).listSchemaDiagrams(PROJECT))
@@ -462,12 +461,6 @@ describe("MsmApi", () => {
     it("reads a project without diagrams, a schema edit's result, and "
         + "makes an empty diagram",
         async () => {
-            const structured = (result: unknown): IToolResult => {
-                return {
-                    content: [{ type: "text", text: JSON.stringify(result) }],
-                    structuredContent: { result }, isError: false,
-                };
-            };
             const caller = createCaller({
                 "msm.get_schema_diagrams": structured({
                     schema_definition: null, diagrams: [],
@@ -594,12 +587,6 @@ describe("MsmApi", () => {
 
     it("reads and writes a table's online ALTER TABLE, and starts one",
         async () => {
-            const structured = (result: unknown): IToolResult => {
-                return {
-                    content: [{ type: "text", text: JSON.stringify(result) }],
-                    structuredContent: { result }, isError: false,
-                };
-            };
             const defaults = { maxRebuildBytes: 10, galeraMaxBytes: 5,
                 nboLock: null, maxLockedBytes: null, lockWait: 5,
                 maxRetries: 10 };

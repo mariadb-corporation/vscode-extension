@@ -121,11 +121,13 @@ export const MSM_PROJECTS_VIEW_STATE_CONTEXT_KEY = "mariadb.msmProjectsView";
  * @returns Whether it failed because the MariaDB Shell is too old to have
  *          the MSM Projects list, which answers `Unknown tool: <name>`: the
  *          name with the server's tool-name separator, `.` by default
- *          (`msm.list_projects`), `_` with `--toolNameSeparator=_`.
+ *          (`msm.list_projects`), `_` with `--toolNameSeparator=_`; or
+ *          whose tool answers in an older shape ({@link OutdatedMsmError}).
  */
 export const isUnsupportedShell = (error: unknown): boolean => {
-    return error instanceof McpToolError
-        && /Unknown tool: msm[._]/u.test(error.message);
+    return error instanceof OutdatedMsmError
+        || (error instanceof McpToolError
+            && /Unknown tool: msm[._]/u.test(error.message));
 };
 
 /** What a drag in the view carries: the rows dragged. */
@@ -792,8 +794,7 @@ export class MsmProjectsTreeProvider
                 return await (await this.host.msmApi())
                     .listSchemaDiagrams(projectPath);
             } catch (error) {
-                if (isUnsupportedShell(error)
-                    || error instanceof OutdatedMsmError) {
+                if (isUnsupportedShell(error)) {
                     this.host.log("The MariaDB Shell has no schema diagrams "
                         + "for MSM projects; a newer version is needed.");
 
