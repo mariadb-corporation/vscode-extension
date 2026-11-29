@@ -179,6 +179,9 @@ tells agents what that line is.
   "The diagram `X` changed since the version the change was made
   against ...". Recognise it by that prefix.
   This extension uses it already, see above.
+- **Where:** mariadb-shell-plugins PR #146. The shell function
+  `msm.set.schemaDiagram` takes `base_hash` too, and
+  `set_development_version` and `rename_schema` hold the lock.
 - **Feature gate:** `"edit"` appears in the `action` enum of
   `msm.edit_schema_diagram` in tools/list.
 - **`action="edit"`:** fine-grained diagram ops in page coordinates, with
@@ -193,6 +196,13 @@ tells agents what that line is.
   step 2 applies an outside diagram change as one undo step.
 - The table editor does not follow outside changes yet.
 - Watching folders outside the workspace is untested in Theia.
+- msm writes a symlinked project file through the link, onto its target.
+  A script or section that links outside the project folder is not
+  followed: the watcher watches the folder's own paths.
+- msm's diagram hash counts a picture by its length. An image replaced by
+  another of exactly the same length counts as no change.
+- On a shared `/tmp`, msm refuses to write (PermissionError) when another
+  user created the lock folder first.
 - With a shell before diagram hashes, each of the extension's own saves
   costs a quiet summary call and an all-rows read; with hashes, the
   summary call alone.
