@@ -229,14 +229,9 @@ const setUp = (options: ISetUp = {}): IRecorded => {
         getObjectTemplates: answer("getObjectTemplates",
             { templates: {}, placeholders: {} } as never),
         setSchemaStatements: answer("setSchemaStatements", { rows: [],
-            files: [], migration: [], notes: [], statements: [] }),
-        setRestStatements: answer("setRestStatements", { rows: [],
-            files: [], migration: [], notes: [], statements: [] }),
-        dropRestObject: answer("dropRestObject", { rows: [], files: [], migration: [],
-            notes: [], removed: [] }),
+            files: [], migration: [], notes: [], statements: [],
+            removed: [] }),
         dumpRestSdk: answer("dumpRestSdk", { files: [], warnings: [] }),
-        dropSchemaObject: answer("dropSchemaObject", { rows: [], files: [],
-            migration: [], notes: [] }),
     };
     setWorkspaceFolders([{ name: "work", uri: Uri.file("/work") }]);
     registeredCommands.set("revealInExplorer", (uri: unknown) => {

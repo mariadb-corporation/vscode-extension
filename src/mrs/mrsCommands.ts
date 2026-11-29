@@ -544,11 +544,13 @@ export class MrsCommands {
      *
      * @param projectPath The project.
      * @param item The item.
+     * @param statement Its DROP REST, as on a server.
      * @param action The confirming button.
      */
     async #dropFromProject(
         projectPath: string,
         item: IMsmRestItem,
+        statement: string,
         action: string,
     ): Promise<void> {
         const source = this.host.projectRest?.(projectPath);
@@ -561,7 +563,7 @@ export class MrsCommands {
             return;
         }
         try {
-            await source.drop(item);
+            await source.drop(item, statement);
         } catch (error) {
             source.failed();
             throw error;
@@ -748,6 +750,7 @@ export class MrsCommands {
         if (node?.kind === "restService") {
             await this.#dropFromProject(node.projectPath,
                 { kind: "service", service: node.service.full_service_path },
+                dropServiceSql(node.service.full_service_path),
                 "Delete REST Service");
 
             return;
@@ -1221,7 +1224,9 @@ export class MrsCommands {
         if (node?.kind === "restSchema") {
             await this.#dropFromProject(node.projectPath, { kind: "schema",
                 service: node.service.full_service_path,
-                schema: node.schema.request_path }, "Delete REST Schema");
+                schema: node.schema.request_path },
+            dropSchemaSql(node.schema.request_path,
+                node.service.full_service_path), "Delete REST Schema");
 
             return;
         }
@@ -1502,7 +1507,10 @@ export class MrsCommands {
             await this.#dropFromProject(node.projectPath, { kind: "object",
                 service: node.service.full_service_path,
                 schema: node.schema.request_path,
-                object: node.object.request_path }, "Delete REST Object");
+                object: node.object.request_path },
+            dropObjectSql(node.object.object_type, node.object.request_path,
+                node.service.full_service_path, node.schema.request_path),
+            "Delete REST Object");
 
             return;
         }

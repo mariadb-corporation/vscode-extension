@@ -543,6 +543,48 @@ describe("MsmApi", () => {
                     schema_project_path: PROJECT } });
         });
 
+    it("writes CREATEs and DROPs of schema objects and REST items with "
+        + "one tool, its REST notes with msm's", async () => {
+        const result = {
+            rows: [], files: ["/p/a.sql"], migration: ["DROP VIEW `v`"],
+            migration_file: null,
+            notes: [{ kind: "string-reference", message: "Look." }],
+            rest_notes: ["The service is only named."],
+            removed: [{ file: "/p/a.sql", line: 9 }],
+            statements: [
+                { action: "dropped", kind: "view", names: ["v"], skipped: [] },
+                { action: "dropped", kind: "service", service: "/svc" },
+            ],
+        };
+        const caller = createCaller({ "msm.set_schema_statements": {
+            content: [{ type: "text", text: JSON.stringify(result) }],
+            structuredContent: { result }, isError: false,
+        } });
+        const api = new MsmApi(caller);
+        const statements = ["DROP VIEW `v`;", "DROP REST SERVICE /svc;"];
+
+        expect(await api.setSchemaStatements(PROJECT, statements, "sha256:x"))
+            .toEqual({
+                rows: [], files: ["/p/a.sql"], migration: ["DROP VIEW `v`"],
+                notes: [{ kind: "string-reference", message: "Look." },
+                    { kind: "rest", message: "The service is only named." }],
+                removed: result.removed, statements: result.statements,
+            });
+        await api.setSchemaStatements(PROJECT, ["CREATE VIEW `w` AS SELECT 1"],
+            "sha256:x", { expect: [{ kind: "view", name: "w" }],
+                replaces: { kind: "object", service: "/svc", schema: "/s",
+                    object: "/o" } });
+        expect(caller.calls.map((call) => { return call.args; })).toEqual([
+            { schema_project_path: PROJECT, base_hash: "sha256:x",
+                statements },
+            { schema_project_path: PROJECT, base_hash: "sha256:x",
+                statements: ["CREATE VIEW `w` AS SELECT 1"],
+                expect: [{ kind: "view", name: "w" }],
+                replaces: { kind: "object", service: "/svc", schema: "/s",
+                    object: "/o" } },
+        ]);
+    });
+
     it("renames a schema, asking first, a name or none", async () => {
         const moved = "/work/store.msm.project";
         const caller = createCaller({

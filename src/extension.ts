@@ -1505,10 +1505,10 @@ export const activate = (context: vscode.ExtensionContext): void => {
             throw error;
         }
     };
-    /** {@link msmTool} for an msm REST tool. */
-    const restTool = <T>(tool: string, call: () => Promise<T>,
-    ): Promise<T> => {
-        return msmTool(tool, "Changing the REST services of an MSM project",
+    /** {@link msmTool} for msm's REST statements. */
+    const restTool = <T>(call: () => Promise<T>): Promise<T> => {
+        return msmTool("msm.set_schema_statements",
+            "Changing the REST services of an MSM project",
             call, `, or edit MSM Section ${REST_SECTION} of the development `
             + "script");
     };
@@ -1533,7 +1533,7 @@ export const activate = (context: vscode.ExtensionContext): void => {
         const project = `the MSM project ${projectDiagrams(projectPath)
             .schemaTitle}`;
         const baseHash = await projectBaseHash(projectPath);
-        await restTool("msm.set_rest_statements", () => {
+        await restTool(() => {
             return projectDiagrams(projectPath).setRestStatements(statements,
                 baseHash, {
                     doing: `${said.doing.replace(/\u2026$/u, "")} in ${project}`,
@@ -1551,19 +1551,22 @@ export const activate = (context: vscode.ExtensionContext): void => {
      *
      * @param projectPath The project folder.
      * @param item The item.
+     * @param statement Its DROP REST.
      *
      * @returns Once msm has removed it.
      */
     const dropRestItem = async (
         projectPath: string,
         item: IMsmRestItem,
+        statement: string,
     ): Promise<void> => {
         const named = `${item.service}${item.schema ?? ""}${item.object ?? ""}`;
         const project = `the MSM project ${projectDiagrams(projectPath)
             .schemaTitle}`;
         const baseHash = await projectBaseHash(projectPath);
-        const notes = await restTool("msm.drop_rest_object", () => {
-            return projectDiagrams(projectPath).dropRestObject(item, baseHash, {
+        const notes = await restTool(() => {
+            return projectDiagrams(projectPath).dropRestObject(statement,
+                baseHash, {
                 doing: `Removing the REST ${item.kind} ${named} from ${project}`,
                 done: `Removed the REST ${item.kind} ${named} from ${project}`,
             });
@@ -1584,7 +1587,9 @@ export const activate = (context: vscode.ExtensionContext): void => {
             write: (statements, replaces) => {
                 return writeRestStatements(projectPath, statements, replaces);
             },
-            drop: (item) => { return dropRestItem(projectPath, item); },
+            drop: (item, statement) => {
+                return dropRestItem(projectPath, item, statement);
+            },
             dumpSdk: async (service, directory, options) => {
                 // msm reads the script on disk: an SDK of what the editor
                 // shows would differ from it.
@@ -1791,7 +1796,7 @@ export const activate = (context: vscode.ExtensionContext): void => {
         dropObject: async (projectPath, kind, name) => {
             const baseHash = await projectBaseHash(projectPath);
 
-            return msmTool("msm.drop_schema_object",
+            return msmTool("msm.set_schema_statements",
                 "Deleting schema objects of an MSM project", () => {
                     return projectDiagrams(projectPath).dropSchemaObject(kind,
                         name, baseHash);

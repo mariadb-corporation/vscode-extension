@@ -19,6 +19,7 @@ import { describe, expect, it } from "vitest";
 
 import {
     createStatementOf,
+    dropInSchemaSql,
     dropSql,
     showCreateSql,
     useSchemaSql,
@@ -46,6 +47,9 @@ describe("the statements on a schema or object", () => {
         const target = { schema: "s", object: { type, name: "o" } };
 
         expect(dropSql(target)).toBe(`DROP ${keyword} \`s\`.\`o\`;`);
+        // As an MSM project's script names it: without its schema.
+        expect(dropInSchemaSql(type, "o`p"))
+            .toBe(`DROP ${keyword} \`o\`\`p\`;`);
         expect(showCreateSql(target)).toBe(`SHOW CREATE ${keyword} \`s\`.\`o\``);
     });
 

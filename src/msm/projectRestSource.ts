@@ -78,8 +78,9 @@ export interface IProjectRestSource extends IRestSource {
      * Section 180, with what is on it.
      *
      * @param item The item, by its paths.
+     * @param statement Its DROP REST.
      */
-    drop(item: IMsmRestItem): Promise<void>;
+    drop(item: IMsmRestItem, statement: string): Promise<void>;
     /**
      * Writes the REST client SDK of a service the project defines.
      *
@@ -110,8 +111,9 @@ export interface IProjectRestHost extends Pick<IRestSource, "saved" | "failed"> 
      * Has msm remove a REST item from that section, with what is on it.
      *
      * @param item The item.
+     * @param statement Its DROP REST.
      */
-    drop(item: IMsmRestItem): Promise<void>;
+    drop(item: IMsmRestItem, statement: string): Promise<void>;
     /** Has msm write a service's REST client SDK: see the source's. */
     dumpSdk(service: string, directory: string,
         options: IMsmRestSdkOptions): Promise<void>;
@@ -534,9 +536,9 @@ export const projectRestSource = (
             reads.clear();
             await host.write(statements, replaces);
         },
-        drop: async (item) => {
+        drop: async (item, statement) => {
             reads.clear();
-            await host.drop(item);
+            await host.drop(item, statement);
         },
         dumpSdk: host.dumpSdk,
         saved: host.saved,
