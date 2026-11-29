@@ -117,7 +117,16 @@ change belongs to up to date, and this table with it.
   asks for a newer MariaDB Shell. 26.11.3, the floor since extension
   26.11.3, is the first with `mcp start-server --toolNameSeparator`
   (mariadb-shell-plugins #134), which Copilot needs for tool names VS Code
-  accepts (issue #56).
+  accepts (issue #56). The MSM project features need mariadb-shell-plugins
+  #139 (`msm.set_schema_statements` takes CREATE and DROP statements of
+  schema objects and REST items; the separate drop and REST tools are gone)
+  and #140 (`msm.get_project_information` lists the released versions and
+  deployment scripts; the separate version tools are gone), which no shell
+  up to 26.11.3 ships. On such a shell, deleting a schema object or any
+  REST change in an MSM project fails with msm's own error, and reading a
+  project (Release, Generate Deployment Script, Deploy Schema, Show MSM
+  Project Information) is refused with Update the MariaDB Shell. Raise the
+  floor to the first shell release with both.
 - The result grid edits every value as text; there is no type-aware editor
   (date picker, BLOB viewer) yet. Its cell menu has Save / Load Value and
   Set Field to Null only - none of the MySQL Shell's Copy items.

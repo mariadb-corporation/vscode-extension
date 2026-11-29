@@ -118,7 +118,8 @@ as possible.
   DROP (a release's Section 280 drops it from servers); an item the
   section only names keeps it, with a note shown. Gated as writing is.
 - **Opt-in end-to-end**: `src/test/msm/msmStatements.e2e.test.ts` runs a
-  real shell (this repo's plugins linked in, as `mrsShell.e2e`) on a new
+  real shell (a mariadb-shell-plugins checkout linked in: `MARIADB_SHELL_PLUGINS`,
+  else the one next to this repository, as `mrsShell.e2e`) on a new
   project: REST items added, replaced, renamed and deleted, schema objects
   added from msm's templates and replaced, a mismatched `expect` refused
   with the file untouched. `MARIADB_SHELL_E2E=<mariadb-shell>
