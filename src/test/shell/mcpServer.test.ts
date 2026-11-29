@@ -17,7 +17,6 @@
 
 import { describe, expect, it } from "vitest";
 
-import { TOOL_NAME_SEPARATOR_SHELL_VERSION } from "../../shell/constants.js";
 import { buildMcpServerCommand } from "../../shell/mcpServer.js";
 import type { ShellLocation } from "../../shell/locator.js";
 
@@ -28,11 +27,12 @@ const location: ShellLocation = {
 };
 
 describe("buildMcpServerCommand", () => {
-    it("starts the MCP server over stdio", () => {
+    it("starts the MCP server over stdio, with dotted tool names", () => {
         expect(buildMcpServerCommand(location, "gui")).toEqual({
             command: "/usr/local/bin/mariadb-shell",
             args: [
                 "--", "mcp", "start-server", "--transport=stdio", "--gui",
+                "--toolNameSeparator=.",
             ],
         });
     });
@@ -54,46 +54,14 @@ describe("buildMcpServerCommand", () => {
         const first = buildMcpServerCommand(location, "gui");
         first.args.push("--extra");
 
-        expect(buildMcpServerCommand(location, "gui").args).toHaveLength(5);
+        expect(buildMcpServerCommand(location, "gui").args).toHaveLength(6);
     });
 
-    it("leaves --gui out for an agent", () => {
-        expect(buildMcpServerCommand(location, "agent").args).toEqual(
-            ["--", "mcp", "start-server", "--transport=stdio"]);
-    });
-
-    describe("on a shell that takes --toolNameSeparator", () => {
-        const newer: ShellLocation = {
-            ...location,
-            version: TOOL_NAME_SEPARATOR_SHELL_VERSION,
-        };
-
-        it("keeps this extension's dotted tool names", () => {
-            expect(buildMcpServerCommand(newer, "gui").args).toEqual([
-                "--", "mcp", "start-server", "--transport=stdio", "--gui",
-                "--toolNameSeparator=.",
-            ]);
-        });
-
-        it("gives an agent names VS Code accepts", () => {
-            expect(buildMcpServerCommand(newer, "agent").args).toEqual([
-                "--", "mcp", "start-server", "--transport=stdio",
-                "--toolNameSeparator=_",
-            ]);
-        });
-    });
-
-    it("passes no separator to the release just before, which refuses it",
+    it("leaves --gui out for an agent, and names tools as VS Code accepts",
         () => {
-            const older: ShellLocation = {
-                ...location,
-                version: {
-                    ...TOOL_NAME_SEPARATOR_SHELL_VERSION,
-                    patch: TOOL_NAME_SEPARATOR_SHELL_VERSION.patch - 1,
-                },
-            };
-
-            expect(buildMcpServerCommand(older, "agent").args).toEqual(
-                ["--", "mcp", "start-server", "--transport=stdio"]);
-        });
+        expect(buildMcpServerCommand(location, "agent").args).toEqual([
+            "--", "mcp", "start-server", "--transport=stdio",
+            "--toolNameSeparator=_",
+        ]);
+    });
 });

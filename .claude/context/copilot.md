@@ -95,10 +95,9 @@ declares. VS Code lists the server as **MariaDB**.
   with a warning in the server's output, so with the shell's dotted names
   (`db.list_connections`) Copilot got none at all. The server rewrites the
   names in its instructions and errors too; the skills still write
-  `db.execute_sql`, which models map to `db_execute_sql` on their own. Only
-  from `TOOL_NAME_SEPARATOR_SHELL_VERSION` on: an older shell refuses the
-  option and would not start, so it gets the dotted names and Copilot no
-  tools until the shell is upgraded.
+  `db.execute_sql`, which models map to `db_execute_sql` on their own. The
+  option is in `AGENT_MCP_SERVER_ARGS`: every shell from the 26.11.3 floor
+  on takes it.
 - **`onDidChangeMcpServerDefinitions`** fires when `mariadb.copilot.enabled`
   changes. A shell upgrade needs no event: it only happens after an
   extension update raised `MINIMUM_SHELL_VERSION`, which reloads the window.
