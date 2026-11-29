@@ -155,6 +155,15 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
             rmSync(home, { recursive: true, force: true });
         });
 
+        it("reads a new project's versions with its information",
+            async () => {
+                const info = await msm.projectInformation(project);
+                expect(info.schemaName).toBe("shop");
+                expect([info.releasedVersions, info.deploymentScriptVersions,
+                    info.missingDeploymentScripts,
+                    info.unreleasedDeploymentScripts]).toEqual([[], [], [], []]);
+            }, 60_000);
+
         it("adds a service, its schema and two objects", async () => {
             const result = await msm.setSchemaStatements(project,
                 [SERVICE, SCHEMA, ORDERS, CUSTOMERS], baseHash);
