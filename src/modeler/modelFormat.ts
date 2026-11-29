@@ -437,6 +437,12 @@ export interface IDiagramRow {
     format: string;
     /** The JSON document: as text, or already parsed by the driver. */
     document: unknown;
+    /**
+     * A diagram's hash as msm stores it, which a save is made against
+     * (`base_hash`); left out by a shell before diagram hashes, and on the
+     * snapshot's row.
+     */
+    hash?: string;
 }
 
 /** The view a schema's diagrams are kept in. */

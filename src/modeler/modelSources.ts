@@ -29,7 +29,11 @@ import type {
     IMsmStatementsOptions,
     IMsmStatementsSet,
 } from "../mcp/msmApi.js";
-import { isCreated, msmToolArgs } from "../mcp/msmApi.js";
+import {
+    isCreated,
+    msmToolArgs,
+    type IMsmDiagramSet,
+} from "../mcp/msmApi.js";
 import {
     callArguments,
     GENERAL_ACTIONS,
@@ -161,6 +165,19 @@ const hashesOf = (rows: readonly IDiagramRow[]): Map<string, string> => {
     }).map((row) => {
         return [row.name,
             diagramHash(documentOf(row) as unknown as IModelDiagram)];
+    }));
+};
+
+/**
+ * @param rows The rows of a diagrams view.
+ *
+ * @returns Each diagram's hash as msm stores it, by its name: none from a
+ *          shell before diagram hashes.
+ */
+const msmHashesOf = (rows: readonly IDiagramRow[]): Map<string, string> => {
+    return new Map(rows.flatMap((row) => {
+        return row.format === DIAGRAM_FORMAT && typeof row.hash === "string"
+            ? [[row.name, row.hash] as const] : [];
     }));
 };
 
@@ -362,6 +379,13 @@ export class ProjectModelSource implements IModelSource {
      * document (a layout, a rename): their next hash is taken as is.
      */
     readonly #adopt = new Set<string>();
+    /**
+     * Each diagram's hash as msm stores it, which a save is made against
+     * (`base_hash`), so it is refused where an agent changed the diagram
+     * meanwhile. Empty with a shell before diagram hashes: saves then
+     * write anyway.
+     */
+    #msmHashes = new Map<string, string>();
     #schema: string;
 
     /**
@@ -399,6 +423,7 @@ export class ProjectModelSource implements IModelSource {
         });
         this.#known = true;
         this.#bases = hashesOf(rows);
+        this.#msmHashes = msmHashesOf(rows);
         this.#snapshotHash = schemaDefinitionOf(rows)?.source_hash;
         this.#adoptSnapshot = false;
         this.#adopt.clear();
@@ -528,18 +553,29 @@ export class ProjectModelSource implements IModelSource {
             return;
         }
         this.onSaveState?.({ state: "saving" });
+        let saved: IMsmDiagramSet;
         try {
-            // Not an action: the auto-store saves after every change, and
-            // the viewer's status line says how it went.
-            await this.#quietCall(`save the diagram ${name} of `
-                + this.#schema, (api) => {
-                return api.setSchemaDiagram(this.projectPath,
-                    pending.document);
-            });
+            saved = await this.#setDiagram(pending.document);
         } catch (error) {
-            // The draft stays, for the next change or the next start.
-            this.onSaveState?.({ state: "failed", message: errorText(error) });
-            throw error;
+            if (isStaleDiagram(errorText(error))) {
+                // Changed outside (an agent) since it was read: the user
+                // decides, before anything is written over it.
+                const kept = await this.#savedOverOutside(pending);
+                if (kept === undefined) {
+                    return;
+                }
+                saved = kept;
+            } else {
+                // The draft stays, for the next change or the next start.
+                this.onSaveState?.({ state: "failed",
+                    message: errorText(error) });
+                throw error;
+            }
+        }
+        if (saved.hash === undefined) {
+            this.#msmHashes.delete(name);
+        } else {
+            this.#msmHashes.set(name, saved.hash);
         }
         const base = diagramHash(pending.document);
         this.#bases.set(name, base);
@@ -562,6 +598,58 @@ export class ProjectModelSource implements IModelSource {
         if (this.#pending.size === 0) {
             this.onSaveState?.({ state: "saved" });
         }
+    }
+
+    /**
+     * Saves a diagram through msm against the hash it has of it, quietly:
+     * the auto-store saves after every change, and the viewer's status
+     * line says how it went.
+     */
+    #setDiagram(document: IDiagramDocument): Promise<IMsmDiagramSet> {
+        return this.#quietCall(`save the diagram ${document.name} of `
+            + this.#schema, (api) => {
+            return api.setSchemaDiagram(this.projectPath, document,
+                this.#msmHashes.get(document.name));
+        });
+    }
+
+    /**
+     * Follows a save msm refused as the diagram changed outside since it
+     * was read: the user keeps the viewer's changes, saved over the
+     * project's as it is now, or takes the project's, which the project
+     * watcher then shows.
+     *
+     * @param pending The changes refused.
+     *
+     * @returns What the save over the project's answered; undefined where
+     *          the changes were dropped.
+     */
+    async #savedOverOutside(
+        pending: IPending,
+    ): Promise<IMsmDiagramSet | undefined> {
+        const name = pending.document.name;
+        if (await this.host.keepChanges?.(name) !== true) {
+            this.host.log(`Dropped the unsaved changes of the diagram `
+                + `${name} of ${this.projectPath}: it was changed outside `
+                + "VS Code.");
+            if (this.#pending.get(name) === pending) {
+                this.#drop(name);
+            }
+
+            return undefined;
+        }
+        const rows = await this.#quietCall(`read the diagram ${name} of `
+            + this.#schema, (api) => {
+            return api.getSchemaDiagrams(this.projectPath, name);
+        });
+        const hash = msmHashesOf(rows).get(name);
+        if (hash === undefined) {
+            this.#msmHashes.delete(name);
+        } else {
+            this.#msmHashes.set(name, hash);
+        }
+
+        return this.#setDiagram(pending.document);
     }
 
     public async flush(): Promise<void> {
@@ -609,6 +697,7 @@ export class ProjectModelSource implements IModelSource {
             throw error;
         }
         this.#bases.delete(name);
+        this.#msmHashes.delete(name);
     }
 
     /**
@@ -637,6 +726,7 @@ export class ProjectModelSource implements IModelSource {
         });
         // msm wrote it: the next read takes it as the project's.
         this.#bases.delete(name);
+        this.#msmHashes.delete(name);
         this.#adopt.add(name);
     }
 
@@ -662,6 +752,7 @@ export class ProjectModelSource implements IModelSource {
         }, (files) => { return counted(files.length, "file"); });
         // The hash takes the name in: the next read has the renamed one's.
         this.#bases.delete(name);
+        this.#msmHashes.delete(name);
         this.#adopt.add(newName);
         const later = this.#pending.get(name);
         this.#drop(name);
@@ -701,6 +792,7 @@ export class ProjectModelSource implements IModelSource {
             const adopt = new Set(this.#adopt);
             this.#known = true;
             this.#bases = now;
+            this.#msmHashes = msmHashesOf(rows);
             this.#snapshotHash = snapshotHash;
             this.#adoptSnapshot = false;
             this.#adopt.clear();
@@ -1006,6 +1098,7 @@ export class ProjectModelSource implements IModelSource {
         }
         const result = await call(hash);
         this.#bases = hashesOf(result.rows);
+        this.#msmHashes = msmHashesOf(result.rows);
         this.#known = true;
         const now = schemaDefinitionOf(result.rows)?.source_hash;
         this.#snapshotHash = now;
@@ -1135,6 +1228,18 @@ const statementsDetail = (set: IMsmStatementsSet): string => {
  */
 const notesOf = (set: IMsmStatementsSet): string[] => {
     return set.notes.map((note) => { return note.message; });
+};
+
+/**
+ * @param message Why msm refused to save a diagram.
+ *
+ * @returns Whether the diagram changed since the hash the save was made
+ *          against (`base_hash`): an agent's msm call wrote it meanwhile.
+ */
+export const isStaleDiagram = (message: string): boolean => {
+    return message.includes("The diagram `")
+        && message.includes(
+            "changed since the version the change was made against");
 };
 
 /**

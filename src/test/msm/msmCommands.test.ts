@@ -200,7 +200,7 @@ const setUp = (options: ISetUp = {}): IRecorded => {
         listSchemaDiagrams: answer("listSchemaDiagrams", { diagrams: [] }),
         getSchemaDiagrams: answer("getSchemaDiagrams", []),
         getSchemaDiagramImage: answer("getSchemaDiagramImage", ""),
-        setSchemaDiagram: answer("setSchemaDiagram", []),
+        setSchemaDiagram: answer("setSchemaDiagram", { files: [] }),
         createEmptySchemaDiagram: answer("createEmptySchemaDiagram", undefined),
         removeSchemaDiagram: answer("removeSchemaDiagram", []),
         renameSchemaDiagram: answer("renameSchemaDiagram", []),

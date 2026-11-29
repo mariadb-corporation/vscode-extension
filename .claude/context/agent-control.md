@@ -91,9 +91,17 @@ outside change. That costs one extra refresh, and nothing is lost.
 - Use the Project's drops the pending save and its draft (`#drop`).
 - Keep My Changes rebases the draft on the project's new hash, and the
   save then writes over the agent's change.
-- **Still open:** a viewer save that starts before the watcher settles
-  overwrites the agent's change without asking. Only msm's `base_hash` on
-  `set` closes that gap; see below.
+- **A save made against an old diagram.** `#msmHashes` holds msm's own
+  diagram hashes, from each row's `hash` and from each `set` answer.
+  - `#setDiagram` sends the hash as `base_hash`, so msm refuses a save
+    made against a diagram an agent wrote meanwhile (`isStaleDiagram`).
+  - A refusal asks the same `keepChanges` question
+    (`#savedOverOutside`). Keep re-reads the diagram's hash and saves
+    over the project's version. Use the Project's drops the changes, and
+    the watcher shows the project's version.
+  - A shell before diagram hashes sends no `hash`. Saves then go without
+    `base_hash` and overwrite as before, so the guard switches on with
+    the shell release and needs no gate.
 
 ## The exported API
 
@@ -145,8 +153,7 @@ tells agents what that line is.
 - **`base_hash` on `set` and `edit`:** a stale one is refused with
   "The diagram `X` changed since the version the change was made
   against ...". Recognise it by that prefix.
-  - **To do here:** `#save` sends `#bases.get(name)` as `base_hash`.
-  - **To do here:** a refusal goes to the same Keep My Changes modal.
+  This extension uses it already, see above.
 - **Feature gate:** `"edit"` appears in the `action` enum of
   `msm.edit_schema_diagram` in tools/list.
 - **`action="edit"`:** fine-grained diagram ops in page coordinates, with

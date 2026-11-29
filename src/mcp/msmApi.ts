@@ -385,6 +385,17 @@ export interface IMsmDiagramSummary {
 }
 
 /** What `msm.get_schema_diagrams` says of a project's diagrams. */
+/** What `msm.edit_schema_diagram`'s `set` answers. */
+export interface IMsmDiagramSet {
+    /** The files written. */
+    files: string[];
+    /**
+     * The diagram's hash as stored now, which the next save is made
+     * against; left out by a shell before diagram hashes.
+     */
+    hash?: string;
+}
+
 export interface IMsmDiagramListing {
     /**
      * The snapshot's table count, and whether it was made from the
@@ -609,8 +620,8 @@ export interface IMsmApi {
         diagram?: string): Promise<IDiagramRow[]>;
     getSchemaDiagramImage(projectPath: string, diagram: string,
         figureId: string): Promise<string>;
-    setSchemaDiagram(projectPath: string,
-        document: IDiagramDocument): Promise<string[]>;
+    setSchemaDiagram(projectPath: string, document: IDiagramDocument,
+        baseHash?: string): Promise<IMsmDiagramSet>;
     createEmptySchemaDiagram(projectPath: string, name: string): Promise<void>;
     removeSchemaDiagram(projectPath: string, name: string): Promise<string[]>;
     getOnlineAlterSettings(projectPath: string,
@@ -861,9 +872,13 @@ export const msmToolArgs = {
     setSchemaDiagram: (
         projectPath: string,
         document: IDiagramDocument,
+        baseHash?: string,
     ): Record<string, unknown> => {
         // The name is the document's: msm refuses a `diagram` with it.
-        return diagramEdit("set", projectPath, { document });
+        return diagramEdit("set", projectPath, {
+            document,
+            ...(baseHash === undefined ? {} : { base_hash: baseHash }),
+        });
     },
     createEmptySchemaDiagram: (
         projectPath: string,
@@ -1228,15 +1243,28 @@ export class MsmApi implements IMsmApi {
      *
      * @param projectPath The project folder.
      * @param document The diagram.
+     * @param baseHash The stored diagram's hash it was made against: msm
+     *                 refuses it where the diagram changed since
+     *                 (`isStaleDiagram`). Left out, it writes anyway.
      *
-     * @returns The files written.
+     * @returns The files written, and the diagram's hash now.
      */
     public async setSchemaDiagram(
         projectPath: string,
         document: IDiagramDocument,
-    ): Promise<string[]> {
-        return this.#editedFiles(
-            msmToolArgs.setSchemaDiagram(projectPath, document));
+        baseHash?: string,
+    ): Promise<IMsmDiagramSet> {
+        const answer = await this.#editDiagram<{
+            files?: unknown;
+            hash?: unknown;
+        } | null>(msmToolArgs.setSchemaDiagram(projectPath, document,
+            baseHash));
+        const files = answer?.files;
+
+        return {
+            files: Array.isArray(files) ? files as string[] : [],
+            ...(typeof answer?.hash === "string" ? { hash: answer.hash } : {}),
+        };
     }
 
     /**
