@@ -32,8 +32,8 @@ export interface McpServerCommand {
  *
  * @param location The shell to run.
  * @param client Who the server is for: this extension (`gui`, with
- *        `--gui` and dotted tool names), or an autonomous agent such as
- *        Copilot (`agent`, with tool names VS Code accepts).
+ *        `--gui`), or an autonomous agent such as Copilot (`agent`, with
+ *        tool names VS Code accepts).
  *
  * @returns The command to spawn.
  */

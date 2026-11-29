@@ -15,7 +15,6 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-
 /**
  * The oldest MariaDB Shell this extension can talk to. The MCP plugin's
  * stdio transport and the tool set the extension relies on only exist from
@@ -80,9 +79,8 @@ export const AGENT_MCP_SERVER_ARGS = [
  * writable, through the `db.add_connection` and `db.delete_connection` tools
  * that only a `--gui` server serves.
  *
- * `--toolNameSeparator=.` says outright that this extension calls the
- * dotted tool names (`db.connect`), which a `--gui` server keeps whatever
- * `mcp setup --toolNameSeparator` saved anyway.
+ * It needs no `--toolNameSeparator`: a `--gui` server keeps the dotted tool
+ * names (`db.connect`) this extension calls, whatever `mcp setup` saved.
  *
  * The shell's command line refuses an option the plugin function does not
  * declare (`ERROR: The following option is invalid: --...`) and the server
@@ -90,11 +88,7 @@ export const AGENT_MCP_SERVER_ARGS = [
  * it: the {@link MINIMUM_SHELL_VERSION} shell takes every option in both
  * lists.
  */
-export const MCP_SERVER_ARGS = [
-    ...STDIO_MCP_SERVER_ARGS,
-    "--gui",
-    "--toolNameSeparator=.",
-];
+export const MCP_SERVER_ARGS = [...STDIO_MCP_SERVER_ARGS, "--gui"];
 
 /**
  * Where a release's install script is: the one in the shell repository at

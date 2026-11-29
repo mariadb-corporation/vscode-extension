@@ -166,7 +166,7 @@ autonomous agent, and that changes two things about the server:
 The shell's command line **refuses an option the plugin function does not
 declare** (`ERROR: The following option is invalid: --bogusOption`, and no
 server), checked against 26.11.2. So an option goes only to a shell known to
-take it: both `--gui` and `--toolNameSeparator` are safe from
+take it: `--gui` and `--toolNameSeparator` are both safe from
 `MINIMUM_SHELL_VERSION` on, so `buildMcpServerCommand` checks no version.
 `MariaDbApi.listConnections`/`addConnection`/`deleteConnection` leave `kind`
 and `verify` out of the call entirely when they were not given, so a tool
@@ -178,14 +178,12 @@ The server names a tool `<group><separator><name>`. `mcp setup
 --toolNameSeparator` saves a separator for every server, and `mcp
 start-server --toolNameSeparator` sets it for one. This extension's client
 calls the dotted names (`db.connect`). A `--gui` server keeps those
-whatever `mcp setup` saved; its `--toolNameSeparator=.` only says so
-outright, and is no safeguard of its own. Copilot's server gets `_` (see
-[copilot.md](copilot.md)).
+whatever `mcp setup` saved, so `MCP_SERVER_ARGS` passes no separator.
+Copilot's server gets `_` (see [copilot.md](copilot.md)).
 
 `start-server --toolNameSeparator` comes with mariadb-shell-plugins #134,
-first in shell 26.11.3, the floor since extension 26.11.3. The option is
-in the argument lists themselves: `AGENT_MCP_SERVER_ARGS` (`_`) and
-`MCP_SERVER_ARGS` (`.`).
+first in shell 26.11.3, the floor since extension 26.11.3, so
+`AGENT_MCP_SERVER_ARGS` carries `--toolNameSeparator=_` itself.
 
 To see what names a server serves, pipe `initialize`,
 `notifications/initialized` and `tools/list` into

@@ -1511,7 +1511,6 @@ describe("activate", () => {
             command: "mariadb-shell",
             args: [
                 "--", "mcp", "start-server", "--transport=stdio", "--gui",
-                "--toolNameSeparator=.",
             ],
         }]);
         expect(roots.map((node) => {

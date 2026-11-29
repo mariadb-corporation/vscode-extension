@@ -83,8 +83,8 @@ declares. VS Code lists the server as **MariaDB**.
   failure is thrown, which VS Code reports to the model; the *MariaDB*
   output channel has the detail.
 - **Agent mode, no `--gui`** (`buildMcpServerCommand(location, "agent")`,
-  `AGENT_MCP_SERVER_ARGS`, which the extension's own `MCP_SERVER_ARGS`
-  extend with `--gui`): Copilot is an
+  `AGENT_MCP_SERVER_ARGS`; the extension's own `MCP_SERVER_ARGS` share its
+  stdio prefix and add `--gui` instead): Copilot is an
   autonomous client, so it gets the server the AI plugins' launchers start.
   It keeps the allowed-path list and asks before going outside it, opens
   only the connections with **MCP access** ticked (the `mcp` kind, marked

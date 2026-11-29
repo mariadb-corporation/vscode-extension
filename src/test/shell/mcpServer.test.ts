@@ -22,17 +22,16 @@ import type { ShellLocation } from "../../shell/locator.js";
 
 const location: ShellLocation = {
     binaryPath: "/usr/local/bin/mariadb-shell",
-    version: { major: 26, minor: 9, patch: 2 },
+    version: { major: 26, minor: 11, patch: 3 },
     source: "path",
 };
 
 describe("buildMcpServerCommand", () => {
-    it("starts the MCP server over stdio, with dotted tool names", () => {
+    it("starts the MCP server over stdio", () => {
         expect(buildMcpServerCommand(location, "gui")).toEqual({
             command: "/usr/local/bin/mariadb-shell",
             args: [
                 "--", "mcp", "start-server", "--transport=stdio", "--gui",
-                "--toolNameSeparator=.",
             ],
         });
     });
@@ -42,7 +41,7 @@ describe("buildMcpServerCommand", () => {
             binaryPath:
                 "/Users/mzinner/.local/share/mariadb-shell/26.9.3/bin"
                 + "/mariadb-shell",
-            version: { major: 26, minor: 9, patch: 2 },
+            version: { major: 26, minor: 11, patch: 3 },
             source: "managed",
         };
 
@@ -54,7 +53,8 @@ describe("buildMcpServerCommand", () => {
         const first = buildMcpServerCommand(location, "gui");
         first.args.push("--extra");
 
-        expect(buildMcpServerCommand(location, "gui").args).toHaveLength(6);
+        expect(buildMcpServerCommand(location, "gui").args)
+            .not.toContain("--extra");
     });
 
     it("leaves --gui out for an agent, and names tools as VS Code accepts",
