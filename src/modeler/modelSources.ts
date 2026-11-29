@@ -553,7 +553,7 @@ export class ProjectModelSource implements IModelSource {
             await this.#enqueuedAction({
                 doing: `Deleting the diagram ${name} of ${this.#schema}`,
                 done: `Deleted the diagram ${name} of ${this.#schema}`,
-            }, "msm.remove_schema_diagram",
+            }, "msm.edit_schema_diagram",
             msmToolArgs.removeSchemaDiagram(this.projectPath, name), (api) => {
                 return api.removeSchemaDiagram(this.projectPath, name);
             }, (files) => { return counted(files.length, "file"); });
@@ -568,9 +568,9 @@ export class ProjectModelSource implements IModelSource {
     }
 
     /**
-     * Lays a diagram of the project out again (msm.layout_schema_diagram,
-     * every figure it places, not only the unplaced). Its changes are saved
-     * first, so msm lays out what the viewer shows.
+     * Lays a diagram of the project out again (msm.edit_schema_diagram's
+     * `layout`, every figure it places, not only the unplaced). Its changes
+     * are saved first, so msm lays out what the viewer shows.
      *
      * @param name The diagram's name.
      *
@@ -581,7 +581,7 @@ export class ProjectModelSource implements IModelSource {
         await this.#enqueuedAction({
             doing: `Laying out the diagram ${name} of ${this.#schema}`,
             done: `Laid out the diagram ${name} of ${this.#schema}`,
-        }, "msm.layout_schema_diagram",
+        }, "msm.edit_schema_diagram",
         msmToolArgs.layoutSchemaDiagram(this.projectPath, name),
         (api) => {
             return api.layoutSchemaDiagram(this.projectPath, name);
@@ -610,7 +610,7 @@ export class ProjectModelSource implements IModelSource {
             doing: `Renaming the diagram ${name} of ${this.#schema}`,
             done: `Renamed the diagram ${name} of ${this.#schema} `
                 + `to ${newName}`,
-        }, "msm.rename_schema_diagram",
+        }, "msm.edit_schema_diagram",
         msmToolArgs.renameSchemaDiagram(this.projectPath, name, newName),
         (api) => {
             return api.renameSchemaDiagram(this.projectPath, name, newName);

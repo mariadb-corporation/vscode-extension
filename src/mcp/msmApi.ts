@@ -357,7 +357,7 @@ export const changedOnlineAlter = async (
     return Object.keys(changed).length === 0 ? null : changed;
 };
 
-/** What `msm.layout_schema_diagram` did. */
+/** What `msm.edit_schema_diagram`'s `layout` did. */
 export interface IMsmDiagramLayout {
     name: string;
     /** The figures laid out, by what they show. */
@@ -377,14 +377,14 @@ export interface IMsmOnlineAlterSettings {
     enabled?: boolean;
 }
 
-/** A diagram of a project, as `msm.list_schema_diagrams` counts it. */
+/** A diagram of a project, as `msm.get_schema_diagrams` counts it. */
 export interface IMsmDiagramSummary {
     name: string;
     figures: number;
     connections: number;
 }
 
-/** What `msm.list_schema_diagrams` says of a project's diagrams. */
+/** What `msm.get_schema_diagrams` says of a project's diagrams. */
 export interface IMsmDiagramListing {
     /**
      * The snapshot's table count, and whether it was made from the
@@ -554,6 +554,22 @@ export interface IMsmRestSdkDumped {
      * would: a field whose type fell back to its `@DATATYPE` or `text`.
      */
     warnings: string[];
+}
+
+/**
+ * An msm tool answered in an older shape than the one this extension reads:
+ * the MariaDB Shell is too old, though the tool is there.
+ */
+export class OutdatedMsmError extends Error {
+    /**
+     * @param tool The tool.
+     * @param missing What its answer lacks, `released versions`.
+     */
+    public constructor(tool: string, missing: string) {
+        super(`This MariaDB Shell's ${tool} lists no ${missing}. Update the `
+            + "MariaDB Shell.");
+        this.name = "OutdatedMsmError";
+    }
 }
 
 /**
@@ -812,7 +828,10 @@ export const msmToolArgs = {
         projectPath: string,
         diagram?: string,
     ): Record<string, unknown> => {
-        return given({ schema_project_path: projectPath, diagram });
+        // Without either, msm answers the summary, not the rows.
+        return diagram === undefined
+            ? { all_rows: true, schema_project_path: projectPath }
+            : { diagram, schema_project_path: projectPath };
     },
     getSchemaDiagramImage: (
         projectPath: string,
@@ -829,20 +848,30 @@ export const msmToolArgs = {
         projectPath: string,
         document: IDiagramDocument,
     ): Record<string, unknown> => {
-        return { document, schema_project_path: projectPath };
+        // The name is the document's: msm refuses a `diagram` with it.
+        return { action: "set", document, schema_project_path: projectPath };
     },
     createEmptySchemaDiagram: (
         projectPath: string,
         name: string,
     ): Record<string, unknown> => {
         // No tables: msm's default is every one of the schema's.
-        return { diagram: name, tables: [], schema_project_path: projectPath };
+        return {
+            action: "create",
+            diagram: name,
+            tables: [],
+            schema_project_path: projectPath,
+        };
     },
     removeSchemaDiagram: (
         projectPath: string,
         name: string,
     ): Record<string, unknown> => {
-        return { diagram: name, schema_project_path: projectPath };
+        return {
+            action: "remove",
+            diagram: name,
+            schema_project_path: projectPath,
+        };
     },
     getOnlineAlterSettings: (
         projectPath: string,
@@ -888,6 +917,7 @@ export const msmToolArgs = {
     ): Record<string, unknown> => {
         // Every figure laid out again, not only the unplaced.
         return {
+            action: "layout",
             diagram: name,
             keep_placed: false,
             schema_project_path: projectPath,
@@ -899,6 +929,7 @@ export const msmToolArgs = {
         newName: string,
     ): Record<string, unknown> => {
         return {
+            action: "rename",
             diagram: name,
             new_name: newName,
             schema_project_path: projectPath,
@@ -1075,8 +1106,7 @@ export class MsmApi implements IMsmApi {
         const lists = [info.releasedVersions, info.deploymentScriptVersions,
             info.missingDeploymentScripts, info.unreleasedDeploymentScripts];
         if (!lists.every((list) => { return Array.isArray(list); })) {
-            throw new Error(`This MariaDB Shell's ${name} lists no released `
-                + "versions. Update the MariaDB Shell.");
+            throw new OutdatedMsmError(name, "released versions");
         }
 
         return info;
@@ -1138,12 +1168,16 @@ export class MsmApi implements IMsmApi {
     public async listSchemaDiagrams(
         projectPath: string,
     ): Promise<IMsmDiagramListing> {
-        const name = "msm.list_schema_diagrams";
+        const name = "msm.get_schema_diagrams";
         const listing = decodeObject<{
             schema_definition?: { tables: number; current: boolean } | null;
             diagrams?: IMsmDiagramSummary[];
-        }>(name, await this.caller.callTool(name,
+        } | unknown[]>(name, await this.caller.callTool(name,
             msmToolArgs.project(projectPath)));
+        if (Array.isArray(listing)) {
+            // The rows: a shell before mariadb-shell-plugins #141.
+            throw new OutdatedMsmError(name, "diagram summary");
+        }
 
         return {
             ...(listing.schema_definition
@@ -1202,10 +1236,8 @@ export class MsmApi implements IMsmApi {
         projectPath: string,
         document: IDiagramDocument,
     ): Promise<string[]> {
-        const name = "msm.set_schema_diagram";
-
-        return decodeList<string>(name, await this.caller.callTool(name,
-            msmToolArgs.setSchemaDiagram(projectPath, document)));
+        return this.#editDiagram(
+            msmToolArgs.setSchemaDiagram(projectPath, document));
     }
 
     /**
@@ -1220,10 +1252,20 @@ export class MsmApi implements IMsmApi {
         projectPath: string,
         name: string,
     ): Promise<string[]> {
-        const tool = "msm.remove_schema_diagram";
+        return this.#editDiagram(
+            msmToolArgs.removeSchemaDiagram(projectPath, name));
+    }
 
-        return decodeList<string>(tool, await this.caller.callTool(tool,
-            msmToolArgs.removeSchemaDiagram(projectPath, name)));
+    /**
+     * @param args `msm.edit_schema_diagram`'s arguments, its `action` one.
+     *
+     * @returns The files written.
+     */
+    async #editDiagram(args: Record<string, unknown>): Promise<string[]> {
+        const tool = "msm.edit_schema_diagram";
+
+        return decodeObject<{ files: string[] }>(tool,
+            await this.caller.callTool(tool, args)).files;
     }
 
     /**
@@ -1363,7 +1405,7 @@ export class MsmApi implements IMsmApi {
         projectPath: string,
         name: string,
     ): Promise<IMsmDiagramLayout> {
-        const tool = "msm.layout_schema_diagram";
+        const tool = "msm.edit_schema_diagram";
 
         return decodeObject<IMsmDiagramLayout>(tool, await this.caller.callTool(
             tool, msmToolArgs.layoutSchemaDiagram(projectPath, name)));
@@ -1374,10 +1416,8 @@ export class MsmApi implements IMsmApi {
         name: string,
         newName: string,
     ): Promise<string[]> {
-        const tool = "msm.rename_schema_diagram";
-
-        return decodeList<string>(tool, await this.caller.callTool(tool,
-            msmToolArgs.renameSchemaDiagram(projectPath, name, newName)));
+        return this.#editDiagram(
+            msmToolArgs.renameSchemaDiagram(projectPath, name, newName));
     }
 
     /**
@@ -1437,7 +1477,7 @@ export class MsmApi implements IMsmApi {
         projectPath: string,
         name: string,
     ): Promise<void> {
-        const tool = "msm.create_schema_diagram";
+        const tool = "msm.edit_schema_diagram";
         decodeObject<object>(tool, await this.caller.callTool(tool,
             msmToolArgs.createEmptySchemaDiagram(projectPath, name)));
     }

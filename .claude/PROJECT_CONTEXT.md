@@ -121,12 +121,16 @@ change belongs to up to date, and this table with it.
   #139 (`msm.set_schema_statements` takes CREATE and DROP statements of
   schema objects and REST items; the separate drop and REST tools are gone)
   and #140 (`msm.get_project_information` lists the released versions and
-  deployment scripts; the separate version tools are gone), which no shell
-  up to 26.11.3 ships. On such a shell, deleting a schema object or any
-  REST change in an MSM project fails with msm's own error, and reading a
-  project (Release, Generate Deployment Script, Deploy Schema, Show MSM
-  Project Information) is refused with Update the MariaDB Shell. Raise the
-  floor to the first shell release with both.
+  deployment scripts; the separate version tools are gone) and #141
+  (`msm.get_schema_diagrams` reads and `msm.edit_schema_diagram` writes
+  diagrams; the other diagram tools are gone), which no shell up to
+  26.11.3 ships. On such a shell, deleting a schema object or any REST
+  change in an MSM project fails with msm's own error; reading a project
+  (Release, Generate Deployment Script, Deploy Schema, Show MSM Project
+  Information) and New Schema Diagram are refused with Update the MariaDB
+  Shell; the Diagrams folder shows none; saving, laying out, renaming and
+  deleting a diagram fail with msm's unknown-tool error. Raise the floor
+  to the first shell release with all three.
 - The result grid edits every value as text; there is no type-aware editor
   (date picker, BLOB viewer) yet. Its cell menu has Save / Load Value and
   Set Field to Null only - none of the MySQL Shell's Copy items.

@@ -23,7 +23,7 @@ kept outside the repository.
   (`src/modeler/modelFormat.ts`) puts them together into the viewer's
   `ISchemaModel` (`tables`, `views`, `routines`, `sourceHash`); a diagram
   is named by its row, other formats are skipped, a figure without `left`
-  / `top` (not placed by `msm.layout_schema_diagram` yet) sits at the
+  / `top` (not placed by `msm.edit_schema_diagram`'s `layout` yet) sits at the
   corner. The `mwb-*` formats never shipped and are gone: no
   compatibility. The MRS metadata schema's project in the mariadb-shell
   repo (`mysqlshdk/libs/mrs/db_schema/mariadb_rest_service.msm.project`,
@@ -64,16 +64,22 @@ kept outside the repository.
   shows in the middle of the canvas where loading takes longer than 0.3 s.
 - **An MSM project's diagrams** open from the MSM Projects view (a
   **Diagrams** folder first under each project, listed with
-  `msm.list_schema_diagrams`, a row per diagram with its figure count,
+  `msm.get_schema_diagrams` without arguments (the summary), a row per
+  diagram with its figure count,
   opened by its inline button, its menu or a double-click through
   `ProjectNavigation`, as the other rows (see object-details.md)) and from the Explorer's MariaDB Schema
   Management submenu on a `*.msm.project` folder: **Open Schema
   Diagram...** (`mariadb.msm.openSchemaDiagram`, also on a project row and
   the palette, where it asks for the folder) quick-picks where the project
   has several. `ProjectModelSource` reads with `msm.get_schema_diagrams`
-  (pictures elided to `image_size`), asks `msm.get_schema_diagram_image`
+  and `all_rows: true` (every row; without it msm answers the summary;
+  pictures elided to `image_size`), asks `msm.get_schema_diagram_image`
   for each picture an image figure shows, saves with
-  `msm.set_schema_diagram` and edits the schema with `msm.edit_schema`;
+  `msm.edit_schema_diagram`'s `set` (the name is the document's: msm
+  refuses a `diagram` with it) and edits the schema with `msm.edit_schema`.
+  Every diagram write is one `msm.edit_schema_diagram(action, ...)`
+  (`create`, `layout`, `set`, `rename`, `remove`; mariadb-shell-plugins
+  #141; an argument of another action is refused), answering `files`;
   every call is an action of the Actions tab under General Actions
   (`ActionGroup`, the call as its row shows it, a document by its name;
   an `msm.edit_schema` row is titled by its edits, `editTitle` in
@@ -87,7 +93,8 @@ kept outside the repository.
   project's files, the connector does not serialize). One source per
   project (`projectSources` in `extension.ts`).
 - **Auto Layout** (a project's diagram only: a live schema's is not
-  saved): msm lays the diagram out again, `msm.layout_schema_diagram` with
+  saved): msm lays the diagram out again, `msm.edit_schema_diagram`'s
+  `layout` with
   `keep_placed: false` (every table, view, sequence and group figure; ones
   on a layer, notes and images keep their place; foreign keys not drawn get
   a connection). From the diagram row's menu in the MSM Projects view

@@ -31,8 +31,9 @@ import {
 import { reportError } from "../errorMessages.js";
 import { McpToolError } from "../mcp/protocol.js";
 import type { IServerStatus } from "../mcp/serverStarter.js";
-import type {
-    IMsmApi, IMsmDiagramListing, IMsmListedProject,
+import {
+    OutdatedMsmError,
+    type IMsmApi, type IMsmDiagramListing, type IMsmListedProject,
 } from "../mcp/msmApi.js";
 import { OBJECT_TYPES, type ConnectionColor } from "../mcp/types.js";
 import { schemaNameOfFolder } from "../msm/msmFields.js";
@@ -791,7 +792,8 @@ export class MsmProjectsTreeProvider
                 return await (await this.host.msmApi())
                     .listSchemaDiagrams(projectPath);
             } catch (error) {
-                if (isUnsupportedShell(error)) {
+                if (isUnsupportedShell(error)
+                    || error instanceof OutdatedMsmError) {
                     this.host.log("The MariaDB Shell has no schema diagrams "
                         + "for MSM projects; a newer version is needed.");
 

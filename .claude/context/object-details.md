@@ -105,7 +105,8 @@ viewer is [`modeler.md`](modeler.md), its palette
   `msm-schema/1` row), which is what the diagrams draw and edit against.
   It has all seven kinds of the Connections view (msm keeps the outline's
   `triggers`, `events`, `sequences`); a routine without a kind is a
-  procedure. Shown by name. Where `msm.list_schema_diagrams` says the snapshot is not
+  procedure. Shown by name. Where the diagram summary (`msm.get_schema_diagrams`
+  without arguments) says the snapshot is not
   current, or there is none, the row says so (the node's `snapshotCurrent`,
   never `current`: `SchemaTreeItem` reads `ISchemaRow.current` as the
   connection's current schema, and a project's row with it became

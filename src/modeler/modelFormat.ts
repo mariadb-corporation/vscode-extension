@@ -585,8 +585,8 @@ export const schemaDefinitionOf = (
  * view: the one snapshot (`msm-schema/1`), and every diagram
  * (`msm-diagram/1`) in the order the view has them. Rows of another format
  * are skipped, so the view can grow. A figure msm has not placed yet (no
- * `left` / `top`, which `msm.layout_schema_diagram` fills) is shown at the
- * corner of its layer or the diagram.
+ * `left` / `top`, which `msm.edit_schema_diagram`'s `layout` fills) is
+ * shown at the corner of its layer or the diagram.
  *
  * @param rows The view's rows.
  *
@@ -649,7 +649,7 @@ export const assembleSchemaModel = (rows: readonly IDiagramRow[]): ISchemaModel 
 };
 
 /**
- * The document a diagram is saved as (`msm.set_schema_diagram`). The
+ * The document a diagram is saved as (`msm.edit_schema_diagram`'s `set`). The
  * pictures stay out: msm keeps the stored picture of an image figure sent
  * without one, by its id, so megabytes do not travel with every move.
  *

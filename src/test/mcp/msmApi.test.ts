@@ -27,6 +27,7 @@ import {
     MSM_LICENSES,
     MSM_SDK_TIMEOUT_MS,
     MsmApi,
+    OutdatedMsmError,
 } from "../../mcp/msmApi.js";
 import type { IToolResult } from "../../mcp/protocol.js";
 
@@ -74,7 +75,8 @@ const failure = (message: string): IToolResult => {
 };
 
 const createCaller = (
-    answers: Record<string, IToolResult> = {},
+    answers: Record<string, IToolResult
+        | ((args: Record<string, unknown>) => IToolResult)> = {},
 ): IToolCaller & { calls: ICall[] } => {
     const calls: ICall[] = [];
 
@@ -84,7 +86,11 @@ const createCaller = (
             calls.push({ name, args, ...(timeoutMs === undefined
                 ? {} : { timeoutMs }) });
 
-            return Promise.resolve(answers[name] ?? scalar("ok"));
+            const answer = answers[name];
+
+            return Promise.resolve(typeof answer === "function"
+                ? answer(args as Record<string, unknown>)
+                : answer ?? scalar("ok"));
         },
     };
 };
@@ -399,14 +405,18 @@ describe("MsmApi", () => {
         };
         const rows = [{ name: "Main", format: "msm-diagram/1",
             document: { name: "Main" } }];
+        const summary = structured({
+            schema_definition: { tables: 2, current: false },
+            diagrams: [{ name: "Main", figures: 2, connections: 1 }],
+        });
         const caller = createCaller({
-            "msm.list_schema_diagrams": structured({
-                schema_definition: { tables: 2, current: false },
-                diagrams: [{ name: "Main", figures: 2, connections: 1 }],
-            }),
-            "msm.get_schema_diagrams": structured(rows),
+            // The summary without arguments, rows with all_rows or diagram.
+            "msm.get_schema_diagrams": (args) => {
+                return args.all_rows === true || args.diagram !== undefined
+                    ? structured(rows) : summary;
+            },
             "msm.get_schema_diagram_image": scalar("data:image/png;base64,AA"),
-            "msm.set_schema_diagram": structured(["/p/a.sql"]),
+            "msm.edit_schema_diagram": structured({ files: ["/p/a.sql"] }),
         });
         const api = new MsmApi(caller);
 
@@ -424,16 +434,30 @@ describe("MsmApi", () => {
             .toEqual(["/p/a.sql"]);
         expect(caller.calls.map((call) => { return [call.name, call.args]; }))
             .toEqual([
-                ["msm.list_schema_diagrams", { schema_project_path: PROJECT }],
                 ["msm.get_schema_diagrams", { schema_project_path: PROJECT }],
+                ["msm.get_schema_diagrams", { all_rows: true,
+                    schema_project_path: PROJECT }],
                 ["msm.get_schema_diagrams", { schema_project_path: PROJECT,
                     diagram: "Main" }],
                 ["msm.get_schema_diagram_image", { diagram: "Main",
                     figure_id: "logo", schema_project_path: PROJECT }],
-                ["msm.set_schema_diagram", { document,
+                ["msm.edit_schema_diagram", { action: "set", document,
                     schema_project_path: PROJECT }],
             ]);
     });
+
+    it("refuses an older shell's rows where the diagram summary is asked for",
+        async () => {
+            const caller = createCaller({
+                "msm.get_schema_diagrams": {
+                    content: [{ type: "text", text: "[]" }],
+                    structuredContent: { result: [] }, isError: false,
+                },
+            });
+
+            await expect(new MsmApi(caller).listSchemaDiagrams(PROJECT))
+                .rejects.toBeInstanceOf(OutdatedMsmError);
+        });
 
     it("reads a project without diagrams, a schema edit's result, and "
         + "makes an empty diagram",
@@ -445,15 +469,15 @@ describe("MsmApi", () => {
                 };
             };
             const caller = createCaller({
-                "msm.list_schema_diagrams": structured({
+                "msm.get_schema_diagrams": structured({
                     schema_definition: null, diagrams: [],
                 }),
-                "msm.remove_schema_diagram": structured(["/p/a.sql"]),
-                "msm.rename_schema_diagram": structured(["/p/a.sql"]),
-                "msm.create_schema_diagram": structured({
-                    name: "Diagram 1", figures: 0, connections: 0,
-                    files: ["/p/a.sql"],
-                }),
+                "msm.edit_schema_diagram": (args) => {
+                    return structured(args.action === "create"
+                        ? { name: "Diagram 1", figures: 0, connections: 0,
+                            files: ["/p/a.sql"] }
+                        : { files: ["/p/a.sql"] });
+                },
                 "msm.edit_schema": structured({
                     rows: [], files: ["/p/a.sql"],
                     migration: ["RENAME TABLE `a` TO `b`"],
@@ -478,21 +502,22 @@ describe("MsmApi", () => {
             // An empty diagram: no tables, which msm would default to all.
             await api.createEmptySchemaDiagram(PROJECT, "Diagram 1");
             expect(caller.calls[2]).toEqual({
-                name: "msm.create_schema_diagram",
-                args: { diagram: "Diagram 1", tables: [],
+                name: "msm.edit_schema_diagram",
+                args: { action: "create", diagram: "Diagram 1", tables: [],
                     schema_project_path: PROJECT } });
 
             // Removed and renamed by name; msm answers the files written.
             expect(await api.removeSchemaDiagram(PROJECT, "Main"))
                 .toEqual(["/p/a.sql"]);
             expect(caller.calls[3]).toEqual({
-                name: "msm.remove_schema_diagram",
-                args: { diagram: "Main", schema_project_path: PROJECT } });
+                name: "msm.edit_schema_diagram",
+                args: { action: "remove", diagram: "Main",
+                    schema_project_path: PROJECT } });
             expect(await api.renameSchemaDiagram(PROJECT, "Main", "Overview"))
                 .toEqual(["/p/a.sql"]);
             expect(caller.calls[4]).toEqual({
-                name: "msm.rename_schema_diagram",
-                args: { diagram: "Main", new_name: "Overview",
+                name: "msm.edit_schema_diagram",
+                args: { action: "rename", diagram: "Main", new_name: "Overview",
                     schema_project_path: PROJECT } });
         });
 

@@ -202,7 +202,7 @@ vi.mock("../mcp/sdkConnector.js", async () => {
                     };
                 }
 
-                if (name === "msm.list_schema_diagrams") {
+                if (name === "msm.get_schema_diagrams") {
                     const result = { schema_definition: null,
                         diagrams: [{ name: "Main" }, { name: "Other" }] };
 
@@ -213,11 +213,13 @@ vi.mock("../mcp/sdkConnector.js", async () => {
                     };
                 }
 
-                if (name === "msm.remove_schema_diagram"
-                    || name === "msm.rename_schema_diagram") {
+                if (name === "msm.edit_schema_diagram") {
+                    const result = { files: [] };
+
                     return {
-                        content: [{ type: "text", text: "[]" }],
-                        structuredContent: { result: [] },
+                        content: [{ type: "text",
+                            text: JSON.stringify(result) }],
+                        structuredContent: { result },
                     };
                 }
 
@@ -1082,15 +1084,16 @@ describe("activate", () => {
             expect(warningMessages).toEqual([
                 "Delete the schema diagram 'Main'?"]);
             expect(toolCalls().map((call) => { return call.name; }))
-                .not.toContain("msm.remove_schema_diagram");
+                .not.toContain("msm.edit_schema_diagram");
 
             setWarningMessageAnswer("Delete");
             await mockCommands.executeCommand(
                 "mariadb.msm.deleteSchemaDiagram", node);
             await vi.waitFor(() => {
                 expect(toolCalls()).toContainEqual({
-                    name: "msm.remove_schema_diagram",
-                    args: { diagram: "Main", schema_project_path: "/work/shop" },
+                    name: "msm.edit_schema_diagram",
+                    args: { action: "remove", diagram: "Main",
+                        schema_project_path: "/work/shop" },
                 });
             });            expect(errorMessages).toEqual([]);
         });
@@ -1104,8 +1107,8 @@ describe("activate", () => {
 
         await vi.waitFor(() => {
             expect(toolCalls()).toContainEqual({
-                name: "msm.rename_schema_diagram",
-                args: { diagram: "Main", new_name: "Overview",
+                name: "msm.edit_schema_diagram",
+                args: { action: "rename", diagram: "Main", new_name: "Overview",
                     schema_project_path: "/work/shop" },
             });
         });        expect(errorMessages).toEqual([]);
