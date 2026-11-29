@@ -1072,7 +1072,9 @@ export class MsmApi implements IMsmApi {
         const name = "msm.get_project_information";
         const info = decodeObject<IMsmProjectInfo>(name,
             await this.caller.callTool(name, msmToolArgs.project(projectPath)));
-        if (!Array.isArray(info.releasedVersions)) {
+        const lists = [info.releasedVersions, info.deploymentScriptVersions,
+            info.missingDeploymentScripts, info.unreleasedDeploymentScripts];
+        if (!lists.every((list) => { return Array.isArray(list); })) {
             throw new Error(`This MariaDB Shell's ${name} lists no released `
                 + "versions. Update the MariaDB Shell.");
         }
