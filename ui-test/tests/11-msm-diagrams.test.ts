@@ -51,7 +51,6 @@ import {
     modalUp,
     openSection,
     screenshot,
-    selectTab,
     SERVER_TIMEOUT,
     setChecked,
     sleep,
@@ -324,7 +323,6 @@ describe("MSM schema diagrams", () => {
                     return await isDialogOpen(title);
                 }, "the Edit MSM Project dialog");
             await inDialog(title, async (dialog) => {
-                await selectTab(dialog, "MSM Projects View");
                 await setChecked(dialog, "mcpAccess", true);
                 await submitDialog(dialog, "Update", SERVER_TIMEOUT,
                     "Updating the project...");

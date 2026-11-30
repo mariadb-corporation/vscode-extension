@@ -573,15 +573,17 @@ describe("the MSM Projects view's settings", () => {
 
         expect(input("schemaName").value).toBe("shop");
         await change("copyrightHolder", "Ada");
+        // On the first page, off unless ticked.
+        expect(input("mcpAccess").checked).toBe(false);
+        await change("mcpAccess", true);
         await toLastPage();
         expect(input("folder").value).toBe("/Shop");
         expect([...host.querySelectorAll("#msm-folders option")]
             .map((option) => { return (option as HTMLOptionElement).value; }))
             .toEqual(["/Archive", "/Shop"]);
-        expect(input("mcpAccess").checked).toBe(false);
+        expect(input("mcpAccess")).toBeNull();
 
         await change("caption", "Shop (prod)");
-        await change("mcpAccess", true);
         await act(async () => {
             host.querySelector<HTMLButtonElement>(
                 "button[role='radio'][value='green']")!.click();
@@ -673,9 +675,9 @@ describe("Edit MSM Project", () => {
 
         expect(currentPage()).toBe("Project");
         await change("developmentVersion", "1.1.0");
-        expect(input("mcpAccess")).toBeNull();
-        await click("MSM Projects View");
         await change("mcpAccess", true);
+        await click("MSM Projects View");
+        expect(input("mcpAccess")).toBeNull();
         await click("Update");
 
         expect(submitted()).toEqual([{
