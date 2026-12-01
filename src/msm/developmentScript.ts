@@ -18,8 +18,9 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { restSectionOf } from "../mrs/restScript.js";
+import { lineOf, REST_SECTION } from "../mrs/restScript.js";
 import type { IMsmRestDefinition } from "../tree/msmProjectsTreeProvider.js";
+import { scriptSections } from "./scriptFormat.js";
 
 /**
  * An MSM project's development script, read from disk. Free of `vscode`.
@@ -45,6 +46,28 @@ export const developmentScript = async (
     } catch {
         return undefined;
     }
+};
+
+/**
+ * @param script An MSM development script.
+ *
+ * @returns Its REST SQL - the body of MSM Section 180 - and the line it
+ *          starts on, counted from 0; undefined where it has no such
+ *          section. It throws a `SectionError` where msm would refuse the
+ *          script's sections, rather than read from a script msm would not
+ *          write back as it is.
+ */
+export const restSectionOf = (
+    script: string,
+): { sql: string; line: number } | undefined => {
+    const section = scriptSections(script).find((candidate) => {
+        return candidate.id === REST_SECTION;
+    });
+
+    return section === undefined ? undefined : {
+        sql: script.slice(section.bodyStart, section.bodyEnd),
+        line: lineOf(script, section.bodyStart),
+    };
 };
 
 /**

@@ -21,14 +21,12 @@ import {
     fieldLinesOf,
     parseRestScript,
     restObjectDefinitions,
-    restSectionOf,
     objectEntries,
     objectOf,
     schemaEntries,
     schemaOf,
     serviceEntries,
     serviceOf,
-    sectionSpan,
 } from "../../mrs/restScript.js";
 
 const SERVICE = `CREATE REST SERVICE IF NOT EXISTS /myService/v1
@@ -64,19 +62,6 @@ ${VIEW}
 
 
 `;
-
-/** A development script with the sections around 180, as msm writes it. */
-const script = (body: string): string => {
-    const header = (id: string, title: string): string => {
-        return `-- ${"#".repeat(77)}\n-- MSM Section ${id}: ${title}\n`
-            + `-- ${"-".repeat(77)}\n-- What it is for\n`
-            + `-- ${"#".repeat(77)}\n`;
-    };
-
-    return `${header("170", "Authorization")}\n-- Create ROLEs\n\n\n`
-        + `${header("180", "REST Service Definition")}${body}`
-        + `${header("190", "Removal of Helpers")}\n-- Drop helpers\n`;
-};
 
 describe("parseRestScript", () => {
     it("reads the services, schemas and objects a script creates", () => {
@@ -173,35 +158,6 @@ describe("parseRestScript", () => {
         expect(serviceEntries(entries)).toMatchObject([
             { servicePath: "/SVC", line: 1 },
         ]);
-    });
-});
-
-describe("a development script's sections", () => {
-    it("finds a section's body between its header and the next", () => {
-        const text = script(BODY);
-        const span = sectionSpan(text, "180")!;
-
-        expect(text.slice(span.start, span.end)).toBe(BODY);
-        expect(sectionSpan(text, "185")).toBeUndefined();
-        const last = sectionSpan(text, "190")!;
-        expect(text.slice(last.start, last.end)).toBe("\n-- Drop helpers\n");
-    });
-
-    it("reads the REST SQL and the line it starts on", () => {
-        const section = restSectionOf(script(BODY))!;
-
-        expect(section.sql).toBe(BODY);
-        // Two five-line headers and the four lines of Section 170's body.
-        expect(section.line).toBe(14);
-        expect(restSectionOf("CREATE TABLE t (id INT);")).toBeUndefined();
-    });
-
-    it("reads a script with Windows line ends", () => {
-        const text = script(BODY).replaceAll("\n", "\r\n");
-        const span = sectionSpan(text, "180")!;
-
-        expect(text.slice(span.start, span.end))
-            .toBe(BODY.replaceAll("\n", "\r\n"));
     });
 });
 
