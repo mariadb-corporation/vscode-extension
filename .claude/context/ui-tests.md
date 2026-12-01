@@ -115,7 +115,13 @@ runner end anyway. A spawn that fails is reported with its error.
     Editor (Name, Create Statement) on a table and the schema, Drop Table
     / Drop Schema on a schema the test creates (`uidrop`, a Cancel
     first), Load SQL Script from Disk (its `SELECT DATABASE()` answering
-    `uitest`), and the duplicate deleted. Then the default, the URI copy,
+    `uitest`), paging and filters (five `uipage_*` schemas; the page
+    size settings set to 2 and 1 with `updateUserSettings`, reset in a
+    `finally`; Load more clicked on the schemas and on `uitest`'s
+    Tables; Filter... from the inline button and the context menu, the
+    `🔍` description, the No Matches row cleared and clicked; the
+    connections above collapsed first, as VS Code draws only the rows in
+    view), and the duplicate deleted. Then the default, the URI copy,
     folders, Disconnect and Delete on the original.
   - `04-sql-results`
   - `05-lifecycle`: sandbox stop/start, MCP restart and log

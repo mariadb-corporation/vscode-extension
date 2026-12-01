@@ -42,6 +42,7 @@ import {
     FILES,
     hasTreeItem,
     inDialog,
+    inlineAction,
     inputUp,
     inResults,
     isDialogOpen,
@@ -59,6 +60,7 @@ import {
     submitDialog,
     treeItem,
     typeInto,
+    updateUserSettings,
     waitFor,
     waitGone,
 } from "../lib/ui";
@@ -69,7 +71,8 @@ import {
  * followed and used, its system schemas hidden, a table's and a schema's
  * names and CREATE statements copied and sent to an editor, a table and a
  * schema dropped, a script loaded onto it), made the default, copied,
- * filed in a folder, opened and closed, and deleted again. It connects to
+ * its schemas and a folder's tables listed in pages and filtered, filed in
+ * a folder, opened and closed, and deleted again. It connects to
  * the sandbox the tests deployed, under a caption of its own.
  */
 
@@ -116,6 +119,58 @@ const runAndSee = async (text: string): Promise<void> => {
             return (await cellTexts(view)).includes(text);
         }, `a cell saying ${text}`, SERVER_TIMEOUT);
     });
+};
+
+/** The schemas the paging and filter tests make, and drop again. */
+const PAGED_SCHEMAS = ["uipage_a", "uipage_b", "uipage_c", "uipage_d",
+    "uipage_e"];
+
+/** The duplicate's Tables folder of `uitest`: `city` and `country`. */
+const TABLES = [DUPLICATE, "uitest", "Tables"];
+
+/**
+ * @param path The labels on the way to a row.
+ * @param done Whether its children are as wanted, by their labels.
+ * @param what What is waited for, for the failure message.
+ *
+ * @returns Its children's labels, once they are.
+ */
+const waitForChildren = async (path: string[],
+    done: (labels: string[]) => boolean, what: string): Promise<string[]> => {
+    return await waitFor(async () => {
+        const labels = await childLabels(connections, path);
+
+        return done(labels) ? labels : undefined;
+    }, what, SERVER_TIMEOUT);
+};
+
+/**
+ * Runs Filter... from a row's inline button and answers its prompt.
+ *
+ * @param path The labels on the way to the row.
+ * @param text What the names are to start with; empty clears it.
+ *
+ * @returns Nothing.
+ */
+const filterRow = async (path: string[], text: string): Promise<void> => {
+    await inlineAction(await treeItem(connections, path), "Filter...");
+    await answerInput(text);
+};
+
+/**
+ * Collapses the rows above the duplicate. Its schemas, more of them for
+ * the paging tests, are then on screen: VS Code draws only the rows in
+ * view, and a test can only see what is drawn.
+ *
+ * @returns Nothing.
+ */
+const makeRoomForDuplicate = async (): Promise<void> => {
+    for (const path of [["Sandboxes"], [`${CAPTION} 2`]]) {
+        const row = await treeItem(connections, path);
+        if (await row.isExpanded()) {
+            await row.collapse();
+        }
+    }
 };
 
 /** Fills in the editor's Basic tab for the sandbox. */
@@ -354,6 +409,119 @@ describe("Connections", () => {
         // is uitest.
         await runAndSee("uitest");
         await discardEditors("uitest-load.sql");
+    });
+
+    it("lists schemas in pages, and the next one on Load more", async () => {
+        await makeRoomForDuplicate();
+        await duplicateEditor(PAGED_SCHEMAS.map((schema) => {
+            return `CREATE DATABASE ${schema};`;
+        }).join("\n"));
+        await runCommand("MariaDB: Run SQL Script");
+        await waitFor(async () => {
+            return await hasTreeItem(connections, [DUPLICATE, "uipage_e"]);
+        }, "the schemas to page through", SERVER_TIMEOUT);
+        await discardEditors();
+
+        updateUserSettings({ "mariadb.connections.schemaPageSize": 2 });
+        try {
+            // The current schema stays on top; then the first two.
+            const first = await waitForChildren([DUPLICATE], (labels) => {
+                return labels.at(-1) === "Load 2 more...";
+            }, "a page of two schemas and a Load more row");
+            assert.ok(!first.includes("uipage_e"), first.join(", "));
+            assert.ok(first.includes("uitest"), first.join(", "));
+            const more = await treeItem(connections,
+                [DUPLICATE, "Load 2 more..."]);
+            assert.equal(await more.getDescription(), "2 shown");
+            await screenshot("03-load-more");
+
+            await more.click();
+            await waitForChildren([DUPLICATE], (labels) => {
+                return labels.length === first.length + 2
+                    && labels.at(-1) === "Load 2 more...";
+            }, "two more schemas above the Load more row");
+        } finally {
+            updateUserSettings(
+                { "mariadb.connections.schemaPageSize": undefined });
+        }
+        await waitForChildren([DUPLICATE], (labels) => {
+            return labels.includes("uipage_e")
+                && !labels.some((label) => { return label.startsWith("Load"); });
+        }, "every schema once the page size is back to 200");
+    });
+
+    it("filters the schemas, and says when nothing matches", async () => {
+        await filterRow([DUPLICATE], "UIPAGE");
+        await waitForChildren([DUPLICATE], (labels) => {
+            return PAGED_SCHEMAS.every((schema) => {
+                return labels.includes(schema);
+            }) && !labels.includes("mysql") && !labels.includes("uitest");
+        }, "only the uipage schemas, whatever the case");
+        assert.match(await (await treeItem(connections, [DUPLICATE]))
+            .getDescription() ?? "", /\u{1F50D} UIPAGE\*/u);
+        await screenshot("03-filtered");
+
+        // From the context menu, offering the filter there is.
+        await menuAction(connections, [DUPLICATE], ["Filter..."], inputUp,
+            "the filter prompt");
+        await answerInput("nomatch");
+        const noMatches = "No schemas start with 'nomatch'";
+        await waitForChildren([DUPLICATE], (labels) => {
+            return labels.includes(noMatches);
+        }, "the No Matches row");
+
+        await inlineAction(await treeItem(connections,
+            [DUPLICATE, noMatches]), "Clear Filter");
+        await waitForChildren([DUPLICATE], (labels) => {
+            return labels.includes("mysql") && labels.includes("uipage_a");
+        }, "every schema again");
+        assert.doesNotMatch(await (await treeItem(connections, [DUPLICATE]))
+            .getDescription() ?? "", /\u{1F50D}/u);
+    });
+
+    it("pages and filters a folder's tables", async () => {
+        updateUserSettings({ "mariadb.connections.objectPageSize": 1 });
+        try {
+            await waitForChildren(TABLES, (labels) => {
+                return labels.join() === "city,Load 1 more...";
+            }, "one table and a Load more row");
+            await (await treeItem(connections,
+                [...TABLES, "Load 1 more..."])).click();
+            await waitForChildren(TABLES, (labels) => {
+                return labels.join() === "city,country";
+            }, "both tables, and no Load more row");
+        } finally {
+            updateUserSettings(
+                { "mariadb.connections.objectPageSize": undefined });
+        }
+
+        await filterRow(TABLES, "cou");
+        await waitForChildren(TABLES, (labels) => {
+            return labels.join() === "country";
+        }, "only country");
+        assert.equal(await (await treeItem(connections, TABLES))
+            .getDescription(), "\u{1F50D} cou*");
+
+        await filterRow(TABLES, "zz");
+        await waitForChildren(TABLES, (labels) => {
+            return labels.join() === "No tables start with 'zz'";
+        }, "the No Matches row");
+        // A click on the row asks again; emptied, the prompt clears it.
+        await (await treeItem(connections,
+            [...TABLES, "No tables start with 'zz'"])).click();
+        await answerInput("");
+        await waitForChildren(TABLES, (labels) => {
+            return labels.join() === "city,country";
+        }, "both tables again");
+    });
+
+    it("drops the schemas it paged through", async () => {
+        await duplicateEditor(PAGED_SCHEMAS.map((schema) => {
+            return `DROP DATABASE ${schema};`;
+        }).join("\n"));
+        await runCommand("MariaDB: Run SQL Script");
+        await waitGone(connections, [DUPLICATE, "uipage_a"]);
+        await discardEditors();
     });
 
     it("deletes the duplicate", async () => {
