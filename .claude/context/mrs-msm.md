@@ -13,8 +13,8 @@ as possible.
   and reads: mariadb-shell-plugins `msm_plugin/docs/script-format.md`,
   "Section banners" (column 0, a three-digit id, `:` then a blank or the
   line's end, description lines `--` then a blank or the line's end, a
-  closing line of `#` only, `\n` or `\r\n`). `src/msm/scriptFormat.ts`
-  follows msm's `lib/script_format.py`: `sectionBanners` lists the
+  closing line of `#` only, `\n` or `\r\n`, a lone `\r` part of its
+  line). `src/msm/scriptFormat.ts` follows msm's `lib/script_format.py`: `sectionBanners` lists the
   banners, and `scriptSections` gives each section's body, refusing what
   msm refuses (an id twice; ids that do not ascend, except in a deployment
   script, told by its first section being 003) with msm's own messages as
@@ -25,7 +25,11 @@ as possible.
   copied into `src/test/fixtures/sections/` (see its `ORIGIN.md`;
   `.gitattributes` keeps the CRLF case CRLF), and `scriptFormat.test.ts`
   runs every case: a grammar change goes into msm first and is copied from
-  there.
+  there. A banner may only start a line, and that is checked in the
+  pattern (`(?<![^\n])`, no `m` flag), not after matching: dropping a
+  match that does not start a line drops the text it took with it, and a
+  banner right after an indented one is lost (the fixture
+  `banner_after_an_indented_one`; msm had that bug, fixed in #156).
 - **One set of commands and dialogs.** `addService`, `addSchema` and
   `addDbObject` (the handler of `MRS_ADD_OBJECT_COMMANDS`, one command per
   kind) take a project's row too (`projectPath` on the node) and
