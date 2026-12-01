@@ -141,9 +141,10 @@ change belongs to up to date, and this table with it.
   The Connections view lists schemas and objects in pages and filters
   them, which needs `limit`, `offset`, `include_system_schemas` and
   `name_prefix` on `db.list_schemas` / `db.list_objects`
-  (mariadb-shell-plugins #154); a shell without them cannot list the
-  tree, so the floor may not be below the first release that ships #154
-  (see [`context/connections-view.md`](context/connections-view.md)).
+  (mariadb-shell-plugins #154), which no shell up to 26.11.3 ships; a
+  shell without them cannot list the tree, so the floor may not be below
+  the first release that ships #154 (see
+  [`context/connections-view.md`](context/connections-view.md)).
 - The result grid edits every value as text; there is no type-aware editor
   (date picker, BLOB viewer) yet. Its cell menu has Save / Load Value and
   Set Field to Null only - none of the MySQL Shell's Copy items.

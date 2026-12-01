@@ -233,7 +233,10 @@ runner end anyway. A spawn that fails is reported with its error.
     listed right after its column, so a test that wants the keys last
     declares them in a clause of their own.
   - Tree rows are virtualized and their DOM is reused. Re-find a row by
-    label and `aria-level` (`treeItem`); never hold on to one.
+    label and `aria-level` (`treeItem`); never hold on to one. Only rows
+    in view are drawn, so `childLabels` misses children scrolled below
+    the view: collapse the rows above first (`03-connections`'
+    `makeRoomForDuplicate`).
   - Context-menu clicks are sometimes lost when a tree refresh closes the
     menu. `menuAction`, `openDialog` and `menuConfirm` retry 3×, as the
     Explorer's `explorerMenuAction` does: one loop, `menuActionOn`, given

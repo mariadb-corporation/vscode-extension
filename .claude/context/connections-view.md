@@ -162,8 +162,9 @@ dba@localhost:3310/world      connection (icon by scheme; "default" if default)
     **No Matches row** (`INoMatchesNode`, `NoMatchesTreeItem`,
     `No schemas start with 'x'`, `$(search-stop)`); a click runs
     `mariadb.filterRows` and Clear Filter sits beside it, both handed
-    the row and acting on its parent. An unfiltered empty listing stays
-    empty.
+    the row and acting on its parent (`filterTargetOf`, which the two
+    command handlers in `extension.ts` share). An unfiltered empty
+    listing stays empty.
   - `include_system_schemas: false` leaves out only what `db.list_schemas`
     classifies as system: `mysql`, `information_schema` and the REST
     metadata schemas. `performance_schema` and `sys` are still `User
