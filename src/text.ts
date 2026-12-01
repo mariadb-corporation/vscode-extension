@@ -75,6 +75,9 @@ export const formatBytes = (bytes: number): string => {
  */
 export const LINE_BREAK = String.raw`\r\n?|\n`;
 
+/** `LINE_BREAK` to search with; each use sets its `lastIndex` first. */
+const LINE_BREAKS = new RegExp(LINE_BREAK, "gu");
+
 /**
  * @param text A text.
  * @param offset A place in it.
@@ -91,10 +94,10 @@ export const lineOf = (
     offset: number,
     from = { offset: 0, line: 0 },
 ): number => {
-    const lineBreak = new RegExp(LINE_BREAK, "gu");
-    lineBreak.lastIndex = from.offset;
+    LINE_BREAKS.lastIndex = from.offset;
     let line = from.line;
-    while (lineBreak.exec(text) !== null && lineBreak.lastIndex <= offset) {
+    while (LINE_BREAKS.exec(text) !== null
+        && LINE_BREAKS.lastIndex <= offset) {
         line += 1;
     }
 

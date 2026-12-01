@@ -42,6 +42,9 @@ import type { IRestObjectDefinition } from "../modeler/modelFormat.js";
 /** The MSM section a project's REST statements are kept in. */
 export const REST_SECTION = "180";
 
+/** Splits a text into its lines. */
+const LINE_SPLIT = new RegExp(LINE_BREAK, "u");
+
 /** What every `CREATE REST ...` statement of a script says. */
 interface IRestEntryBase {
     /** Where the statement starts in the text read, comments before it left out. */
@@ -498,7 +501,7 @@ export const fieldLinesOf = (statement: string): string[] => {
                 const head = clause === undefined ? ""
                     : `${clause.replace(/\s+/gu, " ")} `;
                 const block = `${head}${statement.slice(i, end)}`
-                    .split(new RegExp(LINE_BREAK, "u"));
+                    .split(LINE_SPLIT);
                 // The block's lines after the first share the
                 // statement's indent; its closing brace has the least.
                 const indent = Math.min(...block.slice(1).filter((line) => {
