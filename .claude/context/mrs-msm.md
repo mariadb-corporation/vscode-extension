@@ -15,7 +15,8 @@ as possible.
   line's end, description lines `--` then a blank or the line's end, a
   closing line of `#` only; lines break at `\r\n`, `\n` or a lone `\r`,
   as msm opens files in Python's text mode and VS Code counts lines, and
-  `lineOf` counts them so too). `src/msm/scriptFormat.ts` follows msm's `lib/script_format.py`: `sectionBanners` lists the
+  `lineOf` in `src/text.ts` counts them so too, both built on its
+  `LINE_BREAK`). `src/msm/scriptFormat.ts` follows msm's `lib/script_format.py`: `sectionBanners` lists the
   banners, and `scriptSections` gives each section's body, refusing what
   msm refuses (an id twice; ids that do not ascend, except in a deployment
   script, told by its first section being 003) with msm's own messages as

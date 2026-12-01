@@ -16,6 +16,7 @@
  */
 
 import { hasContent, scanStatements } from "../sql/statementSpans.js";
+import { LINE_BREAK, lineOf } from "../text.js";
 import {
     ENABLED_STATE,
     type EnabledState,
@@ -431,34 +432,6 @@ const entryOf = (
 };
 
 /**
- * @param text A text.
- * @param offset A place in it.
- * @param from A place before it, and the line that is on.
- * @param from.offset The place.
- * @param from.line Its line.
- *
- * @returns The line the place is on, counted from 0. Lines break at
- *          `\r\n`, `\n` or a lone `\r`, as VS Code and msm count them.
- */
-export const lineOf = (
-    text: string,
-    offset: number,
-    from = { offset: 0, line: 0 },
-): number => {
-    const lineBreak = /\r\n?|\n/gu;
-    lineBreak.lastIndex = from.offset;
-    let line = from.line;
-    // A place on the `\n` of a `\r\n` is still on the line that ends.
-    for (let match = lineBreak.exec(text);
-        match !== null && match.index + match[0].length <= offset;
-        match = lineBreak.exec(text)) {
-        line += 1;
-    }
-
-    return line;
-};
-
-/**
  * @param sql REST SQL: a project's MSM Section 180.
  *
  * @returns The REST services, schemas and objects it creates, in the
@@ -525,7 +498,7 @@ export const fieldLinesOf = (statement: string): string[] => {
                 const head = clause === undefined ? ""
                     : `${clause.replace(/\s+/gu, " ")} `;
                 const block = `${head}${statement.slice(i, end)}`
-                    .split(/\r?\n/u);
+                    .split(new RegExp(LINE_BREAK, "u"));
                 // The block's lines after the first share the
                 // statement's indent; its closing brace has the least.
                 const indent = Math.min(...block.slice(1).filter((line) => {

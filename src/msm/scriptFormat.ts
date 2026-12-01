@@ -15,7 +15,7 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { lineOf } from "../mrs/restScript.js";
+import { LINE_BREAK, lineOf } from "../text.js";
 
 /**
  * The sections of an MSM script, read as msm reads them: mariadb-shell-plugins
@@ -34,20 +34,24 @@ import { lineOf } from "../mrs/restScript.js";
  * - `-- ` and `#` only, then only blanks - so `-- # note` is a
  *   description line, not the end.
  *
- * Lines break at `\r\n`, `\n` or a lone `\r`, as msm reads them: it opens
- * files in Python's text mode, which turns each into `\n`. So a title
- * line ending in `\r\r\n` is followed by an empty line, and is no banner.
- * The script is not normalized here, as the offsets are the script's own.
+ * Lines break at `LINE_BREAK`: `\r\n`, `\n` or a lone `\r`, as msm reads
+ * them, opening files in Python's text mode. So a title line ending in
+ * `\r\r\n` is followed by an empty line, and is no banner. The script is
+ * not normalized here, as the offsets are the script's own.
  * A banner starts where no character but a line break comes before it,
  * checked in the pattern: a match that does not start a line is not
  * taken, so a banner right after an indented one is still found.
  */
-const SECTION_BANNER = new RegExp(
-    String.raw`(?<![^\r\n])-- #+[ \t]*(?:\r\n?|\n)`
-    + String.raw`-- MSM Section ([0-9]{3}):([ \t][^\r\n]*)?(?:\r\n?|\n)`
-    + String.raw`(?:--(?:[ \t][^\r\n]*)?(?:\r\n?|\n))*?`
-    + String.raw`-- #+[ \t]*(?:\r\n?|\n|$)`,
-    "gu");
+const SECTION_BANNER = ((): RegExp => {
+    const end = `(?:${LINE_BREAK})`;
+
+    return new RegExp(
+        String.raw`(?<![^\r\n])-- #+[ \t]*${end}`
+        + String.raw`-- MSM Section ([0-9]{3}):([ \t][^\r\n]*)?${end}`
+        + String.raw`(?:--(?:[ \t][^\r\n]*)?${end})*?`
+        + String.raw`-- #+[ \t]*(?:${LINE_BREAK}|$)`,
+        "gu");
+})();
 
 /**
  * The kind section a deployment script starts with: such a script has the

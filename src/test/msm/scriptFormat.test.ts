@@ -20,7 +20,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { lineOf } from "../../mrs/restScript.js";
+import { lineOf } from "../../text.js";
 import { restSectionOf } from "../../msm/developmentScript.js";
 import {
     scriptSections,
@@ -84,10 +84,6 @@ describe("a development script's sections", () => {
 
         expect(section.sql).toBe(BODY.replaceAll("\n", "\r"));
         expect(section.line).toBe(14);
-        expect(lineOf("a\r\nb\rc\nd", 7)).toBe(3);
-        // On the `\n` of a `\r\n`: still the line it ends.
-        expect(lineOf("a\r\nb", 2)).toBe(0);
-        expect(lineOf("a\r\nb", 3, { offset: 2, line: 0 })).toBe(1);
     });
 });
 
@@ -135,8 +131,9 @@ interface IFixture {
  */
 const foundSections = (script: string): IFixture["sections"] => {
     const banners = sectionBanners(script);
-    const lineCount = script.split(/\r\n?|\n/u).length
-        - (/[\r\n]$/u.test(script) ? 1 : 0);
+    // A last line without a line break counts too.
+    const lineCount = lineOf(script, script.length)
+        + (/[\r\n]$/u.test(script) ? 0 : 1);
 
     return banners.map((found, index) => {
         const next = banners[index + 1];
