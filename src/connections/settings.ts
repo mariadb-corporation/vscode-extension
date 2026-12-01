@@ -46,6 +46,12 @@ export const SHOW_COLUMN_TYPES_SETTING = "resultSet.showColumnDataTypes";
 /** The page size a setting that is missing or no count falls back to. */
 export const DEFAULT_PAGE_SIZE = 200;
 
+/** The setting deciding how many schemas the tree lists at a time. */
+export const SCHEMA_PAGE_SIZE_SETTING = "connections.schemaPageSize";
+
+/** The setting deciding how many objects a folder lists at a time. */
+export const OBJECT_PAGE_SIZE_SETTING = "connections.objectPageSize";
+
 /** The setting deciding how a connection in the tree is opened. */
 export const CONNECT_MODE_SETTING = "connections.connectMode";
 
@@ -99,9 +105,41 @@ export const stopOnError = (): boolean => {
  * @returns The page size: a whole number of rows, at least one.
  */
 export const pageSize = (): number => {
+    return countSetting(PAGE_SIZE_SETTING);
+};
+
+/**
+ * How many schemas a connection in the tree lists at a time, before its
+ * Load More row.
+ *
+ * @returns The page size: a whole number of schemas, at least one.
+ */
+export const schemaPageSize = (): number => {
+    return countSetting(SCHEMA_PAGE_SIZE_SETTING);
+};
+
+/**
+ * How many objects a folder in the tree lists at a time, before its Load
+ * More row.
+ *
+ * @returns The page size: a whole number of objects, at least one.
+ */
+export const objectPageSize = (): number => {
+    return countSetting(OBJECT_PAGE_SIZE_SETTING);
+};
+
+/**
+ * A page size setting's value.
+ *
+ * @param setting The setting, below `mariadb.`.
+ *
+ * @returns Its value; `DEFAULT_PAGE_SIZE` where it is missing or no
+ *          whole number of at least one.
+ */
+const countSetting = (setting: string): number => {
     const value = vscode.workspace
         .getConfiguration(CONFIG_SECTION)
-        .get<number>(PAGE_SIZE_SETTING);
+        .get<number>(setting);
 
     // settings.json can hold anything; what is no count of rows is not
     // worth a failed run over.

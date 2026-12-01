@@ -36,6 +36,31 @@ export interface ISchemaInfo {
     schema_comment: string;
 }
 
+/**
+ * What `db.list_schemas` is asked for, beyond the connection. Without a
+ * `limit` the whole listing comes back; a page shorter than `limit` is the
+ * last (see `IPageRequest`).
+ */
+export interface IListSchemasOptions extends IListObjectsOptions {
+    /**
+     * False leaves the server's own schemas out, on the server, before the
+     * page is cut - so a page of 200 holds 200 user schemas. Default true.
+     */
+    includeSystemSchemas?: boolean;
+}
+
+/**
+ * What `db.list_objects` is asked for, beyond the connection, schema and
+ * type: a page (see `IListSchemasOptions`), and a name filter.
+ */
+export interface IListObjectsOptions extends Partial<IPageRequest> {
+    /**
+     * Only names starting with this, whatever their case. Plain text: the
+     * server escapes `%` and `_`. Empty or left out, no filter.
+     */
+    namePrefix?: string;
+}
+
 /** The object types `db.list_objects` understands. */
 export const OBJECT_TYPES = [
     "table",
@@ -336,11 +361,15 @@ export interface IMariaDbApi {
     ): Promise<string>;
     connect(uri: string): Promise<string>;
     close(connectionId: string): Promise<void>;
-    listSchemas(connectionId: string): Promise<ISchemaInfo[]>;
+    listSchemas(
+        connectionId: string,
+        options?: IListSchemasOptions,
+    ): Promise<ISchemaInfo[]>;
     listObjects(
         connectionId: string,
         schemaName: string,
         objectType: ObjectType,
+        options?: IListObjectsOptions,
     ): Promise<IObjectInfo[]>;
     getObjectDetails(
         connectionId: string,

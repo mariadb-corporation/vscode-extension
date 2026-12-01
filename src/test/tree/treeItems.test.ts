@@ -139,15 +139,15 @@ describe("createTreeItem for a connection", () => {
 
     it("carries its state in the context value, for the menus", () => {
         expect(createTreeItem(connection(), resolveIcon).contextValue)
-            .toBe("mariadbConnection.disconnected.systemShown.notDefault");
+            .toBe("mariadbConnection.disconnected.systemShown.unfiltered.notDefault");
         expect(createTreeItem(
             connection({ connected: true, isDefault: true }), resolveIcon,
-        ).contextValue).toBe("mariadbConnection.connected.systemShown.default");
+        ).contextValue).toBe("mariadbConnection.connected.systemShown.unfiltered.default");
         expect(createTreeItem(
             connection({ connected: true, hidesSystemSchemas: true }),
             resolveIcon,
         ).contextValue)
-            .toBe("mariadbConnection.connected.systemHidden.notDefault");
+            .toBe("mariadbConnection.connected.systemHidden.unfiltered.notDefault");
     });
 
     it("marks a connection the MCP list holds", () => {
@@ -186,7 +186,7 @@ describe("createTreeItem for a connection", () => {
         for (const connectionKind of ["mcp", "gui"] as const) {
             expect(createTreeItem(connection({ connectionKind }), resolveIcon)
                 .contextValue)
-                .toBe("mariadbConnection.disconnected.systemShown.notDefault");
+                .toBe("mariadbConnection.disconnected.systemShown.unfiltered.notDefault");
         }
     });
 
@@ -522,3 +522,75 @@ describe("the diagram rows", () => {
             });
         });
 });
+
+describe("createTreeItem for a filtered row", () => {
+    it("says a connection's filter with a magnifying glass", () => {
+        const item = createTreeItem(connection({
+            connected: true,
+            isDefault: true,
+        }), resolveIcon, "sales");
+
+        expect(item.description).toBe("default · \u{1F50D} sales*");
+        expect(item.tooltip).toContain("only names starting with 'sales'");
+        // The default stays last: the menus anchor on it.
+        expect(item.contextValue)
+            .toBe("mariadbConnection.connected.systemShown.filtered.default");
+    });
+
+    it("says an object folder's filter, and only then marks it", () => {
+        const group = {
+            kind: "objectGroup",
+            uri: "dba@h",
+            schema: "world",
+            objectType: "table",
+        } as const;
+
+        const filtered = createTreeItem(group, resolveIcon, "ci");
+        expect(filtered.description).toBe("\u{1F50D} ci*");
+        expect(filtered.contextValue).toBe("mariadbObjectGroup.table.filtered");
+
+        const plain = createTreeItem(group, resolveIcon);
+        expect(plain.description).toBeUndefined();
+        expect(plain.contextValue).toBe("mariadbObjectGroup.table");
+    });
+});
+
+describe("createTreeItem for a No Matches row", () => {
+    const group = {
+        kind: "objectGroup",
+        uri: "dba@h",
+        schema: "world",
+        objectType: "view",
+    } as const;
+
+    it("says what nothing starts with, and asks again on a click", () => {
+        const node = {
+            kind: "noMatches",
+            uri: "dba@h",
+            parent: group,
+            filter: "ci",
+        } as const;
+        const item = createTreeItem(node, resolveIcon);
+
+        expect(item.label).toBe("No views start with 'ci'");
+        expect(item.iconPath).toMatchObject({ id: "search-stop" });
+        // Clear Filter sits beside it.
+        expect(item.contextValue).toBe("mariadbNoMatches");
+        expect(item.command).toMatchObject({
+            command: "mariadb.filterRows",
+            arguments: [node],
+        });
+    });
+
+    it("names schemas under a connection", () => {
+        const item = createTreeItem({
+            kind: "noMatches",
+            uri: "dba@localhost:3310",
+            parent: connection({ connected: true }),
+            filter: "sales",
+        }, resolveIcon);
+
+        expect(item.label).toBe("No schemas start with 'sales'");
+    });
+});
+

@@ -24,7 +24,9 @@ import {
 import {
     connectOnOpen,
     createWorkspaceSettings,
+    objectPageSize,
     publishConnectMode,
+    schemaPageSize,
 } from "./connections/settings.js";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -167,7 +169,7 @@ import {
 } from "./modeler/modelSources.js";
 import { DiagramService } from "./modeler/diagramService.js";
 import { DoubleClick } from "./tree/doubleClick.js";
-import { DIAGRAM_CLICK_COMMAND } from "./tree/treeItems.js";
+import { DIAGRAM_CLICK_COMMAND, LOAD_MORE_COMMAND } from "./tree/treeItems.js";
 import type { IDiagramNode } from "./tree/connectionsModel.js";
 import type { IActionRow } from "./webview/protocol.js";
 import { reportMrsAction } from "./mrs/mrsActivity.js";
@@ -257,11 +259,13 @@ import { registerSchemaRowCommands } from "./tree/schemaRowCommands.js";
 import { ConnectionColorDecorations } from "./tree/connectionColors.js";
 import {
     connectionNodeOf,
+    filterTargetOf,
     folderOf,
     type ConnectionsNode,
     type IConnectionNode,
     type IConnectionStatusNode,
     type IFolderNode,
+    type ILoadMoreNode,
     type IObjectNode,
 } from "./tree/connectionsModel.js";
 import {
@@ -618,6 +622,7 @@ export const activate = (
             currentSchema: (uri) => { return currentSchemas.of(uri); },
             hidesSystemSchemas: (uri) => { return systemSchemas.hides(uri); },
         },
+        { schemas: schemaPageSize, objects: objectPageSize },
     );
     // The REST Daemon a tree row's URL goes to; the REST Daemons view
     // keeps the list, and is defined further down.
@@ -2306,6 +2311,13 @@ export const activate = (
                 void applyKeybindings();
             }
 
+            // Lists the open schemas and folders again in the new size.
+            if (event.affectsConfiguration("mariadb.connections.schemaPageSize")
+                || event.affectsConfiguration(
+                    "mariadb.connections.objectPageSize")) {
+                tree.refresh();
+            }
+
             // Both the twistie on a closed connection and the Connect
             // button follow the mode, so the tree and the menus have to
             // be told when it changes.
@@ -2962,6 +2974,35 @@ export const activate = (
                         connectionsChanged();
                     }
                 });
+            },
+        ),
+
+        vscode.commands.registerCommand(
+            "mariadb.filterRows",
+            async (node?: ConnectionsNode) => {
+                const row = filterTargetOf(node);
+                if (row !== undefined) {
+                    await tree.filter(row);
+                }
+            },
+        ),
+
+        vscode.commands.registerCommand(
+            "mariadb.clearRowFilter",
+            (node?: ConnectionsNode) => {
+                const row = filterTargetOf(node);
+                if (row !== undefined) {
+                    tree.setFilter(row, undefined);
+                }
+            },
+        ),
+
+        vscode.commands.registerCommand(
+            LOAD_MORE_COMMAND,
+            (node?: ILoadMoreNode) => {
+                if (node?.kind === "loadMore") {
+                    tree.loadMore(node);
+                }
             },
         ),
 

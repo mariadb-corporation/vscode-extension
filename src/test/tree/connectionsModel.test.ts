@@ -25,9 +25,14 @@ import { inTreeOrder } from "../../connections/connectionFolders.js";
 import { OBJECT_GROUP_LABELS } from "../../tree/schemaTree.js";
 import {
     ConnectionsModel,
+    LIST_PAGE_SIZE,
+    filterTargetOf,
+    matchesFilter,
     type ConnectionsNode,
     type IConnectionNode,
     type IDiagramsNode,
+    type IListPageSizes,
+    type ILoadMoreNode,
     type IObjectGroupNode,
     type ISchemaDisplay,
     type ISchemaNode,
@@ -176,8 +181,32 @@ describe("ConnectionsModel: the current schema and the system schemas", () => {
             .toEqual(["world"]);
     });
 
-    it("keeps a hidden system schema that is the current one", async () => {
-        const schemas = await schemasOf(display("mysql", true));
+    it("keeps a hidden system schema that is the current one, first",
+        async () => {
+            const schemas = await schemasOf(display("mysql", true));
+
+            // The server left it out, so it is not known what it is.
+            expect(schemas.map((schema) => {
+                return [schema.schema, schema.current === true,
+                    schema.schemaType];
+            })).toEqual([["mysql", true, undefined],
+                ["world", false, "User Schema"]]);
+        });
+
+    it("has the server leave the system schemas out", async () => {
+        const { api, manager, model } = createModel(undefined, false,
+            undefined, undefined, display(undefined, true));
+        await manager.connect("dba@localhost:3310", UI_BACKEND_SESSION);
+        await model.getChildren(connection);
+
+        expect(api.schemaListings).toMatchObject([
+            { limit: LIST_PAGE_SIZE + 1, includeSystemSchemas: false },
+        ]);
+    });
+
+    it("does not show a current schema that does not exist", async () => {
+        // Every schema listed and none hidden: it is not one of them.
+        const schemas = await schemasOf(display("gone", false));
 
         expect(schemas.map((schema) => { return schema.schema; }))
             .toEqual(["world", "mysql"]);
@@ -883,4 +912,373 @@ describe("ConnectionsModel: a schema's diagrams", () => {
         });
         expect(rows[0].id).toBe(rows[1].id);
     });
+});
+
+/** The connection the paging and filter tests browse. */
+const PAGED_URI = "dba@localhost:3310";
+
+/**
+ * @returns A fresh row of it: the model knows a row by its URI, so each
+ *          test can have its own.
+ */
+const pagedConnection = (): IConnectionNode => {
+    return {
+        kind: "connection",
+        uri: PAGED_URI,
+        connected: true,
+        isDefault: false,
+        connectionKind: "gui",
+        expandable: true,
+    };
+};
+
+/** The Tables folder of its schema `big`. */
+const bigTables: IObjectGroupNode = {
+    kind: "objectGroup",
+    uri: PAGED_URI,
+    schema: "big",
+    objectType: "table",
+};
+
+/**
+ * @param prefix What each name starts with.
+ * @param count How many.
+ *
+ * @returns `prefix00000` and on, sorted as the server sorts them.
+ */
+const numbered = (prefix: string, count: number): string[] => {
+    return Array.from({ length: count }, (_, index) => {
+        return `${prefix}${String(index).padStart(5, "0")}`;
+    });
+};
+
+/**
+ * @param nodes Rows listed.
+ *
+ * @returns What each says: a name, or where a Load More row is.
+ */
+const rowNames = (nodes: ConnectionsNode[]): string[] => {
+    return nodes.map((node) => {
+        switch (node.kind) {
+            case "schema": { return node.schema; }
+            case "object": { return node.name; }
+            case "loadMore": { return `more after ${node.shown}`; }
+            default: { return node.kind; }
+        }
+    });
+};
+
+/**
+ * @param schemas The names of the server's user schemas.
+ * @param tables The names of the tables of its schema `big`.
+ * @param current The connection's current schema.
+ * @param pageSizes How many are listed at a time; left out, the default.
+ *
+ * @returns A model over it, its connection opened, and the fake behind it.
+ */
+const createPaged = async (schemas: string[], tables: string[] = [],
+    current?: string, pageSizes?: IListPageSizes) => {
+    const api = createFakeApi({
+        connections: [PAGED_URI],
+        connectionIds: { [PAGED_URI]: "uuid-dba" },
+        schemas: schemas.map((schema_name) => {
+            return { schema_name, schema_type: "User Schema",
+                schema_comment: "" };
+        }),
+        objects: {
+            "big/table": tables.map((name) => { return { name }; }),
+        },
+    });
+    const manager = new ConnectionManager(
+        () => { return Promise.resolve(api); },
+        createFakeSettings(),
+    );
+    const model = new ConnectionsModel(manager, () => { return false; },
+        undefined, undefined, undefined, undefined, {
+            currentSchema: () => { return current; },
+            hidesSystemSchemas: () => { return false; },
+        }, pageSizes);
+    await manager.connect(PAGED_URI, UI_BACKEND_SESSION);
+
+    return { api, model };
+};
+
+describe("ConnectionsModel: listings in pages", () => {
+    it("shows the first page of schemas, then a Load More row", async () => {
+        const { api, model } = await createPaged(numbered("s", 450));
+        const connection = pagedConnection();
+        const first = await model.getChildren(connection);
+
+        expect(first).toHaveLength(LIST_PAGE_SIZE + 1);
+        expect(rowNames(first).slice(-2))
+            .toEqual(["s00199", "more after 200"]);
+        // One more than is shown, which is how it knows there are more.
+        expect(api.schemaListings).toEqual([
+            { limit: LIST_PAGE_SIZE + 1, includeSystemSchemas: true },
+        ]);
+
+        model.loadMore(first.at(-1) as ILoadMoreNode);
+        const second = await model.getChildren(connection);
+        expect(rowNames(second).slice(-2))
+            .toEqual(["s00399", "more after 400"]);
+
+        model.loadMore(second.at(-1) as ILoadMoreNode);
+        const last = await model.getChildren(connection);
+        expect(last).toHaveLength(450);
+        expect(last.at(-1)!.kind).toBe("schema");
+    });
+
+    it("has no Load More row where one page holds them all", async () => {
+        const { model } = await createPaged(numbered("s", LIST_PAGE_SIZE));
+        const schemas = await model.getChildren(pagedConnection());
+
+        expect(schemas).toHaveLength(LIST_PAGE_SIZE);
+        expect(schemas.some((node) => { return node.kind === "loadMore"; }))
+            .toBe(false);
+    });
+
+    it("shows a current schema not loaded yet first, and once only",
+        async () => {
+            const { model } = await createPaged(numbered("s", 450), [],
+                "s00300");
+            const connection = pagedConnection();
+            const first = await model.getChildren(connection);
+
+            expect(rowNames(first).slice(0, 2)).toEqual(["s00300", "s00000"]);
+            expect((first[0] as ISchemaNode).current).toBe(true);
+
+            model.loadMore(first.at(-1) as ILoadMoreNode);
+            const second = await model.getChildren(connection);
+            expect(rowNames(second).filter((name) => {
+                return name === "s00300";
+            })).toHaveLength(1);
+            expect(rowNames(second)[0]).toBe("s00000");
+            expect((second[300] as ISchemaNode).current).toBe(true);
+        });
+
+    it("pages an object folder's objects", async () => {
+        const { api, model } = await createPaged(["big"],
+            numbered("t", 250));
+        const first = await model.getChildren(bigTables);
+
+        expect(rowNames(first).slice(-2)).toEqual(["t00199", "more after 200"]);
+        expect(api.objectListings).toEqual([
+            { group: "big/table", options: { limit: LIST_PAGE_SIZE + 1 } },
+        ]);
+
+        model.loadMore(first.at(-1) as ILoadMoreNode);
+        const all = await model.getChildren(bigTables);
+        expect(all).toHaveLength(250);
+        expect(all.at(-1)!.kind).toBe("object");
+    });
+
+    it("lists schemas and objects in the page sizes set for each",
+        async () => {
+            let schemas = 3;
+            const { api, model } = await createPaged(numbered("s", 10),
+                numbered("t", 10), undefined, {
+                    schemas: () => { return schemas; },
+                    objects: () => { return 4; },
+                });
+            const connection = pagedConnection();
+
+            const first = await model.getChildren(connection);
+            expect(rowNames(first)).toEqual(["s00000", "s00001", "s00002",
+                "more after 3"]);
+            expect((first.at(-1) as ILoadMoreNode).pageSize).toBe(3);
+            expect(rowNames(await model.getChildren(bigTables)).at(-1))
+                .toBe("more after 4");
+            expect(api.objectListings.at(-1)!.options)
+                .toMatchObject({ limit: 5 });
+
+            // A click lists the page its row offered, whatever the
+            // setting says by then.
+            schemas = 5;
+            model.loadMore(first.at(-1) as ILoadMoreNode);
+            expect(rowNames(await model.getChildren(connection)).at(-1))
+                .toBe("more after 6");
+        });
+
+    it("shows at least a page once the page size is raised past Load More",
+        async () => {
+            let schemas = 50;
+            const { model } = await createPaged(numbered("s", 1500), [],
+                undefined, {
+                    schemas: () => { return schemas; },
+                    objects: () => { return LIST_PAGE_SIZE; },
+                });
+            const connection = pagedConnection();
+            model.loadMore((await model.getChildren(connection))
+                .at(-1) as ILoadMoreNode);
+            expect(rowNames(await model.getChildren(connection)).at(-1))
+                .toBe("more after 100");
+
+            schemas = 1000;
+            const listed = await model.getChildren(connection);
+            expect(rowNames(listed).at(-1)).toBe("more after 1000");
+            expect((listed.at(-1) as ILoadMoreNode).pageSize).toBe(1000);
+        });
+
+    it("starts at one page again once the connection's pages are forgotten",
+        async () => {
+            const { model } = await createPaged(numbered("s", 450),
+                numbered("t", 250));
+            const connection = pagedConnection();
+            model.loadMore((await model.getChildren(connection))
+                .at(-1) as ILoadMoreNode);
+            model.loadMore((await model.getChildren(bigTables))
+                .at(-1) as ILoadMoreNode);
+
+            // Spelled with its scheme, as the manager may have it.
+            model.forgetPages(`mariadb://${PAGED_URI}`);
+
+            expect(await model.getChildren(connection))
+                .toHaveLength(LIST_PAGE_SIZE + 1);
+            expect(await model.getChildren(bigTables))
+                .toHaveLength(LIST_PAGE_SIZE + 1);
+        });
+});
+
+describe("ConnectionsModel: filters", () => {
+    const schemas = ["hr", "sales_eu", "Sales_us"];
+    const tables = ["staff", "Salary", "sales_bonus"];
+
+    it("lists only the schemas starting with the filter, in any case",
+        async () => {
+            const { api, model } = await createPaged(schemas);
+            const connection = pagedConnection();
+            model.setFilter(connection, "sales");
+
+            expect(rowNames(await model.getChildren(connection)))
+                .toEqual(["sales_eu", "Sales_us"]);
+            expect(api.schemaListings.at(-1)).toEqual({
+                limit: LIST_PAGE_SIZE + 1,
+                namePrefix: "sales",
+                includeSystemSchemas: true,
+            });
+        });
+
+    it("lists only the objects starting with the filter", async () => {
+        const { api, model } = await createPaged(["big"], tables);
+        model.setFilter(bigTables, "sal");
+
+        expect(rowNames(await model.getChildren(bigTables)))
+            .toEqual(["Salary", "sales_bonus"]);
+        expect(api.objectListings.at(-1)!.options)
+            .toEqual({ limit: LIST_PAGE_SIZE + 1, namePrefix: "sal" });
+        // Any row of the folder has it: the model knows it by place.
+        expect(model.filterOf({ ...bigTables })).toBe("sal");
+    });
+
+    it("says so where a filter matches no schema", async () => {
+        const { model } = await createPaged(schemas);
+        const connection = pagedConnection();
+        model.setFilter(connection, "xyz");
+
+        expect(await model.getChildren(connection)).toEqual([{
+            kind: "noMatches",
+            uri: PAGED_URI,
+            parent: connection,
+            filter: "xyz",
+        }]);
+    });
+
+    it("says so where a filter matches no object", async () => {
+        const { model } = await createPaged(["big"], tables);
+        model.setFilter(bigTables, "xyz");
+
+        expect(await model.getChildren(bigTables)).toMatchObject([
+            { kind: "noMatches", parent: bigTables, filter: "xyz" },
+        ]);
+    });
+
+    it("has Filter and Clear Filter on a No Matches row act on its parent",
+        async () => {
+            const { model } = await createPaged(schemas);
+            const connection = pagedConnection();
+            model.setFilter(connection, "xyz");
+            const [noMatches] = await model.getChildren(connection);
+
+            expect(noMatches!.kind).toBe("noMatches");
+            expect(filterTargetOf(noMatches)).toBe(connection);
+            expect(filterTargetOf(connection)).toBe(connection);
+            expect(filterTargetOf(bigTables)).toBe(bigTables);
+            // Any other row, and none from the palette, has no filter.
+            expect(filterTargetOf({ kind: "schema", uri: PAGED_URI,
+                schema: "hr", comment: "" })).toBeUndefined();
+            expect(filterTargetOf(undefined)).toBeUndefined();
+        });
+
+    it("leaves an empty listing with no filter empty", async () => {
+        const { model } = await createPaged(["big"]);
+
+        expect(await model.getChildren(bigTables)).toEqual([]);
+    });
+
+    it("lists everything again once cleared", async () => {
+        const { model } = await createPaged(schemas);
+        const connection = pagedConnection();
+        model.setFilter(connection, "sales");
+        model.setFilter(connection, "");
+
+        expect(rowNames(await model.getChildren(connection)))
+            .toEqual(schemas);
+        expect(model.filterOf(connection)).toBeUndefined();
+    });
+
+    it("starts at one page again when the filter changes", async () => {
+        const { model } = await createPaged(numbered("s", 450));
+        const connection = pagedConnection();
+        model.setFilter(connection, "s");
+        model.loadMore((await model.getChildren(connection))
+            .at(-1) as ILoadMoreNode);
+        expect(await model.getChildren(connection)).toHaveLength(401);
+
+        model.setFilter(connection, "s0");
+        expect(await model.getChildren(connection))
+            .toHaveLength(LIST_PAGE_SIZE + 1);
+    });
+
+    it("shows a current schema not loaded yet first if it matches",
+        async () => {
+            const { model } = await createPaged(numbered("s", 450), [],
+                "s00300");
+            const connection = pagedConnection();
+
+            model.setFilter(connection, "S00");
+            expect(rowNames(await model.getChildren(connection))[0])
+                .toBe("s00300");
+        });
+
+    it("matches a name to a filter as the server does", () => {
+        // Case and accents aside, and ß as s: the catalog's general_ci.
+        expect(matchesFilter("Café_eu", "cafe")).toBe(true);
+        expect(matchesFilter("cafe_eu", "CAFÉ")).toBe(true);
+        expect(matchesFilter("straße", "stras")).toBe(true);
+        expect(matchesFilter("sales", undefined)).toBe(true);
+        expect(matchesFilter("hr", "s")).toBe(false);
+    });
+
+    it("leaves out a current schema the filter does not match", async () => {
+        // "hr" would be shown first, as 450 schemas start with "s" - more
+        // than a page - but it does not start with "s".
+        const { model } = await createPaged(["hr", ...numbered("s", 450)],
+            [], "hr");
+        const connection = pagedConnection();
+        model.setFilter(connection, "s");
+
+        const listed = rowNames(await model.getChildren(connection));
+        expect(listed).not.toContain("hr");
+        expect(listed.at(-1)).toBe("more after 200");
+    });
+
+    it("keeps a filter across a lost session, unlike the pages",
+        async () => {
+            const { model } = await createPaged(numbered("s", 450));
+            const connection = pagedConnection();
+            model.setFilter(connection, "s");
+            model.forgetPages(PAGED_URI);
+
+            expect(model.filterOf(connection)).toBe("s");
+        });
 });

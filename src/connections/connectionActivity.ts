@@ -17,7 +17,7 @@
 
 import { formatTime } from "../sql/executionService.js";
 import { ObjectNotFoundError } from "../mcp/mariaDbApi.js";
-import type { IMariaDbApi } from "../mcp/types.js";
+import type { IListSchemasOptions, IMariaDbApi } from "../mcp/types.js";
 import type { IActionRow } from "../webview/protocol.js";
 import { counted, errorText } from "../text.js";
 
@@ -175,6 +175,26 @@ export const createGeneralWatcher = (
 export type SessionLookup = (
     connectionId: string,
 ) => { uri: string; label: string } | undefined;
+
+/**
+ * The arguments a listing is called with, as `callArguments` shows them:
+ * those the API sends, by the names it sends them under.
+ *
+ * @param options What was asked for; undefined for the whole listing.
+ *
+ * @returns Them, by name, undefined where they are not sent.
+ */
+const listArguments = (
+    options: IListSchemasOptions | undefined,
+): Record<string, unknown> => {
+    return {
+        name_prefix: options?.namePrefix || undefined,
+        limit: options?.limit,
+        offset: options?.offset || undefined,
+        include_system_schemas:
+            options?.includeSystemSchemas === false ? false : undefined,
+    };
+};
 
 /**
  * Wraps the database API so that every call made on an open connection is
@@ -352,21 +372,23 @@ export const createLoggingApi = (
         connect: (uri) => { return api.connect(uri); },
         close: (connectionId) => { return api.close(connectionId); },
 
-        listSchemas: (connectionId) => {
+        listSchemas: (connectionId, options) => {
             return watch(
                 connectionId,
-                "db.list_schemas()",
+                `db.list_schemas(${callArguments(listArguments(options))})`,
                 (schemas) => {
                     return `Listed ${counted(schemas.length, "schema")}`;
                 },
-                () => { return api.listSchemas(connectionId); },
+                () => { return api.listSchemas(connectionId, options); },
             );
         },
 
-        listObjects: (connectionId, schemaName, objectType) => {
+        listObjects: (connectionId, schemaName, objectType, options) => {
             return watch(
                 connectionId,
-                `db.list_objects(${schemaName}, ${objectType})`,
+                `db.list_objects(${[schemaName, objectType,
+                    callArguments(listArguments(options))]
+                    .filter(Boolean).join(", ")})`,
                 (objects) => {
                     // Every object type pluralizes with an s.
                     return `Listed ${counted(objects.length, objectType)}`
@@ -374,7 +396,7 @@ export const createLoggingApi = (
                 },
                 () => {
                     return api.listObjects(connectionId, schemaName,
-                        objectType);
+                        objectType, options);
                 },
             );
         },

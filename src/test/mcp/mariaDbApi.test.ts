@@ -281,6 +281,62 @@ describe("MariaDbApi", () => {
         });
     });
 
+    it("sends no paging arguments unless asked to page", async () => {
+        // The call every shell understands, the language server's among
+        // them, is the one without them.
+        await api.listSchemas("uuid-1");
+        await api.listSchemas("uuid-1", { includeSystemSchemas: true });
+        expect(caller.calls.map((call) => { return call.args; })).toEqual([
+            { connection_id: "uuid-1" },
+            { connection_id: "uuid-1" },
+        ]);
+    });
+
+    it("asks for one page of user schemas", async () => {
+        await api.listSchemas("uuid-1",
+            { limit: 201, offset: 200, includeSystemSchemas: false });
+        await api.listSchemas("uuid-1", { limit: 201, offset: 0 });
+        expect(caller.calls.map((call) => { return call.args; })).toEqual([
+            {
+                connection_id: "uuid-1",
+                limit: 201,
+                offset: 200,
+                include_system_schemas: false,
+            },
+            // Offset 0 is where a listing starts anyway.
+            { connection_id: "uuid-1", limit: 201 },
+        ]);
+    });
+
+    it("sends a filter as name_prefix, only where there is one",
+        async () => {
+            await api.listSchemas("uuid-1",
+                { limit: 201, namePrefix: "sales" });
+            await api.listObjects("uuid-1", "world", "table",
+                { limit: 201, namePrefix: "ci" });
+            await api.listSchemas("uuid-1", { limit: 201, namePrefix: "" });
+            expect(caller.calls.map((call) => { return call.args; }))
+                .toEqual([
+                    { connection_id: "uuid-1", limit: 201,
+                        name_prefix: "sales" },
+                    { connection_id: "uuid-1", schema_name: "world",
+                        object_type: "table", limit: 201, name_prefix: "ci" },
+                    { connection_id: "uuid-1", limit: 201 },
+                ]);
+        });
+
+    it("asks for one page of objects", async () => {
+        await api.listObjects("uuid-1", "world", "table",
+            { limit: 201, offset: 400 });
+        expect(caller.calls[0].args).toEqual({
+            connection_id: "uuid-1",
+            schema_name: "world",
+            object_type: "table",
+            limit: 201,
+            offset: 400,
+        });
+    });
+
     it("describes an object", async () => {
         const details = await api.getObjectDetails(
             "uuid-1", "world", "city", "table");

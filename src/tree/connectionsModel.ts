@@ -27,13 +27,17 @@ import {
 } from "../connections/connectionFolders.js";
 import type { IStoredConnection } from "../connections/connectionStore.js";
 import { hasDiagrams, hasDiagramsSql } from "../modeler/diagramQueries.js";
-import { USER_SCHEMA, objectGroupsOf, objectsOf } from "./schemaTree.js";
+import { objectGroupsOf, objectsOf } from "./schemaTree.js";
 import type { DiagramService } from "../modeler/diagramService.js";
-import { isDefaultConnection } from "../connections/connectionUri.js";
+import {
+    isDefaultConnection,
+    withDefaultScheme,
+} from "../connections/connectionUri.js";
 import {
     OBJECT_TYPES,
     type ConnectionColor,
     type ConnectionKind,
+    type IListObjectsOptions,
     type ObjectType,
 } from "../mcp/types.js";
 import {
@@ -121,7 +125,11 @@ export interface ISchemaNode {
     kind: "schema";
     uri: string;
     schema: string;
-    schemaType: string;
+    /**
+     * What `db.list_schemas` calls it. Unknown for the current schema
+     * where it is shown ahead of the pages listed so far.
+     */
+    schemaType?: string;
     comment: string;
     /** Whether it is the connection's current schema. */
     current?: boolean;
@@ -172,6 +180,119 @@ export interface IDiagramNode {
     name: string;
 }
 
+/**
+ * How many rows a connection's schemas, or an object folder's objects, are
+ * listed in at a time where nothing says otherwise: a server with 100,000
+ * schemas shows the first 200 at once, rather than nothing until it has
+ * sent them all.
+ */
+export const LIST_PAGE_SIZE = 200;
+
+/**
+ * How many rows the tree lists at a time, each read when a listing is
+ * made, as the settings behind them can change while the tree is up.
+ */
+export interface IListPageSizes {
+    /** Under a connection. */
+    schemas(): number;
+    /** Under an object folder. */
+    objects(): number;
+}
+
+/** A row whose children are listed in pages, and can be filtered. */
+export type PagedNode = IConnectionNode | IObjectGroupNode;
+
+/**
+ * @param node A row, or nothing - a command run from the palette.
+ *
+ * @returns Whether it is one whose children are paged and filtered.
+ */
+export const isPagedNode = (
+    node: ConnectionsNode | undefined,
+): node is PagedNode => {
+    return node?.kind === "connection" || node?.kind === "objectGroup";
+};
+
+/**
+ * The last row of a listing that has more than it shows: a click lists
+ * the next page.
+ */
+export interface ILoadMoreNode {
+    kind: "loadMore";
+    uri: string;
+    /**
+     * The row it sits under, as the tree holds it: VS Code redraws a row
+     * only when handed the very node it was given.
+     */
+    parent: PagedNode;
+    /** How many rows are shown above it. */
+    shown: number;
+    /** How many more a click lists: the page size it was drawn with. */
+    pageSize: number;
+}
+
+/**
+ * A name as the server's `name_prefix` compares it: in the catalog's
+ * `general_ci` collation, which ignores case and accents and takes `ß` for
+ * `s`.
+ *
+ * @param name The name.
+ *
+ * @returns It folded: `Café` is `cafe`.
+ */
+const foldName = (name: string): string => {
+    return name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+        .replace(/ß/g, "s");
+};
+
+/**
+ * Whether a name passes a row's filter as the server applies it: it starts
+ * with the filter, whatever the case and accents.
+ *
+ * @param name The name.
+ * @param filter The filter; undefined for none.
+ *
+ * @returns Whether it is listed.
+ */
+export const matchesFilter = (
+    name: string,
+    filter: string | undefined,
+): boolean => {
+    return filter === undefined
+        || foldName(name).startsWith(foldName(filter));
+};
+
+/**
+ * The one row of a filtered listing nothing matched, standing in for the
+ * rows it does not have: an expanded row with nothing under it looks
+ * like nothing is happening.
+ */
+export interface INoMatchesNode {
+    kind: "noMatches";
+    uri: string;
+    /** The filtered row it sits under, as the tree holds it. */
+    parent: PagedNode;
+    /** What nothing starts with. */
+    filter: string;
+}
+
+/**
+ * The row a Filter... or Clear Filter run on a row acts on.
+ *
+ * @param node The row the command was run on, or nothing - a command run
+ *             from the palette.
+ *
+ * @returns The row itself where it is filtered; for a No Matches row, the
+ *          filtered row it stands under; undefined for any other.
+ */
+export const filterTargetOf = (
+    node: ConnectionsNode | undefined,
+): PagedNode | undefined => {
+    const row = node?.kind === "noMatches" ? node.parent : node;
+
+    return isPagedNode(row) ? row : undefined;
+};
+
 export type ConnectionsNode =
     | IFolderNode
     | IConnectionNode
@@ -181,6 +302,8 @@ export type ConnectionsNode =
     | IDiagramNode
     | IObjectGroupNode
     | IObjectNode
+    | ILoadMoreNode
+    | INoMatchesNode
     | MrsNode;
 
 /**
@@ -271,6 +394,8 @@ export class ConnectionsModel {
      *   may not imply yet. Read on every call.
      * @param mrs The REST Service rows; left out, a connection shows its
      *   schemas only.
+     * @param pageSizes How many schemas and objects are listed at a time;
+     *   left out, `LIST_PAGE_SIZE` of each.
      */
     public constructor(
         private readonly connections: ConnectionManager,
@@ -283,6 +408,10 @@ export class ConnectionsModel {
         private readonly mrs?: MrsModel,
         private readonly diagrams?: DiagramService,
         private readonly schemaDisplay?: ISchemaDisplay,
+        private readonly pageSizes: IListPageSizes = {
+            schemas: () => { return LIST_PAGE_SIZE; },
+            objects: () => { return LIST_PAGE_SIZE; },
+        },
     ) { }
 
     /**
@@ -291,6 +420,140 @@ export class ConnectionsModel {
      * disagree - and opening a folder costs no call to the server.
      */
     #listing?: Promise<IStoredConnection[]>;
+
+    /**
+     * How many rows each listing shows, where Load More raised it above
+     * one page, by `#listingKey`. A refresh lists them again from the top,
+     * as many as were shown, so what a statement changed shows and the
+     * user keeps their place.
+     */
+    readonly #shown = new Map<string, number>();
+
+    /**
+     * @param node A row whose children are listed in pages.
+     *
+     * @returns What `#shown` and `#filters` know its listing by: the
+     *          connection's URI, scheme filled in, followed by the schema
+     *          and type for an object folder. Both lists' rows of one URI
+     *          browse on the one session, so they share it.
+     */
+    #listingKey(node: PagedNode): string {
+        const uri = withDefaultScheme(node.uri);
+
+        return node.kind === "connection"
+            ? uri
+            : `${uri}\n${node.schema}\n${node.objectType}`;
+    }
+
+    /**
+     * The filters the user set, by `#listingKey`: only the names starting
+     * with one are listed under its row. They last as long as the window
+     * does, and outlive the session: a connection opened again lists what
+     * it did.
+     */
+    readonly #filters = new Map<string, string>();
+
+    /**
+     * @param node A row whose children can be filtered.
+     *
+     * @returns Its filter; undefined for none.
+     */
+    public filterOf(node: PagedNode): string | undefined {
+        return this.#filters.get(this.#listingKey(node));
+    }
+
+    /**
+     * Sets or clears the filter of a row. Its listing starts at one page
+     * again; redrawing the row is the tree's job.
+     *
+     * @param node The row.
+     * @param filter Only the names starting with this; empty or undefined
+     *               clears it.
+     *
+     * @returns Nothing.
+     */
+    public setFilter(node: PagedNode, filter: string | undefined): void {
+        const key = this.#listingKey(node);
+        this.#shown.delete(key);
+        if (filter) {
+            this.#filters.set(key, filter);
+        } else {
+            this.#filters.delete(key);
+        }
+    }
+
+    /**
+     * Lists one row's children as far as they are shown: one page, or as
+     * many as Load More got to, under its filter. One more row than is
+     * shown is asked for, which tells whether there are more.
+     *
+     * @param node The row.
+     * @param list Lists its children with the options given.
+     *
+     * @returns The rows to show, and the Load More row to put after them
+     *          where there are more.
+     */
+    async #page<T>(
+        node: PagedNode,
+        list: (options: IListObjectsOptions) => Promise<T[]>,
+    ): Promise<{ rows: T[]; more?: ILoadMoreNode }> {
+        const pageSize = node.kind === "connection"
+            ? this.pageSizes.schemas() : this.pageSizes.objects();
+        // Never less than a page: the setting may have been raised past
+        // what Load More got to.
+        const shown = Math.max(
+            this.#shown.get(this.#listingKey(node)) ?? 0, pageSize);
+        const listed = await list({
+            limit: shown + 1,
+            namePrefix: this.filterOf(node),
+        });
+
+        return listed.length > shown
+            ? {
+                rows: listed.slice(0, shown),
+                more: {
+                    kind: "loadMore",
+                    uri: node.uri,
+                    parent: node,
+                    shown,
+                    pageSize,
+                },
+            }
+            : { rows: listed };
+    }
+
+    /**
+     * Shows one more page under a Load More row's parent, the next time
+     * its children are asked for.
+     *
+     * @param node The Load More row.
+     *
+     * @returns Nothing.
+     */
+    public loadMore(node: ILoadMoreNode): void {
+        // Never fewer than shown already: the same listing in the other
+        // list, or a stale row, may have got further.
+        const key = this.#listingKey(node.parent);
+        this.#shown.set(key, Math.max(this.#shown.get(key) ?? 0,
+            node.shown + node.pageSize));
+    }
+
+    /**
+     * Forgets how far a connection's listings were paged, once the tree's
+     * session on it is gone: opened again, it starts at one page.
+     *
+     * @param uri The connection.
+     *
+     * @returns Nothing.
+     */
+    public forgetPages(uri: string): void {
+        uri = withDefaultScheme(uri);
+        for (const key of [...this.#shown.keys()]) {
+            if (key === uri || key.startsWith(`${uri}\n`)) {
+                this.#shown.delete(key);
+            }
+        }
+    }
 
     /**
      * The root of the tree: the top-level folders, then the connections filed
@@ -422,8 +685,8 @@ export class ConnectionsModel {
      */
     async #schemasOf(
         node: IConnectionNode,
-    ): Promise<Array<
-        ISchemaNode | IConnectionStatusNode | IMrsRootNode | IMrsMessageNode>> {
+    ): Promise<Array<ISchemaNode | IConnectionStatusNode | IMrsRootNode
+        | IMrsMessageNode | ILoadMoreNode | INoMatchesNode>> {
         const connectionId = this.connections.connectionIdFor(
             node.uri, UI_BACKEND_SESSION);
         if (connectionId === undefined) {
@@ -447,27 +710,62 @@ export class ConnectionsModel {
         // is one row, and the schemas can be many.
         const roots = this.mrs === undefined
             ? [] : await this.mrs.rootsOf(node.uri);
-        const listed = await api.listSchemas(connectionId);
-        const current = this.schemaDisplay?.currentSchema(node.uri);
-        const schemas = this.schemaDisplay?.hidesSystemSchemas(node.uri)
-            ? listed.filter((schema) => {
-                // The current one stays, whatever it is: it is where the
-                // editors run.
-                return schema.schema_type === USER_SCHEMA
-                    || schema.schema_name === current;
-            })
-            : listed;
-
-        return [...roots, ...schemas.map((schema): ISchemaNode => {
+        const hides = this.schemaDisplay?.hidesSystemSchemas(node.uri)
+            === true;
+        const { rows, more } = await this.#page(node, (options) => {
+            return api.listSchemas(connectionId,
+                { ...options, includeSystemSchemas: !hides });
+        });
+        const schemas = rows.map((schema): ISchemaNode => {
             return {
                 kind: "schema",
                 uri: node.uri,
                 schema: schema.schema_name,
                 schemaType: schema.schema_type,
                 comment: schema.schema_comment,
-                ...(schema.schema_name === current ? { current: true } : {}),
             };
-        })];
+        });
+
+        // The current schema is always shown, as it is where the editors
+        // run: marked where it is listed, else first - a system schema the
+        // server left out, or one on a page not loaded yet, which is not
+        // shown twice once it is. With every schema listed and none
+        // hidden, one not listed does not exist. A filter it does not
+        // match leaves it out, as the user asked.
+        const current = this.schemaDisplay?.currentSchema(node.uri);
+        const listedCurrent = schemas.find((schema) => {
+            return schema.schema === current;
+        });
+        if (listedCurrent !== undefined) {
+            listedCurrent.current = true;
+        } else if (current !== undefined && (hides || more !== undefined)
+            && matchesFilter(current, this.filterOf(node))) {
+            schemas.unshift({
+                kind: "schema",
+                uri: node.uri,
+                schema: current,
+                comment: "",
+                current: true,
+            });
+        }
+
+        return [...roots, ...schemas.length === 0
+            ? this.#noMatchesOf(node)
+            : [...schemas, ...more ? [more] : []]];
+    }
+
+    /**
+     * @param node A row whose listing came back empty.
+     *
+     * @returns The No Matches row to show under it where it is filtered;
+     *          nothing where it is not, as then it is simply empty.
+     */
+    #noMatchesOf(node: PagedNode): INoMatchesNode[] {
+        const filter = this.filterOf(node);
+
+        return filter === undefined
+            ? []
+            : [{ kind: "noMatches", uri: node.uri, parent: node, filter }];
     }
 
     /**
@@ -538,7 +836,9 @@ export class ConnectionsModel {
      *
      * @returns Its object nodes.
      */
-    async #objectsOf(node: IObjectGroupNode): Promise<IObjectNode[]> {
+    async #objectsOf(
+        node: IObjectGroupNode,
+    ): Promise<Array<IObjectNode | ILoadMoreNode | INoMatchesNode>> {
         const connectionId = this.connections.connectionIdFor(
             node.uri, UI_BACKEND_SESSION);
         if (connectionId === undefined) {
@@ -546,13 +846,15 @@ export class ConnectionsModel {
         }
 
         const api = await this.connections.api();
-        const objects = await api.listObjects(
-            connectionId,
-            node.schema,
-            node.objectType,
-        );
+        const { rows, more } = await this.#page(node, (options) => {
+            return api.listObjects(connectionId, node.schema,
+                node.objectType, options);
+        });
 
-        return objectsOf({ uri: node.uri }, node, objects);
+        return rows.length === 0
+            ? this.#noMatchesOf(node)
+            : [...objectsOf({ uri: node.uri }, node, rows),
+                ...more ? [more] : []];
     }
 
 }

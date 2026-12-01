@@ -26,6 +26,8 @@ import type {
     IConnectionDetails,
     IMariaDbApi,
     IObjectDetails,
+    IListObjectsOptions,
+    IListSchemasOptions,
     IObjectInfo,
     ISchemaInfo,
     IPageRequest,
@@ -321,7 +323,39 @@ export interface FakeApi extends IMariaDbApi {
     statements: Array<{ sql: string; page?: IPageRequest }>;
     /** Every `getObjectDetails` call, as `schema.name:type`. */
     lookups: string[];
+    /** Every `listSchemas` call's options, in order. */
+    schemaListings: Array<IListSchemasOptions | undefined>;
+    /** Every `listObjects` call, in order. */
+    objectListings: Array<{ group: string; options?: IListObjectsOptions }>;
 }
+
+/**
+ * Whether a name passes a listing's filter, as the server applies it.
+ *
+ * @param name The name.
+ * @param prefix The filter; empty or undefined for none.
+ *
+ * @returns Whether it is listed.
+ */
+const startsWithPrefix = (name: string, prefix?: string): boolean => {
+    return !prefix || name.toLowerCase().startsWith(prefix.toLowerCase());
+};
+
+/**
+ * The rows of one page, as the server cuts it.
+ *
+ * @param rows Every row.
+ * @param page The page; undefined, or without a limit, for all of them.
+ *
+ * @returns The page's rows.
+ */
+const pageOf = <T>(rows: T[], page?: Partial<IPageRequest>): T[] => {
+    const offset = page?.offset ?? 0;
+
+    return page?.limit === undefined
+        ? rows.slice(offset)
+        : rows.slice(offset, offset + page.limit);
+};
 
 /**
  * Builds a database API that answers from in-memory tables.
@@ -344,6 +378,8 @@ export const createFakeApi = (options: FakeApiOptions = {}): FakeApi => {
         scripts,
         statements: [],
         lookups: [],
+        schemaListings: [],
+        objectListings: [],
         closed,
         added,
         deleted,
@@ -457,14 +493,33 @@ export const createFakeApi = (options: FakeApiOptions = {}): FakeApi => {
             return Promise.resolve();
         },
 
-        listSchemas: () => {
-            return Promise.resolve(options.schemas ?? []);
+        // As the server pages and filters them: the system schemas left
+        // out before the page is cut.
+        listSchemas: (_id: string, listing?: IListSchemasOptions) => {
+            api.schemaListings.push(listing);
+            const schemas = (options.schemas ?? []).filter((schema) => {
+                return (listing?.includeSystemSchemas !== false
+                    || schema.schema_type === "User Schema")
+                    && startsWithPrefix(schema.schema_name,
+                        listing?.namePrefix);
+            });
+
+            return Promise.resolve(pageOf(schemas, listing));
         },
 
-        listObjects: (_id: string, schema: string, type: string) => {
-            return Promise.resolve(
-                options.objects?.[`${schema}/${type}`] ?? [],
-            );
+        listObjects: (_id: string, schema: string, type: string,
+            listing?: IListObjectsOptions) => {
+            const group = `${schema}/${type}`;
+            api.objectListings.push({
+                group,
+                ...(listing ? { options: listing } : {}),
+            });
+            const objects = (options.objects?.[group] ?? [])
+                .filter((object) => {
+                    return startsWithPrefix(object.name, listing?.namePrefix);
+                });
+
+            return Promise.resolve(pageOf(objects, listing));
         },
 
         getObjectDetails: (

@@ -36,6 +36,8 @@ import type {
     IObjectDetails,
     IObjectInfo,
     ISchemaInfo,
+    IListObjectsOptions,
+    IListSchemasOptions,
     IPageRequest,
     IResultSetData,
     IScriptOptions,
@@ -365,15 +367,29 @@ export class MariaDbApi implements IMariaDbApi {
      * Lists the schemas reachable on an open connection.
      *
      * @param connectionId The UUID returned by `connect`.
+     * @param options One page of them, whether the server's own are left
+     *                out, and a name filter. Left out, all of them; each
+     *                argument the server is not given is left off the
+     *                call, so a call without options is the one every
+     *                shell understands.
      *
      * @returns One entry per schema.
      */
-    public async listSchemas(connectionId: string): Promise<ISchemaInfo[]> {
+    public async listSchemas(
+        connectionId: string,
+        options: IListSchemasOptions = {},
+    ): Promise<ISchemaInfo[]> {
         const name = "db.list_schemas";
 
         return decodeList<ISchemaInfo>(
             name,
-            await this.caller.callTool(name, { connection_id: connectionId }),
+            await this.caller.callTool(name, {
+                connection_id: connectionId,
+                ...listArguments(options),
+                ...(options.includeSystemSchemas === false
+                    ? { include_system_schemas: false }
+                    : {}),
+            }),
         );
     }
 
@@ -383,6 +399,8 @@ export class MariaDbApi implements IMariaDbApi {
      * @param connectionId The UUID returned by `connect`.
      * @param schemaName The schema to look in.
      * @param objectType The type of object to list.
+     * @param options One page of them, and a name filter; left out, all
+     *                of them.
      *
      * @returns One entry per object.
      */
@@ -390,6 +408,7 @@ export class MariaDbApi implements IMariaDbApi {
         connectionId: string,
         schemaName: string,
         objectType: ObjectType,
+        options?: IListObjectsOptions,
     ): Promise<IObjectInfo[]> {
         const name = "db.list_objects";
 
@@ -397,6 +416,7 @@ export class MariaDbApi implements IMariaDbApi {
             connection_id: connectionId,
             schema_name: schemaName,
             object_type: objectType,
+            ...listArguments(options),
         }));
     }
 
@@ -514,16 +534,49 @@ export class MariaDbApi implements IMariaDbApi {
                 connection_id: connectionId,
                 sql,
                 column_metadata: true,
-                ...(page === undefined
-                    ? {}
-                    : {
-                        limit: page.limit,
-                        ...(page.offset ? { offset: page.offset } : {}),
-                    }),
+                ...pageArguments(page),
             }),
         ));
     }
 }
+
+/**
+ * The arguments of a listing tool, each left out where it says nothing:
+ * a page's, and `name_prefix` where there is a filter.
+ *
+ * @param options The page and the filter; undefined for all rows.
+ *
+ * @returns The arguments to spread into the call.
+ */
+const listArguments = (
+    options: IListObjectsOptions | undefined,
+): { limit?: number; offset?: number; name_prefix?: string } => {
+    return {
+        ...pageArguments(options),
+        ...(options?.namePrefix ? { name_prefix: options.namePrefix } : {}),
+    };
+};
+
+/**
+ * The `limit` and `offset` arguments of a tool that pages, each left out
+ * where it says nothing: no limit is the whole listing, offset 0 the start.
+ *
+ * @param page The page; undefined, or without a limit, for all rows.
+ *
+ * @returns The arguments to spread into the call.
+ */
+const pageArguments = (
+    page: Partial<IPageRequest> | undefined,
+): { limit?: number; offset?: number } => {
+    if (page?.limit === undefined) {
+        return {};
+    }
+
+    return {
+        limit: page.limit,
+        ...(page.offset ? { offset: page.offset } : {}),
+    };
+};
 
 /**
  * The tool arguments for a connection's details, each one left out when it

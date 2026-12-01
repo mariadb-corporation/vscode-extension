@@ -32,7 +32,15 @@ import {
     CONNECTIONS_VIEW_STATE_CONTEXT_KEY,
     CONNECTIONS_VIEW_ID,
 } from "../../tree/connectionsTreeProvider.js";
-import type { IconResolver } from "../../tree/treeItems.js";
+import {
+    LOAD_MORE_COMMAND,
+    type IconResolver,
+} from "../../tree/treeItems.js";
+import type {
+    IConnectionNode,
+    ILoadMoreNode,
+    IObjectGroupNode,
+} from "../../tree/connectionsModel.js";
 import { MrsApi } from "../../mrs/mrsApi.js";
 import { MrsModel } from "../../tree/mrsModel.js";
 import { MrsTreeItem } from "../../tree/mrsTreeItems.js";
@@ -50,6 +58,8 @@ import {
 import {
     contextKeys,
     errorMessages,
+    inputBoxAnswers,
+    inputBoxCalls,
     DataTransfer,
     DataTransferItem,
     resetVscodeMock,
@@ -155,7 +165,7 @@ describe("ConnectionsTreeProvider", () => {
 
         expect(item.label).toBe("dba@localhost:3310");
         expect(item.contextValue)
-            .toBe("mariadbConnection.disconnected.systemShown.notDefault");
+            .toBe("mariadbConnection.disconnected.systemShown.unfiltered.notDefault");
 
         provider.dispose();
     });
@@ -563,6 +573,94 @@ describe("ConnectionsTreeProvider", () => {
         expect(await provider.getChildren(root)).toMatchObject([
             { kind: "schema", schema: "world" },
         ]);
+
+        provider.dispose();
+    });
+
+    it("lists the next page under the row a Load More row is under",
+        async () => {
+            const { provider } = createProvider();
+            const [root] = await provider.getChildren();
+            const more: ILoadMoreNode = {
+                kind: "loadMore",
+                uri: "dba@localhost:3310",
+                parent: root as IConnectionNode,
+                shown: 200,
+                pageSize: 50,
+            };
+
+            // A click is all it takes: the row runs the command itself.
+            const item = provider.getTreeItem(more);
+            expect(item.label).toBe("Load 50 more...");
+            expect(item.description).toBe("200 shown");
+            expect(item.command).toMatchObject({
+                command: LOAD_MORE_COMMAND,
+                arguments: [more],
+            });
+
+            const redrawn: unknown[] = [];
+            provider.onDidChangeTreeData((node) => { redrawn.push(node); });
+            provider.loadMore(more);
+            // The very node the tree holds, or VS Code redraws nothing.
+            expect(redrawn).toEqual([root]);
+            expect(redrawn[0]).toBe(root);
+
+            provider.dispose();
+        });
+
+    it("filters a connection's schemas by what the user types", async () => {
+        const { api, connections, provider } = createProvider();
+        const [root] = await provider.getChildren();
+        await connections.connect("dba@localhost:3310", UI_BACKEND_SESSION);
+        const redrawn: unknown[] = [];
+        provider.onDidChangeTreeData((node) => { redrawn.push(node); });
+
+        inputBoxAnswers.push("  wor ");
+        await provider.filter(root as IConnectionNode);
+        expect(redrawn).toEqual([root]);
+        expect(provider.getTreeItem(root!).description)
+            .toContain("\u{1F50D} wor*");
+        expect(await provider.getChildren(root)).toMatchObject([
+            { kind: "schema", schema: "world" },
+        ]);
+        expect(api.schemaListings.at(-1)).toMatchObject({ namePrefix: "wor" });
+
+        // Asked again, it offers the filter there is; a cancel keeps it.
+        inputBoxAnswers.push(undefined);
+        await provider.filter(root as IConnectionNode);
+        expect(inputBoxCalls.at(-1)).toMatchObject({ value: "wor" });
+        expect(provider.getTreeItem(root!).description)
+            .toContain("\u{1F50D} wor*");
+
+        provider.setFilter(root as IConnectionNode, undefined);
+        expect(provider.getTreeItem(root!).description).toBe("MCP");
+
+        provider.dispose();
+    });
+
+    it("redraws an object folder's filter in both lists", async () => {
+        const { provider } = createProvider();
+        const roots = await provider.getChildren();
+        const tables: IObjectGroupNode = {
+            kind: "objectGroup",
+            uri: "dba@localhost:3310",
+            schema: "world",
+            objectType: "table",
+        };
+        const redrawn: unknown[] = [];
+        provider.onDidChangeTreeData((node) => { redrawn.push(node); });
+
+        provider.setFilter(tables, "ci");
+
+        // The folder clicked, and the connection rows the same folder in
+        // the other list sits under - the tree holds no other copy of it.
+        expect(redrawn[0]).toBe(tables);
+        for (const root of roots) {
+            expect(redrawn).toContain(root);
+        }
+        // Drawn again, any row of that folder says so.
+        expect(provider.getTreeItem({ ...tables }).description)
+            .toBe("\u{1F50D} ci*");
 
         provider.dispose();
     });
