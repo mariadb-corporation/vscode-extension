@@ -13,11 +13,13 @@ as possible.
   and reads: mariadb-shell-plugins `msm_plugin/docs/script-format.md`,
   "Section banners" (column 0, a three-digit id, `:` then a blank or the
   line's end, description lines `--` then a blank or the line's end, a
-  closing line of `#` only; lines break at `\r\n`, `\n` or a lone `\r`,
-  as msm opens files in Python's text mode and VS Code counts lines, and
-  `lineOf` in `src/text.ts` counts them so too, both built on its
-  `LINE_BREAK`). `src/msm/scriptFormat.ts` follows msm's `lib/script_format.py`: `sectionBanners` lists the
-  banners, and `scriptSections` gives each section's body, refusing what
+  closing line of `#` only). Lines break at `\r\n`, `\n` or a lone `\r`,
+  as msm (Python's text mode), lsp-server and VS Code count them: the
+  pattern and `lineOf` both build on `LINE_BREAK` in `src/text.ts`, so
+  msm's line numbers in errors and the REST rows' lines agree.
+  `src/msm/scriptFormat.ts` follows msm's `lib/script_format.py`:
+  `sectionBanners` lists the banners, and `scriptSections` gives each
+  section's body, refusing what
   msm refuses (an id twice; ids that do not ascend, except in a deployment
   script, told by its first section being 003) with msm's own messages as
   a `SectionError`. `restSectionOf` (`src/msm/developmentScript.ts`) takes
@@ -27,12 +29,13 @@ as possible.
   copied into `src/test/fixtures/sections/` (see its `ORIGIN.md`;
   `.gitattributes` keeps the CRLF case CRLF), and `scriptFormat.test.ts`
   runs every case: a grammar change goes into msm first and is copied from
-  there. A banner may only start a line, and that is checked in the
-  pattern (`(?<![^\r\n])`, no `m` flag), on the script's own offsets
-  rather than a normalized copy, not after matching: dropping a
-  match that does not start a line drops the text it took with it, and a
-  banner right after an indented one is lost (the fixture
-  `banner_after_an_indented_one`; msm had that bug, fixed in #156).
+  there. The script is read as it is, not normalized, so the offsets
+  stay its own. A banner may only start a line, and that is checked in
+  the pattern (`(?<![^\r\n])`, no `m` flag), not after matching: dropping
+  a match that does not start a line drops the text it took with it, and
+  a banner right after an indented one is lost (the fixture
+  `banner_after_an_indented_one`; msm had that bug, fixed in
+  mariadb-shell-plugins #156).
 - **One set of commands and dialogs.** `addService`, `addSchema` and
   `addDbObject` (the handler of `MRS_ADD_OBJECT_COMMANDS`, one command per
   kind) take a project's row too (`projectPath` on the node) and
