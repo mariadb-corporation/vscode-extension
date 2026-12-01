@@ -75,6 +75,19 @@ describe("a development script's sections", () => {
             developmentScript(BODY).replaceAll("\n", "\r\n"))!;
 
         expect(section.sql).toBe(BODY.replaceAll("\n", "\r\n"));
+        expect(section.line).toBe(14);
+    });
+
+    it("takes a lone \\r for a line break, as msm and VS Code do", () => {
+        const section = restSectionOf(
+            developmentScript(BODY).replaceAll("\n", "\r"))!;
+
+        expect(section.sql).toBe(BODY.replaceAll("\n", "\r"));
+        expect(section.line).toBe(14);
+        expect(lineOf("a\r\nb\rc\nd", 7)).toBe(3);
+        // On the `\n` of a `\r\n`: still the line it ends.
+        expect(lineOf("a\r\nb", 2)).toBe(0);
+        expect(lineOf("a\r\nb", 3, { offset: 2, line: 0 })).toBe(1);
     });
 });
 
@@ -122,8 +135,8 @@ interface IFixture {
  */
 const foundSections = (script: string): IFixture["sections"] => {
     const banners = sectionBanners(script);
-    const lineCount = script.split("\n").length
-        - (script.endsWith("\n") ? 1 : 0);
+    const lineCount = script.split(/\r\n?|\n/u).length
+        - (/[\r\n]$/u.test(script) ? 1 : 0);
 
     return banners.map((found, index) => {
         const next = banners[index + 1];
@@ -163,6 +176,10 @@ describe("msm's section banner fixtures", () => {
             join(FIXTURES, `${name}.json`), "utf8")) as IFixture;
 
         expect(foundSections(script)).toEqual(expected.sections);
+        // As msm opens files: Python's text mode turns `\r\n` and a lone
+        // `\r` into `\n`.
+        expect(foundSections(script.replaceAll(/\r\n?/gu, "\n")))
+            .toEqual(expected.sections);
         if (expected.error === undefined) {
             expect(() => { scriptSections(script); }).not.toThrow();
         } else {

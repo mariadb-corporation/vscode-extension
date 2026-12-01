@@ -437,16 +437,21 @@ const entryOf = (
  * @param from.offset The place.
  * @param from.line Its line.
  *
- * @returns The line the place is on, counted from 0.
+ * @returns The line the place is on, counted from 0. Lines break at
+ *          `\r\n`, `\n` or a lone `\r`, as VS Code and msm count them.
  */
 export const lineOf = (
     text: string,
     offset: number,
     from = { offset: 0, line: 0 },
 ): number => {
+    const lineBreak = /\r\n?|\n/gu;
+    lineBreak.lastIndex = from.offset;
     let line = from.line;
-    for (let at = text.indexOf("\n", from.offset); at >= 0 && at < offset;
-        at = text.indexOf("\n", at + 1)) {
+    // A place on the `\n` of a `\r\n` is still on the line that ends.
+    for (let match = lineBreak.exec(text);
+        match !== null && match.index + match[0].length <= offset;
+        match = lineBreak.exec(text)) {
         line += 1;
     }
 
