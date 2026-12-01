@@ -64,7 +64,8 @@ change belongs to up to date, and this table with it.
 | [`context/copilot.md`](context/copilot.md) | GitHub Copilot: the skills (`chatSkills`, the pinned ai-plugins release and the uncommitted cache) and the MCP server definition provider, agent mode without `--gui`, the shared shell lookup, the setting. |
 | [`context/shell-and-mcp.md`](context/shell-and-mcp.md) | `src/shell/` and `src/mcp/` file by file, the lazy startup and shell lookup, GUI mode (`--gui`) and the two connection lists, the MCP wire format. |
 | [`context/connection-editor.md`](context/connection-editor.md) | The connection editor: its files and tabs, what it deliberately leaves out, the URI box and its rules, its own vite build. |
-| [`context/connections.md`](context/connections.md) | The several connections one URI can have open and the one the Connections view keeps, what is reported on them (General Actions; browsing only on failure or with `logAllCalls`), the cached connection list, the tree (system schemas hidden per connection), opening, each connection's current schema (picked, or followed from a `USE`, and put into each session before its run), the default connection. |
+| [`context/connections.md`](context/connections.md) | The several connections one URI can have open and the one the Connections view keeps, what is reported on them (General Actions; browsing only on failure or with `logAllCalls`), the cached connection list, opening, each connection's current schema (picked, or followed from a `USE`, and put into each session before its run), the default connection. |
+| [`context/connections-view.md`](context/connections-view.md) | The Connections view: its rows and menus, system schemas hidden per connection, schemas and objects listed in pages (Load More, the page size settings) and filtered by a name prefix, the welcome content. |
 | [`context/connection-folders.md`](context/connection-folders.md) | Folders, captions and colors of connections: what the server keeps, the helpers mirroring its rules, New Folder, moving, collapsed folders kept across a restart. |
 | [`context/running-sql.md`](context/running-sql.md) | The two run commands and stop on error, which connection a file runs on, the MariaDB SQL language and its ANSI_QUOTES highlight, the statement scanner, splitting agreeing with the server, what makes a result set editable, the gutter markers. |
 | [`context/sql-grammar.md`](context/sql-grammar.md) | The MariaDB SQL TextMate grammar: one language, ANSI_QUOTES as semantic tokens (and why not two languages), what a tokenizer can and cannot do and the policy for each, the generated word lists and the sync workflow, the three test layers. |
@@ -137,6 +138,12 @@ change belongs to up to date, and this table with it.
   Shell; the Diagrams folder shows none; saving, laying out, renaming and
   deleting a diagram fail with msm's unknown-tool error. Raise the floor
   to the first shell release with all four (#139, #140, #141, #146).
+  The Connections view lists schemas and objects in pages and filters
+  them, which needs `limit`, `offset`, `include_system_schemas` and
+  `name_prefix` on `db.list_schemas` / `db.list_objects`
+  (mariadb-shell-plugins #154); a shell without them cannot list the
+  tree, so the floor may not be below the first release that ships #154
+  (see [`context/connections-view.md`](context/connections-view.md)).
 - The result grid edits every value as text; there is no type-aware editor
   (date picker, BLOB viewer) yet. Its cell menu has Save / Load Value and
   Set Field to Null only - none of the MySQL Shell's Copy items.
