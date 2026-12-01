@@ -555,3 +555,42 @@ describe("createTreeItem for a filtered row", () => {
     });
 });
 
+describe("createTreeItem for a No Matches row", () => {
+    const group = {
+        kind: "objectGroup",
+        uri: "dba@h",
+        schema: "world",
+        objectType: "view",
+    } as const;
+
+    it("says what nothing starts with, and asks again on a click", () => {
+        const node = {
+            kind: "noMatches",
+            uri: "dba@h",
+            parent: group,
+            filter: "ci",
+        } as const;
+        const item = createTreeItem(node, resolveIcon);
+
+        expect(item.label).toBe("No views start with 'ci'");
+        expect(item.iconPath).toMatchObject({ id: "search-stop" });
+        // Clear Filter sits beside it.
+        expect(item.contextValue).toBe("mariadbNoMatches");
+        expect(item.command).toMatchObject({
+            command: "mariadb.filterRows",
+            arguments: [node],
+        });
+    });
+
+    it("names schemas under a connection", () => {
+        const item = createTreeItem({
+            kind: "noMatches",
+            uri: "dba@localhost:3310",
+            parent: connection({ connected: true }),
+            filter: "sales",
+        }, resolveIcon);
+
+        expect(item.label).toBe("No schemas start with 'sales'");
+    });
+});
+

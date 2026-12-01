@@ -262,6 +262,20 @@ export const matchesFilter = (
         || foldName(name).startsWith(foldName(filter));
 };
 
+/**
+ * The one row of a filtered listing nothing matched, standing in for the
+ * rows it does not have: an expanded row with nothing under it looks
+ * like nothing is happening.
+ */
+export interface INoMatchesNode {
+    kind: "noMatches";
+    uri: string;
+    /** The filtered row it sits under, as the tree holds it. */
+    parent: PagedNode;
+    /** What nothing starts with. */
+    filter: string;
+}
+
 export type ConnectionsNode =
     | IFolderNode
     | IConnectionNode
@@ -272,6 +286,7 @@ export type ConnectionsNode =
     | IObjectGroupNode
     | IObjectNode
     | ILoadMoreNode
+    | INoMatchesNode
     | MrsNode;
 
 /**
@@ -651,7 +666,7 @@ export class ConnectionsModel {
     async #schemasOf(
         node: IConnectionNode,
     ): Promise<Array<ISchemaNode | IConnectionStatusNode | IMrsRootNode
-        | IMrsMessageNode | ILoadMoreNode>> {
+        | IMrsMessageNode | ILoadMoreNode | INoMatchesNode>> {
         const connectionId = this.connections.connectionIdFor(
             node.uri, UI_BACKEND_SESSION);
         if (connectionId === undefined) {
@@ -714,7 +729,23 @@ export class ConnectionsModel {
             });
         }
 
-        return [...roots, ...schemas, ...more ? [more] : []];
+        return [...roots, ...schemas.length === 0
+            ? this.#noMatchesOf(node)
+            : [...schemas, ...more ? [more] : []]];
+    }
+
+    /**
+     * @param node A row whose listing came back empty.
+     *
+     * @returns The No Matches row to show under it where it is filtered;
+     *          nothing where it is not, as then it is simply empty.
+     */
+    #noMatchesOf(node: PagedNode): INoMatchesNode[] {
+        const filter = this.filterOf(node);
+
+        return filter === undefined
+            ? []
+            : [{ kind: "noMatches", uri: node.uri, parent: node, filter }];
     }
 
     /**
@@ -787,7 +818,7 @@ export class ConnectionsModel {
      */
     async #objectsOf(
         node: IObjectGroupNode,
-    ): Promise<Array<IObjectNode | ILoadMoreNode>> {
+    ): Promise<Array<IObjectNode | ILoadMoreNode | INoMatchesNode>> {
         const connectionId = this.connections.connectionIdFor(
             node.uri, UI_BACKEND_SESSION);
         if (connectionId === undefined) {
@@ -800,8 +831,10 @@ export class ConnectionsModel {
                 node.objectType, options);
         });
 
-        return [...objectsOf({ uri: node.uri }, node, rows),
-            ...more ? [more] : []];
+        return rows.length === 0
+            ? this.#noMatchesOf(node)
+            : [...objectsOf({ uri: node.uri }, node, rows),
+                ...more ? [more] : []];
     }
 
 }

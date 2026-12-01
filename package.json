@@ -1729,6 +1729,11 @@
           "group": "inline@1"
         },
         {
+          "command": "mariadb.clearRowFilter",
+          "when": "view == mariadb.connections && viewItem == mariadbNoMatches",
+          "group": "inline@1"
+        },
+        {
           "command": "mariadb.filterRows",
           "when": "view == mariadb.connections && viewItem =~ /^mariadbObjectGroup\\./",
           "group": "inline@2"
@@ -2571,6 +2576,16 @@
         {
           "command": "mariadb.clearRowFilter",
           "when": "view == mariadb.connections && viewItem =~ /^mariadbObjectGroup\\..*\\.filtered$/",
+          "group": "1_filter@2"
+        },
+        {
+          "command": "mariadb.filterRows",
+          "when": "view == mariadb.connections && viewItem == mariadbNoMatches",
+          "group": "1_filter@1"
+        },
+        {
+          "command": "mariadb.clearRowFilter",
+          "when": "view == mariadb.connections && viewItem == mariadbNoMatches",
           "group": "1_filter@2"
         },
         {

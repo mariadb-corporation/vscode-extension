@@ -2980,8 +2980,10 @@ export const activate = (
         vscode.commands.registerCommand(
             "mariadb.filterRows",
             async (node?: ConnectionsNode) => {
-                if (isPagedNode(node)) {
-                    await tree.filter(node);
+                // A No Matches row stands for the row it is under.
+                const row = node?.kind === "noMatches" ? node.parent : node;
+                if (isPagedNode(row)) {
+                    await tree.filter(row);
                 }
             },
         ),
@@ -2989,8 +2991,9 @@ export const activate = (
         vscode.commands.registerCommand(
             "mariadb.clearRowFilter",
             (node?: ConnectionsNode) => {
-                if (isPagedNode(node)) {
-                    tree.setFilter(node, undefined);
+                const row = node?.kind === "noMatches" ? node.parent : node;
+                if (isPagedNode(row)) {
+                    tree.setFilter(row, undefined);
                 }
             },
         ),

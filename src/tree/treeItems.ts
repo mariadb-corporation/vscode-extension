@@ -28,11 +28,13 @@ import {
     type IConnectionStatusNode,
     type IFolderNode,
     type ILoadMoreNode,
+    type INoMatchesNode,
 } from "./connectionsModel.js";
 
 import {
     DiagramsTreeItem,
     DiagramTreeItem,
+    OBJECT_GROUP_LABELS,
     ObjectGroupTreeItem,
     ObjectTreeItem,
     SchemaTreeItem,
@@ -302,6 +304,31 @@ export class LoadMoreTreeItem extends vscode.TreeItem {
     }
 }
 
+/**
+ * The row of a filtered listing nothing matched. A click asks for the
+ * filter again; Clear Filter sits beside it.
+ */
+export class NoMatchesTreeItem extends vscode.TreeItem {
+
+    public constructor(public readonly node: INoMatchesNode) {
+        const what = node.parent.kind === "connection"
+            ? "schemas"
+            : OBJECT_GROUP_LABELS[node.parent.objectType].toLowerCase();
+        super(`No ${what} start with '${node.filter}'`,
+            vscode.TreeItemCollapsibleState.None);
+
+        this.iconPath = new vscode.ThemeIcon("search-stop");
+        this.tooltip = `No ${what} start with '${node.filter}', ignoring `
+            + "case and accents. Click to change the filter.";
+        this.contextValue = "mariadbNoMatches";
+        this.command = {
+            command: "mariadb.filterRows",
+            title: "Filter...",
+            arguments: [node],
+        };
+    }
+}
+
 /** The command a click on a diagram runs: two quick ones open it. */
 export const DIAGRAM_CLICK_COMMAND = "mariadb.diagramClicked";
 
@@ -367,6 +394,10 @@ export const createTreeItem = (
 
         case "loadMore": {
             return new LoadMoreTreeItem(node);
+        }
+
+        case "noMatches": {
+            return new NoMatchesTreeItem(node);
         }
 
         default: {

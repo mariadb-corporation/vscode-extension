@@ -1169,6 +1169,34 @@ describe("ConnectionsModel: filters", () => {
         expect(model.filterOf({ ...bigTables })).toBe("sal");
     });
 
+    it("says so where a filter matches no schema", async () => {
+        const { model } = await createPaged(schemas);
+        const connection = pagedConnection();
+        model.setFilter(connection, "xyz");
+
+        expect(await model.getChildren(connection)).toEqual([{
+            kind: "noMatches",
+            uri: PAGED_URI,
+            parent: connection,
+            filter: "xyz",
+        }]);
+    });
+
+    it("says so where a filter matches no object", async () => {
+        const { model } = await createPaged(["big"], tables);
+        model.setFilter(bigTables, "xyz");
+
+        expect(await model.getChildren(bigTables)).toMatchObject([
+            { kind: "noMatches", parent: bigTables, filter: "xyz" },
+        ]);
+    });
+
+    it("leaves an empty listing with no filter empty", async () => {
+        const { model } = await createPaged(["big"]);
+
+        expect(await model.getChildren(bigTables)).toEqual([]);
+    });
+
     it("lists everything again once cleared", async () => {
         const { model } = await createPaged(schemas);
         const connection = pagedConnection();

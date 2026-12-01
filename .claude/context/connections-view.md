@@ -158,7 +158,12 @@ dba@localhost:3310/world      connection (icon by scheme; "default" if default)
     `ObjectGroupTreeItem`, which the MSM Projects view shares and whose
     plain value is matched exactly.
     A current schema not loaded yet is shown first only if it matches
-    (`matchesFilter`).
+    (`matchesFilter`). A filtered listing that comes back empty shows one
+    **No Matches row** (`INoMatchesNode`, `NoMatchesTreeItem`,
+    `No schemas start with 'x'`, `$(search-stop)`); a click runs
+    `mariadb.filterRows` and Clear Filter sits beside it, both handed
+    the row and acting on its parent. An unfiltered empty listing stays
+    empty.
   - `include_system_schemas: false` leaves out only what `db.list_schemas`
     classifies as system: `mysql`, `information_schema` and the REST
     metadata schemas. `performance_schema` and `sys` are still `User
@@ -168,8 +173,7 @@ dba@localhost:3310/world      connection (icon by scheme; "default" if default)
     page would need the rows kept between draws. The Actions log counts
     the extra row asked for ("Listed 201 schemas" with 200 shown). With
     system schemas hidden, a current schema dropped elsewhere still shows
-    as a row (it is taken for one the server left out). A filter that
-    matches nothing leaves its row empty, with no message.
+    as a row (it is taken for one the server left out).
 - A schema is described by its type **only where that is not `User
   Schema`**, which is what `db.list_schemas` calls everything that is not
   the server's own. Nearly every row is one, and a column of the same
