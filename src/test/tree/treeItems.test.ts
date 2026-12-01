@@ -139,15 +139,15 @@ describe("createTreeItem for a connection", () => {
 
     it("carries its state in the context value, for the menus", () => {
         expect(createTreeItem(connection(), resolveIcon).contextValue)
-            .toBe("mariadbConnection.disconnected.systemShown.notDefault");
+            .toBe("mariadbConnection.disconnected.systemShown.unfiltered.notDefault");
         expect(createTreeItem(
             connection({ connected: true, isDefault: true }), resolveIcon,
-        ).contextValue).toBe("mariadbConnection.connected.systemShown.default");
+        ).contextValue).toBe("mariadbConnection.connected.systemShown.unfiltered.default");
         expect(createTreeItem(
             connection({ connected: true, hidesSystemSchemas: true }),
             resolveIcon,
         ).contextValue)
-            .toBe("mariadbConnection.connected.systemHidden.notDefault");
+            .toBe("mariadbConnection.connected.systemHidden.unfiltered.notDefault");
     });
 
     it("marks a connection the MCP list holds", () => {
@@ -186,7 +186,7 @@ describe("createTreeItem for a connection", () => {
         for (const connectionKind of ["mcp", "gui"] as const) {
             expect(createTreeItem(connection({ connectionKind }), resolveIcon)
                 .contextValue)
-                .toBe("mariadbConnection.disconnected.systemShown.notDefault");
+                .toBe("mariadbConnection.disconnected.systemShown.unfiltered.notDefault");
         }
     });
 
@@ -522,3 +522,36 @@ describe("the diagram rows", () => {
             });
         });
 });
+
+describe("createTreeItem for a filtered row", () => {
+    it("says a connection's filter with a magnifying glass", () => {
+        const item = createTreeItem(connection({
+            connected: true,
+            isDefault: true,
+        }), resolveIcon, "sales");
+
+        expect(item.description).toBe("default · \u{1F50D} sales*");
+        expect(item.tooltip).toContain("only names starting with 'sales'");
+        // The default stays last: the menus anchor on it.
+        expect(item.contextValue)
+            .toBe("mariadbConnection.connected.systemShown.filtered.default");
+    });
+
+    it("says an object folder's filter, and only then marks it", () => {
+        const group = {
+            kind: "objectGroup",
+            uri: "dba@h",
+            schema: "world",
+            objectType: "table",
+        } as const;
+
+        const filtered = createTreeItem(group, resolveIcon, "ci");
+        expect(filtered.description).toBe("\u{1F50D} ci*");
+        expect(filtered.contextValue).toBe("mariadbObjectGroup.table.filtered");
+
+        const plain = createTreeItem(group, resolveIcon);
+        expect(plain.description).toBeUndefined();
+        expect(plain.contextValue).toBe("mariadbObjectGroup.table");
+    });
+});
+

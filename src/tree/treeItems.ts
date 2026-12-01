@@ -27,6 +27,7 @@ import {
     type IConnectionNode,
     type IConnectionStatusNode,
     type IFolderNode,
+    type ILoadMoreNode,
 } from "./connectionsModel.js";
 
 import {
@@ -37,6 +38,29 @@ import {
     SchemaTreeItem,
     type IconResolver,
 } from "./schemaTree.js";
+
+/**
+ * What a filtered row's description says of its filter: a magnifying
+ * glass, and the text the names start with.
+ *
+ * @param filter The filter.
+ *
+ * @returns `🔍 sales*`.
+ */
+const filterDescription = (filter: string): string => {
+    return `\u{1F50D} ${filter}*`;
+};
+
+/**
+ * What a filtered row's tooltip says of its filter.
+ *
+ * @param filter The filter.
+ *
+ * @returns The line to add.
+ */
+const filterTooltip = (filter: string): string => {
+    return `Filtered: only names starting with '${filter}', in any case`;
+};
 
 export { createIconResolver, type IconResolver } from "./schemaTree.js";
 
@@ -143,8 +167,9 @@ export class FolderTreeItem extends vscode.TreeItem {
  * A configured connection.
  *
  * Its context value carries whether it is open, whether its system schemas
- * are hidden and whether it is the default -
- * `mariadbConnection.connected.systemShown.notDefault` - because that is
+ * are hidden, whether its schemas are filtered and whether it is the
+ * default - `mariadbConnection.connected.systemShown.unfiltered.notDefault`
+ * - because that is
  * what the context menu switches its entries on. The default stays last:
  * `when` clauses anchor on it (`/notDefault$/` and `/\.default$/`). Which
  * LIST the connection is in is deliberately not in there: the commands
@@ -153,7 +178,13 @@ export class FolderTreeItem extends vscode.TreeItem {
 export class ConnectionTreeItem
     extends ConnectionBaseTreeItem<IConnectionNode> {
 
-    public constructor(node: IConnectionNode, resolveIcon: IconResolver) {
+    /**
+     * @param node The connection.
+     * @param resolveIcon The icon lookup.
+     * @param filter What its schemas are filtered by; undefined for none.
+     */
+    public constructor(node: IConnectionNode, resolveIcon: IconResolver,
+        filter?: string) {
         // The label leaves out what the icon and the tooltip already say -
         // the scheme and the options - so the row stays short. A caption
         // replaces it, and it moves into the description instead.
@@ -174,6 +205,7 @@ export class ConnectionTreeItem
             "mariadbConnection",
             node.connected ? "connected" : "disconnected",
             node.hidesSystemSchemas === true ? "systemHidden" : "systemShown",
+            filter === undefined ? "unfiltered" : "filtered",
             node.isDefault ? "default" : "notDefault",
         ].join(".");
 
@@ -191,6 +223,7 @@ export class ConnectionTreeItem
         const description = [
             ...(node.caption === undefined ? [] : [address]),
             ...(marks.length > 0 ? [marks.join(", ")] : []),
+            ...(filter === undefined ? [] : [filterDescription(filter)]),
         ].join(" · ");
         this.description = description === "" ? undefined : description;
 
@@ -204,9 +237,11 @@ export class ConnectionTreeItem
         const where = notes.length > 0
             ? `${node.uri} (${notes.join(", ")})`
             : node.uri;
-        this.tooltip = node.caption === undefined
-            ? where
-            : `${node.caption}\n${where}`;
+        this.tooltip = [
+            ...(node.caption === undefined ? [] : [node.caption]),
+            where,
+            ...(filter === undefined ? [] : [filterTooltip(filter)]),
+        ].join("\n");
     }
 }
 
@@ -240,6 +275,32 @@ export class ConnectionStatusTreeItem
     }
 }
 
+/** The command a click on a Load More row runs. */
+export const LOAD_MORE_COMMAND = "mariadb.loadMoreRows";
+
+/**
+ * The last row of a listing with more than it shows. A click lists the
+ * next page under it; nothing else is on it, so it has no menu.
+ */
+export class LoadMoreTreeItem extends vscode.TreeItem {
+
+    public constructor(public readonly node: ILoadMoreNode) {
+        super(`Load ${node.pageSize} more...`,
+            vscode.TreeItemCollapsibleState.None);
+
+        this.iconPath = new vscode.ThemeIcon("ellipsis");
+        this.description = `${node.shown} shown`;
+        this.tooltip = `${node.shown} shown so far. Click to list the next `
+            + `${node.pageSize}.`;
+        this.contextValue = "mariadbLoadMore";
+        this.command = {
+            command: LOAD_MORE_COMMAND,
+            title: "Load More",
+            arguments: [node],
+        };
+    }
+}
+
 /** The command a click on a diagram runs: two quick ones open it. */
 export const DIAGRAM_CLICK_COMMAND = "mariadb.diagramClicked";
 
@@ -248,12 +309,15 @@ export const DIAGRAM_CLICK_COMMAND = "mariadb.diagramClicked";
  *
  * @param node The node to show.
  * @param resolveIcon The icon lookup to use.
+ * @param filter What a connection's schemas or an object folder's objects
+ *               are filtered by; undefined for none, and for other rows.
  *
  * @returns The item to put into the tree.
  */
 export const createTreeItem = (
     node: ConnectionsNode,
     resolveIcon: IconResolver,
+    filter?: string,
 ): vscode.TreeItem => {
     if (isMrsNode(node)) {
         return new MrsTreeItem(node, resolveIcon);
@@ -265,7 +329,7 @@ export const createTreeItem = (
         }
 
         case "connection": {
-            return new ConnectionTreeItem(node, resolveIcon);
+            return new ConnectionTreeItem(node, resolveIcon, filter);
         }
 
         case "connectionStatus": {
@@ -288,7 +352,20 @@ export const createTreeItem = (
         }
 
         case "objectGroup": {
-            return new ObjectGroupTreeItem(node, resolveIcon);
+            const item = new ObjectGroupTreeItem(node, resolveIcon);
+            if (filter !== undefined) {
+                // `.filtered` puts Clear Filter beside it. Only then: the
+                // plain value is matched exactly.
+                item.contextValue += ".filtered";
+                item.description = filterDescription(filter);
+                item.tooltip = filterTooltip(filter);
+            }
+
+            return item;
+        }
+
+        case "loadMore": {
+            return new LoadMoreTreeItem(node);
         }
 
         default: {

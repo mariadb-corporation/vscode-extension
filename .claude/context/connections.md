@@ -222,12 +222,68 @@ dba@localhost:3310/world      connection (icon by scheme; "default" if default)
   Schemas on its row): `SystemSchemaVisibility` (`src/tree/systemSchemas.ts`)
   keeps the URIs, scheme filled in, in `globalState`
   (`mariadb.connections.hiddenSystemSchemas`); shown by default, as they
-  always were. `ConnectionsModel.#schemasOf` then lists only `User Schema`
-  rows - and the current schema, whatever it is. The connection's
+  always were. `ConnectionsModel.#schemasOf` then asks `db.list_schemas`
+  for `include_system_schemas: false`, so the server filters before it
+  cuts the page - and shows the current schema, whatever it is (below).
+  The connection's
   `contextValue` carries it as a third segment,
   `mariadbConnection.<connected|disconnected>.<systemShown|systemHidden>.<default|notDefault>`,
   which the Show / Hide clauses match wherever it sits
   (`/^mariadbConnection\..*\.systemHidden(\.|$)/`).
+- **Schemas and an object folder's objects are listed in pages**, so a
+  server with 100,000 schemas shows the first 200 at once. The sizes are
+  two settings of their own, `mariadb.connections.schemaPageSize` and
+  `mariadb.connections.objectPageSize` (200 each, read by
+  `schemaPageSize()` / `objectPageSize()` in `settings.ts`, independent of
+  the result grid's `mariadb.execute.pageSize`); changing either redraws
+  the tree. `ConnectionsModel.#page` is the one place a listing is paged:
+  it asks for one more row than it shows (`limit: shown + 1`); if it gets
+  it, a **Load More row**
+  (`ILoadMoreNode`, `LoadMoreTreeItem`) goes last, and a click runs
+  `mariadb.loadMoreRows`. That command is click-only, so it isn't in
+  `package.json`. The row carries the page size it was drawn with, and a
+  click raises its parent's count in `#shown` by that much (keyed by the
+  URI with `withDefaultScheme`, plus schema and type for a folder), then
+  redraws the parent. Each draw
+  lists again from the top, as many rows as are shown, so a refresh
+  after a statement shows what changed and keeps the user's place. A
+  lost session forgets the counts (`forgetPages`, from
+  `#followSessions`).
+  - The **current schema is always shown**: marked where it is listed,
+    else first, with no type - a system schema the server left out, or
+    one on a page not loaded yet (not shown twice once it is loaded).
+    With every schema listed and none hidden, a current schema not
+    among them does not exist, and is not shown.
+  - `MariaDbApi` sends `limit`, `offset` and `include_system_schemas`
+    **only when set**, so a call without them (the language server's
+    `db.*` calls) is the one every shell understands. The paged call
+    needs a shell whose `db.list_schemas` / `db.list_objects` take them
+    (mariadb-shell-plugins PR #154), and the `MINIMUM_SHELL_VERSION`
+    floor has to rise to the shell release that ships it. The server
+    refuses an `offset` without a `limit`; the tree never sends one, as
+    it always lists from row 0.
+  - **Filters**: a connection's schemas and an object folder's objects
+    can be limited to the names starting with a text, in any case
+    (`mariadb.filterRows`, an inline `$(filter)` button, prompting with
+    `showInputBox`; `mariadb.clearRowFilter`, `$(clear-all)`). The text
+    goes to the server as `name_prefix`, which escapes `%` and `_`
+    itself; the filter is applied before the page is cut.
+    `ConnectionsModel.#filters` keeps it by `#listingKey` for as long
+    as the window is open, across lost sessions; nodes do not carry it.
+    `ConnectionsTreeProvider.getTreeItem` looks it up and hands it to
+    `createTreeItem`, so a redrawn row says `🔍 sales*` in its
+    description. A new filter starts at one page.
+    The connection's context value carries `filtered|unfiltered` before
+    the default segment (which stays last); an object folder's gets
+    `.filtered` only when it is, added in `createTreeItem` rather than in
+    `ObjectGroupTreeItem`, which the MSM Projects view shares and whose
+    plain value is matched exactly.
+    A current schema not loaded yet is shown first only if it matches
+    (`matchesFilter`).
+  - `include_system_schemas: false` leaves out only what `db.list_schemas`
+    classifies as system: `mysql`, `information_schema` and the REST
+    metadata schemas. `performance_schema` and `sys` are still `User
+    Schema` there, so they stay - as they did before paging.
 - A schema is described by its type **only where that is not `User
   Schema`**, which is what `db.list_schemas` calls everything that is not
   the server's own. Nearly every row is one, and a column of the same

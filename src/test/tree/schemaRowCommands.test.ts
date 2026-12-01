@@ -264,12 +264,12 @@ describe("the menus of the schema and object commands", () => {
 
     it("offers Show or Hide System Schemas by the connection's state", () => {
         const shown = commandsOn(
-            "mariadbConnection.connected.systemShown.notDefault");
+            "mariadbConnection.connected.systemShown.unfiltered.notDefault");
         expect(shown).toContain("mariadb.hideSystemSchemas");
         expect(shown).not.toContain("mariadb.showSystemSchemas");
         expect(shown).toContain("mariadb.duplicateConnection");
         expect(shown).toContain("mariadb.loadSqlScript");
-        expect(commandsOn("mariadbConnection.disconnected.systemHidden.default"))
+        expect(commandsOn("mariadbConnection.disconnected.systemHidden.unfiltered.default"))
             .toContain("mariadb.showSystemSchemas");
     });
 

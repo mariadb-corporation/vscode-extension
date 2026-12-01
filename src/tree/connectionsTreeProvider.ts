@@ -32,7 +32,10 @@ import {
     type IFiling,
     type IStoredConnection,
 } from "../connections/connectionStore.js";
-import { withDefaultScheme } from "../connections/connectionUri.js";
+import {
+    connectionLabel,
+    withDefaultScheme,
+} from "../connections/connectionUri.js";
 import { reportError } from "../errorMessages.js";
 import type { IServerStatus } from "../mcp/serverStarter.js";
 import {
@@ -42,8 +45,11 @@ import {
     type IConnectionNode,
     type IFolderNode,
     type IConnectionStatusNode,
+    type ILoadMoreNode,
     type IOpenAttempt,
+    type IListPageSizes,
     type ISchemaDisplay,
+    type PagedNode,
 } from "./connectionsModel.js";
 import {
     COLLAPSED_FOLDERS_KEY,
@@ -60,6 +66,7 @@ import {
 } from "./treeItems.js";
 import { isMrsNode, type MrsModel } from "./mrsModel.js";
 import {
+    OBJECT_GROUP_LABELS,
     draggedObjects,
     objectRefOf,
     objectUriList,
@@ -179,6 +186,8 @@ export class ConnectionsTreeProvider
      *        with them.
      * @param schemaDisplay Each connection's current schema, and whether
      *        its system schemas are hidden; left out, neither is shown.
+     * @param pageSizes How many schemas and objects are listed at a time;
+     *        left out, 200 of each.
      */
     public constructor(
         private readonly connections: ConnectionManager,
@@ -193,11 +202,12 @@ export class ConnectionsTreeProvider
         diagrams?: DiagramService,
         private readonly folderColors = new FolderColors(),
         schemaDisplay?: ISchemaDisplay,
+        pageSizes?: IListPageSizes,
     ) {
         this.#model = new ConnectionsModel(connections, connectOnOpen,
             (uri) => { return this.#attempts.get(uri); },
             () => { return customFolders.list(); }, mrs, diagrams,
-            schemaDisplay);
+            schemaDisplay, pageSizes);
         this.#unsubscribe = connections.onDidChange(() => {
             this.#followSessions();
             this.refresh();
@@ -217,6 +227,8 @@ export class ConnectionsTreeProvider
         for (const uri of this.#browsing) {
             if (!this.connections.isConnected(uri, UI_BACKEND_SESSION)) {
                 this.#browsing.delete(uri);
+                // Opened again, its listings start at one page.
+                this.#model.forgetPages(uri);
                 this.#sessionsLost.set(uri,
                     (this.#sessionsLost.get(uri) ?? 0) + 1);
             }
@@ -250,12 +262,20 @@ export class ConnectionsTreeProvider
      * @returns Nothing.
      */
     public refreshConnection(uri: string): void {
-        for (const node of this.#connectionRows.get(withDefaultScheme(uri))
-            ?? []) {
+        for (const node of this.#rowsOf(uri)) {
             if (this.connections.isConnected(node.uri, UI_BACKEND_SESSION)) {
                 this.refresh(node);
             }
         }
+    }
+
+    /**
+     * @param uri A connection.
+     *
+     * @returns Its rows as last listed, one per list it is in.
+     */
+    #rowsOf(uri: string): IConnectionNode[] {
+        return this.#connectionRows.get(withDefaultScheme(uri)) ?? [];
     }
 
     /**
@@ -270,7 +290,9 @@ export class ConnectionsTreeProvider
                 this.folderColors.get(node.path));
         }
 
-        const item = createTreeItem(node, this.resolveIcon);
+        const item = createTreeItem(node, this.resolveIcon,
+            node.kind === "connection" || node.kind === "objectGroup"
+                ? this.#model.filterOf(node) : undefined);
         if (node.kind === "connection") {
             // Unique as long as the row stands for the same session: a
             // URI can be in both lists, and a folder's id starts `folder:`.
@@ -426,6 +448,71 @@ export class ConnectionsTreeProvider
         }
 
         await this.#open(node);
+    }
+
+    /**
+     * Lists the next page under a Load More row's parent: the parent is
+     * redrawn, listing one page more than it showed.
+     *
+     * @param node The Load More row.
+     *
+     * @returns Nothing.
+     */
+    public loadMore(node: ILoadMoreNode): void {
+        this.#model.loadMore(node);
+        this.refresh(node.parent);
+    }
+
+    /**
+     * Asks for the filter of a connection's schemas, or of an object
+     * folder's objects, and lists them again from the first page: only the
+     * names starting with what was typed, whatever the case. Emptied, the
+     * filter is cleared; cancelled, nothing changes.
+     *
+     * @param node The row.
+     *
+     * @returns Nothing.
+     */
+    public async filter(node: PagedNode): Promise<void> {
+        const current = this.#model.filterOf(node);
+        const what = node.kind === "connection"
+            ? "schemas" : OBJECT_GROUP_LABELS[node.objectType].toLowerCase();
+        const typed = await vscode.window.showInputBox({
+            title: node.kind === "connection"
+                ? `Filter the Schemas of ${connectionLabel(node.uri)}`
+                : `Filter the ${OBJECT_GROUP_LABELS[node.objectType]} of `
+                    + node.schema,
+            prompt: `Only the ${what} whose names start with this are `
+                + "listed, in any case. Leave it empty to list them all.",
+            placeHolder: "Start of the name",
+            ...(current === undefined ? {} : { value: current }),
+        });
+        if (typed !== undefined) {
+            this.setFilter(node, typed.trim());
+        }
+    }
+
+    /**
+     * Sets or clears the filter of a row, and redraws it: the row says
+     * what it is filtered by, and lists its children from the first page.
+     * A connection's filter holds for its rows in both lists.
+     *
+     * @param node The row, as the tree holds it.
+     * @param filter Only the names starting with this; empty or undefined
+     *               clears it.
+     *
+     * @returns Nothing.
+     */
+    public setFilter(node: PagedNode, filter: string | undefined): void {
+        this.#model.setFilter(node, filter);
+        // VS Code redraws only the very nodes it holds. An object folder's
+        // filter is shared by the same folder in the other list, which the
+        // tree does not keep: redrawing the connection's rows reaches it.
+        const rows = new Set<ConnectionsNode>([node,
+            ...this.#rowsOf(node.uri)]);
+        for (const row of rows) {
+            this.refresh(row);
+        }
     }
 
     /**
