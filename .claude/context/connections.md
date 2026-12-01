@@ -263,7 +263,10 @@ dba@localhost:3310/world      connection (icon by scheme; "default" if default)
     refuses an `offset` without a `limit`; the tree never sends one, as
     it always lists from row 0.
   - **Filters**: a connection's schemas and an object folder's objects
-    can be limited to the names starting with a text, in any case
+    can be limited to the names starting with a text, ignoring case and
+    accents (the server compares in the catalog's `general_ci`, so `cafe`
+    finds `café` and `s` finds `ß`; `matchesFilter` folds names the same
+    way)
     (`mariadb.filterRows`, an inline `$(filter)` button, prompting with
     `showInputBox`; `mariadb.clearRowFilter`, `$(clear-all)`). The text
     goes to the server as `name_prefix`, which escapes `%` and `_`

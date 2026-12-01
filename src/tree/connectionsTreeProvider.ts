@@ -483,7 +483,8 @@ export class ConnectionsTreeProvider
                 : `Filter the ${OBJECT_GROUP_LABELS[node.objectType]} of `
                     + node.schema,
             prompt: `Only the ${what} whose names start with this are `
-                + "listed, in any case. Leave it empty to list them all.",
+                + "listed, ignoring case and accents. Leave it empty to list "
+                + "them all.",
             placeHolder: "Start of the name",
             ...(current === undefined ? {} : { value: current }),
         });

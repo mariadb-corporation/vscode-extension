@@ -232,8 +232,22 @@ export interface ILoadMoreNode {
 }
 
 /**
+ * A name as the server's `name_prefix` compares it: in the catalog's
+ * `general_ci` collation, which ignores case and accents and takes `ß` for
+ * `s`.
+ *
+ * @param name The name.
+ *
+ * @returns It folded: `Café` is `cafe`.
+ */
+const foldName = (name: string): string => {
+    return name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+        .replace(/ß/g, "s");
+};
+
+/**
  * Whether a name passes a row's filter as the server applies it: it starts
- * with the filter, whatever the case.
+ * with the filter, whatever the case and accents.
  *
  * @param name The name.
  * @param filter The filter; undefined for none.
@@ -245,7 +259,7 @@ export const matchesFilter = (
     filter: string | undefined,
 ): boolean => {
     return filter === undefined
-        || name.toLowerCase().startsWith(filter.toLowerCase());
+        || foldName(name).startsWith(foldName(filter));
 };
 
 export type ConnectionsNode =

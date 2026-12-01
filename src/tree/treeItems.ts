@@ -59,7 +59,8 @@ const filterDescription = (filter: string): string => {
  * @returns The line to add.
  */
 const filterTooltip = (filter: string): string => {
-    return `Filtered: only names starting with '${filter}', in any case`;
+    return `Filtered: only names starting with '${filter}', ignoring case `
+        + "and accents";
 };
 
 export { createIconResolver, type IconResolver } from "./schemaTree.js";

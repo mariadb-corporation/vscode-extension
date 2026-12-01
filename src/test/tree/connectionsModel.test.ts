@@ -26,6 +26,7 @@ import { OBJECT_GROUP_LABELS } from "../../tree/schemaTree.js";
 import {
     ConnectionsModel,
     LIST_PAGE_SIZE,
+    matchesFilter,
     type ConnectionsNode,
     type IConnectionNode,
     type IDiagramsNode,
@@ -1202,6 +1203,15 @@ describe("ConnectionsModel: filters", () => {
             expect(rowNames(await model.getChildren(connection))[0])
                 .toBe("s00300");
         });
+
+    it("matches a name to a filter as the server does", () => {
+        // Case and accents aside, and ß as s: the catalog's general_ci.
+        expect(matchesFilter("Café_eu", "cafe")).toBe(true);
+        expect(matchesFilter("cafe_eu", "CAFÉ")).toBe(true);
+        expect(matchesFilter("straße", "stras")).toBe(true);
+        expect(matchesFilter("sales", undefined)).toBe(true);
+        expect(matchesFilter("hr", "s")).toBe(false);
+    });
 
     it("leaves out a current schema the filter does not match", async () => {
         // "hr" would be shown first, as 450 schemas start with "s" - more
