@@ -276,6 +276,23 @@ export interface INoMatchesNode {
     filter: string;
 }
 
+/**
+ * The row a Filter... or Clear Filter run on a row acts on.
+ *
+ * @param node The row the command was run on, or nothing - a command run
+ *             from the palette.
+ *
+ * @returns The row itself where it is filtered; for a No Matches row, the
+ *          filtered row it stands under; undefined for any other.
+ */
+export const filterTargetOf = (
+    node: ConnectionsNode | undefined,
+): PagedNode | undefined => {
+    const row = node?.kind === "noMatches" ? node.parent : node;
+
+    return isPagedNode(row) ? row : undefined;
+};
+
 export type ConnectionsNode =
     | IFolderNode
     | IConnectionNode

@@ -26,6 +26,7 @@ import { OBJECT_GROUP_LABELS } from "../../tree/schemaTree.js";
 import {
     ConnectionsModel,
     LIST_PAGE_SIZE,
+    filterTargetOf,
     matchesFilter,
     type ConnectionsNode,
     type IConnectionNode,
@@ -1190,6 +1191,23 @@ describe("ConnectionsModel: filters", () => {
             { kind: "noMatches", parent: bigTables, filter: "xyz" },
         ]);
     });
+
+    it("has Filter and Clear Filter on a No Matches row act on its parent",
+        async () => {
+            const { model } = await createPaged(schemas);
+            const connection = pagedConnection();
+            model.setFilter(connection, "xyz");
+            const [noMatches] = await model.getChildren(connection);
+
+            expect(noMatches!.kind).toBe("noMatches");
+            expect(filterTargetOf(noMatches)).toBe(connection);
+            expect(filterTargetOf(connection)).toBe(connection);
+            expect(filterTargetOf(bigTables)).toBe(bigTables);
+            // Any other row, and none from the palette, has no filter.
+            expect(filterTargetOf({ kind: "schema", uri: PAGED_URI,
+                schema: "hr", comment: "" })).toBeUndefined();
+            expect(filterTargetOf(undefined)).toBeUndefined();
+        });
 
     it("leaves an empty listing with no filter empty", async () => {
         const { model } = await createPaged(["big"]);

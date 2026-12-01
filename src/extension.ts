@@ -259,8 +259,8 @@ import { registerSchemaRowCommands } from "./tree/schemaRowCommands.js";
 import { ConnectionColorDecorations } from "./tree/connectionColors.js";
 import {
     connectionNodeOf,
+    filterTargetOf,
     folderOf,
-    isPagedNode,
     type ConnectionsNode,
     type IConnectionNode,
     type IConnectionStatusNode,
@@ -2980,9 +2980,8 @@ export const activate = (
         vscode.commands.registerCommand(
             "mariadb.filterRows",
             async (node?: ConnectionsNode) => {
-                // A No Matches row stands for the row it is under.
-                const row = node?.kind === "noMatches" ? node.parent : node;
-                if (isPagedNode(row)) {
+                const row = filterTargetOf(node);
+                if (row !== undefined) {
                     await tree.filter(row);
                 }
             },
@@ -2991,8 +2990,8 @@ export const activate = (
         vscode.commands.registerCommand(
             "mariadb.clearRowFilter",
             (node?: ConnectionsNode) => {
-                const row = node?.kind === "noMatches" ? node.parent : node;
-                if (isPagedNode(row)) {
+                const row = filterTargetOf(node);
+                if (row !== undefined) {
                     tree.setFilter(row, undefined);
                 }
             },
