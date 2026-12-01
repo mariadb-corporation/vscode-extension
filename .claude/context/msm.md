@@ -101,8 +101,10 @@ MSM Projects (`mariadb.msmProjects`).
   Folder leave the toolbar, Refresh stays. A server started again clears
   `unsupported` and `failed`, as it may be a newer shell.
 - **New MSM Project's list settings**: Folder (a `<datalist>` of the view's
-  folders), Caption, Color (the swatches of the connection editor) and Allow
-  MCP Access, off by default. All of them go with `msm.create_project`, in
+  folders), Caption, Color (the swatches of the connection editor), and
+  Allow MCP Access, off by default, which sits on the Project page rather
+  than with the others (an agent is refused a project without it, so it is
+  where the user starts). All of them go with `msm.create_project`, in
   the one call and the one Actions-tab step (the plugin checks them before
   the folder is made, mariadb-shell-plugins #80); only what differs from a
   new project's place - the top level, no caption or color - is sent. The
@@ -111,9 +113,10 @@ MSM Projects (`mariadb.msmProjects`).
   fields are split (`PAGES` / `PAGE_FIELDS` in `MsmDialog.tsx`; a
   `PAGE_FIELDS` name also covers `<name>.…`): Project (schema, license,
   copyright holder, Year of Creation, Allow Special Characters; Edit: what
-  was read and the development version), Copyright (Edit only; below),
-  Location (New only: Create In, Create the Folder, Replace Existing
-  Project), MSM Projects View (the list settings) and Online Schema Change
+  was read and the development version; both: Allow MCP Access), Copyright
+  (Edit only; below), Location (New only: Create In, Create the Folder,
+  Replace Existing Project), MSM Projects View (Folder, Caption, Color) and
+  Online Schema Change
   (Edit only; below). New is a **wizard**: numbered steps (`.wizard-steps`, shared
   with New Deployment in `editorStyles.css`; a step done is a button back
   to it), Back, Next, and Create Project on the last page only. Next goes on
@@ -226,7 +229,7 @@ agent writes so the user can review a project it made: see
 
 | Command | Shown on | Does |
 | --- | --- | --- |
-| `mariadb.msm.createProject` | A folder NOT named `*.msm.project` | New MSM Project, a wizard: schema name, license (a template or a custom text), copyright holder and year of creation, the folder (Browse), Create the Folder / Allow Special Characters / Replace Existing Project, the MSM Projects View settings. Opens `development/<schema>_next.sql` and reveals the project folder in the Explorer. |
+| `mariadb.msm.createProject` | A folder NOT named `*.msm.project` | New MSM Project, a wizard: schema name, license (a template or a custom text), copyright holder and year of creation, Allow Special Characters / Allow MCP Access, the folder (Browse), Create the Folder / Replace Existing Project, the MSM Projects View settings. Opens `development/<schema>_next.sql` and reveals the project folder in the Explorer. |
 | `mariadb.msm.importLiveSchema` | A Connections view schema row | New MSM Project from Schema...: the wizard above, the schema's objects first; the import a task. |
 | `mariadb.msm.showProjectInformation` | `*.msm.project` | The project's information, with buttons to open the development script and to go on to the three dialogs below (in its place). Replaces the old extension's JSON document. |
 | `mariadb.msm.prepareRelease` | `*.msm.project` | Release version (the development version) and next version (its patch + 1, following the first until typed into), Stay on the Same Version, Replace Existing Files. Opens the files written. |

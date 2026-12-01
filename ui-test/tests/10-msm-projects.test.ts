@@ -148,6 +148,8 @@ describe("MSM Projects view", () => {
             // Named by the file dialog.
             assert.equal(await fieldValue(dialog, "schemaName"), SCHEMA);
             await setField(dialog, "copyrightHolder", "UI Test");
+            // On the first page, kept from LLMs unless ticked.
+            assert.match(await dialogText(dialog), /Allow MCP Access/u);
             // A license of the project's own, which msm sets once the
             // project is made.
             await selectOption(dialog, "license", "Custom");
@@ -159,8 +161,6 @@ describe("MSM Projects view", () => {
             await clickButton(dialog, "Next");
             await setField(dialog, "caption", CAPTION);
             await setField(dialog, "folder", "/Shop");
-            // Kept from LLMs unless ticked.
-            assert.match(await dialogText(dialog), /Allow MCP Access/u);
             await screenshot("10-new-msm-project-in-view");
             await submitDialog(dialog, "Create Project", SERVER_TIMEOUT,
                 "Creating the project...");
@@ -235,6 +235,7 @@ describe("MSM Projects view", () => {
             assert.equal(await fieldValue(dialog, "developmentVersion"),
                 "0.0.1");
             await setField(dialog, "developmentVersion", "0.1.0");
+            await setChecked(dialog, "mcpAccess", true);
             await selectTab(dialog, "Copyright");
             assert.equal(await fieldValue(dialog, "copyrights.0.yearOfCreation"),
                 YEAR);
@@ -243,7 +244,6 @@ describe("MSM Projects view", () => {
             await selectTab(dialog, "MSM Projects View");
             assert.equal(await fieldValue(dialog, "folder"), "/Shop");
             await setField(dialog, "folder", "/");
-            await setChecked(dialog, "mcpAccess", true);
             await screenshot("10-edit-msm-project");
             await selectTab(dialog, "Online Schema Change");
             // A new project's setting is msm's template: on, no limits.

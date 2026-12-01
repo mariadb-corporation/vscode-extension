@@ -145,11 +145,11 @@ const PAGE_FIELDS: Record<MsmPage, readonly string[]> = {
     "Schema Objects": ["objects"],
     Project: ["schemaName", "license", "customLicense", "copyrightHolder",
         "yearOfCreation",
-        "allowSpecialChars", "developmentVersion"],
+        "allowSpecialChars", "developmentVersion", "mcpAccess"],
     // Each holder's fields: `copyrights.0.holder`.
     Copyright: ["copyrights"],
     Location: ["targetPath", "createTargetPath", "overwriteExisting"],
-    "MSM Projects View": ["folder", "caption", "color", "mcpAccess"],
+    "MSM Projects View": ["folder", "caption", "color"],
     // Each value's field: `onlineAlter.lockWait`.
     "Online Schema Change": ["onlineAlter"],
 };
@@ -157,12 +157,13 @@ const PAGE_FIELDS: Record<MsmPage, readonly string[]> = {
 /** What each page holds, as its tab's tooltip. */
 const PAGE_TOOLTIPS: Record<MsmPage, string> = {
     "Schema Objects": "The objects of the schema the project is made from.",
-    Project: "The schema, its license and copyright, and its version.",
+    Project: "The schema, its license and copyright, its version, and "
+        + "whether LLMs may work on it.",
     Copyright: "Who holds the project's copyright, and the years its "
         + "notices name.",
     Location: "Where the project folder is created.",
     "MSM Projects View": "How the MSM Projects view files and shows the "
-        + "project, and whether LLMs may work on it.",
+        + "project.",
     "Online Schema Change": "How deployments run the project's ALTER TABLE "
         + "statements: online, and within which limits.",
 };
@@ -483,14 +484,19 @@ export const MsmDialog = (): preact.JSX.Element => {
                     hint="The color the MSM Projects view draws it in."
                     onPick={(color) => { update("color", color); }}
                 />
-                <div class="group flags">
-                    {box("mcpAccess", "Allow MCP Access",
-                        "Let LLMs work on the project through the MariaDB "
-                        + "MCP server, as Copilot does. Off, only this "
-                        + "extension can.")}
-                </div>
             </section>
         );
+    };
+
+    /**
+     * Whether LLMs may work on the project, of New and Edit MSM Project: on
+     * their first page, as an agent is refused a project without it.
+     */
+    const mcpAccessBox = (): preact.JSX.Element => {
+        return box("mcpAccess", "Allow MCP Access",
+            "Let LLMs work on the project through the MariaDB MCP server, "
+            + "as Copilot and coding agents do. Off, only this extension "
+            + "can.");
     };
 
     /**
@@ -568,13 +574,12 @@ export const MsmDialog = (): preact.JSX.Element => {
                     + "notices name: an earlier one for work begun before.")}>
                     {text("yearOfCreation", currentYear())}
                 </Field>
-                {imported ? null : (
-                    <div class="group flags">
-                        {box("allowSpecialChars",
-                            "Allow Special Characters",
-                            "Allow a schema name that has to be quoted.")}
-                    </div>
-                )}
+                <div class="group flags">
+                    {imported ? null : box("allowSpecialChars",
+                        "Allow Special Characters",
+                        "Allow a schema name that has to be quoted.")}
+                    {mcpAccessBox()}
+                </div>
             </section>
         );
     };
@@ -746,6 +751,7 @@ export const MsmDialog = (): preact.JSX.Element => {
                     {text("developmentVersion")}
                 </Field>
                 {licenseFields()}
+                <div class="group flags">{mcpAccessBox()}</div>
             </section>
         );
     };
