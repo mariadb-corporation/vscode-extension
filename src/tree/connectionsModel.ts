@@ -531,8 +531,11 @@ export class ConnectionsModel {
      * @returns Nothing.
      */
     public loadMore(node: ILoadMoreNode): void {
-        this.#shown.set(this.#listingKey(node.parent),
-            node.shown + node.pageSize);
+        // Never fewer than shown already: the same listing in the other
+        // list, or a stale row, may have got further.
+        const key = this.#listingKey(node.parent);
+        this.#shown.set(key, Math.max(this.#shown.get(key) ?? 0,
+            node.shown + node.pageSize));
     }
 
     /**
