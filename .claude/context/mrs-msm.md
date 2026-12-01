@@ -9,6 +9,23 @@ with the very same dialogs as a server's, written to MSM Section 180 of
 its development script, sharing the editors and re-implementing as little
 as possible.
 
+- **Section 180 is found by its banner**, read by the grammar msm writes
+  and reads: mariadb-shell-plugins `msm_plugin/docs/script-format.md`,
+  "Section banners" (column 0, a three-digit id, `:` then a blank or the
+  line's end, description lines `--` then a blank or the line's end, a
+  closing line of `#` only, `\n` or `\r\n`). `src/msm/scriptFormat.ts`
+  follows msm's `lib/script_format.py`: `sectionBanners` lists the
+  banners, and `scriptSections` gives each section's body, refusing what
+  msm refuses (an id twice; ids that do not ascend, except in a deployment
+  script, told by its first section being 003) with msm's own messages as
+  a `SectionError`. `restSectionOf` (`src/msm/developmentScript.ts`) takes
+  Section 180 from it, so on such a script the MSM Projects view's REST
+  rows fail with msm's message in a notification, and the diagram's REST
+  figures go, the message in the log. msm's `tests/fixtures/sections/` is
+  copied into `src/test/fixtures/sections/` (see its `ORIGIN.md`;
+  `.gitattributes` keeps the CRLF case CRLF), and `scriptFormat.test.ts`
+  runs every case: a grammar change goes into msm first and is copied from
+  there.
 - **One set of commands and dialogs.** `addService`, `addSchema` and
   `addDbObject` (the handler of `MRS_ADD_OBJECT_COMMANDS`, one command per
   kind) take a project's row too (`projectPath` on the node) and
