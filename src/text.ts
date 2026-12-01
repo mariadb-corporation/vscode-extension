@@ -67,3 +67,39 @@ export const formatBytes = (bytes: number): string => {
         ? `${bytes} bytes`
         : `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
 };
+
+/**
+ * A line break as VS Code and msm count them: `\r\n`, `\n` or a lone `\r`
+ * (msm opens files in Python's text mode, which turns each into `\n`). A
+ * pattern's source, to build into a regular expression.
+ */
+export const LINE_BREAK = String.raw`\r\n?|\n`;
+
+/** `LINE_BREAK` to search with; each use sets its `lastIndex` first. */
+const LINE_BREAKS = new RegExp(LINE_BREAK, "gu");
+
+/**
+ * @param text A text.
+ * @param offset A place in it.
+ * @param from A place before it, and the line that is on.
+ * @param from.offset The place.
+ * @param from.line Its line.
+ *
+ * @returns The line the place is on, counted from 0, its lines broken by
+ *          `LINE_BREAK`. A place on the `\n` of a `\r\n` is still on the
+ *          line that pair ends.
+ */
+export const lineOf = (
+    text: string,
+    offset: number,
+    from = { offset: 0, line: 0 },
+): number => {
+    LINE_BREAKS.lastIndex = from.offset;
+    let line = from.line;
+    while (LINE_BREAKS.exec(text) !== null
+        && LINE_BREAKS.lastIndex <= offset) {
+        line += 1;
+    }
+
+    return line;
+};

@@ -18,7 +18,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { lineOf, REST_SECTION } from "../mrs/restScript.js";
+import { REST_SECTION } from "../mrs/restScript.js";
+import { lineOf } from "../text.js";
 import type { IMsmRestDefinition } from "../tree/msmProjectsTreeProvider.js";
 import { scriptSections } from "./scriptFormat.js";
 

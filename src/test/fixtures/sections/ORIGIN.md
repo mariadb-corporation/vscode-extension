@@ -11,8 +11,10 @@ step: `src/test/msm/scriptFormat.test.ts` runs every case against
 `src/msm/scriptFormat.ts`. The extension reads lines, as msm does, so it checks
 `sections` and `error` and leaves `tokenizer` (lsp-server's) alone.
 
-Copied from mariadb-shell-plugins commit `9918e5f3`, part of
-mariadb-corporation/mariadb-shell-plugins#156, which introduced them.
+Copied from mariadb-shell-plugins commit `a2c6eefe` on main,
+mariadb-corporation/mariadb-shell-plugins#159, which made a lone `\r` a line
+break (`lone_cr_in_title` became `lone_cr_ends_a_line`); #156 introduced
+them.
 
 `.gitattributes` keeps the `.sql` files byte-exact, so the CRLF case stays
 CRLF.

@@ -16,6 +16,7 @@
  */
 
 import { hasContent, scanStatements } from "../sql/statementSpans.js";
+import { LINE_BREAK, lineOf } from "../text.js";
 import {
     ENABLED_STATE,
     type EnabledState,
@@ -40,6 +41,9 @@ import type { IRestObjectDefinition } from "../modeler/modelFormat.js";
 
 /** The MSM section a project's REST statements are kept in. */
 export const REST_SECTION = "180";
+
+/** Splits a text into its lines. */
+const LINE_SPLIT = new RegExp(LINE_BREAK, "u");
 
 /** What every `CREATE REST ...` statement of a script says. */
 interface IRestEntryBase {
@@ -431,29 +435,6 @@ const entryOf = (
 };
 
 /**
- * @param text A text.
- * @param offset A place in it.
- * @param from A place before it, and the line that is on.
- * @param from.offset The place.
- * @param from.line Its line.
- *
- * @returns The line the place is on, counted from 0.
- */
-export const lineOf = (
-    text: string,
-    offset: number,
-    from = { offset: 0, line: 0 },
-): number => {
-    let line = from.line;
-    for (let at = text.indexOf("\n", from.offset); at >= 0 && at < offset;
-        at = text.indexOf("\n", at + 1)) {
-        line += 1;
-    }
-
-    return line;
-};
-
-/**
  * @param sql REST SQL: a project's MSM Section 180.
  *
  * @returns The REST services, schemas and objects it creates, in the
@@ -520,7 +501,7 @@ export const fieldLinesOf = (statement: string): string[] => {
                 const head = clause === undefined ? ""
                     : `${clause.replace(/\s+/gu, " ")} `;
                 const block = `${head}${statement.slice(i, end)}`
-                    .split(/\r?\n/u);
+                    .split(LINE_SPLIT);
                 // The block's lines after the first share the
                 // statement's indent; its closing brace has the least.
                 const indent = Math.min(...block.slice(1).filter((line) => {
