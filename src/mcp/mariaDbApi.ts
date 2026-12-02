@@ -35,6 +35,8 @@ import type {
     IMariaDbApi,
     IObjectDetails,
     IObjectInfo,
+    ISchemaColumns,
+    ISchemaColumnsOptions,
     ISchemaInfo,
     IListObjectsOptions,
     IListSchemasOptions,
@@ -122,13 +124,65 @@ export interface IToolCaller {
         args: Record<string, unknown>,
         timeoutMs?: number,
     ): Promise<IToolResult>;
+    /**
+     * @returns The names of the tools the server has. A caller without
+     *          it - most tests' - has none worth asking about.
+     */
+    listToolNames?(): Promise<string[]>;
 }
 
 /**
  * The `db.*` tools of the MariaDB MCP server, as typed calls.
  */
 export class MariaDbApi implements IMariaDbApi {
+    /** The server's tools, read once: one API is one server's run. */
+    #tools?: Promise<Set<string>>;
+
     public constructor(private readonly caller: IToolCaller) { }
+
+    public async hasTool(name: string): Promise<boolean> {
+        this.#tools ??= (this.caller.listToolNames?.()
+            ?? Promise.resolve([])).then((names) => {
+            return new Set(names);
+        });
+        try {
+            return (await this.#tools).has(name);
+        } catch (error) {
+            // Asked again next time rather than taken as "none".
+            this.#tools = undefined;
+            throw error;
+        }
+    }
+
+    /**
+     * Reads a schema's tables and views with their columns, keys and
+     * outgoing foreign keys in one call - what the language server
+     * would otherwise ask `db.get_object_details` for table by table.
+     *
+     * @param connectionId The UUID returned by `connect`.
+     * @param schemaName The schema.
+     * @param options Which objects; the arguments not given are left out.
+     *
+     * @returns A page of the schema's objects.
+     */
+    public async getSchemaColumns(
+        connectionId: string,
+        schemaName: string,
+        options: ISchemaColumnsOptions = {},
+    ): Promise<ISchemaColumns> {
+        const name = "db.get_schema_columns";
+
+        return decodeObject<ISchemaColumns>(name, await this.caller.callTool(
+            name, {
+                connection_id: connectionId,
+                schema_name: schemaName,
+                ...(options.objectNames === undefined
+                    ? {} : { object_names: options.objectNames }),
+                ...(options.limit === undefined ? {} : { limit: options.limit }),
+                ...(options.offset === undefined
+                    ? {} : { offset: options.offset }),
+            }));
+    }
 
     /**
      * Lists the configured connection URIs of one kind.

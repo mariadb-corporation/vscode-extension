@@ -166,6 +166,28 @@ export interface IObjectDetails {
     details?: Record<string, unknown>;
 }
 
+/**
+ * What `db.get_schema_columns` answers: a schema's tables and views, with
+ * their columns, keys and outgoing foreign keys, a page at a time. Passed
+ * to the language server as it comes, so only the envelope is typed.
+ */
+export interface ISchemaColumns {
+    schema: string;
+    objects: Array<Record<string, unknown>>;
+    /** Whether a later `offset` has more. */
+    has_more_pages?: boolean;
+}
+
+/** Which of a schema's objects `db.get_schema_columns` reads. */
+export interface ISchemaColumnsOptions {
+    /** Only these; the server opens only their tables. */
+    objectNames?: string[];
+    /** At most this many. */
+    limit?: number;
+    /** After skipping this many. */
+    offset?: number;
+}
+
 /** One warning a statement produced, as `SHOW WARNINGS` reports it. */
 export interface IStatementWarning {
     /** `Warning`, `Note` or `Error`, in the server's own words. */
@@ -377,6 +399,18 @@ export interface IMariaDbApi {
         objectName: string,
         objectType: ObjectType,
     ): Promise<IObjectDetails>;
+    getSchemaColumns(
+        connectionId: string,
+        schemaName: string,
+        options?: ISchemaColumnsOptions,
+    ): Promise<ISchemaColumns>;
+    /**
+     * @param name A tool.
+     *
+     * @returns Whether the MCP server has it - one that predates it does
+     *          not, whatever its version says.
+     */
+    hasTool(name: string): Promise<boolean>;
     executeScript(
         connectionId: string,
         sqlScript: string,

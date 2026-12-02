@@ -150,6 +150,21 @@ export const createSdkConnector = (): IMcpConnector => {
                     ) as IToolResult;
                 },
 
+                listToolNames: async (): Promise<string[]> => {
+                    const names: string[] = [];
+                    let cursor: string | undefined;
+                    do {
+                        const page = await client.listTools(
+                            cursor === undefined ? undefined : { cursor });
+                        names.push(...page.tools.map((tool) => {
+                            return tool.name;
+                        }));
+                        cursor = page.nextCursor;
+                    } while (cursor !== undefined);
+
+                    return names;
+                },
+
                 close: async (): Promise<void> => {
                     closing = true;
                     await client.close();

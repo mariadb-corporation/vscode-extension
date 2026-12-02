@@ -91,6 +91,66 @@ describe("answerDbCall", () => {
         expect(api.lookups).toEqual(["store.item:table"]);
     });
 
+    it("reads a whole schema with db.get_schema_columns, passing only the "
+        + "arguments given", async () => {
+        const api = createFakeApi({ tools: ["db.get_schema_columns"] });
+        const asked: unknown[][] = [];
+        api.getSchemaColumns = (...args) => {
+            asked.push(args);
+
+            return Promise.resolve({ schema: "store",
+                objects: [{ name: "item" }], has_more_pages: true });
+        };
+        const h = host(api);
+
+        await expect(answerDbCall(h, {
+            connection: "dba@localhost:3310", tool: "db.get_schema_columns",
+            arguments: { schema_name: "store", limit: 100, offset: 100 },
+        })).resolves.toEqual({ schema: "store", objects: [{ name: "item" }],
+            has_more_pages: true });
+        await answerDbCall(h, {
+            connection: "dba@localhost:3310", tool: "db.get_schema_columns",
+            arguments: { schema_name: "store", object_names: ["a", "b"] },
+        });
+
+        expect(asked).toEqual([
+            ["conn-1", "store", { limit: 100, offset: 100 }],
+            ["conn-1", "store", { objectNames: ["a", "b"] }],
+        ]);
+    });
+
+    it("refuses db.get_schema_columns for good where the MCP server lacks "
+        + "it, so the server reads table by table", async () => {
+        const h = host(createFakeApi());
+
+        await expect(answerDbCall(h, {
+            connection: "dba@localhost:3310", tool: "db.get_schema_columns",
+            arguments: { schema_name: "store" },
+        })).rejects.toMatchObject({
+            message: "the MCP server does not have db.get_schema_columns",
+            permanent: true,
+        });
+    });
+
+    it.each([
+        [{}],
+        [{ schema_name: "store", object_names: "item" }],
+        [{ schema_name: "store", object_names: ["item", 1] }],
+        [{ schema_name: "store", limit: 0 }],
+        [{ schema_name: "store", limit: 1.5 }],
+        [{ schema_name: "store", offset: -1 }],
+        [{ schema_name: "store", offset: "0" }],
+    ])("refuses db.get_schema_columns with %o for good, opening nothing",
+        async (args) => {
+            const h = host(createFakeApi({ tools: ["db.get_schema_columns"] }));
+
+            await expect(answerDbCall(h, {
+                connection: "dba@localhost:3310",
+                tool: "db.get_schema_columns", arguments: args,
+            })).rejects.toMatchObject({ permanent: true });
+            expect(h.opened).toEqual([]);
+        });
+
     it("refuses a connection that is not configured, to be asked again",
         async () => {
             const h = host(createFakeApi());

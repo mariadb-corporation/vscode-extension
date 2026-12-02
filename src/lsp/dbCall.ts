@@ -23,7 +23,12 @@
  */
 
 import { withDefaultScheme } from "../connections/connectionUri.js";
-import { OBJECT_TYPES, type IMariaDbApi, type ObjectType } from "../mcp/types.js";
+import {
+    OBJECT_TYPES,
+    type IMariaDbApi,
+    type ISchemaColumnsOptions,
+    type ObjectType,
+} from "../mcp/types.js";
 
 /** The request, server to client. */
 export const DB_CALL_REQUEST = "mariadb/dbCall";
@@ -69,8 +74,16 @@ const TOOLS = new Set([
     "db.list_schemas",
     "db.list_objects",
     "db.get_object_details",
+    "db.get_schema_columns",
     "db.execute_sql",
 ]);
+
+/**
+ * The tool that reads a whole schema at once, which an MCP server from
+ * before it lacks: asked for there, it is refused for good, and the
+ * server reads table by table with `db.get_object_details` instead.
+ */
+const SCHEMA_COLUMNS = "db.get_schema_columns";
 
 /**
  * A statement as it is compared: runs of blanks as one space, no blanks
@@ -106,6 +119,51 @@ const text = (args: Record<string, unknown>, name: string): string => {
     return value;
 };
 
+/**
+ * @param args A call's arguments.
+ * @param name One that may be left out.
+ * @param least The smallest it may be.
+ *
+ * @returns It, a whole number of at least `least`, where it is given.
+ */
+const count = (args: Record<string, unknown>, name: string,
+    least: number): number | undefined => {
+    const value = args[name];
+    if (value === undefined) {
+        return undefined;
+    }
+    if (typeof value !== "number" || !Number.isInteger(value)
+        || value < least) {
+        throw new DbCallError(
+            `${name} has to be a whole number of at least ${least}`, true);
+    }
+
+    return value;
+};
+
+/**
+ * @param args `db.get_schema_columns`'s arguments, less the schema.
+ *
+ * @returns Them, as the API takes them: only those given.
+ */
+const schemaColumnsOptions = (
+    args: Record<string, unknown>,
+): ISchemaColumnsOptions => {
+    const names = args.object_names;
+    if (names !== undefined && (!Array.isArray(names)
+        || !names.every((name) => { return typeof name === "string"; }))) {
+        throw new DbCallError("object_names has to be a list of names", true);
+    }
+    const limit = count(args, "limit", 1);
+    const offset = count(args, "offset", 0);
+
+    return {
+        ...(names === undefined ? {} : { objectNames: names as string[] }),
+        ...(limit === undefined ? {} : { limit }),
+        ...(offset === undefined ? {} : { offset }),
+    };
+};
+
 const objectType = (args: Record<string, unknown>): ObjectType => {
     const value = text(args, "object_type");
     if (!(OBJECT_TYPES as readonly string[]).includes(value)) {
@@ -132,6 +190,10 @@ export const answerDbCall = async (
             `the extension does not serve ${params.tool}`, true);
     }
     // Checked before anything is opened for it.
+    const schemaColumns = params.tool === SCHEMA_COLUMNS ? {
+        schema: text(params.arguments, "schema_name"),
+        options: schemaColumnsOptions(params.arguments),
+    } : undefined;
     if (params.tool === "db.execute_sql") {
         const sql = text(params.arguments, "sql");
         if (!ALLOWED.has(normalized(sql))) {
@@ -160,6 +222,17 @@ export const answerDbCall = async (
         host.connect(configured),
     ]);
     const args = params.arguments;
+    if (schemaColumns !== undefined) {
+        // By what the server has, not by its version: a build from
+        // between releases has it under the older number.
+        if (!await api.hasTool(SCHEMA_COLUMNS)) {
+            throw new DbCallError(
+                `the MCP server does not have ${SCHEMA_COLUMNS}`, true);
+        }
+
+        return await api.getSchemaColumns(connectionId, schemaColumns.schema,
+            schemaColumns.options);
+    }
     switch (params.tool) {
         case "db.list_schemas":
             return await api.listSchemas(connectionId);

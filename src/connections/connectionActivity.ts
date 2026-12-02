@@ -490,6 +490,28 @@ export const createLoggingApi = (
             );
         },
 
+        getSchemaColumns: (connectionId, schemaName, options) => {
+            return watch(
+                connectionId,
+                `db.get_schema_columns(${[schemaName, callArguments({
+                    object_names: options?.objectNames?.join(" "),
+                    limit: options?.limit,
+                    offset: options?.offset || undefined,
+                })].filter(Boolean).join(", ")})`,
+                `Reading the columns of ${schemaName}`,
+                (read) => {
+                    return `Read ${counted(read.objects.length, "object")} `
+                        + `of ${schemaName}`;
+                },
+                () => {
+                    return api.getSchemaColumns(connectionId, schemaName,
+                        options);
+                },
+            );
+        },
+
+        hasTool: (name) => { return api.hasTool(name); },
+
         // Reported as a run, by the execution service.
         executeScript: (connectionId, sqlScript, stopOnError, limit,
             options) => {

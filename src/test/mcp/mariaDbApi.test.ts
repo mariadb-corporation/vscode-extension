@@ -350,6 +350,45 @@ describe("MariaDbApi", () => {
         });
     });
 
+    it("reads a schema's columns, sending only the arguments given",
+        async () => {
+            const columns = createCaller({ "db.get_schema_columns": {
+                content: [{ type: "text",
+                    text: '{"schema":"world","objects":[{"name":"city"}]}' }],
+            } });
+            const schemaApi = new MariaDbApi(columns);
+
+            await expect(schemaApi.getSchemaColumns("uuid-1", "world"))
+                .resolves.toEqual({ schema: "world",
+                    objects: [{ name: "city" }] });
+            await schemaApi.getSchemaColumns("uuid-1", "world",
+                { objectNames: ["city"], limit: 100, offset: 0 });
+
+            expect(columns.calls.map((call) => { return call.args; }))
+                .toEqual([
+                    { connection_id: "uuid-1", schema_name: "world" },
+                    { connection_id: "uuid-1", schema_name: "world",
+                        object_names: ["city"], limit: 100, offset: 0 },
+                ]);
+        });
+
+    it("knows the server's tools from one listing", async () => {
+        let listings = 0;
+        const listing = new MariaDbApi({ ...createCaller({}),
+            listToolNames: () => {
+                listings += 1;
+
+                return Promise.resolve(["db.get_schema_columns"]);
+            } });
+
+        await expect(listing.hasTool("db.get_schema_columns"))
+            .resolves.toBe(true);
+        await expect(listing.hasTool("db.nothing")).resolves.toBe(false);
+        expect(listings).toBe(1);
+        // A caller that cannot list them has none worth asking about.
+        await expect(api.hasTool("db.get_schema_columns")).resolves.toBe(false);
+    });
+
     it("tells no such object apart from the call failing", async () => {
         // As the server words it, with the SDK's own words in front.
         const notFound = createCaller({
