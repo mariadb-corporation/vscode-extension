@@ -273,6 +273,15 @@ describe("UtilDialog", () => {
             expect(input("path").value).toBe("/home/me/dump");
         });
 
+    it("shows Dump to Self-Contained ZIP File under the path, on no tab",
+        async () => {
+            await open("dumpSchemas");
+            const where = host.querySelector(".util-where");
+
+            expect(where?.querySelector("input[name='zip']")).not.toBeNull();
+            expect(host.querySelectorAll("input[name='zip']")).toHaveLength(1);
+        });
+
     it("lists what the dump holds, and sends what is unticked", async () => {
         await open("loadDump", "/dumps/x.mariadb.dump.zip");
         // nothing to load before the dump is read
