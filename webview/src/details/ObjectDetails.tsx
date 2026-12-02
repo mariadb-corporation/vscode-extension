@@ -417,7 +417,6 @@ const Body = ({ object }: { object: ObjectDetailsBody }): JSX.Element => {
     }
 };
 
-/** The whole object, with the figure it was selected as on a diagram. */
 /**
  * An object's header: its icon, name and type, its schema under the rule
  * and where that is as its tooltip. The same while it is read and after.
@@ -434,6 +433,7 @@ const ObjectHeader = ({ type, name, schema, where }: {
             : `${schema} · ${where ?? ""}`} />;
 };
 
+/** The whole object, with the figure it was selected as on a diagram. */
 const Details = ({ details, figure }: {
     details: IObjectDetailsView;
     figure?: JSX.Element;

@@ -182,14 +182,18 @@ describe("ConnectionManager", () => {
             expect(manager.wasDisconnected("dba@localhost:3310")).toBe(false);
         });
 
-    it("does not count closing everything, as on a restart, as a disconnect",
+    it("counts closing everything as a disconnect until a restart forgets it",
         async () => {
             const { manager } = createManager();
             await manager.connect("dba@localhost:3310",
                 LANGUAGE_SERVER_SESSION);
 
-            await manager.disconnectAll();
+            const closed = await manager.disconnectAll();
+            expect(closed).toEqual(["dba@localhost:3310"]);
             expect(manager.openConnections).toEqual([]);
+            expect(manager.wasDisconnected("dba@localhost:3310")).toBe(true);
+
+            manager.forgetDisconnects(closed);
             expect(manager.wasDisconnected("dba@localhost:3310")).toBe(false);
         });
 
@@ -259,7 +263,8 @@ describe("ConnectionManager", () => {
             return Promise.reject(new Error("the server is going down"));
         };
 
-        await expect(manager.disconnectAll()).resolves.toBeUndefined();
+        await expect(manager.disconnectAll()).resolves.toEqual(
+            ["dba@localhost:3310"]);
     });
 
     describe("several connections on one URI", () => {

@@ -520,13 +520,14 @@ export class ConnectionManager {
     /**
      * Closes every open connection, ignoring failures - this runs while the
      * extension is shutting down, where there is nobody left to tell, and
-     * as the MCP server restarts. Neither is the user disconnecting them,
-     * so they are not marked {@link wasDisconnected}: the language server
-     * opens its session again on its next read.
+     * as the MCP server restarts. They are marked {@link wasDisconnected}
+     * like any disconnect, which keeps the language server off a server
+     * being stopped; a restart lifts that with {@link forgetDisconnects}
+     * once the new one runs.
      *
-     * @returns Nothing.
+     * @returns The connections it closed.
      */
-    public async disconnectAll(): Promise<void> {
+    public async disconnectAll(): Promise<string[]> {
         // With the ones only being opened, which would otherwise be kept.
         const uris = [...new Set([...this.openConnections,
             ...[...this.#connecting.values()].map((attempt) => {
@@ -537,10 +538,23 @@ export class ConnectionManager {
                 await this.disconnect(uri);
             } catch {
                 // The server is going away with us.
-            } finally {
-                this.#disconnected.delete(uri);
             }
         }));
+
+        return uris;
+    }
+
+    /**
+     * Lifts the {@link wasDisconnected} mark of connections closed for a
+     * restart rather than by the user, so what opens connections on its
+     * own account - the language server - opens them again.
+     *
+     * @param uris The connections.
+     */
+    public forgetDisconnects(uris: string[]): void {
+        for (const uri of uris) {
+            this.#disconnected.delete(uri);
+        }
     }
 
     /**

@@ -3197,19 +3197,22 @@ export const activate = (
                     // What the tree had open is opened again afterwards: its
                     // rows stay expanded across the restart, and an expanded
                     // connection with no session shows nothing at all.
-                    // The language server's open again on its next read.
                     const browsed = connections.openConnections.filter(
                         (uri) => {
                             return connections.isConnected(uri,
                                 UI_BACKEND_SESSION);
                         });
-                    await connections.disconnectAll();
+                    const closed = await connections.disconnectAll();
                     await session.stop();
                     starter.stopped();
                     // Not refreshed on a failure: the tree would ask for
                     // its roots, and that would start a second attempt.
                     // The view says the start failed without it.
                     await starter.start();
+                    // Not before: the language server would open its
+                    // session on the server being stopped. It opens it
+                    // again on its next read.
+                    connections.forgetDisconnects(closed);
                     for (const uri of browsed) {
                         try {
                             await connections.connect(uri, UI_BACKEND_SESSION);
