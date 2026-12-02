@@ -23,7 +23,12 @@
  */
 
 import { withDefaultScheme } from "../connections/connectionUri.js";
-import { OBJECT_TYPES, type IMariaDbApi, type ObjectType } from "../mcp/types.js";
+import {
+    OBJECT_TYPES,
+    type IMariaDbApi,
+    type ISchemaColumnsOptions,
+    type ObjectType,
+} from "../mcp/types.js";
 
 /** The request, server to client. */
 export const DB_CALL_REQUEST = "mariadb/dbCall";
@@ -64,14 +69,6 @@ export interface IDbCallHost {
     log(message: string): void;
 }
 
-/** The tools the server may ask for; anything else is refused. */
-const TOOLS = new Set([
-    "db.list_schemas",
-    "db.list_objects",
-    "db.get_object_details",
-    "db.execute_sql",
-]);
-
 /**
  * A statement as it is compared: runs of blanks as one space, no blanks
  * or `;` at the ends - so the server may lay its statement out anew.
@@ -106,6 +103,48 @@ const text = (args: Record<string, unknown>, name: string): string => {
     return value;
 };
 
+/**
+ * @param args A call's arguments.
+ * @param name One that may be left out.
+ * @param least The smallest it may be.
+ *
+ * @returns It, a whole number of at least `least`, where it is given.
+ */
+const count = (args: Record<string, unknown>, name: string,
+    least: number): number | undefined => {
+    const value = args[name];
+    if (value === undefined) {
+        return undefined;
+    }
+    if (typeof value !== "number" || !Number.isInteger(value)
+        || value < least) {
+        throw new DbCallError(
+            `${name} has to be a whole number of at least ${least}`, true);
+    }
+
+    return value;
+};
+
+/**
+ * @param args `db.get_schema_columns`'s arguments, less the schema.
+ *
+ * @returns Them, as the API takes them: only those given.
+ */
+const schemaColumnsOptions = (
+    args: Record<string, unknown>,
+): ISchemaColumnsOptions => {
+    const names = args.object_names;
+    if (names !== undefined && (!Array.isArray(names)
+        || !names.every((name) => { return typeof name === "string"; }))) {
+        throw new DbCallError("object_names has to be a list of names", true);
+    }
+    return {
+        objectNames: names as string[] | undefined,
+        limit: count(args, "limit", 1),
+        offset: count(args, "offset", 0),
+    };
+};
+
 const objectType = (args: Record<string, unknown>): ObjectType => {
     const value = text(args, "object_type");
     if (!(OBJECT_TYPES as readonly string[]).includes(value)) {
@@ -113,6 +152,59 @@ const objectType = (args: Record<string, unknown>): ObjectType => {
     }
 
     return value as ObjectType;
+};
+
+/** A tool's call, its arguments checked: made once a connection is open. */
+type DbCall = (api: IMariaDbApi, connectionId: string) => Promise<unknown>;
+
+/**
+ * The tools the server may ask for, anything else refused: each checks
+ * its arguments - before anything is opened, a bad one refused for good -
+ * and returns the call to make.
+ */
+const TOOLS: Record<string, (args: Record<string, unknown>,
+    host: IDbCallHost) => DbCall> = {
+    "db.list_schemas": () => {
+        return (api, id) => { return api.listSchemas(id); };
+    },
+    "db.list_objects": (args) => {
+        const schema = text(args, "schema_name");
+        const type = objectType(args);
+
+        return (api, id) => { return api.listObjects(id, schema, type); };
+    },
+    "db.get_object_details": (args) => {
+        const schema = text(args, "schema_name");
+        const name = text(args, "object_name");
+        const type = objectType(args);
+
+        return (api, id) => {
+            return api.getObjectDetails(id, schema, name, type);
+        };
+    },
+    // A whole schema at once, so the server need not read table by table.
+    "db.get_schema_columns": (args) => {
+        const schema = text(args, "schema_name");
+        const options = schemaColumnsOptions(args);
+
+        return (api, id) => {
+            return api.getSchemaColumns(id, schema, options);
+        };
+    },
+    "db.execute_sql": (args, host) => {
+        const sql = text(args, "sql");
+        if (!ALLOWED.has(normalized(sql))) {
+            // Refused for good, so the server will not say it again: a
+            // server newer than ALLOWED_SQL shows here, or nowhere.
+            host.log("Refused SQL the language server asked to run, which "
+                + "is not in ALLOWED_SQL (src/lsp/dbCall.ts; a mariadb-lsp "
+                + `newer than this extension?): ${sql}`);
+            throw new DbCallError(
+                "the extension runs only the server's own statements", true);
+        }
+
+        return (api, id) => { return api.executeSql(id, sql); };
+    },
 };
 
 /**
@@ -127,22 +219,21 @@ export const answerDbCall = async (
     host: IDbCallHost,
     params: IDbCallParams,
 ): Promise<unknown> => {
-    if (!TOOLS.has(params.tool)) {
+    const tool = Object.hasOwn(TOOLS, params.tool)
+        ? TOOLS[params.tool] : undefined;
+    if (tool === undefined) {
         throw new DbCallError(
             `the extension does not serve ${params.tool}`, true);
     }
-    // Checked before anything is opened for it.
-    if (params.tool === "db.execute_sql") {
-        const sql = text(params.arguments, "sql");
-        if (!ALLOWED.has(normalized(sql))) {
-            // Refused for good, so the server will not say it again: a
-            // server newer than ALLOWED_SQL shows here, or nowhere.
-            host.log("Refused SQL the language server asked to run, which "
-                + "is not in ALLOWED_SQL (src/lsp/dbCall.ts; a mariadb-lsp "
-                + `newer than this extension?): ${sql}`);
-            throw new DbCallError(
-                "the extension runs only the server's own statements", true);
-        }
+    const call = tool(params.arguments, host);
+    // By what the MCP server has, not by its version - a build from
+    // between releases has a new tool under the older number - and refused
+    // for good where it lacks it: the server falls back (from
+    // db.get_schema_columns to db.get_object_details per table).
+    const api = await host.api();
+    if (!await api.hasTool(params.tool)) {
+        throw new DbCallError(
+            `the MCP server does not have ${params.tool}`, true);
     }
     // Only a configured connection is opened: the URI came out of a file's
     // header, and the server would retry one that is not there yet - it
@@ -155,22 +246,6 @@ export const answerDbCall = async (
         throw new DbCallError(
             `${params.connection} is not a configured connection`, false);
     }
-    const [api, connectionId] = await Promise.all([
-        host.api(),
-        host.connect(configured),
-    ]);
-    const args = params.arguments;
-    switch (params.tool) {
-        case "db.list_schemas":
-            return await api.listSchemas(connectionId);
-        case "db.list_objects":
-            return await api.listObjects(connectionId,
-                text(args, "schema_name"), objectType(args));
-        case "db.get_object_details":
-            return await api.getObjectDetails(connectionId,
-                text(args, "schema_name"), text(args, "object_name"),
-                objectType(args));
-        default:
-            return await api.executeSql(connectionId, text(args, "sql"));
-    }
+
+    return await call(api, await host.connect(configured));
 };

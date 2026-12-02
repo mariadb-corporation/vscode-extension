@@ -21,6 +21,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import {
     getDefaultEnvironment, StdioClientTransport,
 } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { ListToolsResultSchema } from "@modelcontextprotocol/sdk/types.js";
 
 import { version } from "../../package.json";
 import type { McpServerCommand } from "../shell/mcpServer.js";
@@ -148,6 +149,29 @@ export const createSdkConnector = (): IMcpConnector => {
                         undefined,
                         timeoutMs === undefined ? undefined : { timeout: timeoutMs },
                     ) as IToolResult;
+                },
+
+                listToolNames: async (): Promise<string[]> => {
+                    const names: string[] = [];
+                    let cursor: string | undefined;
+                    // Asked with a plain request, not client.listTools():
+                    // that caches the tools' output schemas and task
+                    // modes, after which every callTool is checked
+                    // against them - and each page clears the last one's.
+                    do {
+                        const page = await client.request({
+                            method: "tools/list",
+                            ...(cursor === undefined
+                                ? {} : { params: { cursor } }),
+                        }, ListToolsResultSchema);
+                        names.push(...page.tools.map((tool) => {
+                            return tool.name;
+                        }));
+                        // An empty cursor would ask for the same page again.
+                        cursor = page.nextCursor || undefined;
+                    } while (cursor !== undefined);
+
+                    return names;
                 },
 
                 close: async (): Promise<void> => {
