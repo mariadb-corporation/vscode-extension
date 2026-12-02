@@ -494,14 +494,21 @@ export const configureOptions = (values: IConfigureValues): JsonObject => {
 /** The name of the auth app a first deployment can create. */
 export const DEFAULT_AUTH_APP = "MRS";
 
+/** The role the default auth app's user gets. */
+export const DEFAULT_ROLE = "Full Access";
+
 /**
  * The MRS auth app and a user who can sign in with it: what a newly
- * configured instance gets, so its services can be tried at once.
+ * configured instance gets, so its services can be tried at once. The
+ * user is granted `Full Access` explicitly: the auth app's default role
+ * only goes to users who register themselves, so without the grant every
+ * protected endpoint answers 403. The role is global, hence ON ANY SERVICE.
  *
  * @param user The REST user's name.
  * @param password Their password.
  *
- * @returns The statements that create them.
+ * @returns The statements that create the auth app and the user, and
+ *          grant the user the role.
  */
 export const defaultAuthAppStatements = (
     user: string,
@@ -511,7 +518,7 @@ export const defaultAuthAppStatements = (
         `CREATE REST AUTH APP IF NOT EXISTS '${DEFAULT_AUTH_APP}' `
         + "VENDOR MRS COMMENT 'MRS Auth App' "
         + "DO NOT ALLOW NEW USERS TO REGISTER "
-        + "DEFAULT ROLE 'Full Access';",
+        + `DEFAULT ROLE '${DEFAULT_ROLE}';`,
         createUserSql({
             name: user,
             authApp: DEFAULT_AUTH_APP,
@@ -523,6 +530,7 @@ export const defaultAuthAppStatements = (
             options: null,
             appOptions: null,
         }),
+        userRoleSql(DEFAULT_ROLE, user, DEFAULT_AUTH_APP, true),
     ];
 };
 

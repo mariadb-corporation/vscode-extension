@@ -572,6 +572,7 @@ describe("the configuration dialog", () => {
                 + "        \"vendor_user_id\": null,\n"
                 + "        \"mapped_user_id\": null\n"
                 + "    };",
+            "GRANT REST ROLE 'Full Access' ON ANY SERVICE TO 'admin'@'MRS';",
         ]);
     });
 
@@ -1721,9 +1722,14 @@ describe("what the sandbox dialog shares with the MRS dialogs", () => {
     });
 
     it("creates the MRS auth app and a user as Configure does", () => {
-        const [app, user] = defaultAuthAppStatements("dba", "Secret1!");
+        const [app, user, grant] = defaultAuthAppStatements("dba",
+            "Secret1!");
         expect(app).toMatch(/^CREATE REST AUTH APP IF NOT EXISTS 'MRS'/u);
         expect(user).toMatch(/^CREATE REST USER/u);
         expect(user).toContain("Secret1!");
+        // Full Access is a global role: without ON ANY SERVICE the shell
+        // looks it up on the current service and fails.
+        expect(grant).toBe(
+            "GRANT REST ROLE 'Full Access' ON ANY SERVICE TO 'dba'@'MRS';");
     });
 });
