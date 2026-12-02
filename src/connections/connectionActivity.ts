@@ -500,7 +500,12 @@ export const createLoggingApi = (
                 })].filter(Boolean).join(", ")})`,
                 `Reading the columns of ${schemaName}`,
                 (read) => {
-                    return `Read ${counted(read.objects.length, "object")} `
+                    // Passed on as it comes, so not taken to have objects:
+                    // a throw here would fail a call that worked.
+                    const objects: unknown = read.objects;
+                    const count = Array.isArray(objects) ? objects.length : 0;
+
+                    return `Read ${counted(count, "object")} `
                         + `of ${schemaName}`;
                 },
                 () => {
