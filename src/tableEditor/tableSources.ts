@@ -72,6 +72,8 @@ import type {
 export interface ITablePreview {
     statements: string[];
     notes: string[];
+    /** Some statement runs through online ALTER TABLE: the OAT badge. */
+    online?: boolean;
 }
 
 /** What a Save came to. */
@@ -124,19 +126,6 @@ export class PartlyAppliedError extends Error {
         super(message);
     }
 }
-
-/**
- * What a live table's SQL Preview says above an ALTER TABLE that runs
- * through msm's online ALTER TABLE, not as written.
- */
-export const ONLINE_ALTER_COMMENT = "-- Runs through online ALTER TABLE "
-    + "(msm), not as written: the first step\n"
-    + "-- the server accepts within this table's limits, of ALGORITHM="
-    + "INSTANT,\n"
-    + "-- then NOCOPY, INPLACE and COPY with LOCK=NONE, a Galera NBO, "
-    + "LOCK=SHARED,\n"
-    + "-- LOCK=EXCLUSIVE. Where none can run it, the table is left as it "
-    + "is.\n";
 
 /**
  * @param name An identifier.
@@ -257,9 +246,14 @@ export interface ILiveOnlineAlter {
     /**
      * Runs one ALTER TABLE of the table online, as a task; throws where it
      * failed or was cancelled.
+     *
+     * @param table The table.
+     * @param spec What follows ALTER TABLE and the table's name.
+     * @param options The limits.
+     * @param sql The whole statement, for the Actions tab to show.
      */
-    run(table: string, spec: string,
-        options: IOnlineAlterOptions): Promise<IOnlineAlterOutcome>;
+    run(table: string, spec: string, options: IOnlineAlterOptions,
+        sql: string): Promise<IOnlineAlterOutcome>;
 }
 
 /** What a live table is read and changed through. */
@@ -467,10 +461,10 @@ export class LiveTableSource implements ITableSource {
 
         return {
             statements: result.migration.map((statement) => {
-                return online(statement)
-                    ? ONLINE_ALTER_COMMENT + statement.sql : statement.sql;
+                return statement.sql;
             }),
             notes: LiveTableSource.#notes(result),
+            online: result.migration.some(online),
         };
     }
 
@@ -521,7 +515,7 @@ export class LiveTableSource implements ITableSource {
             try {
                 if (online !== undefined && runsOnline(statement)) {
                     const outcome = await online.run(statement.table!,
-                        statement.spec!, optionsOf(entry));
+                        statement.spec!, optionsOf(entry), statement.sql);
                     if (!outcome.applied) {
                         throw new Error("The ALTER TABLE was not run, and "
                             + "nothing was changed: no step online ALTER "

@@ -22,7 +22,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { ITaskState } from "../../mcp/taskApi.js";
-import { TaskLogs } from "../../util/taskLogs.js";
+import { headerLines, TaskLogs } from "../../util/taskLogs.js";
 import type { ITrackedTask } from "../../util/taskMonitor.js";
 
 const tracked = (taskId: string, state: Partial<ITaskState> = {}):
@@ -85,6 +85,12 @@ describe("task logs", () => {
                 "",
             ].join("\n"));
         });
+
+    it("names the SQL a task runs at the top of its log", () => {
+        expect(headerLines({ ...tracked("t1"),
+            sql: "ALTER TABLE `actor` COMMENT='Actors';" }))
+            .toContain("SQL: ALTER TABLE `actor` COMMENT='Actors';");
+    });
 
     it("deletes the logs of the tasks no longer listed", async () => {
         const folder = mkdtempSync(join(tmpdir(), "task-logs-"));

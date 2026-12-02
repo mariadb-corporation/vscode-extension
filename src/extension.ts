@@ -1803,7 +1803,7 @@ export const activate = (
                 },
                 // A task of its own, in sessions msm opens: the Tasks view
                 // shows its steps, and Cancel stops the running statement.
-                run: async (table, spec, options) => {
+                run: async (table, spec, options, sql) => {
                     const started = await (await msmApi()).onlineAlterTable(
                         await connectionId(), target.schema, table, spec,
                         options);
@@ -1815,6 +1815,7 @@ export const activate = (
                             connection: uri,
                             call: `msm.online_alter_table(${target.schema}, `
                                 + `${table}, ${spec})`,
+                            sql: `${sql};`,
                             percent: true,
                         }));
                 },

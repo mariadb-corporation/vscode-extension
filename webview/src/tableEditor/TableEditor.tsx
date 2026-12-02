@@ -55,6 +55,7 @@ import {
 } from "../../../src/tableEditor/tableDraft.js";
 import {
     entryKey,
+    ONLINE_ALTER_HINT,
     readTexts,
     textsOf,
     type OnlineAlterTexts,
@@ -172,7 +173,7 @@ export const TableEditor = (): preact.JSX.Element => {
     // A column control to focus once the Columns grid has built it.
     const [columnFocus, setColumnFocus] = useState<IGridFocus>();
     const [preview, setPreview] = useState<{ statements: string[];
-        notes: string[]; error?: string }>({ statements: [], notes: [] });
+        notes: string[]; error?: string; online?: boolean }>({ statements: [], notes: [] });
     const [busy, setBusy] = useState(false);
     const [outcome, setOutcome] = useState<{ ok: boolean;
         text: string } | undefined>();
@@ -212,7 +213,8 @@ export const TableEditor = (): preact.JSX.Element => {
                 case "preview": {
                     if (message.request === request.current) {
                         setPreview({ statements: message.statements,
-                            notes: message.notes, error: message.error });
+                            notes: message.notes, error: message.error,
+                            online: message.online });
                     }
                     break;
                 }
@@ -1098,6 +1100,12 @@ export const TableEditor = (): preact.JSX.Element => {
                                 : `${statements.length} statement${
                                     statements.length === 1 ? "" : "s"}`}
                     </span>
+                    {dirty && problems.length === 0 && preview.online === true
+                        && statements.length > 0 && (
+                        <span class="badge oat" title={ONLINE_ALTER_HINT}>
+                            OAT
+                        </span>
+                    )}
                     <span class="spacer" />
                     <button type="button" class="ghost" disabled={sql === ""}
                         onClick={() => { void navigator.clipboard.writeText(sql); }}>

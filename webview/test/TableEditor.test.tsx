@@ -20,6 +20,7 @@ import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { posted } from "./setup.js";
+import { ONLINE_ALTER_HINT } from "../../src/tableEditor/onlineAlter.js";
 import { TableEditor } from "../src/tableEditor/TableEditor.js";
 import type {
     ITableEditorData,
@@ -109,8 +110,19 @@ describe("TableEditor", () => {
             statements: ["ALTER TABLE `actor` COMMENT='Actors'"], notes: [] });
         expect(host.querySelector(".sql")?.textContent).toBe(
             "ALTER TABLE `actor` COMMENT='Actors';");
+        expect(host.querySelector(".badge.oat")).toBeNull();
         await act(async () => { button("Apply Changes").click(); });
         expect(posted).toContainEqual({ type: "apply", edits });
+
+        // Run online: the OAT badge says so, the SQL stays as written.
+        await send({ type: "preview", request: asked!.request,
+            statements: ["ALTER TABLE `actor` COMMENT='Actors'"], notes: [],
+            online: true });
+        const oat = host.querySelector<HTMLElement>(".sql-preview .badge.oat");
+        expect(oat?.textContent).toBe("OAT");
+        expect(oat?.title).toBe(ONLINE_ALTER_HINT);
+        expect(host.querySelector(".sql")?.textContent).toBe(
+            "ALTER TABLE `actor` COMMENT='Actors';");
     });
 
     it("sets the table's online ALTER TABLE, saved on its own", async () => {

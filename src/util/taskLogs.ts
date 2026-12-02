@@ -74,6 +74,7 @@ export const headerLines = (tracked: ITrackedTask): string[] => {
         tracked.state.title,
         `Connection: ${tracked.connection}`,
         ...(tracked.call === undefined ? [] : [`Call: ${tracked.call}`]),
+        ...(tracked.sql === undefined ? [] : [`SQL: ${tracked.sql}`]),
         `Started: ${tracked.state.created_at}`,
         "",
     ];

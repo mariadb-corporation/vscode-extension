@@ -177,6 +177,11 @@ input[type="checkbox"] {
     background: var(--vscode-button-background);
 }
 
+/* The SQL Preview's OAT: Apply runs an ALTER online; its hint says how. */
+.badge.oat {
+    cursor: help;
+}
+
 .table-fields {
     display: flex;
     align-items: center;

@@ -195,16 +195,18 @@ table, agreed with the msm session:
   `merge_alters` (one ALTER per table). Each ALTER of this table (by its
   `table`, under its old or new name) with a `spec` goes to
   `msm.online_alter_table` with the entry's options, followed by
-  `TaskMonitor.follow(percent: true)` (the stages' percent moves the bar;
+  `TaskMonitor.follow(percent: true)`, its full statement as `sql`, the
+  Actions tab's first row under the task's (the stages' percent moves the bar;
   Cancel = KILL QUERY); everything else runs in order on the UI session
   as before. NEEDS_EXTERNAL (`applied: false`) stops the Save with the
   reason, the statements before it kept (`PartlyAppliedError`); a
   binary without `merge_alters` gives no `spec`, so all runs as written.
   Dropping and re-adding a foreign key of one name stays two statements
   only in a binary with lsp-server #34; an older one merges them.
-- **Live SQL Preview**: each statement Apply runs online gets
-  `ONLINE_ALTER_COMMENT` above it, a SQL comment saying msm runs it
-  through the steps and leaves the table as it is where none can.
+- **Live SQL Preview**: the statements show as written; where Apply runs
+  one online, the preview says `online` and an OAT badge beside the
+  statement count carries `ONLINE_ALTER_HINT` (msm runs it through the
+  steps and leaves the table as it is where none can) as its tooltip.
   `#runsOnline` is the one rule for the preview and Apply; the preview
   request carries the tab's entry while it is changed and valid, so an
   unsaved "Off" already shows the statements as written.

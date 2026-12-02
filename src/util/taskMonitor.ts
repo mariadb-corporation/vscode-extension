@@ -49,6 +49,11 @@ export interface ITrackedTask {
     connection: string;
     /** The `util.*` call that started it, as the Actions tab shows it. */
     call?: string;
+    /**
+     * The SQL statement it runs, in full: an online ALTER TABLE's, a row
+     * of its own under the task's in the Actions tab.
+     */
+    sql?: string;
     /** Whether Cancel was asked for and not answered yet. */
     cancelling: boolean;
     /**
@@ -65,6 +70,8 @@ export interface IFollowOptions {
     connection: string;
     /** The `util.*` call that started it, as the Actions tab shows it. */
     call?: string;
+    /** The SQL statement it runs, in full, shown under its row. */
+    sql?: string;
     resume?: IResumeLoad;
     /**
      * Whether a stage's percent alone moves the bar: an online ALTER's
@@ -239,6 +246,7 @@ export class TaskMonitor {
         const tracked: ITrackedTask = {
             connection: options.connection,
             ...(options.call === undefined ? {} : { call: options.call }),
+            ...(options.sql === undefined ? {} : { sql: options.sql }),
             cancelling: false,
             ...(options.resume === undefined ? {} : { resume: options.resume }),
             state: {

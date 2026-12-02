@@ -38,7 +38,6 @@ import { LspEdit } from "../../tableEditor/lspEdit.js";
 import type { IOnlineAlterEntry } from "../../tableEditor/onlineAlter.js";
 import {
     LiveTableSource,
-    ONLINE_ALTER_COMMENT,
     onlineAlterOutcome,
     PartlyAppliedError,
 } from "../../tableEditor/tableSources.js";
@@ -270,10 +269,10 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
                 column: column("tmp", "INT") }];
             const preview = await orders.preview(edits);
             expect(preview.statements).toHaveLength(1);
-            expect(preview.statements[0].startsWith(ONLINE_ALTER_COMMENT))
-                .toBe(true);
+            expect(preview.statements[0]).toMatch(/^ALTER TABLE/u);
+            expect(preview.online).toBe(true);
             expect((await orders.preview(edits, { enabled: false }))
-                .statements[0]).toMatch(/^ALTER TABLE/u);
+                .online).toBe(false);
         }, 120_000);
 
         it("runs a column type change with COPY", async () => {
