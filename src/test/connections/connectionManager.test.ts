@@ -492,20 +492,27 @@ describe("ConnectionManager", () => {
                 logAll = true;
                 manager.invalidateStoredConnections();
                 await manager.listStoredConnections();
+                // As it started, and as it ended.
                 expect(reported.map((event) => {
                     return [event.connection, event.call];
                 })).toEqual([
                     ["General Actions", "db.list_connections(kind=all)"],
+                    ["General Actions", "db.list_connections(kind=all)"],
                 ]);
             });
 
-        it("reports a connection being opened", async () => {
+        it("reports a connection being opened, as it starts and as it "
+            + "ends", async () => {
             const { manager, reported } = createManager();
 
             await manager.connect("dba@localhost:3310", UI_BACKEND_SESSION);
 
-            expect(reported).toHaveLength(1);
-            expect(reported[0]).toMatchObject({
+            expect(reported).toHaveLength(2);
+            expect(reported[0]).toMatchObject({ pending: true,
+                message: `Opening Session ${UI_BACKEND_SESSION} for `
+                    + "dba@localhost:3310" });
+            expect(reported[1]).toMatchObject({
+                id: reported[0]!.id,
                 connection: "dba@localhost:3310",
                 label: UI_BACKEND_SESSION,
                 call: "db.connect(dba@localhost:3310)",
@@ -528,13 +535,17 @@ describe("ConnectionManager", () => {
             });
         });
 
-        it("says nothing about a connection it did not open", async () => {
-            const { manager, reported } = createManager();
+        it("ends a connection that could not be opened with its error",
+            async () => {
+                const { manager, reported } = createManager();
 
-            await expect(manager.connect("nope")).rejects.toThrow();
+                await expect(manager.connect("nope")).rejects.toThrow();
 
-            expect(reported).toEqual([]);
-        });
+                expect(reported).toHaveLength(2);
+                expect(reported[0]).toMatchObject({ pending: true });
+                expect(reported[1]!.id).toBe(reported[0]!.id);
+                expect(reported[1]!.error).toBeDefined();
+            });
 
         it("reports what is done on an open connection", async () => {
             const { manager, reported, settings } = createManager();

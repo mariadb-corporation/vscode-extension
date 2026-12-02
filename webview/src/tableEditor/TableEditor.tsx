@@ -79,6 +79,7 @@ import {
     type IGridFocus,
 } from "./ControlGrid.js";
 import { OnlineAlterTab } from "./OnlineAlterTab.js";
+import { WithHint } from "../WithHint.js";
 
 const TABS = ["DDL", "Columns", "Indexes", "Foreign Keys", "Triggers",
     "Online Alter Table"] as const;
@@ -1102,9 +1103,9 @@ export const TableEditor = (): preact.JSX.Element => {
                     </span>
                     {/* Only a preview with statements says it is online. */}
                     {problems.length === 0 && preview.online === true && (
-                        <span class="badge oat" title={ONLINE_ALTER_HINT}>
+                        <WithHint className="badge oat" hint={ONLINE_ALTER_HINT}>
                             OAT
-                        </span>
+                        </WithHint>
                     )}
                     <span class="spacer" />
                     <button type="button" class="ghost" disabled={sql === ""}

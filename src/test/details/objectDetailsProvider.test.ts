@@ -87,6 +87,7 @@ const ORDERS = { type: "table", name: "orders" } as const;
 
 const setUp = (visible = true) => {
     let reads = 0;
+    const ran: unknown[][] = [];
     const host: IObjectDetailsHost = {
         extensionUri: Uri.file("/ext") as never,
         log: () => { /* not looked at */ },
@@ -98,6 +99,7 @@ const setUp = (visible = true) => {
             });
         },
         connectionLabel: () => { return "local"; },
+        runAction: (...args) => { ran.push(args); },
     };
     const provider = new ObjectDetailsProvider(host);
     const live = fakeView("mariadb.objectDetails", true);
@@ -105,10 +107,35 @@ const setUp = (visible = true) => {
     provider.resolveWebviewView(live.view as never);
     provider.resolveWebviewView(msm.view as never);
 
-    return { provider, live, msm, reads: () => { return reads; } };
+    return { provider, live, msm, ran, reads: () => { return reads; } };
 };
 
 describe("the Object Details view", () => {
+    it("offers a live table's editor and its rows, a project's editor "
+        + "only, and runs what is clicked", async () => {
+        const { provider, live, msm, ran } = setUp();
+        provider.show(LIVE, ORDERS);
+        expect(live.posted.at(-1)).toMatchObject({
+            actions: ["editTable", "selectRows"] });
+        await settle();
+        expect(live.posted.at(-1)).toMatchObject({ details: {},
+            actions: ["editTable", "selectRows"] });
+
+        live.send({ type: "action", action: "selectRows" });
+        expect(ran).toEqual([["selectRows", LIVE, "shop", ORDERS]]);
+
+        provider.show(PROJECT, ORDERS);
+        // Its schema is known once its snapshot is read.
+        msm.send({ type: "action", action: "editTable" });
+        expect(ran).toHaveLength(1);
+        await settle();
+        expect(msm.posted.at(-1)).toMatchObject({ actions: ["editTable"] });
+        msm.send({ type: "action", action: "selectRows" });
+        msm.send({ type: "action", action: "editTable" });
+        expect(ran.at(-1)).toEqual(["editTable", PROJECT, "shop", ORDERS]);
+        expect(ran).toHaveLength(2);
+    });
+
     it("is empty in a side bar where nothing was selected yet", () => {
         const { live, msm } = setUp();
         live.send({ type: "ready" });
@@ -159,8 +186,10 @@ describe("the Object Details view", () => {
 
         const ITEMS = { type: "table", name: "items" } as const;
         provider.show(LIVE, ITEMS);
-        expect(live.posted.at(-1)).toEqual({ type: "show", loading: {
-            type: "table", name: "items", schema: "shop", where: "local" } });
+        expect(live.posted.at(-1)).toEqual({ type: "show",
+            actions: ["editTable", "selectRows"], loading: {
+                type: "table", name: "items", schema: "shop",
+                where: "local" } });
 
         answer();
         await settle();
@@ -180,8 +209,9 @@ describe("the Object Details view", () => {
         () => {
             const { provider, msm } = setUp();
             provider.show(PROJECT, ORDERS);
-            expect(msm.posted[0]).toEqual({ type: "show", loading: {
-                type: "table", name: "orders" } });
+            expect(msm.posted[0]).toEqual({ type: "show",
+                actions: ["editTable"], loading: {
+                    type: "table", name: "orders" } });
         });
 
     it("reads the object again once the schema changed, and not the same "

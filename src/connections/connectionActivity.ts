@@ -99,6 +99,16 @@ export const activityRow = (
 let callCount = 0;
 
 /**
+ * @returns An id for a call reported as it starts, which what it ends
+ *          with is reported under again.
+ */
+export const nextCallId = (): string => {
+    callCount += 1;
+
+    return `call${String(callCount)}`;
+};
+
+/**
  * The arguments of a call as the Information column shows them, the ones
  * not given left out: `uri, kind=gui`. A `uri` is shown bare, as the first
  * argument of the tools that take one.
@@ -117,9 +127,11 @@ export const callArguments = (args: Record<string, unknown>): string => {
 };
 
 /**
- * Times a call made on no open connection.
+ * Times a call made on no open connection: put up as it starts, pending,
+ * and replaced with what it came to as it ends.
  *
  * @param call The tool and its arguments, never a password.
+ * @param doing Says what it is doing, while it runs.
  * @param describe Says what the answer was.
  * @param work The call itself.
  *
@@ -127,6 +139,7 @@ export const callArguments = (args: Record<string, unknown>): string => {
  */
 export type GeneralWatcher = <T>(
     call: string,
+    doing: string,
     describe: (value: T) => string,
     work: () => Promise<T>,
 ) => Promise<T>;
@@ -149,6 +162,7 @@ export const createGeneralWatcher = (
 ): GeneralWatcher => {
     return async <T>(
         call: string,
+        doing: string,
         describe: (value: T) => string,
         work: () => Promise<T>,
     ): Promise<T> => {
@@ -158,7 +172,9 @@ export const createGeneralWatcher = (
 
         const when = new Date();
         const startedMs = Date.now();
-        const event = { connection: GENERAL_ACTIONS, label: "", call, when };
+        const event = { connection: GENERAL_ACTIONS, label: "", call, when,
+            id: nextCallId() };
+        report({ ...event, elapsedMs: 0, message: doing, pending: true });
 
         try {
             const value = await work();
@@ -274,8 +290,7 @@ export const createLoggingApi = (
         // every call is asked for, or where it failed. Decided once, so
         // a row put up as pending is always ended.
         const logged = session !== undefined && logAllCalls();
-        callCount += 1;
-        const id = logged ? `call${callCount}` : undefined;
+        const id = logged ? nextCallId() : undefined;
         if (logged) {
             report({ connection: session.uri, label: session.label, call,
                 when, elapsedMs: 0, message: doing, id, pending: true });
@@ -330,6 +345,7 @@ export const createLoggingApi = (
         listConnections: (kind) => {
             return watchGeneral(
                 `db.list_connections(${callArguments({ kind })})`,
+                "Listing the connections",
                 (uris) => {
                     return `Listed ${counted(uris.length, "connection")}`;
                 },
@@ -340,6 +356,7 @@ export const createLoggingApi = (
             // `kind=all` for both lists at once.
             return watchGeneral(
                 `db.list_connections(${callArguments({ kind })})`,
+                "Listing the connections",
                 (entries) => {
                     return `Listed ${counted(entries.length, "connection")}`;
                 },
@@ -351,6 +368,7 @@ export const createLoggingApi = (
                 `db.add_connection(${callArguments({
                     uri, kind, verify, ...details,
                 })})`,
+                `Storing ${uri}`,
                 (stored) => { return `Stored ${stored}`; },
                 () => {
                     return api.addConnection(
@@ -361,6 +379,7 @@ export const createLoggingApi = (
         deleteConnection: (uri, kind) => {
             return watchGeneral(
                 `db.delete_connection(${callArguments({ uri, kind })})`,
+                `Deleting ${uri}`,
                 (deleted) => { return `Deleted ${deleted}`; },
                 () => { return api.deleteConnection(uri, kind); },
             );
@@ -368,6 +387,7 @@ export const createLoggingApi = (
         testConnection: (uri, password) => {
             return watchGeneral(
                 `db.test_connection(${callArguments({ uri })})`,
+                `Testing ${uri}`,
                 (answer) => { return answer; },
                 () => { return api.testConnection(uri, password); },
             );
@@ -385,6 +405,7 @@ export const createLoggingApi = (
                     new_caption: newDetails?.caption,
                     new_color: newDetails?.color,
                 })})`,
+                `Updating ${uri}`,
                 (updated) => { return `Updated ${updated}`; },
                 () => {
                     return api.updateConnection(

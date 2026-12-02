@@ -829,9 +829,29 @@ button.toolbarMenuItem:hover:not(:disabled) {
     line-height: 16px;
 }
 
-/* A run that has not reported back yet: work in progress, not news. */
+/*
+ * A run that has not reported back yet: work in progress, not news. Its
+ * spinner turns up only once it has been pending for a moment
+ * (PENDING_SPINNER_DELAY_MS, what is left of it in --pendingSpinnerDelay),
+ * so a quick call does not flicker one.
+ */
 .markerIcon.pending {
     color: var(--vscode-icon-foreground, var(--vscode-descriptionForeground));
+}
+
+.markerIcon.pending.codicon-modifier-spin {
+    animation: codicon-spin 1.5s steps(30) infinite,
+        pendingSpinnerAppear 0s linear var(--pendingSpinnerDelay, 500ms) both;
+}
+
+@keyframes pendingSpinnerAppear {
+    from {
+        visibility: hidden;
+    }
+
+    to {
+        visibility: visible;
+    }
 }
 
 .markerIcon.info {

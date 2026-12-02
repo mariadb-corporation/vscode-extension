@@ -267,9 +267,16 @@ describe("createLoggingApi", () => {
             await logging.deleteConnection("a@b:1", "mcp");
             await logging.testConnection("a@b:1", "secret");
 
-            expect(reported.map((row) => {
-                return [row.connection, row.label, row.call, row.message];
-            })).toEqual([
+            // Each put up as it started, and replaced as it ended.
+            expect(reported.filter((row) => { return row.pending; })
+                .map((row) => { return row.message; })).toEqual([
+                "Listing the connections", "Storing a@b:1", "Updating a@b:1",
+                "Deleting a@b:1", "Testing a@b:1",
+            ]);
+            expect(reported.filter((row) => { return !row.pending; })
+                .map((row) => {
+                    return [row.connection, row.label, row.call, row.message];
+                })).toEqual([
                 ["General Actions", "", "db.list_connections(kind=gui)",
                     "Listed 0 connections"],
                 ["General Actions", "",
@@ -300,10 +307,13 @@ describe("createLoggingApi", () => {
                 .rejects.toThrow("no such connection");
 
             expect(reported).toMatchObject([{
+                pending: true, message: "Deleting a@b:1",
+            }, {
                 connection: "General Actions",
                 call: "db.delete_connection(a@b:1)",
                 error: "no such connection",
             }]);
+            expect(reported[1]!.id).toBe(reported[0]!.id);
         });
 
     it("leaves running SQL to report itself", async () => {

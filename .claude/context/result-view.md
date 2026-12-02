@@ -189,6 +189,21 @@ There is no "running" message and no placeholder over the view: the run
 is a row like any other, so what the connection did before it stays
 readable while it runs.
 
+**Everything that can take a while goes up the same way** - put up
+`pending` as it starts, replaced by id as it ends: runs, tasks
+(`TaskActionLog`), MRS and restd action groups, MSM and diagram actions,
+a sandbox deploy, a session being opened or closed (`ConnectionManager`)
+and, with `logAllCalls` on, every browsing and General Actions call
+(`createLoggingApi`, `createGeneralWatcher`, `nextCallId`). A new one
+follows suit. **A pending row's spinner shows only once it has been
+pending for 500 ms** (`PENDING_SPINNER_DELAY_MS` in `ActionsGrid.tsx`),
+so a quick call does not flicker one: `createSeverityIcon` remembers when
+it first drew each pending row (`pendingSince`, by id) and sets what is
+left of the wait as `--pendingSpinnerDelay`, the delay of a CSS animation
+that keeps the glyph hidden until then (`pendingSpinnerAppear` in
+styles.css). Counted from the first drawing, as a row is drawn again on
+every update; the user asked for it after seeing every call flash one.
+
 ## Picking the connection, and clearing
 
 The two pickers are `<select>`s at the far **right** of the view's own

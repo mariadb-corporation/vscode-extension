@@ -19,11 +19,12 @@ import { act, cleanup, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // The page asks for the VS Code API as it loads.
-import "../setup.js";
+import { posted } from "../setup.js";
 import {
     LOADING_SPINNER_DELAY_MS,
     ObjectDetails,
 } from "../../src/details/ObjectDetails.js";
+import { HINT_DELAY_MS } from "../../src/WithHint.js";
 
 const FIGURE = {
     kind: "figure", id: "f1", x: 10, y: 20, z: 0, width: 200, height: 120,
@@ -66,10 +67,83 @@ describe("the Object Details page", () => {
             .toBe("shop");
         expect(header.querySelector(".detailsWhere")?.getAttribute("title"))
             .toBe("shop · project shop");
-        // The light and the dark icon; the theme's shows.
-        expect([...header.querySelectorAll(".detailsTypeIcon img")]
+        // The light and the dark icon; the theme's shows. The schema's
+        // own pair is before its name.
+        expect([...header.querySelectorAll(
+            ".detailsTitleIcon .detailsTypeIcon img")]
             .map((img) => { return img.getAttribute("src")?.slice(0, 19); }))
             .toEqual(["data:image/svg+xml;", "data:image/svg+xml;"]);
+        expect(header.querySelectorAll(".detailsWhere .detailsTypeIcon img"))
+            .toHaveLength(2);
+    });
+
+    it("puts the object's buttons at the title's right end and posts the "
+        + "one clicked", () => {
+        const { container } = render(<ObjectDetails />);
+        send({ type: "show", actions: ["editTable", "selectRows"],
+            details: { schema: "shop", where: "local", object: {
+                type: "table", table: { name: "orders", columns: [] } } } });
+
+        const title = container.querySelector(".detailsTitle")!;
+        const buttons = [...title.querySelectorAll(
+            ".detailsTitleActions button")];
+        expect(buttons.map((button) => {
+            return [button.getAttribute("aria-label"),
+                button.querySelector(".codicon")?.className];
+        })).toEqual([
+            ["Edit Table...", "codicon codicon-edit"],
+            ["Select Rows", "codicon codicon-play"],
+        ]);
+
+        // Its name as a hint once the pointer rests on it.
+        vi.useFakeTimers();
+        try {
+            const wrapper = buttons[1]!.parentElement!;
+            act(() => {
+                wrapper.dispatchEvent(new MouseEvent("mouseenter"));
+                vi.advanceTimersByTime(HINT_DELAY_MS);
+            });
+            expect(document.body.querySelector(".hintPopup")?.textContent)
+                .toBe("Select Rows");
+
+            // A click runs it, and takes the hint away.
+            act(() => { (buttons[1] as HTMLElement).click(); });
+            expect(posted.at(-1)).toEqual({ type: "action",
+                action: "selectRows" });
+            expect(document.body.querySelector(".hintPopup")).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("puts an object's comment under the rule, above its schema", () => {
+        const { container } = render(<ObjectDetails />);
+        send({ type: "show", details: { schema: "shop", where: "local",
+            object: { type: "table", table: { name: "orders", columns: [],
+                options: { comment: "Every order placed" } } } } });
+
+        const header = container.querySelector(".detailsHeader")!;
+        expect([...header.children].map((child) => {
+            return child.className;
+        })).toEqual(["detailsTitle", "detailsRule", "detailsHeaderComment",
+            "detailsWhere"]);
+        expect(header.querySelector(".detailsHeaderComment")?.textContent)
+            .toBe("Every order placed");
+        // After a comment icon, in the column the schema's icon is in.
+        expect(header.querySelector(
+            ".detailsHeaderComment .detailsLineIcon .codicon-comment"))
+            .not.toBeNull();
+        expect(header.querySelector(".detailsWhere .detailsLineIcon "
+            + ".detailsTypeIcon")).not.toBeNull();
+
+        // An event's too, no longer among its fields.
+        send({ type: "show", details: { schema: "shop", where: "local",
+            object: { type: "event", event: { name: "nightly",
+                schedule: "EVERY 1 DAY", status: "ENABLED",
+                comment: "Cleans up", body: "DO 1" } } } });
+        expect(container.querySelector(".detailsHeaderComment")?.textContent)
+            .toBe("Cleans up");
+        expect(container.textContent).not.toContain("Comment");
     });
 
     it("heads an object at once while it is read, the one before gone, and "

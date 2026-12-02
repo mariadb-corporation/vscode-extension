@@ -206,7 +206,10 @@ table, agreed with the msm session:
 - **Live SQL Preview**: the statements show as written; where Apply runs
   one online, the preview says `online` and an OAT badge beside the
   statement count carries `ONLINE_ALTER_HINT` (msm runs it through the
-  steps and leaves the table as it is where none can) as its tooltip.
+  steps and leaves the table as it is where none can) as its hint: a
+  `WithHint` (webview/src/WithHint.tsx, styles in hint.css), which shows
+  it once the pointer rests 500 ms (`HINT_DELAY_MS`; moving starts the
+  wait over) and at once on a click - a `title` never came up there. The hint is put on the page's body (no box clips it), measured, and placed by `placeBelowOrAbove` (position.ts): below where it fits, above where not, clear of the window's edges; never wider or taller than the window (hint.css). Not `preact/compat`'s `createPortal`: importing compat changes Preact's change events, which broke the table editor.
   `#runsOnline` is the one rule for the preview and Apply; the preview
   request carries the tab's entry while it is changed and valid, so an
   unsaved "Off" already shows the statements as written.

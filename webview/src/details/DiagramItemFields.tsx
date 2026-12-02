@@ -345,20 +345,29 @@ export const DiagramItemFields = ({ item, change }:
  * The head of whatever the view shows: the icon, the name, then what it
  * is, on one line cut short with "…" rather than wrapped; a rule below it
  * from where the name starts (as the column names and the inputs below
- * do) to the right edge; under the rule, where it is (its schema, a REST
- * object's path), from the same place.
+ * do) to the right edge; under the rule, from the same place, its comment
+ * in a smaller font after a comment icon, then where it is (its schema
+ * after a schema icon, a REST object's path) - the two icons in one
+ * column, so the texts start alike, a wrapped comment's lines too.
  *
  * @param props.icon The icon, if it has one; its place is kept anyway.
  * @param props.name What it is called.
  * @param props.kind What it is: "Table".
- * @param props.under What goes under the rule, if anything.
+ * @param props.comment Its comment, if it has one.
+ * @param props.under Where it is, if that is shown.
+ * @param props.underIcon That line's icon: a schema's.
  * @param props.underTitle That line's tooltip.
+ * @param props.actions Buttons at the title's right end.
  */
-export const DetailsHeader = ({ icon, name, kind, under, underTitle }: {
+export const DetailsHeader = ({ icon, name, kind, comment, under,
+    underIcon, underTitle, actions }: {
+    actions?: JSX.Element;
     icon?: JSX.Element;
     name: string;
     kind: string;
+    comment?: string;
     under?: string;
+    underIcon?: JSX.Element;
     underTitle?: string;
 }): JSX.Element => {
     return <header className="detailsHeader">
@@ -369,10 +378,25 @@ export const DetailsHeader = ({ icon, name, kind, under, underTitle }: {
                 {" "}
                 <span className="detailsKind">{kind}</span>
             </span>
+            {actions === undefined ? null
+                : <span className="detailsTitleActions">{actions}</span>}
         </div>
         <div className="detailsRule" />
+        {/* Each after an icon in one column, so the texts line up. */}
+        {comment === undefined || comment === "" ? null
+            : <div className="detailsHeaderComment">
+                <span className="detailsLineIcon">
+                    <span className="codicon codicon-comment"
+                        aria-hidden="true" />
+                </span>
+                <span className="detailsHeaderCommentText">{comment}</span>
+            </div>}
         {under === undefined ? null
-            : <div className="detailsWhere" title={underTitle}>{under}</div>}
+            : <div className="detailsWhere" title={underTitle}>
+                {underIcon === undefined ? null
+                    : <span className="detailsLineIcon">{underIcon}</span>}
+                <span className="detailsWhereText">{under}</span>
+            </div>}
     </header>;
 };
 

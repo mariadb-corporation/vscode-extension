@@ -25,7 +25,10 @@
 
 import type { FigureSide } from "../modeler/modelFormat.js";
 import type { IObjectDetails } from "../mcp/types.js";
-import type { ISchemaObjectRef } from "../modeler/modelerProtocol.js";
+import type {
+    ISchemaObjectRef,
+    SchemaObjectPlace,
+} from "../modeler/modelerProtocol.js";
 import type {
     IOutlineEvent,
     IOutlineForeignKey,
@@ -178,12 +181,38 @@ export type DiagramItemChange = Partial<
  * What the view is sent: an object to show (with the diagram item it was
  * selected as), or the diagram item alone, changed.
  */
+/**
+ * What the header's buttons do to the object shown, as the Connections
+ * view's row buttons do: open it in the table editor, or SELECT its rows.
+ */
+export type DetailsAction = "editTable" | "selectRows";
+
+/**
+ * @param place Where the object is.
+ * @param type What it is.
+ *
+ * @returns The actions its header offers: a table is edited, live or in
+ *          a project; a live table's or view's rows are selected.
+ */
+export const detailsActionsOf = (
+    place: SchemaObjectPlace,
+    type: ISchemaObjectRef["type"],
+): DetailsAction[] => {
+    return [
+        ...(type === "table" ? ["editTable" as const] : []),
+        ...("connection" in place && (type === "table" || type === "view")
+            ? ["selectRows" as const] : []),
+    ];
+};
+
 export type DetailsHostMessage =
     | {
         type: "show";
         details?: IObjectDetailsView;
         /** Being read: its header alone until its details come. */
         loading?: IDetailsLoading;
+        /** The header's buttons, for the object read or being read. */
+        actions?: DetailsAction[];
         message?: string;
         item?: DiagramItem;
     }
@@ -192,7 +221,8 @@ export type DetailsHostMessage =
 /** What the view sends: that it is listening, or a diagram item's change. */
 export type DetailsWebviewMessage =
     | { type: "ready" }
-    | { type: "changeItem"; id: string; change: DiagramItemChange };
+    | { type: "changeItem"; id: string; change: DiagramItemChange }
+    | { type: "action"; action: DetailsAction };
 
 /**
  * @param definition msm's snapshot of a project's script.

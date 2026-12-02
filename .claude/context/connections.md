@@ -63,7 +63,9 @@ the wrapper that produces them:
 
 - `ConnectionManager` reports the two ends itself - `db.connect` before
   there is a UUID to look a connection up by, `db.close` after there is no
-  longer a connection to look up.
+  longer a connection to look up. Each is put up `pending` as it starts
+  (`Opening Session 1 for ...`) and ended under the same id, with the
+  error where it failed - an open that failed is reported too.
 - `createLoggingApi` wraps the calls that browse one: `db.list_schemas`,
   `db.list_objects` and `db.get_object_details`. It times each, says what
   came back (`Listed 12 tables in world`) and reports a failure as the row
@@ -75,7 +77,9 @@ the wrapper that produces them:
   what it is doing (`Describing the table sakila.customer`, a spinner, no
   time), and as it ends, which `ResultViewProvider.appendEvent` puts in
   that row's place (`#mergeActions`) - the user wanted a slow describe
-  visible while it waited, not only once it was over. A UUID it cannot resolve
+  visible while it waited, not only once it was over. The General
+  Actions calls (`createGeneralWatcher`, with a `doing` text each) go up
+  the same way. See result-view.md for the 500 ms spinner delay. A UUID it cannot resolve
   - one closed while the call was in flight - is reported as nothing at
   all.
 - **General Actions** (`mariadb.actions.logAllCalls`, off by default; it

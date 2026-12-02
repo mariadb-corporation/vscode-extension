@@ -19,6 +19,7 @@
 @import "@vscode/codicons/dist/codicon.css";
 @import "./swatches.css";
 @import "./spinner.css";
+@import "./hint.css";
 
 /*
  * The Object Details view, in the sidebar's colours: compressed and read
@@ -63,7 +64,7 @@ body {
 
 .detailsTitle {
     display: grid;
-    grid-template-columns: 16px minmax(0, 1fr);
+    grid-template-columns: 16px minmax(0, 1fr) auto;
     column-gap: calc(var(--details-indent) - 16px);
     align-items: center;
 }
@@ -71,6 +72,31 @@ body {
 .detailsTitleIcon {
     display: inline-flex;
     justify-content: center;
+}
+
+/* The object's buttons, at the title's right end. */
+.detailsTitleActions {
+    display: inline-flex;
+    gap: 2px;
+}
+
+.detailsAction {
+    display: inline-flex;
+    padding: 2px;
+    border: none;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--vscode-icon-foreground, var(--vscode-foreground));
+    cursor: pointer;
+}
+
+.detailsAction:hover {
+    background: var(--vscode-toolbar-hoverBackground,
+        rgba(128, 128, 128, 0.3));
+}
+
+.detailsAction:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
 }
 
 .detailsTitleText {
@@ -122,23 +148,62 @@ body {
 }
 
 /*
- * Under the rule, within its span, against the right edge: its schema, or
- * a REST path.
+ * Under the rule, from the left edge as the column rows are: the object's
+ * comment in a smaller font, wrapped, then where it is - its schema after
+ * a small schema icon, or a REST path - on one line cut short with "…".
  */
+.detailsHeaderComment {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    padding-top: 3px;
+    font-size: 0.85em;
+    color: var(--vscode-descriptionForeground);
+}
+
+/*
+ * The comment's and the schema's icons, in the column the column rows'
+ * icons are in (`.detailsList li`): at the left edge, 14px, 6px before the
+ * text.
+ */
+.detailsLineIcon {
+    flex: none;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    width: 14px;
+    height: 1.4em;
+}
+
+.detailsLineIcon .codicon {
+    font-size: 12px;
+}
+
+.detailsHeaderCommentText {
+    flex: 1;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
 .detailsWhere {
-    margin-left: var(--details-indent);
-    padding-top: 2px;
-    text-align: right;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 1px 0;
     font-size: 0.92em;
 }
 
-.detailsComment {
-    margin-top: 2px;
-    font-style: italic;
-    color: var(--vscode-descriptionForeground);
+.detailsWhereText {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.detailsWhere .detailsTypeIcon img {
+    width: 12px;
+    height: 12px;
 }
 
 /*
