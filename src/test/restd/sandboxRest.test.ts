@@ -123,6 +123,7 @@ describe("deploySandboxWithRest", () => {
                     + '"sandboxPort":3311}',
                 "CREATE REST AUTH",
                 "CREATE REST USER",
+                "GRANT REST ROLE",
                 "CREATE REST SERVICE",
             ]);
             expect(last()).toMatchObject({
@@ -136,6 +137,7 @@ describe("deploySandboxWithRest", () => {
                     "Set up REST Daemon",
                     "Created REST Auth App 'MRS'",
                     "Created REST User 'dba'",
+                    "Granted REST Role 'Full Access'",
                     "Created REST Service '/myService/v1'",
                 ]);
             // The password is never shown.

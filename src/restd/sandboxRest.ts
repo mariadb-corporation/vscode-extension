@@ -21,6 +21,7 @@ import type { IRestdApi, IRestdDeployment, IRestdSetup } from "../mcp/restdApi.j
 import type { ISandboxChange, ISandboxDeployOptions } from "../mcp/sandboxApi.js";
 import {
     DEFAULT_AUTH_APP,
+    DEFAULT_ROLE,
     defaultAuthAppStatements,
     serviceDefaults,
     serviceStatements,
@@ -224,8 +225,8 @@ export const deploySandboxWithRest = async (
                     },
                 });
 
-                const [authApp, user] = defaultAuthAppStatements(rest.userName,
-                    rest.password);
+                const [authApp, user, grant] = defaultAuthAppStatements(
+                    rest.userName, rest.password);
                 const api = await group.step({
                     doing: `Creating REST Auth App '${DEFAULT_AUTH_APP}'`,
                     done: `Created REST Auth App '${DEFAULT_AUTH_APP}'`,
@@ -241,6 +242,14 @@ export const deploySandboxWithRest = async (
                 }, `CREATE REST USER '${rest.userName}'@'${DEFAULT_AUTH_APP}' `
                     + "IDENTIFIED BY '***'", () => {
                     return runSql(api, connectionId, user!);
+                });
+                // A REST user has only the roles granted to it: the auth
+                // app's default role is for users who register themselves.
+                await group.step({
+                    doing: `Granting REST Role '${DEFAULT_ROLE}'`,
+                    done: `Granted REST Role '${DEFAULT_ROLE}'`,
+                }, grant!, () => {
+                    return runSql(api, connectionId, grant!);
                 });
 
                 const service = serviceStatements({
