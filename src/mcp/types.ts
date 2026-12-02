@@ -179,13 +179,9 @@ export interface ISchemaColumns {
 }
 
 /** Which of a schema's objects `db.get_schema_columns` reads. */
-export interface ISchemaColumnsOptions {
+export interface ISchemaColumnsOptions extends Partial<IPageRequest> {
     /** Only these; the server opens only their tables. */
     objectNames?: string[];
-    /** At most this many. */
-    limit?: number;
-    /** After skipping this many. */
-    offset?: number;
 }
 
 /** One warning a statement produced, as `SHOW WARNINGS` reports it. */
@@ -408,7 +404,8 @@ export interface IMariaDbApi {
      * @param name A tool.
      *
      * @returns Whether the MCP server has it - one that predates it does
-     *          not, whatever its version says.
+     *          not, whatever its version says. A server whose tools cannot
+     *          be listed is taken to have them all.
      */
     hasTool(name: string): Promise<boolean>;
     executeScript(

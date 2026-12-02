@@ -362,13 +362,13 @@ describe("MariaDbApi", () => {
                 .resolves.toEqual({ schema: "world",
                     objects: [{ name: "city" }] });
             await schemaApi.getSchemaColumns("uuid-1", "world",
-                { objectNames: ["city"], limit: 100, offset: 0 });
+                { objectNames: ["city"], limit: 100, offset: 200 });
 
             expect(columns.calls.map((call) => { return call.args; }))
                 .toEqual([
                     { connection_id: "uuid-1", schema_name: "world" },
                     { connection_id: "uuid-1", schema_name: "world",
-                        object_names: ["city"], limit: 100, offset: 0 },
+                        object_names: ["city"], limit: 100, offset: 200 },
                 ]);
         });
 
@@ -385,8 +385,8 @@ describe("MariaDbApi", () => {
             .resolves.toBe(true);
         await expect(listing.hasTool("db.nothing")).resolves.toBe(false);
         expect(listings).toBe(1);
-        // A caller that cannot list them has none worth asking about.
-        await expect(api.hasTool("db.get_schema_columns")).resolves.toBe(false);
+        // A caller that cannot list them is taken to have them all.
+        await expect(api.hasTool("db.get_schema_columns")).resolves.toBe(true);
     });
 
     it("tells no such object apart from the call failing", async () => {

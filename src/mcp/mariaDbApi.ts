@@ -126,7 +126,7 @@ export interface IToolCaller {
     ): Promise<IToolResult>;
     /**
      * @returns The names of the tools the server has. A caller without
-     *          it - most tests' - has none worth asking about.
+     *          it - most tests' - is taken to have every tool.
      */
     listToolNames?(): Promise<string[]>;
 }
@@ -141,8 +141,10 @@ export class MariaDbApi implements IMariaDbApi {
     public constructor(private readonly caller: IToolCaller) { }
 
     public async hasTool(name: string): Promise<boolean> {
-        this.#tools ??= (this.caller.listToolNames?.()
-            ?? Promise.resolve([])).then((names) => {
+        if (this.caller.listToolNames === undefined) {
+            return true;
+        }
+        this.#tools ??= this.caller.listToolNames().then((names) => {
             return new Set(names);
         });
         try {
@@ -178,9 +180,7 @@ export class MariaDbApi implements IMariaDbApi {
                 schema_name: schemaName,
                 ...(options.objectNames === undefined
                     ? {} : { object_names: options.objectNames }),
-                ...(options.limit === undefined ? {} : { limit: options.limit }),
-                ...(options.offset === undefined
-                    ? {} : { offset: options.offset }),
+                ...pageArguments(options),
             }));
     }
 

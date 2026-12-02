@@ -114,14 +114,16 @@ describe("answerDbCall", () => {
         });
 
         expect(asked).toEqual([
-            ["conn-1", "store", { limit: 100, offset: 100 }],
-            ["conn-1", "store", { objectNames: ["a", "b"] }],
+            ["conn-1", "store", { objectNames: undefined, limit: 100,
+                offset: 100 }],
+            ["conn-1", "store", { objectNames: ["a", "b"], limit: undefined,
+                offset: undefined }],
         ]);
     });
 
     it("refuses db.get_schema_columns for good where the MCP server lacks "
         + "it, so the server reads table by table", async () => {
-        const h = host(createFakeApi());
+        const h = host(createFakeApi({ tools: ["db.get_object_details"] }));
 
         await expect(answerDbCall(h, {
             connection: "dba@localhost:3310", tool: "db.get_schema_columns",
@@ -130,6 +132,8 @@ describe("answerDbCall", () => {
             message: "the MCP server does not have db.get_schema_columns",
             permanent: true,
         });
+        // Nothing opened for it.
+        expect(h.opened).toEqual([]);
     });
 
     it.each([

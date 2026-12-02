@@ -493,10 +493,10 @@ export const createLoggingApi = (
         getSchemaColumns: (connectionId, schemaName, options) => {
             return watch(
                 connectionId,
+                // How many names, not the names: there may be a hundred.
                 `db.get_schema_columns(${[schemaName, callArguments({
-                    object_names: options?.objectNames?.join(" "),
-                    limit: options?.limit,
-                    offset: options?.offset || undefined,
+                    object_names: options?.objectNames?.length,
+                    ...listArguments(options),
                 })].filter(Boolean).join(", ")})`,
                 `Reading the columns of ${schemaName}`,
                 (read) => {
