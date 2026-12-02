@@ -124,6 +124,31 @@ export const PENDING_SPINNER_DELAY_MS = 500;
 const pendingSince = new Map<string, number>();
 
 /**
+ * Forgets the rows no longer pending among those the grid now has - ended,
+ * cleared or trimmed away, whether drawn again or not - so the waits kept
+ * are only the pending rows'.
+ *
+ * @param rows The grid's rows, with the rows under them.
+ */
+export const keepPendingSince = (rows: IActionRow[]): void => {
+    const pending = new Set<string>();
+    const walk = (list: IActionRow[]): void => {
+        for (const row of list) {
+            if (row.kind === "pending") {
+                pending.add(row.id);
+            }
+            walk(row.children ?? []);
+        }
+    };
+    walk(rows);
+    for (const id of pendingSince.keys()) {
+        if (!pending.has(id)) {
+            pendingSince.delete(id);
+        }
+    }
+};
+
+/**
  * Builds the severity marker: the same glyph the Problems panel marks a
  * line with, which is what tells the rows apart now that they all share
  * one background. A pending row's spinner shows once the row has been
@@ -865,6 +890,7 @@ export const ActionsGrid = (props: IActionsGridProperties): JSX.Element => {
     }, [scrollToRowId]);
 
     useEffect(() => {
+        keepPendingSince(rows);
         const instance = table.current;
         if (!instance) {
             return;

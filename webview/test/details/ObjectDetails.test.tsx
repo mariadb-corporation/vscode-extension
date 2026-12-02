@@ -24,7 +24,6 @@ import {
     LOADING_SPINNER_DELAY_MS,
     ObjectDetails,
 } from "../../src/details/ObjectDetails.js";
-import { HINT_DELAY_MS } from "../../src/WithHint.js";
 
 const FIGURE = {
     kind: "figure", id: "f1", x: 10, y: 20, z: 0, width: 200, height: 120,
@@ -87,6 +86,7 @@ describe("the Object Details page", () => {
         const title = container.querySelector(".detailsTitle")!;
         const buttons = [...title.querySelectorAll(
             ".detailsTitleActions button")];
+        expect(buttons).toHaveLength(2);
         expect(buttons.map((button) => {
             return [button.getAttribute("aria-label"),
                 button.querySelector(".codicon")?.className];
@@ -95,25 +95,12 @@ describe("the Object Details page", () => {
             ["Select Rows", "codicon codicon-play"],
         ]);
 
-        // Its name as a hint once the pointer rests on it.
-        vi.useFakeTimers();
-        try {
-            const wrapper = buttons[1]!.parentElement!;
-            act(() => {
-                wrapper.dispatchEvent(new MouseEvent("mouseenter"));
-                vi.advanceTimersByTime(HINT_DELAY_MS);
-            });
-            expect(document.body.querySelector(".hintPopup")?.textContent)
-                .toBe("Select Rows");
-
-            // A click runs it, and takes the hint away.
-            act(() => { (buttons[1] as HTMLElement).click(); });
-            expect(posted.at(-1)).toEqual({ type: "action",
-                action: "selectRows" });
-            expect(document.body.querySelector(".hintPopup")).toBeNull();
-        } finally {
-            vi.useRealTimers();
-        }
+        // Its name as the page's tooltip.
+        expect((buttons[1] as HTMLElement).dataset.tooltip)
+            .toBe("Select Rows");
+        act(() => { (buttons[1] as HTMLElement).click(); });
+        expect(posted.at(-1)).toEqual({ type: "action",
+            action: "selectRows" });
     });
 
     it("puts an object's comment under the rule, above its schema", () => {

@@ -78,7 +78,6 @@ import sequenceLight from "../../../images/light/schemaSequence.svg?raw";
 import sequenceDark from "../../../images/dark/schemaSequence.svg?raw";
 import { primaryKeyColumns } from "../modeler/catalog.js";
 import { useDelayedFlag } from "../useDelayedFlag.js";
-import { WithHint } from "../WithHint.js";
 import { post } from "../vscodeApi.js";
 import {
     DetailsHeader,
@@ -445,20 +444,18 @@ const ACTIONS: Record<DetailsAction, { title: string; codicon: string }> = {
  * the object shown.
  */
 const HeaderActions = ({ actions }: { actions: DetailsAction[] }):
-    JSX.Element | undefined => {
-    return actions.length === 0 ? undefined : <>
+    JSX.Element => {
+    return <>
         {actions.map((action) => {
-            // The hint on resting, as the OAT badge's: a title may never
-            // come up in a webview.
-            return <WithHint key={action} hint={ACTIONS[action].title}
-                onClick={false}>
-                <button type="button" className="detailsAction"
-                    aria-label={ACTIONS[action].title}
-                    onClick={() => { post({ type: "action", action }); }}>
-                    <span className={`codicon ${ACTIONS[action].codicon}`}
-                        aria-hidden="true" />
-                </button>
-            </WithHint>;
+            // The page's tooltip: a title may never come up in a webview.
+            return <button key={action} type="button"
+                className="detailsAction"
+                data-tooltip={ACTIONS[action].title}
+                aria-label={ACTIONS[action].title}
+                onClick={() => { post({ type: "action", action }); }}>
+                <span className={`codicon ${ACTIONS[action].codicon}`}
+                    aria-hidden="true" />
+            </button>;
         })}
     </>;
 };
@@ -478,7 +475,7 @@ const ObjectHeader = ({ type, name, comment, schema, where, actions }: {
 }): JSX.Element => {
     return <DetailsHeader icon={<TypeIcon type={type} />} name={name}
         kind={TYPE_LABELS[type] ?? ""} comment={comment} under={schema}
-        actions={actions === undefined ? undefined
+        actions={actions === undefined || actions.length === 0 ? undefined
             : <HeaderActions actions={actions} />}
         underIcon={<TypeIcon type="schema" />}
         underTitle={schema === undefined ? undefined

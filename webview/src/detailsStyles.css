@@ -19,7 +19,7 @@
 @import "@vscode/codicons/dist/codicon.css";
 @import "./swatches.css";
 @import "./spinner.css";
-@import "./hint.css";
+@import "./tooltip.css";
 
 /*
  * The Object Details view, in the sidebar's colours: compressed and read
@@ -78,25 +78,6 @@ body {
 .detailsTitleActions {
     display: inline-flex;
     gap: 2px;
-}
-
-.detailsAction {
-    display: inline-flex;
-    padding: 2px;
-    border: none;
-    border-radius: 3px;
-    background: transparent;
-    color: var(--vscode-icon-foreground, var(--vscode-foreground));
-    cursor: pointer;
-}
-
-.detailsAction:hover {
-    background: var(--vscode-toolbar-hoverBackground,
-        rgba(128, 128, 128, 0.3));
-}
-
-.detailsAction:focus-visible {
-    outline: 1px solid var(--vscode-focusBorder);
 }
 
 .detailsTitleText {
@@ -396,13 +377,17 @@ body {
     margin-top: -3px;
 }
 
-/* An end placed by hand: its side, then the button that resets it. */
+/*
+ * An end placed by hand: its side, then the button that resets it; the
+ * header's object buttons (.detailsAction) look the same.
+ */
 .itemDock {
     display: flex;
     align-items: center;
     gap: 6px;
 }
 
+.detailsAction,
 .itemReset {
     display: inline-flex;
     padding: 2px;
@@ -413,11 +398,13 @@ body {
     cursor: pointer;
 }
 
+.detailsAction:hover,
 .itemReset:hover {
     background: var(--vscode-toolbar-hoverBackground,
         rgba(128, 128, 128, 0.3));
 }
 
+.detailsAction:focus-visible,
 .itemReset:focus-visible {
     outline: 1px solid var(--vscode-focusBorder);
 }

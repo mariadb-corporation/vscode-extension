@@ -30,6 +30,7 @@ import {
     formatMessageCell,
     createSeverityIcon,
     PENDING_SPINNER_DELAY_MS,
+    keepPendingSince,
     informationOf,
     expandedIdsOf,
     topLevelRowOf,
@@ -406,6 +407,11 @@ describe("createSeverityIcon", () => {
             `${PENDING_SPINNER_DELAY_MS - 200}ms`);
         expect(createSeverityIcon(pending, 5000).style.getPropertyValue(
             "--pendingSpinnerDelay")).toBe("0ms");
+
+        // Gone from the grid while pending - cleared, say: forgotten.
+        keepPendingSince([]);
+        expect(createSeverityIcon(pending, 5100).style.getPropertyValue(
+            "--pendingSpinnerDelay")).toBe(`${PENDING_SPINNER_DELAY_MS}ms`);
 
         // Ended, and put up pending again: it waits afresh.
         createSeverityIcon({ ...pending, kind: "info" }, 6000);

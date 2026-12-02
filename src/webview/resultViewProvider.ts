@@ -568,9 +568,12 @@ export class ResultViewProvider
         if (event.id === undefined) {
             this.#eventCount += 1;
             this.#add(results, activityRow(event, `event${this.#eventCount}`));
+        } else if (event.pending === true) {
+            // Its start: a new id, so nothing to look for.
+            this.#add(results, activityRow(event, event.id));
         } else {
-            // A call reported as it started: what it ended with replaces
-            // that row, in its place.
+            // What it ended with replaces the row its start put up, in
+            // its place.
             this.#mergeActions(results, [activityRow(event, event.id)]);
         }
 

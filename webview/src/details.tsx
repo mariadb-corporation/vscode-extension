@@ -17,10 +17,11 @@
 
 import { render } from "preact";
 
+import { Tooltips } from "./dialogParts.js";
 import { ObjectDetails } from "./details/ObjectDetails.js";
 import "./detailsStyles.css";
 
 const root = document.getElementById("root");
 if (root) {
-    render(<ObjectDetails />, root);
+    render(<><ObjectDetails /><Tooltips /></>, root);
 }

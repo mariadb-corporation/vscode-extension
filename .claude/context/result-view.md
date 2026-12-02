@@ -194,11 +194,13 @@ readable while it runs.
 (`TaskActionLog`), MRS and restd action groups, MSM and diagram actions,
 a sandbox deploy, a session being opened or closed (`ConnectionManager`)
 and, with `logAllCalls` on, every browsing and General Actions call
-(`createLoggingApi`, `createGeneralWatcher`, `nextCallId`). A new one
-follows suit. **A pending row's spinner shows only once it has been
+(`createLoggingApi`, `createGeneralWatcher`). Those and the
+`ConnectionManager` all go through `reportCall` (connectionActivity.ts),
+which reports the start and the end under one id; a new one does too. **A pending row's spinner shows only once it has been
 pending for 500 ms** (`PENDING_SPINNER_DELAY_MS` in `ActionsGrid.tsx`),
 so a quick call does not flicker one: `createSeverityIcon` remembers when
-it first drew each pending row (`pendingSince`, by id) and sets what is
+it first drew each pending row (`pendingSince`, by id, pruned to the pending rows each time the grid
+gets its rows: `keepPendingSince`) and sets what is
 left of the wait as `--pendingSpinnerDelay`, the delay of a CSS animation
 that keeps the glyph hidden until then (`pendingSpinnerAppear` in
 styles.css). Counted from the first drawing, as a row is drawn again on

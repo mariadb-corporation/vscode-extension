@@ -198,7 +198,7 @@ viewer is [`modeler.md`](modeler.md), its palette
   body and the schema from the right edge. At the title's right end, the
   object's buttons (`HeaderActions`): Edit Table... (`codicon-edit`, a
   table, live or a project's) and Select Rows (`codicon-play`, a live
-  table or view), the same two as the Connections view's row buttons. Each says its name as a `WithHint` on resting (`onClick: false`: a click runs it), as the table editor's OAT badge does - a `title` may never come up in a webview.
+  table or view), the same two as the Connections view's row buttons. Each says its name as the page's tooltip (`data-tooltip`; details.tsx mounts `Tooltips`), as the table editor's OAT badge does - a `title` may never come up in a webview. The provider adds `actions` in `#post`, to any message heading the subject.
   The host sends which apply (`actions`, `detailsActionsOf`, with the
   loading header too); a click posts `{type: "action"}` and the provider
   runs it on its subject (`IObjectDetailsHost.runAction`; a project's

@@ -320,7 +320,9 @@ const TOOLTIP_GAP_PX = 4;
  * below, and moves in from either side. It shows after
  * {@link TOOLTIP_DELAY_MS} on hover, at once on keyboard focus, and goes
  * on a click, a scroll or the pointer leaving - and stays gone after a
- * click until the pointer comes back.
+ * click until the pointer comes back. An element that explains itself
+ * on a click (`data-tooltip-click`, the table editor's OAT badge) shows
+ * its tooltip at once on one instead, and hides it on the next.
  *
  * @returns The tooltip, while one is shown.
  */
@@ -334,10 +336,13 @@ export const Tooltips = (): preact.JSX.Element | null => {
     useEffect(() => {
         let target: HTMLElement | undefined;
         let timer: ReturnType<typeof setTimeout> | undefined;
+        // What the tooltip shown is of, if one is.
+        let showing: HTMLElement | undefined;
 
         const show = (element: HTMLElement): void => {
             const text = element.dataset.tooltip ?? "";
             if (text !== "") {
+                showing = element;
                 setShown({ text, anchor: element.getBoundingClientRect() });
             }
         };
@@ -346,7 +351,19 @@ export const Tooltips = (): preact.JSX.Element | null => {
         // tooltip does not come back until another one is.
         const dismiss = (): void => {
             clearTimeout(timer);
+            showing = undefined;
             setShown(undefined);
+        };
+
+        const onDown = (event: Event): void => {
+            const element = (event.target as Element | null)
+                ?.closest<HTMLElement>("[data-tooltip-click]") ?? undefined;
+            const toggled = element !== undefined && showing !== element;
+            dismiss();
+            if (toggled) {
+                target = element;
+                show(element);
+            }
         };
 
         const leave = (): void => {
@@ -386,7 +403,7 @@ export const Tooltips = (): preact.JSX.Element | null => {
 
         document.addEventListener("mouseover", onOver);
         document.addEventListener("mouseout", onOut);
-        document.addEventListener("mousedown", dismiss);
+        document.addEventListener("mousedown", onDown);
         document.addEventListener("keydown", dismiss);
         document.addEventListener("focusin", onFocus);
         document.addEventListener("focusout", leave);
@@ -397,7 +414,7 @@ export const Tooltips = (): preact.JSX.Element | null => {
             clearTimeout(timer);
             document.removeEventListener("mouseover", onOver);
             document.removeEventListener("mouseout", onOut);
-            document.removeEventListener("mousedown", dismiss);
+            document.removeEventListener("mousedown", onDown);
             document.removeEventListener("keydown", dismiss);
             document.removeEventListener("focusin", onFocus);
             document.removeEventListener("focusout", leave);

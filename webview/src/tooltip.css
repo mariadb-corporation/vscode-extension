@@ -15,39 +15,26 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-/*
- * A WithHint's hint: VS Code's hover, below the element it explains or
- * above where that does not fit (placed by WithHint, which measures it).
- */
-.withHint {
-    display: inline-flex;
-}
-
-/* One a click explains: the pointer says so. */
-.withHintClick {
-    cursor: help;
-}
-
-.hintPopup {
+/* The page's own tooltip; see `Tooltips` in dialogParts.tsx. */
+.tooltip {
     position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 50;
-    box-sizing: border-box;
-    /* Never wider or taller than the window, less its margins. */
-    max-width: min(360px, calc(100vw - 16px));
-    max-height: calc(100vh - 16px);
-    overflow: auto;
-    padding: 4px 8px;
+    z-index: 100;
+    max-width: min(20rem, calc(100vw - 8px));
+    padding: 0.25rem 0.5rem;
     border: 1px solid var(--vscode-editorHoverWidget-border,
             var(--vscode-widget-border, transparent));
     border-radius: 3px;
     background: var(--vscode-editorHoverWidget-background);
     color: var(--vscode-editorHoverWidget-foreground);
-    box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
-    font-size: var(--vscode-font-size, 13px);
-    font-weight: normal;
+    box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
+    font-size: 0.9em;
     line-height: 1.4;
     white-space: normal;
-    cursor: default;
+    overflow-wrap: break-word;
+    pointer-events: none;
+}
+
+/* One a click explains: the pointer says so. */
+[data-tooltip-click] {
+    cursor: help;
 }

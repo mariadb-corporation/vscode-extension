@@ -1043,11 +1043,10 @@ export const activate = (
         // The header's buttons, as the Connections view's row buttons.
         runAction: (action, place, schema, ref) => {
             if (action === "editTable") {
-                editTable("projectPath" in place
-                    ? { kind: "project", projectPath: place.projectPath,
-                        schema, table: ref.name }
-                    : { kind: "connection", connection: place.connection,
-                        schema, table: ref.name });
+                editTable({ ...("projectPath" in place
+                    ? { kind: "project", projectPath: place.projectPath }
+                    : { kind: "connection", connection: place.connection }),
+                    schema, table: ref.name });
             } else if ("connection" in place) {
                 void guard(log, async () => {
                     await editors.selectRows(place.connection, schema,

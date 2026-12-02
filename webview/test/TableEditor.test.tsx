@@ -22,7 +22,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { posted } from "./setup.js";
 import { ONLINE_ALTER_HINT } from "../../src/tableEditor/onlineAlter.js";
 import { TableEditor } from "../src/tableEditor/TableEditor.js";
-import { HINT_DELAY_MS } from "../src/WithHint.js";
 import type {
     ITableEditorData,
     TableEditorHostMessage,
@@ -121,44 +120,9 @@ describe("TableEditor", () => {
             online: true });
         const oat = host.querySelector<HTMLElement>(".sql-preview .badge.oat");
         expect(oat?.textContent).toBe("OAT");
-        const hint = (): string | undefined => {
-            return document.body.querySelector(".hintPopup")?.textContent ?? undefined;
-        };
-        // Its hint once the pointer rests on it, moving starts over.
-        await act(async () => {
-            oat!.dispatchEvent(new MouseEvent("mouseenter"));
-            oat!.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
-        });
-        await act(async () => { vi.advanceTimersByTime(HINT_DELAY_MS - 1); });
-        expect(hint()).toBeUndefined();
-        await act(async () => { vi.advanceTimersByTime(1); });
-        expect(hint()).toBe(ONLINE_ALTER_HINT);
-        await act(async () => {
-            oat!.dispatchEvent(new MouseEvent("mouseleave"));
-        });
-        expect(hint()).toBeUndefined();
-        // At once on a click, and gone again on the next.
-        await act(async () => { oat!.click(); });
-        expect(hint()).toBe(ONLINE_ALTER_HINT);
-        await act(async () => { oat!.click(); });
-        expect(hint()).toBeUndefined();
-        // Above it where it would run off the bottom, inside the window.
-        const bottom = vi.spyOn(oat!, "getBoundingClientRect")
-            .mockReturnValue({ top: 740, bottom: 760, left: 900, right: 930,
-                width: 30, height: 20, x: 900, y: 740, toJSON: () => { /**/ },
-            });
-        const size = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get")
-            .mockReturnValue(60);
-        const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get")
-            .mockReturnValue(300);
-        await act(async () => { oat!.click(); });
-        const popup = document.body.querySelector<HTMLElement>(".hintPopup")!;
-        expect(parseFloat(popup.style.top)).toBe(740 - 4 - 60);
-        expect(parseFloat(popup.style.left)).toBe(window.innerWidth - 8 - 300);
-        await act(async () => { oat!.click(); });
-        bottom.mockRestore();
-        size.mockRestore();
-        width.mockRestore();
+        // The page's tooltip says how, on resting and at once on a click.
+        expect(oat?.dataset.tooltip).toBe(ONLINE_ALTER_HINT);
+        expect(oat?.hasAttribute("data-tooltip-click")).toBe(true);
         expect(host.querySelector(".sql")?.textContent).toBe(
             "ALTER TABLE `actor` COMMENT='Actors';");
     });

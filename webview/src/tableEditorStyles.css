@@ -17,7 +17,7 @@
 
 @import "tabulator-tables/dist/css/tabulator_simple.min.css";
 @import "@vscode/codicons/dist/codicon.css";
-@import "./hint.css";
+@import "./tooltip.css";
 
 /*
  * The table editor: DBX's layout in VS Code's colours. The page fills
@@ -178,8 +178,6 @@ input[type="checkbox"] {
     background: var(--vscode-button-background);
 }
 
-/* The SQL Preview's OAT: Apply runs an ALTER online; its hint (WithHint)
-   says how. */
 
 .table-fields {
     display: flex;

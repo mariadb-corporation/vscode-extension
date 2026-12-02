@@ -108,6 +108,61 @@ export const nextCallId = (): string => {
     return `call${String(callCount)}`;
 };
 
+/** A call reported as it starts and again as it ends. */
+export interface IReportedCall {
+    /** The connection URI it is made on, or {@link GENERAL_ACTIONS}. */
+    connection: string;
+    /** Which connection open on it; "" for a general action. */
+    label: string;
+    /** The tool and its arguments, as the Information column shows it. */
+    call: string;
+    /** Says what it is doing, while it runs. */
+    doing: string;
+}
+
+/**
+ * Makes a call and reports it twice under one id: as it starts, pending,
+ * and as it ends, with what it came to and how long it took - so a slow
+ * one shows what it is waiting on, and its row is replaced, not added to.
+ * Every producer of such rows goes through here.
+ *
+ * @param report Where to send what happened.
+ * @param reported What the call is, and where it is filed.
+ * @param describe Says what the answer was.
+ * @param work The call itself.
+ * @param answered Says what a failure means where it is an answer rather
+ *                 than an error ("No table x.y"); undefined for an error.
+ *
+ * @returns Whatever the call returned; a failure is raised again.
+ */
+export const reportCall = async <T>(
+    report: ActivityReporter,
+    reported: IReportedCall,
+    describe: (value: T) => string,
+    work: () => Promise<T>,
+    answered?: (error: unknown) => string | undefined,
+): Promise<T> => {
+    const { doing, ...where } = reported;
+    const event = { ...where, when: new Date(), id: nextCallId() };
+    const elapsed = (): number => { return Date.now() - event.when.getTime(); };
+    report({ ...event, elapsedMs: 0, message: doing, pending: true });
+
+    try {
+        const value = await work();
+        report({ ...event, elapsedMs: elapsed(), message: describe(value) });
+
+        return value;
+    } catch (error) {
+        const answer = answered?.(error);
+        report({ ...event, elapsedMs: elapsed(),
+            ...(answer === undefined
+                ? { message: "", error: errorText(error) }
+                : { message: answer }) });
+
+        throw error;
+    }
+};
+
 /**
  * The arguments of a call as the Information column shows them, the ones
  * not given left out: `uri, kind=gui`. A `uri` is shown bare, as the first
@@ -166,36 +221,28 @@ export const createGeneralWatcher = (
         describe: (value: T) => string,
         work: () => Promise<T>,
     ): Promise<T> => {
-        if (!logAllCalls()) {
-            return await work();
-        }
-
-        const when = new Date();
-        const startedMs = Date.now();
-        const event = { connection: GENERAL_ACTIONS, label: "", call, when,
-            id: nextCallId() };
-        report({ ...event, elapsedMs: 0, message: doing, pending: true });
-
-        try {
-            const value = await work();
-            report({
-                ...event,
-                elapsedMs: Date.now() - startedMs,
-                message: describe(value),
-            });
-
-            return value;
-        } catch (error) {
-            report({
-                ...event,
-                elapsedMs: Date.now() - startedMs,
-                message: "",
-                error: errorText(error),
-            });
-
-            throw error;
-        }
+        return logAllCalls()
+            ? await reportCall(report,
+                { connection: GENERAL_ACTIONS, label: "", call, doing },
+                describe, work)
+            : await work();
     };
+};
+
+/**
+ * An answer the caller asked in order to find out - "there is no such
+ * table", which is how a SELECT's source turns out to be a view - is
+ * reported as the answer it is, not as a failure of the connection. The
+ * caller still gets the error.
+ *
+ * @param error What a call failed with.
+ *
+ * @returns What it answered, or undefined for a failure.
+ */
+const notFound = (error: unknown): string | undefined => {
+    return error instanceof ObjectNotFoundError
+        ? `No ${error.objectType} ${error.schemaName}.${error.objectName}`
+        : undefined;
 };
 
 /** What resolves an open connection's UUID back to what it is called. */
@@ -283,55 +330,25 @@ export const createLoggingApi = (
         work: () => Promise<T>,
     ): Promise<T> => {
         const session = sessionOf(connectionId);
-        const when = new Date();
-        const startedMs = Date.now();
+        if (session === undefined) {
+            return await work();
+        }
         // Browsing is not something done to the connection, and the
         // Actions tab is for what was done: it is reported only where
-        // every call is asked for, or where it failed. Decided once, so
-        // a row put up as pending is always ended.
-        const logged = session !== undefined && logAllCalls();
-        const id = logged ? nextCallId() : undefined;
-        if (logged) {
-            report({ connection: session.uri, label: session.label, call,
-                when, elapsedMs: 0, message: doing, id, pending: true });
+        // every call is asked for, or where it failed.
+        if (logAllCalls()) {
+            return await reportCall(report,
+                { connection: session.uri, label: session.label, call, doing },
+                describe, work, notFound);
         }
-
+        const when = new Date();
         try {
-            const value = await work();
-            if (logged) {
-                report({
-                    connection: session.uri,
-                    label: session.label,
-                    call,
-                    when,
-                    elapsedMs: Date.now() - startedMs,
-                    message: describe(value),
-                    id,
-                });
-            }
-
-            return value;
+            return await work();
         } catch (error) {
-            // An answer the caller asked in order to find out - "there is
-            // no such table", which is how a SELECT's source turns out to
-            // be a view - is reported as the answer it is, not as a
-            // failure of the connection. The caller still gets the error.
-            const answer = error instanceof ObjectNotFoundError
-                ? `No ${error.objectType} `
-                + `${error.schemaName}.${error.objectName}`
-                : undefined;
-            if (session && (answer === undefined || logged)) {
-                report({
-                    connection: session.uri,
-                    label: session.label,
-                    call,
-                    when,
-                    elapsedMs: Date.now() - startedMs,
-                    id,
-                    ...(answer === undefined
-                        ? { message: "", error: errorText(error) }
-                        : { message: answer }),
-                });
+            if (notFound(error) === undefined) {
+                report({ connection: session.uri, label: session.label,
+                    call, when, elapsedMs: Date.now() - when.getTime(),
+                    message: "", error: errorText(error) });
             }
 
             throw error;

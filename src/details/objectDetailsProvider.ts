@@ -194,8 +194,7 @@ export class ObjectDetailsProvider
             state.subject = { place, ref };
             // Headed at once, emptied of the object before: the read can
             // take a while.
-            this.#post(side, { type: "show",
-                actions: detailsActionsOf(place, ref.type), loading: {
+            this.#post(side, { type: "show", loading: {
                 type: ref.type, name: ref.name,
                 ...("projectPath" in place ? {} : {
                     schema: place.schema,
@@ -334,7 +333,14 @@ export class ObjectDetailsProvider
     }
 
     #post(side: DetailsSide, message: DetailsHostMessage): void {
-        this.#sides[side].shown = message;
+        // The header's buttons, wherever the subject's header shows.
+        const { subject } = this.#sides[side];
+        this.#sides[side].shown = subject !== undefined
+            && message.type === "show"
+            && (message.details !== undefined || message.loading !== undefined)
+            ? { ...message,
+                actions: detailsActionsOf(subject.place, subject.ref.type) }
+            : message;
         for (const view of this.#viewsOf(side)) {
             void view.webview.postMessage(this.#withItem(side));
         }
@@ -403,10 +409,7 @@ export class ObjectDetailsProvider
                 + `${subject.ref.name} could not be read: ${errorText(error)}` };
         }
         if (read === state.reads) {
-            this.#post(side, message.type === "show"
-                && message.details !== undefined
-                ? { ...message, actions: detailsActionsOf(subject.place,
-                    subject.ref.type) } : message);
+            this.#post(side, message);
         }
     }
 

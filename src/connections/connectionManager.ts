@@ -16,10 +16,9 @@
  */
 
 import type { IMariaDbApi } from "../mcp/types.js";
-import { errorText } from "../text.js";
 import {
     createLoggingApi,
-    nextCallId,
+    reportCall,
     type ActivityReporter,
 } from "./connectionActivity.js";
 import {
@@ -429,6 +428,11 @@ export class ConnectionManager {
         return this.#disconnected.has(uri);
     }
 
+    /** Where what happened is reported, where anywhere is. */
+    readonly #reportTo: ActivityReporter = (event) => {
+        this.report?.(event);
+    };
+
     /**
      * Opens a connection that is not open yet.
      *
@@ -439,35 +443,33 @@ export class ConnectionManager {
     async #openNew(attempt: IPendingOpen): Promise<string> {
         const { uri, label } = attempt;
         const api = await this.apiProvider();
-        const event = { connection: uri, label, call: `db.connect(${uri})`,
-            when: new Date(), id: nextCallId() };
-        const startedMs = Date.now();
+        const abandoned = new Error(
+            `Disconnected from ${uri} while it was being opened.`);
         // Put up as it starts: an unreachable server takes a while.
-        this.report?.({ ...event, elapsedMs: 0, pending: true,
-            message: `Opening Session ${label} for ${uri}` });
-        let connectionId: string;
-        try {
-            connectionId = await api.connect(uri);
-        } catch (error) {
-            this.report?.({ ...event, elapsedMs: Date.now() - startedMs,
-                message: "", error: errorText(error) });
-            throw error;
-        }
-        if (attempt.abandoned) {
-            try {
-                await api.close(connectionId);
-            } catch {
-                // Closed or not, it is not kept.
-            }
-            this.report?.({ ...event, elapsedMs: Date.now() - startedMs,
-                message: `Closed Session ${label} again: ${uri} was `
-                    + "disconnected while it was being opened" });
-            throw new Error(
-                `Disconnected from ${uri} while it was being opened.`);
-        }
+        const connectionId = await reportCall(this.#reportTo,
+            { connection: uri, label, call: `db.connect(${uri})`,
+                doing: `Opening Session ${label} for ${uri}` },
+            () => { return `Opened Session ${label} for ${uri}`; },
+            async () => {
+                const opened = await api.connect(uri);
+                if (attempt.abandoned) {
+                    try {
+                        await api.close(opened);
+                    } catch {
+                        // Closed or not, it is not kept.
+                    }
+                    throw abandoned;
+                }
+
+                return opened;
+            },
+            (error) => {
+                return error === abandoned
+                    ? `Closed Session ${label} again: ${uri} was `
+                        + "disconnected while it was being opened"
+                    : undefined;
+            });
         this.#open.push({ uri, label, connectionId });
-        this.report?.({ ...event, elapsedMs: Date.now() - startedMs,
-            message: `Opened Session ${label} for ${uri}` });
         this.#notify();
 
         return connectionId;
@@ -513,21 +515,12 @@ export class ConnectionManager {
 
         const api = await this.apiProvider();
         for (const open of closing) {
-            const event = { connection: open.uri, label: open.label,
-                call: "db.close()", when: new Date(), id: nextCallId() };
-            const startedMs = Date.now();
             // Put up as it starts: a busy server takes a while.
-            this.report?.({ ...event, elapsedMs: 0, pending: true,
-                message: `Closing Session ${open.label} for ${open.uri}` });
-            try {
-                await api.close(open.connectionId);
-            } catch (error) {
-                this.report?.({ ...event, elapsedMs: Date.now() - startedMs,
-                    message: "", error: errorText(error) });
-                throw error;
-            }
-            this.report?.({ ...event, elapsedMs: Date.now() - startedMs,
-                message: `Closed Session ${open.label} for ${open.uri}` });
+            await reportCall(this.#reportTo,
+                { connection: open.uri, label: open.label, call: "db.close()",
+                    doing: `Closing Session ${open.label} for ${open.uri}` },
+                () => { return `Closed Session ${open.label} for ${open.uri}`; },
+                () => { return api.close(open.connectionId); });
         }
     }
 
