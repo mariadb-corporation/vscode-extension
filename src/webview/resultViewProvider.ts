@@ -547,7 +547,8 @@ export class ResultViewProvider
 
     /**
      * Puts up what happened on a connection outside a run: it being
-     * opened or closed, and every `db.*` call made on it.
+     * opened or closed, and every `db.*` call made on it. A call with an
+     * id is put up as it starts, pending, and replaced as it ends.
      *
      * It goes to the top, as everything does: the row of a run that is
      * still going was put up before the connection it needed was even
@@ -564,8 +565,14 @@ export class ResultViewProvider
      */
     public async appendEvent(event: IActivityEvent): Promise<void> {
         const results = this.#resultsFor(event.connection);
-        this.#eventCount += 1;
-        this.#add(results, activityRow(event, `event${this.#eventCount}`));
+        if (event.id === undefined) {
+            this.#eventCount += 1;
+            this.#add(results, activityRow(event, `event${this.#eventCount}`));
+        } else {
+            // A call reported as it started: what it ended with replaces
+            // that row, in its place.
+            this.#mergeActions(results, [activityRow(event, event.id)]);
+        }
 
         // The first thing to happen at all is what the view comes up on,
         // so a tree that was browsed before anything was run is not

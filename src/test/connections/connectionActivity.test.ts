@@ -114,8 +114,10 @@ describe("createLoggingApi", () => {
 
         await logging.listSchemas("uuid-dba");
 
-        expect(reported).toHaveLength(1);
-        expect(reported[0]).toMatchObject({
+        // As it started, then as it ended.
+        expect(reported).toHaveLength(2);
+        expect(reported[0]).toMatchObject({ message: "Listing the schemas" });
+        expect(reported[1]).toMatchObject({
             connection: "dba@localhost:3310",
             label: "UI Backend",
             call: "db.list_schemas()",
@@ -131,21 +133,53 @@ describe("createLoggingApi", () => {
         await logging.listObjects("uuid-dba", "world", "table");
 
         expect(reported[0]).toMatchObject({
+            message: "Listing the tables in world" });
+        expect(reported[1]).toMatchObject({
             call: "db.list_objects(world, table)",
             message: "Listed 2 tables in world",
         });
     });
 
-    it("reports an object being described", async () => {
+    it("reports an object being described as it starts, and again with "
+        + "its time as it ends", async () => {
         const { logging, reported } = createLogging(true);
 
-        await logging.getObjectDetails("uuid-dba", "world", "city", "table");
-
+        const describing = logging.getObjectDetails(
+            "uuid-dba", "world", "city", "table");
+        expect(reported).toHaveLength(1);
         expect(reported[0]).toMatchObject({
             call: "db.get_object_details(world, city, table)",
+            message: "Describing the table world.city",
+            pending: true,
+        });
+        expect(activityRow(reported[0]!, "e1")).toMatchObject({
+            kind: "pending" });
+        expect(activityRow(reported[0]!, "e1")).not.toHaveProperty(
+            "elapsedMs");
+
+        await describing;
+        expect(reported).toHaveLength(2);
+        expect(reported[1]).toMatchObject({
+            id: reported[0]!.id,
             message: "Described the table world.city",
         });
+        expect(reported[1]!.pending).toBeUndefined();
     });
+
+    it("ends a call put up as pending that failed with its error",
+        async () => {
+            const { api, logging, reported } = createLogging(true);
+            api.getObjectDetails = () => {
+                return Promise.reject(new Error("The connection was closed."));
+            };
+
+            await expect(logging.getObjectDetails(
+                "uuid-dba", "world", "city", "table")).rejects.toThrow();
+
+            expect(reported).toHaveLength(2);
+            expect(reported[1]).toMatchObject({ id: reported[0]!.id,
+                error: "The connection was closed." });
+        });
 
     it("leaves browsing out, unless every call is asked for", async () => {
         const { logging, reported } = createLogging();
@@ -180,10 +214,10 @@ describe("createLoggingApi", () => {
                 "uuid-dba", "world", "nope", "table")).rejects.toThrow(
                 "No table 'nope' found in schema 'world'");
 
-            expect(reported).toHaveLength(1);
-            expect(reported[0]!.error).toBeUndefined();
-            expect(reported[0]!.message).toBe("No table world.nope");
-            expect(activityRow(reported[0]!, "e1").kind).toBe("info");
+            expect(reported).toHaveLength(2);
+            expect(reported[1]!.error).toBeUndefined();
+            expect(reported[1]!.message).toBe("No table world.nope");
+            expect(activityRow(reported[1]!, "e1").kind).toBe("info");
         });
 
     it("times what it reports", async () => {
@@ -191,8 +225,10 @@ describe("createLoggingApi", () => {
 
         await logging.listSchemas("uuid-dba");
 
-        expect(reported[0].elapsedMs).toBeGreaterThanOrEqual(0);
-        expect(reported[0].when).toBeInstanceOf(Date);
+        expect(reported[1].elapsedMs).toBeGreaterThanOrEqual(0);
+        // Both from its start, so the row stays where it was put up.
+        expect(reported[1].when).toBeInstanceOf(Date);
+        expect(reported[1].when).toBe(reported[0].when);
     });
 
     it("says nothing about a connection it does not know", async () => {

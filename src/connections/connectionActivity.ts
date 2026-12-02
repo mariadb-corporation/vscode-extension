@@ -43,6 +43,13 @@ export interface IActivityEvent {
     elapsedMs: number;
     /** What went wrong, where the call failed. It replaces the message. */
     error?: string;
+    /**
+     * A call reported as it starts and again as it ends: both carry this,
+     * so what it ended with replaces the row its start put up.
+     */
+    id?: string;
+    /** Whether the call is still going; its time is not known yet. */
+    pending?: boolean;
 }
 
 /** Where activity is reported to. */
@@ -82,10 +89,14 @@ export const activityRow = (
         // The Information column, where a statement row holds its SQL.
         statement: event.call,
         message: event.error ?? event.message,
-        kind: event.error === undefined ? "info" : "error",
-        elapsedMs: event.elapsedMs,
+        kind: event.pending === true ? "pending"
+            : event.error === undefined ? "info" : "error",
+        ...(event.pending === true ? {} : { elapsedMs: event.elapsedMs }),
     };
 };
+
+/** Numbers the calls reported as they start, across every logging API. */
+let callCount = 0;
 
 /**
  * The arguments of a call as the Information column shows them, the ones
@@ -236,8 +247,13 @@ export const createLoggingApi = (
      * because a call that closes it - or one that outlives a close
      * running beside it - would otherwise have nothing left to report on.
      *
+     * Where every call is reported, it is put up as it starts, pending,
+     * and that row replaced with what it came to: a slow one shows what
+     * it is waiting on rather than turning up once it is over.
+     *
      * @param connectionId The connection the call is made on.
      * @param call The `db.*` tool, as the Information column shows it.
+     * @param doing Says what it is doing, while it runs.
      * @param describe Says what the answer was, once there is one.
      * @param work The call itself.
      *
@@ -246,19 +262,28 @@ export const createLoggingApi = (
     const watch = async <T>(
         connectionId: string,
         call: string,
+        doing: string,
         describe: (value: T) => string,
         work: () => Promise<T>,
     ): Promise<T> => {
         const session = sessionOf(connectionId);
         const when = new Date();
         const startedMs = Date.now();
+        // Browsing is not something done to the connection, and the
+        // Actions tab is for what was done: it is reported only where
+        // every call is asked for, or where it failed. Decided once, so
+        // a row put up as pending is always ended.
+        const logged = session !== undefined && logAllCalls();
+        callCount += 1;
+        const id = logged ? `call${callCount}` : undefined;
+        if (logged) {
+            report({ connection: session.uri, label: session.label, call,
+                when, elapsedMs: 0, message: doing, id, pending: true });
+        }
 
         try {
             const value = await work();
-            // Browsing is not something done to the connection, and the
-            // Actions tab is for what was done: it is reported only where
-            // every call is asked for, or where it failed.
-            if (session && logAllCalls()) {
+            if (logged) {
                 report({
                     connection: session.uri,
                     label: session.label,
@@ -266,6 +291,7 @@ export const createLoggingApi = (
                     when,
                     elapsedMs: Date.now() - startedMs,
                     message: describe(value),
+                    id,
                 });
             }
 
@@ -279,13 +305,14 @@ export const createLoggingApi = (
                 ? `No ${error.objectType} `
                 + `${error.schemaName}.${error.objectName}`
                 : undefined;
-            if (session && (answer === undefined || logAllCalls())) {
+            if (session && (answer === undefined || logged)) {
                 report({
                     connection: session.uri,
                     label: session.label,
                     call,
                     when,
                     elapsedMs: Date.now() - startedMs,
+                    id,
                     ...(answer === undefined
                         ? { message: "", error: errorText(error) }
                         : { message: answer }),
@@ -376,6 +403,7 @@ export const createLoggingApi = (
             return watch(
                 connectionId,
                 `db.list_schemas(${callArguments(listArguments(options))})`,
+                "Listing the schemas",
                 (schemas) => {
                     return `Listed ${counted(schemas.length, "schema")}`;
                 },
@@ -389,6 +417,7 @@ export const createLoggingApi = (
                 `db.list_objects(${[schemaName, objectType,
                     callArguments(listArguments(options))]
                     .filter(Boolean).join(", ")})`,
+                `Listing the ${objectType}s in ${schemaName}`,
                 (objects) => {
                     // Every object type pluralizes with an s.
                     return `Listed ${counted(objects.length, objectType)}`
@@ -411,6 +440,7 @@ export const createLoggingApi = (
                 connectionId,
                 `db.get_object_details(${schemaName}, ${objectName}, `
                 + `${objectType})`,
+                `Describing the ${objectType} ${schemaName}.${objectName}`,
                 () => {
                     return `Described the ${objectType} `
                         + `${schemaName}.${objectName}`;

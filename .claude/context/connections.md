@@ -70,7 +70,12 @@ the wrapper that produces them:
   instead. **A browsing call that worked is reported only with
   `logAllCalls` on**: the user found the Actions tab drowning in
   listings, and it is for what was done (runs, opening and closing, tasks,
-  MRS changes). A failure is reported either way. A UUID it cannot resolve
+  MRS changes). A failure is reported either way. With `logAllCalls` on,
+  a call is reported twice under one `id`: as it starts, `pending` with
+  what it is doing (`Describing the table sakila.customer`, a spinner, no
+  time), and as it ends, which `ResultViewProvider.appendEvent` puts in
+  that row's place (`#mergeActions`) - the user wanted a slow describe
+  visible while it waited, not only once it was over. A UUID it cannot resolve
   - one closed while the call was in flight - is reported as nothing at
   all.
 - **General Actions** (`mariadb.actions.logAllCalls`, off by default; it
