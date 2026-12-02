@@ -56,6 +56,19 @@ export interface IObjectDetailsView {
 }
 
 /**
+ * The object selected while its details are read: what the view heads it
+ * with at once, its body following once the read is in.
+ */
+export interface IDetailsLoading {
+    type: ISchemaObjectRef["type"];
+    name: string;
+    /** A live object's schema; a project's comes with its snapshot. */
+    schema?: string;
+    /** Where the object is: "Project" or the connection's caption. */
+    where: string;
+}
+
+/**
  * A table figure selected on a diagram, as the view shows and edits it:
  * where it is on the page (its layer's position included), how far it
  * stands above its layer in the 3D view, its size, and whether its height
@@ -167,6 +180,8 @@ export type DetailsHostMessage =
     | {
         type: "show";
         details?: IObjectDetailsView;
+        /** Being read: its header alone until its details come. */
+        loading?: IDetailsLoading;
         message?: string;
         item?: DiagramItem;
     }

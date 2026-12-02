@@ -203,6 +203,13 @@ viewer is [`modeler.md`](modeler.md), its palette
   schema edit, made or refused as the project changed, the view reads the
   object again (`refreshed`). Nothing is read while a side's view does
   not show: the object selected meanwhile is read once it does.
+  Another object selected is headed at once (`show` with `loading`: its
+  type icon, name, type and, live, its schema), the object before gone;
+  a small spinner (`.detailsLoading`) follows once the read takes over
+  `LOADING_SPINNER_DELAY_MS` (500 ms). A live read can take seconds:
+  `db.get_object_details` reads the server's whole catalog for the
+  foreign keys pointing at the table. Reading the same object again
+  (`refreshed`) keeps what shows until the new read is in.
 - **The diagram item selected** (exactly one, `DiagramItem`), last, after
   the object's details, editable (read only on a live schema's diagram,
   as the diagram is), `DiagramItemFields.tsx`:

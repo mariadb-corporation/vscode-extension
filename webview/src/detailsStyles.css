@@ -233,6 +233,31 @@ body {
     color: var(--vscode-descriptionForeground);
 }
 
+/* An object read for longer than a moment: a small spinner under its header. */
+.detailsLoading {
+    width: 14px;
+    height: 14px;
+    margin: 8px 0 4px;
+    box-sizing: border-box;
+    border: 2px solid var(--vscode-progressBar-background,
+            var(--vscode-focusBorder));
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: detailsLoadingSpin 0.8s linear infinite;
+}
+
+@keyframes detailsLoadingSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .detailsLoading {
+        animation-duration: 2.4s;
+    }
+}
+
 /*
  * The diagram item selected: label, field and unit in two columns, as a
  * design tool's transform panel (X / W, Y / H, Z / Auto).

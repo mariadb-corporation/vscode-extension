@@ -178,6 +178,12 @@ export class ObjectDetailsProvider
         state.selected = selected;
         if (!shows(state.subject, place, ref)) {
             state.subject = { place, ref };
+            // Headed at once, emptied of the object before: the read can
+            // take a while.
+            this.#post(side, { type: "show", loading: "projectPath" in place
+                ? { type: ref.type, name: ref.name, where: "Project" }
+                : { type: ref.type, name: ref.name, schema: place.schema,
+                    where: this.host.connectionLabel(place.connection) } });
             void this.#read(side);
         } else {
             this.#postItem(side);

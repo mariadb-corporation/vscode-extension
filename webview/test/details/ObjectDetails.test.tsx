@@ -16,11 +16,14 @@
  */
 
 import { act, cleanup, render, screen } from "@testing-library/preact";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 // The page asks for the VS Code API as it loads.
 import "../setup.js";
-import { ObjectDetails } from "../../src/details/ObjectDetails.js";
+import {
+    LOADING_SPINNER_DELAY_MS,
+    ObjectDetails,
+} from "../../src/details/ObjectDetails.js";
 
 const FIGURE = {
     kind: "figure", id: "f1", x: 10, y: 20, z: 0, width: 200, height: 120,
@@ -67,6 +70,48 @@ describe("the Object Details page", () => {
         expect([...header.querySelectorAll(".detailsTypeIcon img")]
             .map((img) => { return img.getAttribute("src")?.slice(0, 19); }))
             .toEqual(["data:image/svg+xml;", "data:image/svg+xml;"]);
+    });
+
+    it("heads an object at once while it is read, the one before gone, and "
+        + "spins only once the read is slow", () => {
+        vi.useFakeTimers();
+        try {
+            const { container } = render(<ObjectDetails />);
+            send({ type: "show", details: {
+                schema: "shop", where: "local",
+                object: { type: "table", table: { name: "orders",
+                    columns: [{ name: "id", type: "INT" }] } },
+            } });
+            expect(container.textContent).toContain("id");
+
+            send({ type: "show", loading: { type: "view", name: "totals",
+                schema: "shop", where: "local" } });
+            expect(container.querySelector(".detailsName")?.textContent)
+                .toBe("totals");
+            expect(container.querySelector(".detailsKind")?.textContent)
+                .toBe("View");
+            expect(container.querySelector(".detailsWhere")?.textContent)
+                .toBe("shop");
+            expect(container.querySelector(".detailsTypeIcon")).not.toBeNull();
+            // Nothing of the table before.
+            expect(container.textContent).not.toContain("id");
+            expect(container.querySelector(".detailsLoading")).toBeNull();
+
+            act(() => { vi.advanceTimersByTime(LOADING_SPINNER_DELAY_MS - 1); });
+            expect(container.querySelector(".detailsLoading")).toBeNull();
+            act(() => { vi.advanceTimersByTime(1); });
+            expect(container.querySelector(".detailsLoading")).not.toBeNull();
+
+            send({ type: "show", details: {
+                schema: "shop", where: "local",
+                object: { type: "view", view: { name: "totals",
+                    columns: ["sum"] } },
+            } });
+            expect(container.querySelector(".detailsLoading")).toBeNull();
+            expect(container.textContent).toContain("sum");
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("titles a figure's color as its other sections, without a hint "

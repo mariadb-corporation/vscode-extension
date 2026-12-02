@@ -132,13 +132,57 @@ describe("the Object Details view", () => {
         await settle();
         expect(live.posted.at(-1)).toMatchObject({ type: "show", details: {
             where: "local", object: { type: "table" } } });
-        expect(msm.posted).toHaveLength(1);
+        // Its header, then its details.
+        expect(msm.posted).toHaveLength(2);
 
         // A view opened again gets its own side's object.
         msm.send({ type: "ready" });
         expect(msm.posted.at(-1)).toMatchObject({ details: {
             where: "Project" } });
     });
+
+    it("heads the object at once, the one before gone, until its details "
+        + "are read", async () => {
+        const { provider, live } = setUp();
+        provider.show(LIVE, ORDERS);
+        await settle();
+        let answer = (): void => { /* set below */ };
+        (provider as unknown as { host: IObjectDetailsHost }).host
+            .liveDetails = () => {
+                return new Promise((resolve) => {
+                    answer = () => {
+                        resolve({ basic: { schema: "shop", name: "items",
+                            type: "BASE TABLE" }, columns: [] });
+                    };
+                });
+            };
+
+        const ITEMS = { type: "table", name: "items" } as const;
+        provider.show(LIVE, ITEMS);
+        expect(live.posted.at(-1)).toEqual({ type: "show", loading: {
+            type: "table", name: "items", schema: "shop", where: "local" } });
+
+        answer();
+        await settle();
+        expect(live.posted.at(-1)).toMatchObject({ type: "show", details: {
+            object: { type: "table" } } });
+        expect(live.posted.at(-1)).not.toHaveProperty("loading");
+
+        // The same object again is not read, nor headed, again.
+        const count = live.posted.length;
+        provider.show(LIVE, ITEMS);
+        expect(live.posted.slice(count).some((message) => {
+            return message.type === "show";
+        })).toBe(false);
+    });
+
+    it("heads a project's object without a schema, which its snapshot has",
+        () => {
+            const { provider, msm } = setUp();
+            provider.show(PROJECT, ORDERS);
+            expect(msm.posted[0]).toEqual({ type: "show", loading: {
+                type: "table", name: "orders", where: "Project" } });
+        });
 
     it("reads the object again once the schema changed, and not the same "
         + "selection twice", async () => {

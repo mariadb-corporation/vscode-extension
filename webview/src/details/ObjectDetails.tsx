@@ -30,6 +30,7 @@ import { useEffect, useState } from "preact/hooks";
 import type {
     DetailsHostMessage,
     DiagramItem,
+    IDetailsLoading,
     IDiagramConnectionItem,
     IDiagramRestObject,
     IObjectDetailsView,
@@ -433,6 +434,38 @@ const Details = ({ details, figure }: {
     </>;
 };
 
+/** How long a read runs before the view says it is still reading. */
+export const LOADING_SPINNER_DELAY_MS = 500;
+
+/**
+ * An object being read: its header at once, nothing of the object before,
+ * and a spinner once the read takes longer than a moment.
+ */
+const Loading = ({ loading, figure }: {
+    loading: IDetailsLoading;
+    figure?: JSX.Element;
+}): JSX.Element => {
+    const [slow, setSlow] = useState(false);
+    useEffect(() => {
+        setSlow(false);
+        const timer = setTimeout(() => { setSlow(true); },
+            LOADING_SPINNER_DELAY_MS);
+
+        return () => { clearTimeout(timer); };
+    }, [loading]);
+
+    return <>
+        <DetailsHeader icon={<TypeIcon type={loading.type} />}
+            name={loading.name} kind={TYPE_LABELS[loading.type] ?? ""}
+            under={loading.schema}
+            underTitle={loading.schema === undefined ? undefined
+                : `${loading.schema} · ${loading.where}`} />
+        {slow ? <div className="detailsLoading" role="progressbar"
+            aria-label="Reading the details" /> : null}
+        {figure}
+    </>;
+};
+
 /** The relationship tools' icons of the toolbar, by kind. */
 const RELATIONSHIP_ICONS = {
     oneToOne: iconSource(rel11Svg),
@@ -513,6 +546,9 @@ export const ObjectDetails = (): JSX.Element => {
         {shown?.details !== undefined
             ? <Details details={shown.details}
                 figure={item?.kind === "figure" ? fields : undefined} />
+            : shown?.loading !== undefined
+                ? <Loading loading={shown.loading}
+                    figure={item?.kind === "figure" ? fields : undefined} />
             : item !== undefined && item.kind !== "figure"
                 ? <><ItemHeader item={item} icon={item.kind === "connection"
                     ? <RelationshipIcon item={item} /> : undefined} />
