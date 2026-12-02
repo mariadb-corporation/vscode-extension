@@ -178,10 +178,6 @@ export type DiagramItemChange = Partial<
     }>;
 
 /**
- * What the view is sent: an object to show (with the diagram item it was
- * selected as), or the diagram item alone, changed.
- */
-/**
  * What the header's buttons do to the object shown, as the Connections
  * view's row buttons do: open it in the table editor, or SELECT its rows.
  */
@@ -205,6 +201,10 @@ export const detailsActionsOf = (
     ];
 };
 
+/**
+ * What the view is sent: an object to show (with the diagram item it was
+ * selected as), or the diagram item alone, changed.
+ */
 export type DetailsHostMessage =
     | {
         type: "show";

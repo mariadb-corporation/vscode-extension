@@ -461,9 +461,10 @@ const HeaderActions = ({ actions }: { actions: DetailsAction[] }):
 };
 
 /**
- * An object's header: its icon, name and type, the buttons right of them; under the rule its comment,
- * then its schema after a schema icon, where that is as its tooltip. The
- * same while it is read - with no comment yet - and after.
+ * An object's header: its icon, name and type, the buttons right of
+ * them; under the rule its comment, then its schema after a schema icon,
+ * where that is as its tooltip. The same while it is read - with no
+ * comment yet - and after.
  */
 const ObjectHeader = ({ type, name, comment, schema, where, actions }: {
     type: IDetailsLoading["type"];

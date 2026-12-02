@@ -408,9 +408,14 @@ describe("createSeverityIcon", () => {
         expect(createSeverityIcon(pending, 5000).style.getPropertyValue(
             "--pendingSpinnerDelay")).toBe("0ms");
 
-        // Gone from the grid while pending - cleared, say: forgotten.
+        // Out of the grid while pending - another connection on show:
+        // its wait is kept for when it is back.
         keepPendingSince([]);
         expect(createSeverityIcon(pending, 5100).style.getPropertyValue(
+            "--pendingSpinnerDelay")).toBe("0ms");
+        // In it, ended: forgotten.
+        keepPendingSince([{ ...pending, kind: "info" }]);
+        expect(createSeverityIcon(pending, 5200).style.getPropertyValue(
             "--pendingSpinnerDelay")).toBe(`${PENDING_SPINNER_DELAY_MS}ms`);
 
         // Ended, and put up pending again: it waits afresh.

@@ -514,13 +514,26 @@ export class ConnectionManager {
         this.#notify();
 
         const api = await this.apiProvider();
+        // One that fails to close does not keep the rest open: the first
+        // failure is raised once every one was tried.
+        let failed: { error: unknown } | undefined;
         for (const open of closing) {
-            // Put up as it starts: a busy server takes a while.
-            await reportCall(this.#reportTo,
-                { connection: open.uri, label: open.label, call: "db.close()",
-                    doing: `Closing Session ${open.label} for ${open.uri}` },
-                () => { return `Closed Session ${open.label} for ${open.uri}`; },
-                () => { return api.close(open.connectionId); });
+            try {
+                // Put up as it starts: a busy server takes a while.
+                await reportCall(this.#reportTo,
+                    { connection: open.uri, label: open.label,
+                        call: "db.close()",
+                        doing: `Closing Session ${open.label} for ${open.uri}` },
+                    () => {
+                        return `Closed Session ${open.label} for ${open.uri}`;
+                    },
+                    () => { return api.close(open.connectionId); });
+            } catch (error) {
+                failed ??= { error };
+            }
+        }
+        if (failed !== undefined) {
+            throw failed.error;
         }
     }
 

@@ -199,8 +199,9 @@ and, with `logAllCalls` on, every browsing and General Actions call
 which reports the start and the end under one id; a new one does too. **A pending row's spinner shows only once it has been
 pending for 500 ms** (`PENDING_SPINNER_DELAY_MS` in `ActionsGrid.tsx`),
 so a quick call does not flicker one: `createSeverityIcon` remembers when
-it first drew each pending row (`pendingSince`, by id, pruned to the pending rows each time the grid
-gets its rows: `keepPendingSince`) and sets what is
+it first drew each pending row (`pendingSince`, by id; `keepPendingSince` drops the rows that ended
+each time the grid gets its rows, and the oldest beyond 500 - a row of
+another connection, out of the grid for now, keeps its wait) and sets what is
 left of the wait as `--pendingSpinnerDelay`, the delay of a CSS animation
 that keeps the glyph hidden until then (`pendingSpinnerAppear` in
 styles.css). Counted from the first drawing, as a row is drawn again on

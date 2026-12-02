@@ -199,8 +199,8 @@ viewer is [`modeler.md`](modeler.md), its palette
   object's buttons (`HeaderActions`): Edit Table... (`codicon-edit`, a
   table, live or a project's) and Select Rows (`codicon-play`, a live
   table or view), the same two as the Connections view's row buttons. Each says its name as the page's tooltip (`data-tooltip`; details.tsx mounts `Tooltips`), as the table editor's OAT badge does - a `title` may never come up in a webview. The provider adds `actions` in `#post`, to any message heading the subject.
-  The host sends which apply (`actions`, `detailsActionsOf`, with the
-  loading header too); a click posts `{type: "action"}` and the provider
+  The host sends which apply (`actions`, `detailsActionsOf`, with a live
+  object's loading header too; a project's once its snapshot is read); a click posts `{type: "action"}` and the provider
   runs it on its subject (`IObjectDetailsHost.runAction`; a project's
   object waits for its snapshot, which says its schema).
   A layer's or line's header is the name, then "Layer" / "Relationship",

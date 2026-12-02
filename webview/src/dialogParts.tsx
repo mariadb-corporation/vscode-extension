@@ -336,13 +336,13 @@ export const Tooltips = (): preact.JSX.Element | null => {
     useEffect(() => {
         let target: HTMLElement | undefined;
         let timer: ReturnType<typeof setTimeout> | undefined;
-        // What the tooltip shown is of, if one is.
-        let showing: HTMLElement | undefined;
+        // What a click showed the tooltip of, if it is still shown: one
+        // shown by resting on it is shown again by a click, not hidden.
+        let clicked: HTMLElement | undefined;
 
         const show = (element: HTMLElement): void => {
             const text = element.dataset.tooltip ?? "";
             if (text !== "") {
-                showing = element;
                 setShown({ text, anchor: element.getBoundingClientRect() });
             }
         };
@@ -351,17 +351,18 @@ export const Tooltips = (): preact.JSX.Element | null => {
         // tooltip does not come back until another one is.
         const dismiss = (): void => {
             clearTimeout(timer);
-            showing = undefined;
+            clicked = undefined;
             setShown(undefined);
         };
 
         const onDown = (event: Event): void => {
             const element = (event.target as Element | null)
                 ?.closest<HTMLElement>("[data-tooltip-click]") ?? undefined;
-            const toggled = element !== undefined && showing !== element;
+            const toggled = element !== undefined && clicked !== element;
             dismiss();
             if (toggled) {
                 target = element;
+                clicked = element;
                 show(element);
             }
         };

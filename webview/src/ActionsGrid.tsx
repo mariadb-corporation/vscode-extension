@@ -123,28 +123,33 @@ export const PENDING_SPINNER_DELAY_MS = 500;
  */
 const pendingSince = new Map<string, number>();
 
+/** How many pending rows' waits are kept at most, the oldest dropped. */
+const PENDING_SINCE_KEPT = 500;
+
 /**
- * Forgets the rows no longer pending among those the grid now has - ended,
- * cleared or trimmed away, whether drawn again or not - so the waits kept
- * are only the pending rows'.
+ * Forgets the waits of the rows that ended among those the grid now has,
+ * whether drawn again or not. A row not among them - another connection's
+ * or session's, on show again later - keeps its wait; what is cleared or
+ * trimmed away is dropped once more than {@link PENDING_SINCE_KEPT} are
+ * kept, the oldest first.
  *
  * @param rows The grid's rows, with the rows under them.
  */
 export const keepPendingSince = (rows: IActionRow[]): void => {
-    const pending = new Set<string>();
     const walk = (list: IActionRow[]): void => {
         for (const row of list) {
-            if (row.kind === "pending") {
-                pending.add(row.id);
+            if (row.kind !== "pending") {
+                pendingSince.delete(row.id);
             }
             walk(row.children ?? []);
         }
     };
     walk(rows);
     for (const id of pendingSince.keys()) {
-        if (!pending.has(id)) {
-            pendingSince.delete(id);
+        if (pendingSince.size <= PENDING_SINCE_KEPT) {
+            break;
         }
+        pendingSince.delete(id);
     }
 };
 

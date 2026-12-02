@@ -106,6 +106,16 @@ describe("Tooltips", () => {
             expect(tooltip()).toBeUndefined();
         });
 
+    it("keeps the tooltip of one that explains itself on a click shown "
+        + "by resting on it when it is clicked", async () => {
+            const badge = host.querySelector<HTMLElement>(".badge")!;
+            await fire(badge, over(), TOOLTIP_DELAY_MS);
+            expect(tooltip()).toBe("How it runs");
+
+            await fire(badge, new MouseEvent("mousedown", { bubbles: true }), 0);
+            expect(tooltip()).toBe("How it runs");
+        });
+
     it("still hides a plain one's tooltip on a click", async () => {
         await fire(button("Copy"), over(), TOOLTIP_DELAY_MS);
         await fire(button("Copy"), new MouseEvent("mousedown",

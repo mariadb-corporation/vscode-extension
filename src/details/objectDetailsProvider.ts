@@ -333,11 +333,14 @@ export class ObjectDetailsProvider
     }
 
     #post(side: DetailsSide, message: DetailsHostMessage): void {
-        // The header's buttons, wherever the subject's header shows.
+        // The header's buttons, wherever the subject's header shows - a
+        // project's once its snapshot is read, which says its schema: a
+        // button that did nothing until then would only puzzle.
         const { subject } = this.#sides[side];
         this.#sides[side].shown = subject !== undefined
             && message.type === "show"
-            && (message.details !== undefined || message.loading !== undefined)
+            && (message.details !== undefined || (message.loading !== undefined
+                && "connection" in subject.place))
             ? { ...message,
                 actions: detailsActionsOf(subject.place, subject.ref.type) }
             : message;
