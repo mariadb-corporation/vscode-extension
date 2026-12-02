@@ -270,9 +270,38 @@ export const UtilDialog = (): preact.JSX.Element => {
         );
     };
 
+    const checkbox = (option: IUtilOptionSpec): preact.JSX.Element => {
+        return (
+            <label
+                key={option.name}
+                class="checkbox"
+                data-tooltip={option.hint}
+            >
+                <input
+                    type="checkbox"
+                    name={option.name}
+                    checked={values[option.name] === true}
+                    disabled={busy}
+                    onChange={(event) => {
+                        update(option.name, (event.target as
+                            HTMLInputElement).checked);
+                    }}
+                />
+                <span>{option.label}</span>
+                {problem?.field === option.name ? (
+                    <span class="field-hint field-problem">
+                        {problem.message}
+                    </span>
+                ) : null}
+            </label>
+        );
+    };
+
     const options = (advanced: boolean): preact.JSX.Element => {
+        // The dialog's own boxes sit under the path, not on a tab.
         const shown = spec.options.filter((option) => {
-            return (option.advanced === true) === advanced;
+            return option.local !== true
+                && (option.advanced === true) === advanced;
         });
         const fields = shown.filter((option) => { return option.type !== "bool"; });
         const boxes = shown.filter((option) => { return option.type === "bool"; });
@@ -292,32 +321,7 @@ export const UtilDialog = (): preact.JSX.Element => {
                 })}
                 {boxes.length === 0 ? null : (
                     <div class="group flags">
-                        {boxes.map((option) => {
-                            return (
-                                <label
-                                    key={option.name}
-                                    class="checkbox"
-                                    data-tooltip={option.hint}
-                                >
-                                    <input
-                                        type="checkbox"
-                                        name={option.name}
-                                        checked={values[option.name] === true}
-                                        disabled={busy}
-                                        onChange={(event) => {
-                                            update(option.name, (event.target as
-                                                HTMLInputElement).checked);
-                                        }}
-                                    />
-                                    <span>{option.label}</span>
-                                    {problem?.field === option.name ? (
-                                        <span class="field-hint field-problem">
-                                            {problem.message}
-                                        </span>
-                                    ) : null}
-                                </label>
-                            );
-                        })}
+                        {boxes.map(checkbox)}
                     </div>
                 )}
             </section>
@@ -328,6 +332,9 @@ export const UtilDialog = (): preact.JSX.Element => {
         return option.advanced === true;
     });
     const tabs = inspects ? LOAD_TABS : TABS;
+    const localBoxes = spec.options.filter((option) => {
+        return option.local === true && option.type === "bool";
+    });
 
     return (
         <div class="editor">
@@ -375,6 +382,12 @@ export const UtilDialog = (): preact.JSX.Element => {
                             </button>
                         </div>
                     </Field>
+                )}
+                {localBoxes.length === 0 ? null : (
+                    // No group's rule above it: it belongs to the path.
+                    <div class="flags">
+                        {localBoxes.map(checkbox)}
+                    </div>
                 )}
                 {spec.target !== true ? null : (
                     <Field

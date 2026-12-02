@@ -91,7 +91,8 @@ Notes:
 The server side is the MCP plugin's `util.md` (zip dumps, `util.inspect_dump`).
 
 - **Dump to Self-Contained ZIP File** is a `local` option of the three dump
-  specs: never sent (`buildUtilOptions` skips it). Ticking it puts
+  specs: never sent (`buildUtilOptions` skips it), and drawn under the
+  path rather than on the Basic tab (the webview's `localBoxes`). Ticking it puts
   `.mariadb.dump.zip` on the path (the webview, `withZipSuffix`), switches
   the path's label to Output File and Browse to a save dialog; the path
   alone tells the tool it is a zip. The choice is kept per workspace
