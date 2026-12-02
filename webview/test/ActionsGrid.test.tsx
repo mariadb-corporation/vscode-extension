@@ -29,6 +29,8 @@ import {
     formatInformationCell,
     formatMessageCell,
     createSeverityIcon,
+    PENDING_SPINNER_DELAY_MS,
+    keepPendingSince,
     informationOf,
     expandedIdsOf,
     topLevelRowOf,
@@ -391,6 +393,35 @@ describe("createSeverityIcon", () => {
             "markerIcon pending codicon codicon-loading "
             + "codicon-modifier-spin");
         expect(rendered.title).toBe("running");
+    });
+
+    it("holds a pending row's spinner back until it has been pending for "
+        + "a moment, counted from its first drawing", () => {
+        const pending = run({ id: "slow-1", kind: "pending" });
+
+        expect(createSeverityIcon(pending, 1000).style.getPropertyValue(
+            "--pendingSpinnerDelay")).toBe(`${PENDING_SPINNER_DELAY_MS}ms`);
+        // Drawn again on an update: only what is left of the wait.
+        expect(createSeverityIcon(pending, 1200).style.getPropertyValue(
+            "--pendingSpinnerDelay")).toBe(
+            `${PENDING_SPINNER_DELAY_MS - 200}ms`);
+        expect(createSeverityIcon(pending, 5000).style.getPropertyValue(
+            "--pendingSpinnerDelay")).toBe("0ms");
+
+        // Out of the grid while pending - another connection on show:
+        // its wait is kept for when it is back.
+        keepPendingSince([]);
+        expect(createSeverityIcon(pending, 5100).style.getPropertyValue(
+            "--pendingSpinnerDelay")).toBe("0ms");
+        // In it, ended: forgotten.
+        keepPendingSince([{ ...pending, kind: "info" }]);
+        expect(createSeverityIcon(pending, 5200).style.getPropertyValue(
+            "--pendingSpinnerDelay")).toBe(`${PENDING_SPINNER_DELAY_MS}ms`);
+
+        // Ended, and put up pending again: it waits afresh.
+        createSeverityIcon({ ...pending, kind: "info" }, 6000);
+        expect(createSeverityIcon(pending, 7000).style.getPropertyValue(
+            "--pendingSpinnerDelay")).toBe(`${PENDING_SPINNER_DELAY_MS}ms`);
     });
 });
 

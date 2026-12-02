@@ -1615,6 +1615,27 @@ describe("ResultViewProvider", () => {
                 expect(view.shown).toBeFalsy();
             });
 
+        it("puts a call up as it starts and replaces it, in its place, as "
+            + "it ends", async () => {
+                const { provider, view } = createWithSessions();
+                await provider.appendEvent(anEvent({ id: "call1",
+                    pending: true, message: "Describing the table w.city" }));
+                await provider.appendEvent(anEvent());
+                expect(lastState(view)?.actions[1]).toMatchObject({
+                    id: "call1", kind: "pending",
+                    message: "Describing the table w.city" });
+                expect(lastState(view)?.actions[1]).not.toHaveProperty(
+                    "elapsedMs");
+
+                await provider.appendEvent(anEvent({ id: "call1",
+                    message: "Described the table w.city", elapsedMs: 4000 }));
+                const actions = lastState(view)?.actions ?? [];
+                expect(actions.map((row) => { return row.id; }))
+                    .toEqual(["event1", "call1"]);
+                expect(actions[1]).toMatchObject({ kind: "info",
+                    message: "Described the table w.city", elapsedMs: 4000 });
+            });
+
         it("shows General Actions among a connection's own, in order",
             async () => {
                 const { provider, view } = createWithSessions();

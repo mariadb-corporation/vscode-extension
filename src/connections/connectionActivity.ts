@@ -43,6 +43,13 @@ export interface IActivityEvent {
     elapsedMs: number;
     /** What went wrong, where the call failed. It replaces the message. */
     error?: string;
+    /**
+     * A call reported as it starts and again as it ends: both carry this,
+     * so what it ended with replaces the row its start put up.
+     */
+    id?: string;
+    /** Whether the call is still going; its time is not known yet. */
+    pending?: boolean;
 }
 
 /** Where activity is reported to. */
@@ -82,9 +89,78 @@ export const activityRow = (
         // The Information column, where a statement row holds its SQL.
         statement: event.call,
         message: event.error ?? event.message,
-        kind: event.error === undefined ? "info" : "error",
-        elapsedMs: event.elapsedMs,
+        kind: event.pending === true ? "pending"
+            : event.error === undefined ? "info" : "error",
+        ...(event.pending === true ? {} : { elapsedMs: event.elapsedMs }),
     };
+};
+
+/** Numbers the calls reported as they start, across every logging API. */
+let callCount = 0;
+
+/**
+ * @returns An id for a call reported as it starts, which what it ends
+ *          with is reported under again.
+ */
+export const nextCallId = (): string => {
+    callCount += 1;
+
+    return `call${String(callCount)}`;
+};
+
+/** A call reported as it starts and again as it ends. */
+export interface IReportedCall {
+    /** The connection URI it is made on, or {@link GENERAL_ACTIONS}. */
+    connection: string;
+    /** Which connection open on it; "" for a general action. */
+    label: string;
+    /** The tool and its arguments, as the Information column shows it. */
+    call: string;
+    /** Says what it is doing, while it runs. */
+    doing: string;
+}
+
+/**
+ * Makes a call and reports it twice under one id: as it starts, pending,
+ * and as it ends, with what it came to and how long it took - so a slow
+ * one shows what it is waiting on, and its row is replaced, not added to.
+ * Every producer of such rows goes through here.
+ *
+ * @param report Where to send what happened.
+ * @param reported What the call is, and where it is filed.
+ * @param describe Says what the answer was.
+ * @param work The call itself.
+ * @param answered Says what a failure means where it is an answer rather
+ *                 than an error ("No table x.y"); undefined for an error.
+ *
+ * @returns Whatever the call returned; a failure is raised again.
+ */
+export const reportCall = async <T>(
+    report: ActivityReporter,
+    reported: IReportedCall,
+    describe: (value: T) => string,
+    work: () => Promise<T>,
+    answered?: (error: unknown) => string | undefined,
+): Promise<T> => {
+    const { doing, ...where } = reported;
+    const event = { ...where, when: new Date(), id: nextCallId() };
+    const elapsed = (): number => { return Date.now() - event.when.getTime(); };
+    report({ ...event, elapsedMs: 0, message: doing, pending: true });
+
+    try {
+        const value = await work();
+        report({ ...event, elapsedMs: elapsed(), message: describe(value) });
+
+        return value;
+    } catch (error) {
+        const answer = answered?.(error);
+        report({ ...event, elapsedMs: elapsed(),
+            ...(answer === undefined
+                ? { message: "", error: errorText(error) }
+                : { message: answer }) });
+
+        throw error;
+    }
 };
 
 /**
@@ -106,9 +182,11 @@ export const callArguments = (args: Record<string, unknown>): string => {
 };
 
 /**
- * Times a call made on no open connection.
+ * Times a call made on no open connection: put up as it starts, pending,
+ * and replaced with what it came to as it ends.
  *
  * @param call The tool and its arguments, never a password.
+ * @param doing Says what it is doing, while it runs.
  * @param describe Says what the answer was.
  * @param work The call itself.
  *
@@ -116,6 +194,7 @@ export const callArguments = (args: Record<string, unknown>): string => {
  */
 export type GeneralWatcher = <T>(
     call: string,
+    doing: string,
     describe: (value: T) => string,
     work: () => Promise<T>,
 ) => Promise<T>;
@@ -138,37 +217,32 @@ export const createGeneralWatcher = (
 ): GeneralWatcher => {
     return async <T>(
         call: string,
+        doing: string,
         describe: (value: T) => string,
         work: () => Promise<T>,
     ): Promise<T> => {
-        if (!logAllCalls()) {
-            return await work();
-        }
-
-        const when = new Date();
-        const startedMs = Date.now();
-        const event = { connection: GENERAL_ACTIONS, label: "", call, when };
-
-        try {
-            const value = await work();
-            report({
-                ...event,
-                elapsedMs: Date.now() - startedMs,
-                message: describe(value),
-            });
-
-            return value;
-        } catch (error) {
-            report({
-                ...event,
-                elapsedMs: Date.now() - startedMs,
-                message: "",
-                error: errorText(error),
-            });
-
-            throw error;
-        }
+        return logAllCalls()
+            ? await reportCall(report,
+                { connection: GENERAL_ACTIONS, label: "", call, doing },
+                describe, work)
+            : await work();
     };
+};
+
+/**
+ * An answer the caller asked in order to find out - "there is no such
+ * table", which is how a SELECT's source turns out to be a view - is
+ * reported as the answer it is, not as a failure of the connection. The
+ * caller still gets the error.
+ *
+ * @param error What a call failed with.
+ *
+ * @returns What it answered, or undefined for a failure.
+ */
+const notFound = (error: unknown): string | undefined => {
+    return error instanceof ObjectNotFoundError
+        ? `No ${error.objectType} ${error.schemaName}.${error.objectName}`
+        : undefined;
 };
 
 /** What resolves an open connection's UUID back to what it is called. */
@@ -236,8 +310,13 @@ export const createLoggingApi = (
      * because a call that closes it - or one that outlives a close
      * running beside it - would otherwise have nothing left to report on.
      *
+     * Where every call is reported, it is put up as it starts, pending,
+     * and that row replaced with what it came to: a slow one shows what
+     * it is waiting on rather than turning up once it is over.
+     *
      * @param connectionId The connection the call is made on.
      * @param call The `db.*` tool, as the Information column shows it.
+     * @param doing Says what it is doing, while it runs.
      * @param describe Says what the answer was, once there is one.
      * @param work The call itself.
      *
@@ -246,50 +325,30 @@ export const createLoggingApi = (
     const watch = async <T>(
         connectionId: string,
         call: string,
+        doing: string,
         describe: (value: T) => string,
         work: () => Promise<T>,
     ): Promise<T> => {
         const session = sessionOf(connectionId);
+        if (session === undefined) {
+            return await work();
+        }
+        // Browsing is not something done to the connection, and the
+        // Actions tab is for what was done: it is reported only where
+        // every call is asked for, or where it failed.
+        if (logAllCalls()) {
+            return await reportCall(report,
+                { connection: session.uri, label: session.label, call, doing },
+                describe, work, notFound);
+        }
         const when = new Date();
-        const startedMs = Date.now();
-
         try {
-            const value = await work();
-            // Browsing is not something done to the connection, and the
-            // Actions tab is for what was done: it is reported only where
-            // every call is asked for, or where it failed.
-            if (session && logAllCalls()) {
-                report({
-                    connection: session.uri,
-                    label: session.label,
-                    call,
-                    when,
-                    elapsedMs: Date.now() - startedMs,
-                    message: describe(value),
-                });
-            }
-
-            return value;
+            return await work();
         } catch (error) {
-            // An answer the caller asked in order to find out - "there is
-            // no such table", which is how a SELECT's source turns out to
-            // be a view - is reported as the answer it is, not as a
-            // failure of the connection. The caller still gets the error.
-            const answer = error instanceof ObjectNotFoundError
-                ? `No ${error.objectType} `
-                + `${error.schemaName}.${error.objectName}`
-                : undefined;
-            if (session && (answer === undefined || logAllCalls())) {
-                report({
-                    connection: session.uri,
-                    label: session.label,
-                    call,
-                    when,
-                    elapsedMs: Date.now() - startedMs,
-                    ...(answer === undefined
-                        ? { message: "", error: errorText(error) }
-                        : { message: answer }),
-                });
+            if (notFound(error) === undefined) {
+                report({ connection: session.uri, label: session.label,
+                    call, when, elapsedMs: Date.now() - when.getTime(),
+                    message: "", error: errorText(error) });
             }
 
             throw error;
@@ -303,6 +362,7 @@ export const createLoggingApi = (
         listConnections: (kind) => {
             return watchGeneral(
                 `db.list_connections(${callArguments({ kind })})`,
+                "Listing the connections",
                 (uris) => {
                     return `Listed ${counted(uris.length, "connection")}`;
                 },
@@ -313,6 +373,7 @@ export const createLoggingApi = (
             // `kind=all` for both lists at once.
             return watchGeneral(
                 `db.list_connections(${callArguments({ kind })})`,
+                "Listing the connections",
                 (entries) => {
                     return `Listed ${counted(entries.length, "connection")}`;
                 },
@@ -324,6 +385,7 @@ export const createLoggingApi = (
                 `db.add_connection(${callArguments({
                     uri, kind, verify, ...details,
                 })})`,
+                `Storing ${uri}`,
                 (stored) => { return `Stored ${stored}`; },
                 () => {
                     return api.addConnection(
@@ -334,6 +396,7 @@ export const createLoggingApi = (
         deleteConnection: (uri, kind) => {
             return watchGeneral(
                 `db.delete_connection(${callArguments({ uri, kind })})`,
+                `Deleting ${uri}`,
                 (deleted) => { return `Deleted ${deleted}`; },
                 () => { return api.deleteConnection(uri, kind); },
             );
@@ -341,6 +404,7 @@ export const createLoggingApi = (
         testConnection: (uri, password) => {
             return watchGeneral(
                 `db.test_connection(${callArguments({ uri })})`,
+                `Testing ${uri}`,
                 (answer) => { return answer; },
                 () => { return api.testConnection(uri, password); },
             );
@@ -358,6 +422,7 @@ export const createLoggingApi = (
                     new_caption: newDetails?.caption,
                     new_color: newDetails?.color,
                 })})`,
+                `Updating ${uri}`,
                 (updated) => { return `Updated ${updated}`; },
                 () => {
                     return api.updateConnection(
@@ -376,6 +441,7 @@ export const createLoggingApi = (
             return watch(
                 connectionId,
                 `db.list_schemas(${callArguments(listArguments(options))})`,
+                "Listing the schemas",
                 (schemas) => {
                     return `Listed ${counted(schemas.length, "schema")}`;
                 },
@@ -389,6 +455,7 @@ export const createLoggingApi = (
                 `db.list_objects(${[schemaName, objectType,
                     callArguments(listArguments(options))]
                     .filter(Boolean).join(", ")})`,
+                `Listing the ${objectType}s in ${schemaName}`,
                 (objects) => {
                     // Every object type pluralizes with an s.
                     return `Listed ${counted(objects.length, objectType)}`
@@ -411,6 +478,7 @@ export const createLoggingApi = (
                 connectionId,
                 `db.get_object_details(${schemaName}, ${objectName}, `
                 + `${objectType})`,
+                `Describing the ${objectType} ${schemaName}.${objectName}`,
                 () => {
                     return `Described the ${objectType} `
                         + `${schemaName}.${objectName}`;

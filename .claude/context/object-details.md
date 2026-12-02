@@ -186,12 +186,26 @@ viewer is [`modeler.md`](modeler.md), its palette
   the type ("Table") muted, on one line cut short with "…" (never
   wrapped, the whole as its tooltip); a rule below it from where the name
   starts - 20px in, where the column names start and about where the
-  inputs do (`--details-indent`) - to the right edge; under it, right-aligned
-  within the rule's span, the schema (where it is, project or connection, as its
-  tooltip), or a REST object's full path (what it serves as its tooltip).
+  inputs do (`--details-indent`) - to the right edge; under it, from the
+  left edge, lined up with the column rows' icons and names, the object's comment (a table's or an event's,
+  `objectComment`; smaller, wrapped, `.detailsHeaderComment`, after the
+  `codicon-comment` icon), then, left-aligned too, the schema after a small
+  schema icon - both icons in the column rows' 14px icon column, 6px
+  before the text (`.detailsLineIcon`), so the comment's lines, wrapped
+  ones too, start where the schema name and the column names do (where it is,
+  project or connection, as its tooltip), or a REST object's full path
+  (what it serves as its tooltip). The user moved the comment up from the
+  body and the schema from the right edge. At the title's right end, the
+  object's buttons (`HeaderActions`): Edit Table... (`codicon-edit`, a
+  table, live or a project's) and Select Rows (`codicon-play`, a live
+  table or view), the same two as the Connections view's row buttons. Each says its name as the page's tooltip (`data-tooltip`; details.tsx mounts `Tooltips`), as the table editor's OAT badge does - a `title` may never come up in a webview. The provider adds `actions` in `#post`, to any message heading the subject.
+  The host sends which apply (`actions`, `detailsActionsOf`, with a live
+  object's loading header too; a project's once its snapshot is read); a click posts `{type: "action"}` and the provider
+  runs it on its subject (`IObjectDetailsHost.runAction`; a project's
+  object waits for its snapshot, which says its schema).
   A layer's or line's header is the name, then "Layer" / "Relationship",
   and the rule, nothing under it. One component draws them all
-  (`DetailsHeader` in `DiagramItemFields.tsx`). Then a table's comment, columns (the diagram
+  (`DetailsHeader` in `DiagramItemFields.tsx`). Then a table's columns (the diagram
   card's key / NOT NULL / column icons, drawn as masks in the theme's
   colour; name; then, as on the card, the type with AI and the default in
   dimmed italics, cut short with the whole row as a tooltip), indexes and foreign keys; a view's columns;
@@ -203,6 +217,13 @@ viewer is [`modeler.md`](modeler.md), its palette
   schema edit, made or refused as the project changed, the view reads the
   object again (`refreshed`). Nothing is read while a side's view does
   not show: the object selected meanwhile is read once it does.
+  Another object selected is headed at once (`show` with `loading`: its
+  type icon, name, type and, live, its schema), the object before gone;
+  a small spinner (`.detailsLoading`) follows once the read takes over
+  `LOADING_SPINNER_DELAY_MS` (500 ms). A live read can take seconds:
+  `db.get_object_details` reads the server's whole catalog for the
+  foreign keys pointing at the table. Reading the same object again
+  (`refreshed`) keeps what shows until the new read is in.
 - **The diagram item selected** (exactly one, `DiagramItem`), last, after
   the object's details, editable (read only on a live schema's diagram,
   as the diagram is), `DiagramItemFields.tsx`:

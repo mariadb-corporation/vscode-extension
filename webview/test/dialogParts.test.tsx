@@ -38,6 +38,8 @@ beforeEach(async () => {
                     Paste
                 </button>
                 <span class="plain">nothing to say</span>
+                <span class="badge" data-tooltip="How it runs"
+                    data-tooltip-click="">OAT</span>
             </div>,
             host,
         );
@@ -94,6 +96,33 @@ const over = (): MouseEvent => {
 };
 
 describe("Tooltips", () => {
+    it("shows the tooltip of one that explains itself on a click at once, "
+        + "and hides it on the next", async () => {
+            const badge = host.querySelector<HTMLElement>(".badge")!;
+            await fire(badge, new MouseEvent("mousedown", { bubbles: true }), 0);
+            expect(tooltip()).toBe("How it runs");
+
+            await fire(badge, new MouseEvent("mousedown", { bubbles: true }), 0);
+            expect(tooltip()).toBeUndefined();
+        });
+
+    it("keeps the tooltip of one that explains itself on a click shown "
+        + "by resting on it when it is clicked", async () => {
+            const badge = host.querySelector<HTMLElement>(".badge")!;
+            await fire(badge, over(), TOOLTIP_DELAY_MS);
+            expect(tooltip()).toBe("How it runs");
+
+            await fire(badge, new MouseEvent("mousedown", { bubbles: true }), 0);
+            expect(tooltip()).toBe("How it runs");
+        });
+
+    it("still hides a plain one's tooltip on a click", async () => {
+        await fire(button("Copy"), over(), TOOLTIP_DELAY_MS);
+        await fire(button("Copy"), new MouseEvent("mousedown",
+            { bubbles: true }), 0);
+        expect(tooltip()).toBeUndefined();
+    });
+
     it("shows an element's tooltip once the pointer rests on it",
         async () => {
             await fire(button("Copy"), over(), TOOLTIP_DELAY_MS - 1);

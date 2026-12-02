@@ -28,6 +28,7 @@
 /* The icon font VS Code draws its own buttons with. */
 @import "@vscode/codicons/dist/codicon.css";
 @import "./swatches.css";
+@import "./tooltip.css";
 
 * {
     box-sizing: border-box;
@@ -338,25 +339,6 @@ button:disabled {
     justify-content: center;
     padding: 0.35rem;
     line-height: 1;
-}
-
-/* The page's own tooltip; see `Tooltips` in dialogParts.tsx. */
-.tooltip {
-    position: fixed;
-    z-index: 100;
-    max-width: min(20rem, calc(100vw - 8px));
-    padding: 0.25rem 0.5rem;
-    border: 1px solid var(--vscode-editorHoverWidget-border,
-            var(--vscode-widget-border, transparent));
-    border-radius: 3px;
-    background: var(--vscode-editorHoverWidget-background);
-    color: var(--vscode-editorHoverWidget-foreground);
-    box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
-    font-size: 0.9em;
-    line-height: 1.4;
-    white-space: normal;
-    overflow-wrap: break-word;
-    pointer-events: none;
 }
 
 input.invalid,

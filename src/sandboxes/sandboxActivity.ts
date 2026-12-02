@@ -143,6 +143,7 @@ export const createLoggingSandboxApi = (
         listInstances: (port) => {
             return watch(
                 `sandbox.list_instances(${callArguments({ port })})`,
+                "Listing the sandboxes",
                 (instances) => {
                     // Not `counted`: sandbox does not pluralize with an s.
                     return `Listed ${instances.length} `
@@ -154,6 +155,7 @@ export const createLoggingSandboxApi = (
         listAvailableVersions: (series) => {
             return watch(
                 `sandbox.list_available_versions(${callArguments({ series })})`,
+                "Listing the versions",
                 (versions) => {
                     return `Listed ${counted(versions.length, "version")}`;
                 },
@@ -186,16 +188,19 @@ export const createLoggingSandboxApi = (
         },
         start: (port) => {
             return watch(`sandbox.start(port=${port})`,
+                `Starting the sandbox on port ${port}`,
                 (changed) => { return changed.message; },
                 () => { return api.start(port); });
         },
         stop: (port) => {
             return watch(`sandbox.stop(port=${port})`,
+                `Stopping the sandbox on port ${port}`,
                 (changed) => { return changed.message; },
                 () => { return api.stop(port); });
         },
         delete: (port) => {
             return watch(`sandbox.delete(port=${port})`,
+                `Deleting the sandbox on port ${port}`,
                 (changed) => { return changed.message; },
                 () => { return api.delete(port); });
         },

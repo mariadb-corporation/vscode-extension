@@ -18,6 +18,7 @@
 import type { IMariaDbApi } from "../mcp/types.js";
 import {
     createLoggingApi,
+    reportCall,
     type ActivityReporter,
 } from "./connectionActivity.js";
 import {
@@ -60,6 +61,15 @@ export interface IConnectionSettings {
  * actions grid says "UI Backend" where an editor's connection says "1".
  */
 export const UI_BACKEND_SESSION = "UI Backend";
+
+/**
+ * What the SQL language server reads the catalog on.
+ *
+ * Its own rather than the tree's: a click in the tree, and the Object
+ * Details it opens, would otherwise queue behind every table the server
+ * describes, and the Actions grid could not tell the two apart.
+ */
+export const LANGUAGE_SERVER_SESSION = "Language Server";
 
 /**
  * One connection open on a configured connection URI.
@@ -418,6 +428,11 @@ export class ConnectionManager {
         return this.#disconnected.has(uri);
     }
 
+    /** Where what happened is reported, where anywhere is. */
+    readonly #reportTo: ActivityReporter = (event) => {
+        this.report?.(event);
+    };
+
     /**
      * Opens a connection that is not open yet.
      *
@@ -428,27 +443,33 @@ export class ConnectionManager {
     async #openNew(attempt: IPendingOpen): Promise<string> {
         const { uri, label } = attempt;
         const api = await this.apiProvider();
-        const when = new Date();
-        const startedMs = Date.now();
-        const connectionId = await api.connect(uri);
-        if (attempt.abandoned) {
-            try {
-                await api.close(connectionId);
-            } catch {
-                // Closed or not, it is not kept.
-            }
-            throw new Error(
-                `Disconnected from ${uri} while it was being opened.`);
-        }
+        const abandoned = new Error(
+            `Disconnected from ${uri} while it was being opened.`);
+        // Put up as it starts: an unreachable server takes a while.
+        const connectionId = await reportCall(this.#reportTo,
+            { connection: uri, label, call: `db.connect(${uri})`,
+                doing: `Opening Session ${label} for ${uri}` },
+            () => { return `Opened Session ${label} for ${uri}`; },
+            async () => {
+                const opened = await api.connect(uri);
+                if (attempt.abandoned) {
+                    try {
+                        await api.close(opened);
+                    } catch {
+                        // Closed or not, it is not kept.
+                    }
+                    throw abandoned;
+                }
+
+                return opened;
+            },
+            (error) => {
+                return error === abandoned
+                    ? `Closed Session ${label} again: ${uri} was `
+                        + "disconnected while it was being opened"
+                    : undefined;
+            });
         this.#open.push({ uri, label, connectionId });
-        this.report?.({
-            connection: uri,
-            label,
-            call: `db.connect(${uri})`,
-            message: `Opened Session ${label} for ${uri}`,
-            when,
-            elapsedMs: Date.now() - startedMs,
-        });
         this.#notify();
 
         return connectionId;
@@ -493,28 +514,40 @@ export class ConnectionManager {
         this.#notify();
 
         const api = await this.apiProvider();
+        // One that fails to close does not keep the rest open: the first
+        // failure is raised once every one was tried.
+        let failed: { error: unknown } | undefined;
         for (const open of closing) {
-            const when = new Date();
-            const startedMs = Date.now();
-            await api.close(open.connectionId);
-            this.report?.({
-                connection: open.uri,
-                label: open.label,
-                call: "db.close()",
-                message: `Closed Session ${open.label} for ${open.uri}`,
-                when,
-                elapsedMs: Date.now() - startedMs,
-            });
+            try {
+                // Put up as it starts: a busy server takes a while.
+                await reportCall(this.#reportTo,
+                    { connection: open.uri, label: open.label,
+                        call: "db.close()",
+                        doing: `Closing Session ${open.label} for ${open.uri}` },
+                    () => {
+                        return `Closed Session ${open.label} for ${open.uri}`;
+                    },
+                    () => { return api.close(open.connectionId); });
+            } catch (error) {
+                failed ??= { error };
+            }
+        }
+        if (failed !== undefined) {
+            throw failed.error;
         }
     }
 
     /**
      * Closes every open connection, ignoring failures - this runs while the
-     * extension is shutting down, where there is nobody left to tell.
+     * extension is shutting down, where there is nobody left to tell, and
+     * as the MCP server restarts. They are marked {@link wasDisconnected}
+     * like any disconnect, which keeps the language server off a server
+     * being stopped; a restart lifts that with {@link forgetDisconnects}
+     * once the new one runs.
      *
-     * @returns Nothing.
+     * @returns The connections it closed.
      */
-    public async disconnectAll(): Promise<void> {
+    public async disconnectAll(): Promise<string[]> {
         // With the ones only being opened, which would otherwise be kept.
         const uris = [...new Set([...this.openConnections,
             ...[...this.#connecting.values()].map((attempt) => {
@@ -527,6 +560,21 @@ export class ConnectionManager {
                 // The server is going away with us.
             }
         }));
+
+        return uris;
+    }
+
+    /**
+     * Lifts the {@link wasDisconnected} mark of connections closed for a
+     * restart rather than by the user, so what opens connections on its
+     * own account - the language server - opens them again.
+     *
+     * @param uris The connections.
+     */
+    public forgetDisconnects(uris: string[]): void {
+        for (const uri of uris) {
+            this.#disconnected.delete(uri);
+        }
     }
 
     /**

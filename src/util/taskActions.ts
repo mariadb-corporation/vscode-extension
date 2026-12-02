@@ -295,7 +295,18 @@ export class TaskActionLog {
                 task.issues.length - MAX_TASK_ACTION_CHILDREN);
         }
 
-        const children = [...task.issues];
+        // The statement it runs comes first, in full, to check what ran.
+        const children: IActionRow[] = tracked.sql === undefined ? [] : [{
+            id: `task-${taskId}-sql`,
+            time: formatTime(task.started),
+            connection: tracked.connection,
+            role: "statement",
+            statement: "",
+            message: tracked.sql,
+            kind: "info",
+            multiline: true,
+        }];
+        children.push(...task.issues);
         // What it came to is one row, as tall as its lines.
         if (task.results.length > 0) {
             children.push({

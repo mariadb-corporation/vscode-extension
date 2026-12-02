@@ -656,10 +656,7 @@
         "command": "mariadb.selectRows",
         "title": "Select Rows",
         "category": "MariaDB",
-        "icon": {
-          "light": "images/light/toolbar-execute.svg",
-          "dark": "images/dark/toolbar-execute.svg"
-        }
+        "icon": "$(play)"
       },
       {
         "command": "mariadb.newSqlEditor",
@@ -1792,6 +1789,11 @@
           "command": "mariadb.selectRows",
           "when": "view == mariadb.connections && viewItem =~ /^mariadbObject\\.(table|view)$/",
           "group": "1_data@1"
+        },
+        {
+          "command": "mariadb.editTable",
+          "when": "view == mariadb.connections && viewItem == mariadbObject.table",
+          "group": "inline@0"
         },
         {
           "command": "mariadb.selectRows",

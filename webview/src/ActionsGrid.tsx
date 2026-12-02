@@ -111,19 +111,74 @@ const CHILD_INDENT = 27;
 const TREE_ELEMENT_WIDTH = 16;
 
 /**
+ * How long a row is pending before its spinner shows: whatever ends
+ * sooner - most calls - never flickers one up.
+ */
+export const PENDING_SPINNER_DELAY_MS = 500;
+
+/**
+ * When each pending row was first drawn, by id. A row is drawn again on
+ * every update - a task's progress, a run's statements - and its marker
+ * with it; the spinner's wait runs from the first, not from each.
+ */
+const pendingSince = new Map<string, number>();
+
+/** How many pending rows' waits are kept at most, the oldest dropped. */
+const PENDING_SINCE_KEPT = 500;
+
+/**
+ * Forgets the waits of the rows that ended among those the grid now has,
+ * whether drawn again or not. A row not among them - another connection's
+ * or session's, on show again later - keeps its wait; what is cleared or
+ * trimmed away is dropped once more than {@link PENDING_SINCE_KEPT} are
+ * kept, the oldest first.
+ *
+ * @param rows The grid's rows, with the rows under them.
+ */
+export const keepPendingSince = (rows: IActionRow[]): void => {
+    const walk = (list: IActionRow[]): void => {
+        for (const row of list) {
+            if (row.kind !== "pending") {
+                pendingSince.delete(row.id);
+            }
+            walk(row.children ?? []);
+        }
+    };
+    walk(rows);
+    for (const id of pendingSince.keys()) {
+        if (pendingSince.size <= PENDING_SINCE_KEPT) {
+            break;
+        }
+        pendingSince.delete(id);
+    }
+};
+
+/**
  * Builds the severity marker: the same glyph the Problems panel marks a
  * line with, which is what tells the rows apart now that they all share
- * one background.
+ * one background. A pending row's spinner shows once the row has been
+ * pending for {@link PENDING_SPINNER_DELAY_MS}, by a CSS delay of what is
+ * left of that (`--pendingSpinnerDelay`), so nothing has to draw it again.
  *
  * @param row The row to mark.
+ * @param now The time, for tests.
  *
  * @returns The marker.
  */
-export const createSeverityIcon = (row: IActionRow): HTMLElement => {
+export const createSeverityIcon = (row: IActionRow,
+    now = Date.now()): HTMLElement => {
     const icon = document.createElement("span");
     icon.className =
         `markerIcon ${row.kind} codicon ${SEVERITY_ICONS[row.kind]}`;
     icon.title = SEVERITY_TITLES[row.kind] ?? row.kind;
+    if (row.kind === "pending") {
+        const since = pendingSince.get(row.id) ?? now;
+        pendingSince.set(row.id, since);
+        icon.style.setProperty("--pendingSpinnerDelay", `${String(
+            Math.max(0, since + PENDING_SPINNER_DELAY_MS - now))}ms`);
+    } else {
+        pendingSince.delete(row.id);
+    }
 
     return icon;
 };
@@ -840,6 +895,7 @@ export const ActionsGrid = (props: IActionsGridProperties): JSX.Element => {
     }, [scrollToRowId]);
 
     useEffect(() => {
+        keepPendingSince(rows);
         const instance = table.current;
         if (!instance) {
             return;

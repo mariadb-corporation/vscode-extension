@@ -71,9 +71,18 @@ describe("createLoggingSandboxApi", () => {
         await logged.start(3310);
         await logged.stop(3310);
 
-        expect(events.map((event) => {
-            return [event.connection, event.label, event.call, event.message];
-        })).toEqual([
+        expect(events.filter((event) => { return event.pending; })
+            .map((event) => { return event.message; })).toEqual([
+            "Listing the sandboxes", "Listing the sandboxes",
+            "Listing the versions", "Listing the versions",
+            "Starting the sandbox on port 3310",
+            "Stopping the sandbox on port 3310",
+        ]);
+        expect(events.filter((event) => { return !event.pending; })
+            .map((event) => {
+                return [event.connection, event.label, event.call,
+                    event.message];
+            })).toEqual([
             [GENERAL_ACTIONS, "", "sandbox.list_instances()",
                 "Listed 2 sandboxes"],
             [GENERAL_ACTIONS, "", "sandbox.list_instances(port=3310)",
@@ -148,7 +157,10 @@ describe("createLoggingSandboxApi", () => {
 
         await expect(logged.delete(3310)).rejects.toThrow("It is running.");
 
-        expect(events[0]).toMatchObject({
+        expect(events[0]).toMatchObject({ pending: true,
+            message: "Deleting the sandbox on port 3310" });
+        expect(events[1]).toMatchObject({
+            id: events[0]!.id,
             call: "sandbox.delete(port=3310)",
             error: "It is running.",
         });
@@ -177,6 +189,6 @@ describe("createLoggingSandboxApi", () => {
 
         await one.listInstances();
 
-        expect(events[0]?.message).toBe("Listed 1 sandbox");
+        expect(events.at(-1)?.message).toBe("Listed 1 sandbox");
     });
 });

@@ -122,6 +122,25 @@ describe("tasks in the Actions tab", () => {
         expect(put[0]).not.toHaveProperty("elapsedMs");
     });
 
+    it("puts the SQL a task runs under it in full, before its messages",
+        () => {
+            const { log, put } = recordingLog();
+            const sql = "ALTER TABLE `actor` COMMENT='Actors';";
+            const task = tracked({ title: "ALTER TABLE sakila.actor online" },
+                { sql });
+            log.report({ tracked: task, messages: [], first: true });
+            log.report({ tracked: task,
+                messages: [message(1, "lock wait", "warning")], first: false });
+
+            expect(put[0].children).toEqual([expect.objectContaining({
+                id: "task-t1-sql", role: "statement", message: sql,
+                kind: "info", multiline: true, time: "12:00:01.250" })]);
+            expect(put[1].children?.map((row) => { return row.message; }))
+                .toEqual([sql, "lock wait"]);
+            // Not the warning a run that came through is marked with.
+            expect(put[1].kind).toBe("pending");
+        });
+
     it("puts what it came to under it, not the steps along the way", () => {
         const { log, put } = recordingLog();
         log.report({ tracked: tracked(), messages: [], first: true });

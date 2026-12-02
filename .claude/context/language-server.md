@@ -15,7 +15,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 | --- | --- |
 | `locator.ts` | Finds the binary: `mariadb.lsp.path` alone when set, else `mariadb-lsp` on the PATH, else the one next to `mariadb-shell` in a MariaDB Shell installation, newest version directory first (`shellInstallPath`: `<installPrefix>/<version>/bin/mariadb-lsp`, `.exe` on Windows; the prefix is the shell lookup's, `~/.local/share/mariadb-shell`, `%LOCALAPPDATA%\Programs\mariadb-shell` or `MARIADB_SHELL_PREFIX`). The shell's install scripts (`install.sh`, `install.ps1`) put it there; `~/.local/bin` is not looked at, since only the shell's own symlinks go there. Each candidate is probed with `--version`, which has to print `mariadb-lsp <x.y.z>` at least `MINIMUM_LSP_VERSION` (26.9.4, the first with `--version`). Shares `ShellEnvironment` and the version helpers with the shell lookup. |
 | `languageServer.ts` | `LanguageServer`, the controller: states `stopped` / `starting` / `running` / `unavailable`, the restart on settings changes, the `mariadb/documentContext` notifications. Talks to the client through `ILanguageClientHandle`, so it is tested with a fake. |
-| `dbCall.ts` | `answerDbCall`: the server's `mariadb/dbCall` requests (`{connection, tool, arguments}`) made as typed `db.*` calls on the MCP server, on the tree's session (`UI_BACKEND_SESSION`) on that URI, opened if need be. Only `db.list_schemas`, `db.list_objects`, `db.get_object_details` and `db.execute_sql`, the last only for the statements in `ALLOWED_SQL` (compared with runs of blanks as one space and no `;` at the end; see PROJECT_CONTEXT.md, "Kept in sync with lsp-server"); anything else, and a bad argument, is refused for good (`DbCallError.permanent`), before anything is opened. A refused statement is logged in the MariaDB channel, the one place a server newer than the list shows. A URI that is not a configured connection is refused but may be asked again: it may be added later. |
+| `dbCall.ts` | `answerDbCall`: the server's `mariadb/dbCall` requests (`{connection, tool, arguments}`) made as typed `db.*` calls on the MCP server, on a session of its own (`LANGUAGE_SERVER_SESSION`, "Language Server") on that URI, opened if need be: on the tree's, a click in the tree and its Object Details queued behind every table the server described. Only `db.list_schemas`, `db.list_objects`, `db.get_object_details` and `db.execute_sql`, the last only for the statements in `ALLOWED_SQL` (compared with runs of blanks as one space and no `;` at the end; see PROJECT_CONTEXT.md, "Kept in sync with lsp-server"); anything else, and a bad argument, is refused for good (`DbCallError.permanent`), before anything is opened. A refused statement is logged in the MariaDB channel, the one place a server newer than the list shows. A URI that is not a configured connection is refused but may be asked again: it may be added later. |
 | `settings.ts` | `serverSettings`: the `mariadb.lsp.*` settings under the server's option names (`progressThresholdMB` becomes bytes; values the server would refuse are left out), and which settings restart the server and which are sent to it. |
 | `parseProgress.ts` | `ParseProgressStatus`: the status bar entry for `mariadb/parseProgress`. |
 | `nodeClient.ts` | The only file importing `vscode-languageclient/node`: the `LanguageClient` (id `mariadb.lsp`, output channel **MariaDB SQL Language Server**), the document selector (`mariadb-sql` and `sql`, `file`, `untitled` and `vscode-notebook-cell` - a notebook's SQL cells), and the middleware. `extension.test.ts` mocks this module, since the library needs the real `vscode`. The server process is spawned here (server options as a function) rather than by the library, which keeps its process private and, after a failed start, neither stops nor kills it: the handle kills it after a failed start and after `stop()`. All clients share one output channel; the library's own is not disposed on `stop()`, so every restart left another behind. |
@@ -104,11 +104,14 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   both, the credentials never leave the extension, and no localhost port
   is opened (the HTTP transport was weighed for a second MCP client and
   rejected for that). The calls go to the connection open on the URI,
-  on the tree's session (`UI_BACKEND_SESSION`), opened if need be, as
-  the Connections view reads it: on an editor's session completion would
-  wait for whatever the editor runs. A file bound to a connection opens
-  it when the server first reads its catalog. Collapsing the connection
-  in the tree does not close that session; Disconnect closes every one,
+  on a session of its own (`LANGUAGE_SERVER_SESSION`, `Language Server`
+  in the Actions grid), opened if need be: on an editor's session
+  completion would wait for whatever the editor runs, and on the tree's
+  (`UI Backend`, as it was until 2026-12) a click in the tree and its
+  Object Details waited behind every table the server described. A file
+  bound to a connection opens it when the server first reads its
+  catalog. Collapsing the connection in the tree does not close that
+  session; after Restart MCP Server it opens again on the next read, once the restart lifts the `wasDisconnected` marks with `forgetDisconnects` after the new server runs; Disconnect closes every one,
   and one still being opened is closed as it arrives
   (`ConnectionManager`'s abandoned opens; a connect after the disconnect
   opens anew). A connection disconnected as a whole is not opened again
@@ -175,7 +178,7 @@ context, and again when they change. Each message is whole: until a run
 reported something, or once the connection closed, they are left out and
 the server takes the connection's own, which a new session shares. It is
 dropped once no editors' session (a numbered label) is open on the
-connection, whether the tree's is or not; the schema once nothing is open
+connection, whether the tree's or the language server's is or not; the schema once nothing is open
 on it. Kept per connection, like the ANSI_QUOTES state: two editor
 sessions on one connection share the last report.
 

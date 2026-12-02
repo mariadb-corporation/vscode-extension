@@ -19,6 +19,7 @@ import * as vscode from "vscode";
 
 import {
     ConnectionManager,
+    LANGUAGE_SERVER_SESSION,
     UI_BACKEND_SESSION,
 } from "./connections/connectionManager.js";
 import {
@@ -892,9 +893,9 @@ export const activate = (
             };
         },
         // The server's catalog reads, made on this extension's MCP server
-        // and the tree's session on the URI, as the Connections view reads
-        // it: an editor's would make completion wait for whatever the
-        // editor runs.
+        // and a session of their own on the URI: an editor's would make
+        // completion wait for whatever the editor runs, and the tree's
+        // would make a click in the tree wait for every table described.
         dbCall: async (params) => {
             return await answerDbCall({
                 listConnections: async () => {
@@ -909,7 +910,7 @@ export const activate = (
                     }
 
                     return await connections.connect(uri,
-                        UI_BACKEND_SESSION);
+                        LANGUAGE_SERVER_SESSION);
                 },
                 api: async () => {
                     return await connections.api();
@@ -1039,6 +1040,20 @@ export const activate = (
                 schema, ref.name, ref.type);
         },
         connectionLabel,
+        // The header's buttons, as the Connections view's row buttons.
+        runAction: (action, place, schema, ref) => {
+            if (action === "editTable") {
+                editTable({ ...("projectPath" in place
+                    ? { kind: "project", projectPath: place.projectPath }
+                    : { kind: "connection", connection: place.connection }),
+                    schema, table: ref.name });
+            } else if ("connection" in place) {
+                void guard(log, async () => {
+                    await editors.selectRows(place.connection, schema,
+                        ref.name);
+                });
+            }
+        },
     });
     /**
      * Shows a diagram's layer, figure or group member selected in the MSM
@@ -1803,7 +1818,7 @@ export const activate = (
                 },
                 // A task of its own, in sessions msm opens: the Tasks view
                 // shows its steps, and Cancel stops the running statement.
-                run: async (table, spec, options) => {
+                run: async (table, spec, options, sql) => {
                     const started = await (await msmApi()).onlineAlterTable(
                         await connectionId(), target.schema, table, spec,
                         options);
@@ -1815,6 +1830,7 @@ export const activate = (
                             connection: uri,
                             call: `msm.online_alter_table(${target.schema}, `
                                 + `${table}, ${spec})`,
+                            sql: `${sql};`,
                             percent: true,
                         }));
                 },
@@ -3200,13 +3216,17 @@ export const activate = (
                             return connections.isConnected(uri,
                                 UI_BACKEND_SESSION);
                         });
-                    await connections.disconnectAll();
+                    const closed = await connections.disconnectAll();
                     await session.stop();
                     starter.stopped();
                     // Not refreshed on a failure: the tree would ask for
                     // its roots, and that would start a second attempt.
                     // The view says the start failed without it.
                     await starter.start();
+                    // Not before: the language server would open its
+                    // session on the server being stopped. It opens it
+                    // again on its next read.
+                    connections.forgetDisconnects(closed);
                     for (const uri of browsed) {
                         try {
                             await connections.connect(uri, UI_BACKEND_SESSION);

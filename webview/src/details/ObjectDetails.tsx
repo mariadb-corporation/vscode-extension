@@ -30,6 +30,8 @@ import { useEffect, useState } from "preact/hooks";
 import type {
     DetailsHostMessage,
     DiagramItem,
+    DetailsAction,
+    IDetailsLoading,
     IDiagramConnectionItem,
     IDiagramRestObject,
     IObjectDetailsView,
@@ -58,6 +60,8 @@ import rel1nIdSvg from "../../../images/light/toolbar-diagram-rel1nid.svg?raw";
 import restLight from "../../../images/light/mrsDbObject.svg?raw";
 import restDark from "../../../images/dark/mrsDbObject.svg?raw";
 // The trees' icons of the object types, light and dark, for the header.
+import schemaLight from "../../../images/light/schema.svg?raw";
+import schemaDark from "../../../images/dark/schema.svg?raw";
 import tableLight from "../../../images/light/schemaTable.svg?raw";
 import tableDark from "../../../images/dark/schemaTable.svg?raw";
 import viewLight from "../../../images/light/schemaView.svg?raw";
@@ -73,6 +77,7 @@ import eventDark from "../../../images/dark/schemaEvent.svg?raw";
 import sequenceLight from "../../../images/light/schemaSequence.svg?raw";
 import sequenceDark from "../../../images/dark/schemaSequence.svg?raw";
 import { primaryKeyColumns } from "../modeler/catalog.js";
+import { useDelayedFlag } from "../useDelayedFlag.js";
 import { post } from "../vscodeApi.js";
 import {
     DetailsHeader,
@@ -110,6 +115,7 @@ const Icon = ({ src, label }: { src: string; label?: string }):
 /** Each object type's icon in the trees, for a light and a dark theme. */
 const TYPE_ICONS: Record<string, { light: string; dark: string }> = {
     rest: { light: iconSource(restLight), dark: iconSource(restDark) },
+    schema: { light: iconSource(schemaLight), dark: iconSource(schemaDark) },
     table: { light: iconSource(tableLight), dark: iconSource(tableDark) },
     view: { light: iconSource(viewLight), dark: iconSource(viewDark) },
     procedure: { light: iconSource(procedureLight), dark: iconSource(procedureDark) },
@@ -251,11 +257,7 @@ const ForeignKeysSection = ({ table }: { table: IOutlineTable }):
 
 /** A table in full. */
 const TableDetails = ({ table }: { table: IOutlineTable }): JSX.Element => {
-    const comment = table.options?.comment;
-
     return <>
-        {typeof comment === "string" && comment !== ""
-            ? <div className="detailsComment">{comment}</div> : null}
         <ColumnsSection table={table} />
         <IndexesSection table={table} />
         <ForeignKeysSection table={table} />
@@ -337,7 +339,6 @@ const EventDetails = ({ event }: { event: IOutlineEvent }): JSX.Element => {
                 ["On completion", event.on_completion_preserve === true
                     ? "PRESERVE" : event.on_completion_preserve === false
                         ? "NOT PRESERVE" : ""],
-                ["Comment", event.comment ?? ""],
                 ["Definer", event.definer ?? ""],
             ]} />
         </section>
@@ -401,6 +402,23 @@ const objectName = (object: ObjectDetailsBody): string => {
     }
 };
 
+/**
+ * @param object An object.
+ *
+ * @returns Its comment, where its type has one and it is set.
+ */
+const objectComment = (object: ObjectDetailsBody): string | undefined => {
+    switch (object.type) {
+        case "table": {
+            const comment = object.table.options?.comment;
+
+            return typeof comment === "string" ? comment : undefined;
+        }
+        case "event": { return object.event.comment ?? undefined; }
+        default: { return undefined; }
+    }
+};
+
 /** What is shown of the object, by its type. */
 const Body = ({ object }: { object: ObjectDetailsBody }): JSX.Element => {
     switch (object.type) {
@@ -415,20 +433,92 @@ const Body = ({ object }: { object: ObjectDetailsBody }): JSX.Element => {
     }
 };
 
+/** What each header button is called and drawn with. */
+const ACTIONS: Record<DetailsAction, { title: string; codicon: string }> = {
+    editTable: { title: "Edit Table...", codicon: "codicon-edit" },
+    selectRows: { title: "Select Rows", codicon: "codicon-play" },
+};
+
+/**
+ * The header's buttons: what the Connections view's row offers, done to
+ * the object shown.
+ */
+const HeaderActions = ({ actions }: { actions: DetailsAction[] }):
+    JSX.Element => {
+    return <>
+        {actions.map((action) => {
+            // The page's tooltip: a title may never come up in a webview.
+            return <button key={action} type="button"
+                className="detailsAction"
+                data-tooltip={ACTIONS[action].title}
+                aria-label={ACTIONS[action].title}
+                onClick={() => { post({ type: "action", action }); }}>
+                <span className={`codicon ${ACTIONS[action].codicon}`}
+                    aria-hidden="true" />
+            </button>;
+        })}
+    </>;
+};
+
+/**
+ * An object's header: its icon, name and type, the buttons right of
+ * them; under the rule its comment, then its schema after a schema icon,
+ * where that is as its tooltip. The same while it is read - with no
+ * comment yet - and after.
+ */
+const ObjectHeader = ({ type, name, comment, schema, where, actions }: {
+    type: IDetailsLoading["type"];
+    name: string;
+    actions?: DetailsAction[];
+    comment?: string;
+    schema?: string;
+    where?: string;
+}): JSX.Element => {
+    return <DetailsHeader icon={<TypeIcon type={type} />} name={name}
+        kind={TYPE_LABELS[type] ?? ""} comment={comment} under={schema}
+        actions={actions === undefined || actions.length === 0 ? undefined
+            : <HeaderActions actions={actions} />}
+        underIcon={<TypeIcon type="schema" />}
+        underTitle={schema === undefined ? undefined
+            : `${schema} · ${where ?? ""}`} />;
+};
+
 /** The whole object, with the figure it was selected as on a diagram. */
-const Details = ({ details, figure }: {
+const Details = ({ details, figure, actions }: {
     details: IObjectDetailsView;
     figure?: JSX.Element;
+    actions?: DetailsAction[];
 }): JSX.Element => {
     const object = details.object;
 
     return <>
-        {/* Its schema under the rule; where that is, as its tooltip. */}
-        <DetailsHeader icon={<TypeIcon type={object.type} />}
-            name={objectName(object)} kind={TYPE_LABELS[object.type] ?? ""}
-            under={details.schema}
-            underTitle={`${details.schema} · ${details.where}`} />
+        <ObjectHeader type={object.type} name={objectName(object)}
+            comment={objectComment(object)} schema={details.schema}
+            where={details.where} actions={actions} />
         <Body object={object} />
+        {figure}
+    </>;
+};
+
+/** How long a read runs before the view says it is still reading. */
+export const LOADING_SPINNER_DELAY_MS = 500;
+
+/**
+ * An object being read: its header at once, nothing of the object before,
+ * and a spinner once the read takes longer than a moment. Keyed on the
+ * object, so the next one starts its wait over.
+ */
+const Loading = ({ loading, figure, actions }: {
+    loading: IDetailsLoading;
+    figure?: JSX.Element;
+    actions?: DetailsAction[];
+}): JSX.Element => {
+    const slow = useDelayedFlag(LOADING_SPINNER_DELAY_MS);
+
+    return <>
+        <ObjectHeader {...loading} actions={actions} />
+        {slow ? <div className="spinner detailsLoading" role="progressbar"
+            aria-label="Reading the details" /> : null}
         {figure}
     </>;
 };
@@ -511,8 +601,12 @@ export const ObjectDetails = (): JSX.Element => {
 
     return <div className="objectDetails">
         {shown?.details !== undefined
-            ? <Details details={shown.details}
+            ? <Details details={shown.details} actions={shown.actions}
                 figure={item?.kind === "figure" ? fields : undefined} />
+            : shown?.loading !== undefined
+                ? <Loading loading={shown.loading} actions={shown.actions}
+                    key={JSON.stringify(shown.loading)}
+                    figure={item?.kind === "figure" ? fields : undefined} />
             : item !== undefined && item.kind !== "figure"
                 ? <><ItemHeader item={item} icon={item.kind === "connection"
                     ? <RelationshipIcon item={item} /> : undefined} />

@@ -37,8 +37,10 @@ import type {
 import type { ISchemaDefinition } from "../modeler/modelFormat.js";
 import type { DiagramItemEditor } from "../modeler/modelerPanel.js";
 import {
+    detailsActionsOf,
     liveDetails,
     outlineDetails,
+    type DetailsAction,
     type DetailsHostMessage,
     type DetailsWebviewMessage,
     type DiagramItem,
@@ -61,6 +63,16 @@ export interface IObjectDetailsHost {
         ref: ISchemaObjectRef): Promise<IObjectDetails>;
     /** What a connection is called. */
     connectionLabel(connection: string): string;
+    /**
+     * Does what a header button asks to the object shown.
+     *
+     * @param action The button's.
+     * @param place Where the object is.
+     * @param schema Its schema: a project's, from its snapshot.
+     * @param ref The object.
+     */
+    runAction(action: DetailsAction, place: SchemaObjectPlace,
+        schema: string, ref: ISchemaObjectRef): void;
 }
 
 /** The object shown, and where it is. */
@@ -154,6 +166,8 @@ export class ObjectDetailsProvider
         view.webview.onDidReceiveMessage((message: DetailsWebviewMessage) => {
             if (message.type === "ready") {
                 void view.webview.postMessage(this.#withItem(side));
+            } else if (message.type === "action") {
+                this.#runAction(side, message.action);
             } else if (state.selected?.item.id === message.id) {
                 state.selected.edit?.(message.id, message.change);
             }
@@ -178,6 +192,15 @@ export class ObjectDetailsProvider
         state.selected = selected;
         if (!shows(state.subject, place, ref)) {
             state.subject = { place, ref };
+            // Headed at once, emptied of the object before: the read can
+            // take a while.
+            this.#post(side, { type: "show", loading: {
+                type: ref.type, name: ref.name,
+                ...("projectPath" in place ? {} : {
+                    schema: place.schema,
+                    where: this.host.connectionLabel(place.connection),
+                }),
+            } });
             void this.#read(side);
         } else {
             this.#postItem(side);
@@ -310,7 +333,17 @@ export class ObjectDetailsProvider
     }
 
     #post(side: DetailsSide, message: DetailsHostMessage): void {
-        this.#sides[side].shown = message;
+        // The header's buttons, wherever the subject's header shows - a
+        // project's once its snapshot is read, which says its schema: a
+        // button that did nothing until then would only puzzle.
+        const { subject } = this.#sides[side];
+        this.#sides[side].shown = subject !== undefined
+            && message.type === "show"
+            && (message.details !== undefined || (message.loading !== undefined
+                && "connection" in subject.place))
+            ? { ...message,
+                actions: detailsActionsOf(subject.place, subject.ref.type) }
+            : message;
         for (const view of this.#viewsOf(side)) {
             void view.webview.postMessage(this.#withItem(side));
         }
@@ -322,6 +355,24 @@ export class ObjectDetailsProvider
 
         return shown.type === "show"
             ? { ...shown, item: selected?.item } : shown;
+    }
+
+    /**
+     * Runs a header button's action on the object a side shows. A
+     * project's object waits for its snapshot, which says its schema.
+     */
+    #runAction(side: DetailsSide, action: DetailsAction): void {
+        const { subject, shown } = this.#sides[side];
+        if (subject === undefined
+            || !detailsActionsOf(subject.place, subject.ref.type)
+                .includes(action)) {
+            return;
+        }
+        const schema = "schema" in subject.place ? subject.place.schema
+            : shown.type === "show" ? shown.details?.schema : undefined;
+        if (schema !== undefined) {
+            this.host.runAction(action, subject.place, schema, subject.ref);
+        }
     }
 
     /** Sends a side's views its diagram item alone. */

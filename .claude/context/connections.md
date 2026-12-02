@@ -18,12 +18,13 @@ have several open at once, and `ConnectionManager` keeps them in a list of
 is. The label is what the result view's second picker offers and what its
 Conn column shows; the UUID never leaves the manager.
 
-There are two producers, and they deliberately do not share:
+There are three producers, and they deliberately do not share:
 
 | Label | Who opens it | Why it is its own |
 | --- | --- | --- |
 | `1`, `2`, … | An editor running SQL | The user's session: its temporary tables, its current schema, its open transaction. |
-| `UI Backend` | The Connections view, and the SQL language server's catalog reads | Walking the tree, or completing, neither waits behind whatever an editor is running nor disturbs its session state. |
+| `UI Backend` | The Connections view, Object Details and the other UI reads | Walking the tree neither waits behind whatever an editor is running nor disturbs its session state. |
+| `Language Server` (`LANGUAGE_SERVER_SESSION`) | The SQL language server's catalog reads (`mariadb/dbCall`) | Completion neither waits behind an editor nor makes a click in the tree, and the Object Details it opens, queue behind every table the server describes; the Actions grid tells its calls apart. Closed with the rest by a disconnect of the whole connection, after which it stays closed until something opens the connection again; after Restart MCP Server it opens again on the server's next read: `disconnectAll` marks the connections disconnected, keeping the server off the one being stopped, and the restart lifts that with `forgetDisconnects` once the new one runs. |
 
 - `connect(uri)` reuses the lowest numbered connection open on the URI,
   so an editor goes on running on the one it has been running on, and
@@ -62,14 +63,23 @@ the wrapper that produces them:
 
 - `ConnectionManager` reports the two ends itself - `db.connect` before
   there is a UUID to look a connection up by, `db.close` after there is no
-  longer a connection to look up.
+  longer a connection to look up. Each is put up `pending` as it starts
+  (`Opening Session 1 for ...`) and ended under the same id, with the
+  error where it failed - an open that failed is reported too.
 - `createLoggingApi` wraps the calls that browse one: `db.list_schemas`,
   `db.list_objects` and `db.get_object_details`. It times each, says what
   came back (`Listed 12 tables in world`) and reports a failure as the row
   instead. **A browsing call that worked is reported only with
   `logAllCalls` on**: the user found the Actions tab drowning in
   listings, and it is for what was done (runs, opening and closing, tasks,
-  MRS changes). A failure is reported either way. A UUID it cannot resolve
+  MRS changes). A failure is reported either way. With `logAllCalls` on,
+  a call is reported twice under one `id`: as it starts, `pending` with
+  what it is doing (`Describing the table sakila.customer`, a spinner, no
+  time), and as it ends, which `ResultViewProvider.appendEvent` puts in
+  that row's place (`#mergeActions`) - the user wanted a slow describe
+  visible while it waited, not only once it was over. The General
+  Actions calls (`createGeneralWatcher`, with a `doing` text each) go up
+  the same way. See result-view.md for the 500 ms spinner delay. A UUID it cannot resolve
   - one closed while the call was in flight - is reported as nothing at
   all.
 - **General Actions** (`mariadb.actions.logAllCalls`, off by default; it

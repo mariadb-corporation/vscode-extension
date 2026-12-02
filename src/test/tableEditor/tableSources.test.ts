@@ -28,7 +28,6 @@ import {
 import type { IOnlineAlterEntry } from "../../tableEditor/onlineAlter.js";
 import {
     LiveTableSource,
-    ONLINE_ALTER_COMMENT,
     onlineAlterOutcome,
     PartlyAppliedError,
     projectOnlineAlter,
@@ -74,7 +73,7 @@ const liveSetUp = (migration: ILspMigrationStatement[], options: {
     defaults?: () => Promise<typeof DEFAULTS>;
 } = {}) => {
     const executed: string[] = [];
-    const runs: Array<[string, string, unknown]> = [];
+    const runs: Array<[string, string, unknown, string]> = [];
     const entries = new Map<string, IOnlineAlterEntry>(options.entry
         === undefined ? [] : [["orders", options.entry]]);
     const source = new LiveTableSource("shop", "orders", {
@@ -108,8 +107,8 @@ const liveSetUp = (migration: ILspMigrationStatement[], options: {
 
                 return Promise.resolve();
             },
-            run: (table, spec, limits) => {
-                runs.push([table, spec, limits]);
+            run: (table, spec, limits, sql) => {
+                runs.push([table, spec, limits, sql]);
 
                 return Promise.resolve(options.outcome
                     ?? { applied: true, method: "INSTANT" });
@@ -193,7 +192,7 @@ describe("LiveTableSource, online ALTER TABLE", () => {
 
         expect(live.executed).toEqual(["USE `shop`", OTHER.sql]);
         expect(live.runs).toEqual([["orders", ALTER.spec,
-            { maxRebuildBytes: 0 }]]);
+            { maxRebuildBytes: 0 }, ALTER.sql]]);
         expect(applied.notes).toEqual(["ALTER TABLE ran online: INSTANT."]);
     });
 
@@ -239,17 +238,18 @@ describe("LiveTableSource, online ALTER TABLE", () => {
 });
 
 describe("LiveTableSource, SQL Preview", () => {
-    it("says above the table's ALTERs that they run online, as the tab "
-        + "sets it", async () => {
+    it("says the table's ALTERs run online, as the tab sets it, and "
+        + "shows them as written", async () => {
         const live = liveSetUp([OTHER, ALTER]);
         const preview = await live.source.preview([{ op: "add_column" }]);
-        expect(preview.statements).toEqual([OTHER.sql,
-            ONLINE_ALTER_COMMENT + ALTER.sql]);
+        expect(preview.statements).toEqual([OTHER.sql, ALTER.sql]);
+        expect(preview.online).toBe(true);
 
-        // Off in the tab, not saved yet: as written.
+        // Off in the tab, not saved yet: none online.
         const off = await live.source.preview([{ op: "add_column" }],
             { enabled: false });
         expect(off.statements).toEqual([OTHER.sql, ALTER.sql]);
+        expect(off.online).toBe(false);
     });
 
     it("runs every statement as written where msm has no online ALTER "

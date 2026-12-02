@@ -17,10 +17,11 @@
 
 import { render } from "preact";
 
+import { Tooltips } from "./dialogParts.js";
 import { TableEditor } from "./tableEditor/TableEditor.js";
 import "./tableEditorStyles.css";
 
 const root = document.getElementById("root");
 if (root) {
-    render(<TableEditor />, root);
+    render(<><TableEditor /><Tooltips /></>, root);
 }

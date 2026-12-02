@@ -68,6 +68,16 @@ export interface IOnlineAlterData {
     keptIn: "project" | "workspace";
 }
 
+/**
+ * The SQL Preview's OAT badge's hint, shown where Apply runs an ALTER
+ * TABLE of the table through msm's online ALTER TABLE, not as written.
+ */
+export const ONLINE_ALTER_HINT = "Online ALTER TABLE: msm runs this "
+    + "table's ALTER TABLE, not as written: the first step the server "
+    + "accepts within this table's limits, of ALGORITHM=INSTANT, then "
+    + "NOCOPY, INPLACE and COPY with LOCK=NONE, a Galera NBO, LOCK=SHARED, "
+    + "LOCK=EXCLUSIVE. Where none can run it, the table is left as it is.";
+
 /** The option keys, in the tab's order. */
 export const ONLINE_ALTER_KEYS = ["maxRebuildBytes", "galeraMaxBytes",
     "nboLock", "maxLockedBytes", "lockWait", "maxRetries"] as const;

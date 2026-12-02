@@ -67,7 +67,9 @@ export type TableEditorHostMessage =
     | { type: "load"; data: ITableEditorData }
     | { type: "loadFailed"; message: string }
     | { type: "preview"; request: number; statements: string[];
-        notes: string[]; error?: string }
+        notes: string[]; error?: string;
+        /** Some statement runs through online ALTER TABLE. */
+        online?: boolean }
     | { type: "applied"; notes: string[] }
     | { type: "applyFailed"; message: string; done: string[] }
     | { type: "busy"; busy: boolean };
