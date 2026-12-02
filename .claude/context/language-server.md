@@ -111,7 +111,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   Object Details waited behind every table the server described. A file
   bound to a connection opens it when the server first reads its
   catalog. Collapsing the connection in the tree does not close that
-  session; Restart MCP Server opens it again; Disconnect closes every one,
+  session; after Restart MCP Server it opens again on the next read, as `disconnectAll` marks nothing `wasDisconnected`; Disconnect closes every one,
   and one still being opened is closed as it arrives
   (`ConnectionManager`'s abandoned opens; a connect after the disconnect
   opens anew). A connection disconnected as a whole is not opened again

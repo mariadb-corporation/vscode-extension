@@ -24,7 +24,7 @@ There are three producers, and they deliberately do not share:
 | --- | --- | --- |
 | `1`, `2`, … | An editor running SQL | The user's session: its temporary tables, its current schema, its open transaction. |
 | `UI Backend` | The Connections view, Object Details and the other UI reads | Walking the tree neither waits behind whatever an editor is running nor disturbs its session state. |
-| `Language Server` (`LANGUAGE_SERVER_SESSION`) | The SQL language server's catalog reads (`mariadb/dbCall`) | Completion neither waits behind an editor nor makes a click in the tree, and the Object Details it opens, queue behind every table the server describes; the Actions grid tells its calls apart. Closed with the rest by a disconnect of the whole connection; reopened with the tree's after Restart MCP Server. |
+| `Language Server` (`LANGUAGE_SERVER_SESSION`) | The SQL language server's catalog reads (`mariadb/dbCall`) | Completion neither waits behind an editor nor makes a click in the tree, and the Object Details it opens, queue behind every table the server describes; the Actions grid tells its calls apart. Closed with the rest by a disconnect of the whole connection, after which it stays closed until something opens the connection again; after Restart MCP Server (`disconnectAll`, which marks nothing disconnected) it opens again on the server's next read. |
 
 - `connect(uri)` reuses the lowest numbered connection open on the URI,
   so an editor goes on running on the one it has been running on, and

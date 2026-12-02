@@ -1100,8 +1100,8 @@ export const TableEditor = (): preact.JSX.Element => {
                                 : `${statements.length} statement${
                                     statements.length === 1 ? "" : "s"}`}
                     </span>
-                    {dirty && problems.length === 0 && preview.online === true
-                        && statements.length > 0 && (
+                    {/* Only a preview with statements says it is online. */}
+                    {problems.length === 0 && preview.online === true && (
                         <span class="badge oat" title={ONLINE_ALTER_HINT}>
                             OAT
                         </span>

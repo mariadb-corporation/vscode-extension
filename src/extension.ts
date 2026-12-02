@@ -3197,16 +3197,12 @@ export const activate = (
                     // What the tree had open is opened again afterwards: its
                     // rows stay expanded across the restart, and an expanded
                     // connection with no session shows nothing at all.
-                    const reopened = (name: string): string[] => {
-                        return connections.openConnections.filter((uri) => {
-                            return connections.isConnected(uri, name);
+                    // The language server's open again on its next read.
+                    const browsed = connections.openConnections.filter(
+                        (uri) => {
+                            return connections.isConnected(uri,
+                                UI_BACKEND_SESSION);
                         });
-                    };
-                    const browsed = reopened(UI_BACKEND_SESSION);
-                    // And the language server's, which a disconnect of
-                    // everything would otherwise leave refused until the
-                    // tree opens the connection again.
-                    const catalogued = reopened(LANGUAGE_SERVER_SESSION);
                     await connections.disconnectAll();
                     await session.stop();
                     starter.stopped();
@@ -3214,17 +3210,9 @@ export const activate = (
                     // its roots, and that would start a second attempt.
                     // The view says the start failed without it.
                     await starter.start();
-                    const sessions = [
-                        ...browsed.map((uri) => {
-                            return [uri, UI_BACKEND_SESSION];
-                        }),
-                        ...catalogued.map((uri) => {
-                            return [uri, LANGUAGE_SERVER_SESSION];
-                        }),
-                    ];
-                    for (const [uri, name] of sessions) {
+                    for (const uri of browsed) {
                         try {
-                            await connections.connect(uri, name);
+                            await connections.connect(uri, UI_BACKEND_SESSION);
                         } catch (error) {
                             log(`Could not open ${uri} again after the `
                                 + `restart: ${errorText(error)}`);

@@ -20,6 +20,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { IActivityEvent } from "../../connections/connectionActivity.js";
 import {
     ConnectionManager,
+    LANGUAGE_SERVER_SESSION,
     UI_BACKEND_SESSION,
 } from "../../connections/connectionManager.js";
 import { createFakeApi, createFakeSettings } from "../helpers.js";
@@ -178,6 +179,17 @@ describe("ConnectionManager", () => {
             expect(manager.wasDisconnected("dba@localhost:3310")).toBe(true);
 
             await manager.connect("dba@localhost:3310");
+            expect(manager.wasDisconnected("dba@localhost:3310")).toBe(false);
+        });
+
+    it("does not count closing everything, as on a restart, as a disconnect",
+        async () => {
+            const { manager } = createManager();
+            await manager.connect("dba@localhost:3310",
+                LANGUAGE_SERVER_SESSION);
+
+            await manager.disconnectAll();
+            expect(manager.openConnections).toEqual([]);
             expect(manager.wasDisconnected("dba@localhost:3310")).toBe(false);
         });
 

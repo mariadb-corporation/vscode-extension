@@ -62,10 +62,12 @@ export interface IObjectDetailsView {
 export interface IDetailsLoading {
     type: ISchemaObjectRef["type"];
     name: string;
-    /** A live object's schema; a project's comes with its snapshot. */
+    /**
+     * A live object's schema and the connection's caption; a project's
+     * come with its snapshot.
+     */
     schema?: string;
-    /** Where the object is: "Project" or the connection's caption. */
-    where: string;
+    where?: string;
 }
 
 /**

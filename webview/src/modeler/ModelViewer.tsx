@@ -24,6 +24,7 @@ import {
     useState,
 } from "preact/hooks";
 
+import { useDelayedFlag } from "../useDelayedFlag.js";
 import tableIcon from "../assets/modeler/schemaTable.svg?raw";
 import columnIcon from "../assets/modeler/schemaTableColumn.svg?raw";
 import columnNotNullIcon from "../assets/modeler/schemaTableColumnNN.svg?raw";
@@ -377,7 +378,7 @@ export const ModelViewer = (): JSX.Element => {
     const [loaded, setLoaded] = useState<ILoaded>();
     const [error, setError] = useState<string>();
     // A spinner, only where loading takes a moment.
-    const [slow, setSlow] = useState(false);
+    const slow = useDelayedFlag(SPINNER_DELAY_MS);
     /** The diagram shown, by name: the tree opens one by its name. */
     const [diagramName, setDiagramName] = useState<string>();
     const [tool, setTool] = useState<Tool>("pointer");
@@ -841,10 +842,8 @@ export const ModelViewer = (): JSX.Element => {
         };
         window.addEventListener("message", onMessage);
         post({ type: "ready" });
-        const spinner = setTimeout(() => { setSlow(true); }, SPINNER_DELAY_MS);
 
         return () => {
-            clearTimeout(spinner);
             window.removeEventListener("message", onMessage);
             observer.disconnect();
             canvas.dispose();
@@ -1281,7 +1280,7 @@ export const ModelViewer = (): JSX.Element => {
                 onCancel={() => { pickRef.current?.(Promise.resolve(undefined)); }}
             />
             {loaded === undefined && error === undefined && slow && <div
-                className="modelLoading"
+                className="spinner modelLoading"
                 role="status"
                 aria-label="Loading the diagram"
             />}

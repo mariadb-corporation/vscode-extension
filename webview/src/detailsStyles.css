@@ -18,6 +18,7 @@
 /* The icon font, for the None swatch; the colour swatches. */
 @import "@vscode/codicons/dist/codicon.css";
 @import "./swatches.css";
+@import "./spinner.css";
 
 /*
  * The Object Details view, in the sidebar's colours: compressed and read
@@ -238,24 +239,6 @@ body {
     width: 14px;
     height: 14px;
     margin: 8px 0 4px;
-    box-sizing: border-box;
-    border: 2px solid var(--vscode-progressBar-background,
-            var(--vscode-focusBorder));
-    border-right-color: transparent;
-    border-radius: 50%;
-    animation: detailsLoadingSpin 0.8s linear infinite;
-}
-
-@keyframes detailsLoadingSpin {
-    to {
-        transform: rotate(360deg);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .detailsLoading {
-        animation-duration: 2.4s;
-    }
 }
 
 /*

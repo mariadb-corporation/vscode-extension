@@ -181,7 +181,7 @@ describe("the Object Details view", () => {
             const { provider, msm } = setUp();
             provider.show(PROJECT, ORDERS);
             expect(msm.posted[0]).toEqual({ type: "show", loading: {
-                type: "table", name: "orders", where: "Project" } });
+                type: "table", name: "orders" } });
         });
 
     it("reads the object again once the schema changed, and not the same "

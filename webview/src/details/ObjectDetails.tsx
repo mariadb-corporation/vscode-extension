@@ -74,6 +74,7 @@ import eventDark from "../../../images/dark/schemaEvent.svg?raw";
 import sequenceLight from "../../../images/light/schemaSequence.svg?raw";
 import sequenceDark from "../../../images/dark/schemaSequence.svg?raw";
 import { primaryKeyColumns } from "../modeler/catalog.js";
+import { useDelayedFlag } from "../useDelayedFlag.js";
 import { post } from "../vscodeApi.js";
 import {
     DetailsHeader,
@@ -417,6 +418,22 @@ const Body = ({ object }: { object: ObjectDetailsBody }): JSX.Element => {
 };
 
 /** The whole object, with the figure it was selected as on a diagram. */
+/**
+ * An object's header: its icon, name and type, its schema under the rule
+ * and where that is as its tooltip. The same while it is read and after.
+ */
+const ObjectHeader = ({ type, name, schema, where }: {
+    type: IDetailsLoading["type"];
+    name: string;
+    schema?: string;
+    where?: string;
+}): JSX.Element => {
+    return <DetailsHeader icon={<TypeIcon type={type} />} name={name}
+        kind={TYPE_LABELS[type] ?? ""} under={schema}
+        underTitle={schema === undefined ? undefined
+            : `${schema} · ${where ?? ""}`} />;
+};
+
 const Details = ({ details, figure }: {
     details: IObjectDetailsView;
     figure?: JSX.Element;
@@ -424,11 +441,8 @@ const Details = ({ details, figure }: {
     const object = details.object;
 
     return <>
-        {/* Its schema under the rule; where that is, as its tooltip. */}
-        <DetailsHeader icon={<TypeIcon type={object.type} />}
-            name={objectName(object)} kind={TYPE_LABELS[object.type] ?? ""}
-            under={details.schema}
-            underTitle={`${details.schema} · ${details.where}`} />
+        <ObjectHeader type={object.type} name={objectName(object)}
+            schema={details.schema} where={details.where} />
         <Body object={object} />
         {figure}
     </>;
@@ -439,28 +453,18 @@ export const LOADING_SPINNER_DELAY_MS = 500;
 
 /**
  * An object being read: its header at once, nothing of the object before,
- * and a spinner once the read takes longer than a moment.
+ * and a spinner once the read takes longer than a moment. Keyed on the
+ * object, so the next one starts its wait over.
  */
 const Loading = ({ loading, figure }: {
     loading: IDetailsLoading;
     figure?: JSX.Element;
 }): JSX.Element => {
-    const [slow, setSlow] = useState(false);
-    useEffect(() => {
-        setSlow(false);
-        const timer = setTimeout(() => { setSlow(true); },
-            LOADING_SPINNER_DELAY_MS);
-
-        return () => { clearTimeout(timer); };
-    }, [loading]);
+    const slow = useDelayedFlag(LOADING_SPINNER_DELAY_MS);
 
     return <>
-        <DetailsHeader icon={<TypeIcon type={loading.type} />}
-            name={loading.name} kind={TYPE_LABELS[loading.type] ?? ""}
-            under={loading.schema}
-            underTitle={loading.schema === undefined ? undefined
-                : `${loading.schema} · ${loading.where}`} />
-        {slow ? <div className="detailsLoading" role="progressbar"
+        <ObjectHeader {...loading} />
+        {slow ? <div className="spinner detailsLoading" role="progressbar"
             aria-label="Reading the details" /> : null}
         {figure}
     </>;
@@ -548,6 +552,7 @@ export const ObjectDetails = (): JSX.Element => {
                 figure={item?.kind === "figure" ? fields : undefined} />
             : shown?.loading !== undefined
                 ? <Loading loading={shown.loading}
+                    key={JSON.stringify(shown.loading)}
                     figure={item?.kind === "figure" ? fields : undefined} />
             : item !== undefined && item.kind !== "figure"
                 ? <><ItemHeader item={item} icon={item.kind === "connection"

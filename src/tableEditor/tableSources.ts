@@ -460,9 +460,7 @@ export class LiveTableSource implements ITableSource {
             onlineAlter ?? this.deps.onlineAlter?.get(this.#table) ?? {});
 
         return {
-            statements: result.migration.map((statement) => {
-                return statement.sql;
-            }),
+            statements: result.migration.map(({ sql }) => { return sql; }),
             notes: LiveTableSource.#notes(result),
             online: result.migration.some(online),
         };

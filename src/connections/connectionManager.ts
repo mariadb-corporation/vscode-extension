@@ -519,7 +519,10 @@ export class ConnectionManager {
 
     /**
      * Closes every open connection, ignoring failures - this runs while the
-     * extension is shutting down, where there is nobody left to tell.
+     * extension is shutting down, where there is nobody left to tell, and
+     * as the MCP server restarts. Neither is the user disconnecting them,
+     * so they are not marked {@link wasDisconnected}: the language server
+     * opens its session again on its next read.
      *
      * @returns Nothing.
      */
@@ -534,6 +537,8 @@ export class ConnectionManager {
                 await this.disconnect(uri);
             } catch {
                 // The server is going away with us.
+            } finally {
+                this.#disconnected.delete(uri);
             }
         }));
     }
