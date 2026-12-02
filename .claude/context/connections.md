@@ -18,12 +18,13 @@ have several open at once, and `ConnectionManager` keeps them in a list of
 is. The label is what the result view's second picker offers and what its
 Conn column shows; the UUID never leaves the manager.
 
-There are two producers, and they deliberately do not share:
+There are three producers, and they deliberately do not share:
 
 | Label | Who opens it | Why it is its own |
 | --- | --- | --- |
 | `1`, `2`, … | An editor running SQL | The user's session: its temporary tables, its current schema, its open transaction. |
-| `UI Backend` | The Connections view, and the SQL language server's catalog reads | Walking the tree, or completing, neither waits behind whatever an editor is running nor disturbs its session state. |
+| `UI Backend` | The Connections view, Object Details and the other UI reads | Walking the tree neither waits behind whatever an editor is running nor disturbs its session state. |
+| `Language Server` (`LANGUAGE_SERVER_SESSION`) | The SQL language server's catalog reads (`mariadb/dbCall`) | Completion neither waits behind an editor nor makes a click in the tree, and the Object Details it opens, queue behind every table the server describes; the Actions grid tells its calls apart. Closed with the rest by a disconnect of the whole connection; reopened with the tree's after Restart MCP Server. |
 
 - `connect(uri)` reuses the lowest numbered connection open on the URI,
   so an editor goes on running on the one it has been running on, and

@@ -98,8 +98,8 @@ export class SqlModes {
                     this.#modes.delete(uri);
                 }
             }
-            // The editors' sessions are the numbered ones: the tree's,
-            // which the language server keeps open, says nothing of them.
+            // The editors' sessions are the numbered ones: the tree's and
+            // the language server's say nothing of them.
             for (const uri of this.#sessions.keys()) {
                 const editorOpen = connections.sessionsOf(uri).some((open) => {
                     return /^\d+$/u.test(open.label);

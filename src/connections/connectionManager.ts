@@ -62,6 +62,15 @@ export interface IConnectionSettings {
 export const UI_BACKEND_SESSION = "UI Backend";
 
 /**
+ * What the SQL language server reads the catalog on.
+ *
+ * Its own rather than the tree's: a click in the tree, and the Object
+ * Details it opens, would otherwise queue behind every table the server
+ * describes, and the Actions grid could not tell the two apart.
+ */
+export const LANGUAGE_SERVER_SESSION = "Language Server";
+
+/**
  * One connection open on a configured connection URI.
  *
  * Several can be open on one URI at once, so the UUID the server handed

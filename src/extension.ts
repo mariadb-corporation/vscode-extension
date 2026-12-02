@@ -19,6 +19,7 @@ import * as vscode from "vscode";
 
 import {
     ConnectionManager,
+    LANGUAGE_SERVER_SESSION,
     UI_BACKEND_SESSION,
 } from "./connections/connectionManager.js";
 import {
@@ -892,9 +893,9 @@ export const activate = (
             };
         },
         // The server's catalog reads, made on this extension's MCP server
-        // and the tree's session on the URI, as the Connections view reads
-        // it: an editor's would make completion wait for whatever the
-        // editor runs.
+        // and a session of their own on the URI: an editor's would make
+        // completion wait for whatever the editor runs, and the tree's
+        // would make a click in the tree wait for every table described.
         dbCall: async (params) => {
             return await answerDbCall({
                 listConnections: async () => {
@@ -909,7 +910,7 @@ export const activate = (
                     }
 
                     return await connections.connect(uri,
-                        UI_BACKEND_SESSION);
+                        LANGUAGE_SERVER_SESSION);
                 },
                 api: async () => {
                     return await connections.api();
@@ -3196,11 +3197,16 @@ export const activate = (
                     // What the tree had open is opened again afterwards: its
                     // rows stay expanded across the restart, and an expanded
                     // connection with no session shows nothing at all.
-                    const browsed = connections.openConnections.filter(
-                        (uri) => {
-                            return connections.isConnected(uri,
-                                UI_BACKEND_SESSION);
+                    const reopened = (name: string): string[] => {
+                        return connections.openConnections.filter((uri) => {
+                            return connections.isConnected(uri, name);
                         });
+                    };
+                    const browsed = reopened(UI_BACKEND_SESSION);
+                    // And the language server's, which a disconnect of
+                    // everything would otherwise leave refused until the
+                    // tree opens the connection again.
+                    const catalogued = reopened(LANGUAGE_SERVER_SESSION);
                     await connections.disconnectAll();
                     await session.stop();
                     starter.stopped();
@@ -3208,9 +3214,17 @@ export const activate = (
                     // its roots, and that would start a second attempt.
                     // The view says the start failed without it.
                     await starter.start();
-                    for (const uri of browsed) {
+                    const sessions = [
+                        ...browsed.map((uri) => {
+                            return [uri, UI_BACKEND_SESSION];
+                        }),
+                        ...catalogued.map((uri) => {
+                            return [uri, LANGUAGE_SERVER_SESSION];
+                        }),
+                    ];
+                    for (const [uri, name] of sessions) {
                         try {
-                            await connections.connect(uri, UI_BACKEND_SESSION);
+                            await connections.connect(uri, name);
                         } catch (error) {
                             log(`Could not open ${uri} again after the `
                                 + `restart: ${errorText(error)}`);
