@@ -43,7 +43,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 | `src/mrs/dataMapping.ts` | The data mapping editor's model: columns + stored fields merged, references loaded lazily, the edits, and the mapping's REST SQL (`mappingText`, `objectSql`) |
 | `src/mrs/mrsDialogs.ts` | Each dialog's fields, defaults, validation (the old dialogs' messages) and statements; shared by webview and host |
 | `src/mrs/mrsApi.ts` | `MrsApi` (REST SQL calls) and `RestToolsApi` (`rest.*` tools) |
-| `src/mrs/mrsDialogPanel.ts`, `mrsDialogProtocol.ts` | One panel class for every dialog (one per kind), the message protocol |
+| `src/mrs/mrsDialogPanel.ts`, `mrsDialogProtocol.ts` | One panel class for every dialog (one per kind; `show` answers a close handle, opens in the active group or `belowActive` - the notebook's login - and `onClosed` tells a spec it is no longer shown), the message protocol |
 | `src/mrs/mrsCommands.ts` | Every `mariadb.mrs.*` command; builds the dialog specs |
 | `src/mrs/restSource.ts` | `IRestSource`, where the service, schema and object dialogs read and save: `liveRestSource` (a server's metadata through `MrsApi`) or an MSM project (below) |
 | `src/mrs/restScript.ts` | REST SQL kept in a script: the services / schemas / objects its statements create (`parseRestScript`, each entry with its line; `serviceEntries` ... `objectEntries` and `serviceOf` ... `objectOf`, the FORMAT=JSON shapes). Saved statements are placed by msm (`msm.set_schema_statements`), not here. `vscode`-free |
@@ -51,7 +51,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 | `src/msm/scriptFormat.ts` | A script's section banners and sections, read as msm reads them (`sectionBanners`, `scriptSections`, `SectionError`); see mrs-msm.md. `vscode`-free |
 | `src/msm/projectRestSource.ts` | An MSM project as an `IRestSource`: its services and schemas from Section 180, its database objects and their `SHOW REST COLUMNS` from msm's snapshot (`snapshotDbObjects`, `snapshotColumns`: foreign keys both ways as references), the built-in auth apps |
 | `src/tree/mrsModel.ts`, `mrsTreeItems.ts` | The tree nodes, their children, their rows |
-| `webview/src/mrs.tsx`, `webview/src/mrs/` | The dialogs' frontend: `MrsDialog` (frame, message loop), `dialogs.tsx` (the 8 dialogs), `fields.tsx`, `DataMappingEditor.tsx`; `vite.mrs.config.ts` builds `dist/webview/mrs.{js,css}` |
+| `webview/src/mrs.tsx`, `webview/src/mrs/` | The dialogs' frontend: `MrsDialog` (frame, message loop), `dialogs.tsx` (every dialog, a notebook's login among them), `fields.tsx`, `DataMappingEditor.tsx`; `vite.mrs.config.ts` builds `dist/webview/mrs.{js,css}` |
 | `images/{light,dark}/mrs*.svg`, `restDaemon*.svg`, `docs.svg` | The old extension's icons; `router*` renamed `restDaemon*`, `ociProfile` -> `mrsUser` |
 
 ## The tree

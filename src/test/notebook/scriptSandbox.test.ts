@@ -272,25 +272,33 @@ describe("the REST SDK in a notebook's runtime", () => {
             runner.dispose();
         });
 
-    it("prints it, builds it again, and sends the dialogs' calls away",
+    it("prints it, builds it again, and opens the dialogs it asks for",
         async () => {
             const runner = new ScriptRunner(createInProcessWorker);
             const { host, printed, calls } = recordingHost({
                 refreshSdk: { sdk: sdk("2", "const fresh = \"yes\";") },
+                setServiceUrl: { sdk: sdk("3", "const moved = \"yes\";") },
             });
 
             await runner.run("nb", "mrsPrintSdkCode();", host,
                 sdk("1", "const old = 1;"));
             await runner.run("nb", "await mrsRefreshSdkCode();\nfresh", host);
-            await runner.run("nb", "mrsEditService(\"s\");", host);
+            await runner.run("nb", "mrsSetServiceUrl(\"https://x/s\");", host);
+            await runner.run("nb", "moved", host);
+            await runner.run("nb", "mrsEditService(\"s\");\n"
+                + "mrsAddContentSet(\"s\", \"/web\");", host);
 
-            expect(calls.map(([call]) => { return call; }))
-                .toEqual(["refreshSdk"]);
+            expect(calls).toEqual([
+                ["refreshSdk", {}],
+                ["setServiceUrl", { serviceUrl: "https://x/s" }],
+                ["openDialog", { dialog: "mrsEditService", id: "s" }],
+                ["openDialog", { dialog: "mrsAddContentSet", id: "s",
+                    directory: "/web" }],
+            ]);
             expect(printed).toEqual([
                 "stdout: const old = 1;",
                 "stdout: yes",
-                "stderr: mrsEditService: not in a notebook yet - use the REST "
-                    + "Service in the MariaDB Connections view.",
+                "stdout: yes",
             ]);
             runner.dispose();
         });
@@ -320,8 +328,11 @@ describe("the REST SDK in a notebook's runtime", () => {
             host, service);
         await runner.run("nb", "svc.token", host);
 
-        expect(calls).toEqual([["authenticate",
-            { serviceUrl: "https://s", app: undefined, username: undefined }]]);
+        expect(calls).toEqual([
+            ["authenticate", { login: 1, serviceUrl: "https://s",
+                app: undefined, username: undefined }],
+            ["loggedIn", { login: 1 }],
+        ]);
         expect(printed).toEqual([
             "stdout: Logged in to https://s as jane.",
             "stdout: token",
@@ -332,10 +343,16 @@ describe("the REST SDK in a notebook's runtime", () => {
     it("says why a login did not happen", async () => {
         const runner = new ScriptRunner(createInProcessWorker);
         const cancelled = recordingHost();
-        const wrong = recordingHost({
-            authenticate: { value: { app: "MRS", username: "jane",
-                password: "no" } },
-        });
+        const wrong = recordingHost();
+        // The dialog: a wrong password, and then closed.
+        const asked: Array<Record<string, unknown>> = [];
+        wrong.host.call = (call: string, args: Record<string, unknown>) => {
+            asked.push({ call, ...args });
+
+            return Promise.resolve(args.error === undefined
+                ? { value: { app: "MRS", username: "jane", password: "no" } }
+                : {});
+        };
         const service = sdk("1", "class MrsBaseService {\n"
             + "    async authenticate() { return { errorMessage: \"wrong\" }; }\n}");
 
@@ -346,6 +363,10 @@ describe("the REST SDK in a notebook's runtime", () => {
 
         expect(cancelled.printed)
             .toEqual(["stderr: Not logged in: the login was cancelled."]);
+        // The failure goes back to the dialog first, and to the cell once
+        // the user gives up.
+        expect(asked.map((each) => { return [each.login, each.error]; }))
+            .toEqual([[2, undefined], [2, "wrong"]]);
         expect(wrong.printed).toEqual(["stderr: wrong"]);
         runner.dispose();
     });

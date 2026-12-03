@@ -26,6 +26,7 @@ import {
     type IConfigureContext,
     OPEN_API_UI_VERSION,
     type IContentSetContext,
+    type ILoginContext,
     type IObjectContext,
     type IObjectDialogValues,
     type IRestdContext,
@@ -35,6 +36,7 @@ import {
     type MrsDialogKind,
 } from "../../../src/mrs/mrsDialogs.js";
 import { DEFAULT_RESTD_PORT } from "../../../src/sandboxes/sandboxFields.js";
+import { Field } from "../dialogParts.js";
 import { DataMappingEditor } from "./DataMappingEditor.js";
 import { DbObjectsTable } from "./DbObjectsTable.js";
 import {
@@ -1023,6 +1025,52 @@ const restd: IDialogDefinition = {
     render: () => { return null; },
 };
 
+/**
+ * The REST service login a notebook's SDK asks for: the MySQL Shell's MRS
+ * authentication dialog - the service, the app, the user and the
+ * password. A login that fails keeps it open, saying why.
+ */
+const login: IDialogDefinition = {
+    okLabel: "Log In",
+    busyLabel: "Authenticating...",
+    main: (ctx, extras) => {
+        const context = extras.context as ILoginContext;
+
+        return (
+            <section class="grid">
+                {/* Two to a row: the service and its app, the user and
+                    the password. */}
+                <Field caption="REST Service"
+                    hint="The REST service the notebook logs in to">
+                    <input type="text" name="serviceUrl" readOnly
+                        value={context.serviceUrl} />
+                </Field>
+                {context.apps.length > 0 ? (
+                    <StringSelect ctx={ctx} field="app"
+                        caption="Authentication App" choices={context.apps}
+                        optional={!context.apps.includes(
+                            String(ctx.get("app")))}
+                        hint="The app the user is authenticated by" />
+                ) : (
+                    <TextField ctx={ctx} field="app"
+                        caption="Authentication App"
+                        hint="The app the user is authenticated by" />
+                )}
+                <TextField ctx={ctx} field="username" caption="User Name"
+                    autoFocus={String(ctx.get("username") ?? "") === ""}
+                    hint="The REST user" />
+                <TextField ctx={ctx} field="password" type="password"
+                    caption="Password"
+                    autoFocus={String(ctx.get("username") ?? "") !== ""}
+                    hint="The REST user's password" />
+            </section>
+        );
+    },
+    tabs: () => { return []; },
+    fieldTabs: {},
+    render: () => { return null; },
+};
+
 /** Every dialog, by kind. */
 export const DIALOGS: Record<MrsDialogKind, IDialogDefinition> = {
     configure,
@@ -1034,4 +1082,5 @@ export const DIALOGS: Record<MrsDialogKind, IDialogDefinition> = {
     user,
     sdkExport,
     restd,
+    login,
 };

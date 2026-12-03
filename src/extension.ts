@@ -827,6 +827,9 @@ export const activate = (
             void publishSdkTypings(vscode.Uri.joinPath(
                 context.globalStorageUri, "notebook-sdk"), sdk, log);
         },
+        // Each build is a row of the connection's Actions, as REST
+        // Service work is.
+        report: (action) => { reportMrsAction(mrsActivity, action); },
         log,
     });
     // DDL - REST SQL above all - may have changed what the SDK has.
@@ -843,7 +846,23 @@ export const activate = (
         new NotebookController(editors, notebookResults,
             ScriptRunner.fromFile(vscode.Uri.joinPath(context.extensionUri,
                 "dist", "notebookWorker.js").fsPath),
-            notebookSdks, notebookLanguages, log),
+            notebookSdks, notebookLanguages, log, {
+                // The login says how it went in the dialog and the cell,
+                // so it is no action of the panel's.
+                showLogin: (spec) => {
+                    return MrsDialogPanel.show(context.extensionUri, spec, {
+                        onSaved: () => { /* the cell says it */ },
+                        onFailed: () => { /* the dialog says it */ },
+                        log: () => { /* no password failure in the log */ },
+                    // Under the notebook, as the table editor opens under
+                    // its diagram.
+                    }, "belowActive");
+                },
+                openRestDialog: (uri, dialog, id, directory) => {
+                    return mrsCommands.openForNotebook(uri, dialog, id,
+                        directory);
+                },
+            }),
     );
     // Marks where each statement begins. The ranges come from the SQL
     // scanner for now; a language server would report the same thing.

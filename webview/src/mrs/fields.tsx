@@ -15,6 +15,8 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+import { useEffect, useRef } from "preact/hooks";
+
 import type { MrsWebviewMessage } from "../../../src/mrs/mrsDialogProtocol.js";
 import { Field } from "../dialogParts.js";
 import { post } from "../vscodeApi.js";
@@ -64,8 +66,21 @@ export const TextField = (props: {
     type?: "text" | "password";
     placeholder?: string;
     disabled?: boolean;
+    /**
+     * Takes the keyboard as it is first shown, as the HTML attribute does:
+     * the field to type in first. Read once, so what is typed after does
+     * not move the keyboard to another field.
+     */
+    autoFocus?: boolean;
 }): preact.JSX.Element => {
     const invalid = props.ctx.problem(props.field) !== undefined;
+    const input = useRef<HTMLInputElement>(null);
+    const focusFirst = useRef(props.autoFocus === true);
+    useEffect(() => {
+        if (focusFirst.current) {
+            input.current?.focus();
+        }
+    }, []);
 
     return (
         <Field
@@ -73,6 +88,7 @@ export const TextField = (props: {
             hint={hintOf(props.ctx, props.field, props.hint)}
         >
             <input
+                ref={input}
                 type={props.type ?? "text"}
                 name={props.field}
                 class={invalid ? "invalid" : undefined}

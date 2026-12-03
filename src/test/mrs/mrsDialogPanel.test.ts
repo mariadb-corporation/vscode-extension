@@ -35,12 +35,22 @@ import {
     fileDialogs,
     informationMessages,
     MockWebview,
+    registeredCommands,
     resetVscodeMock,
+    tabGroupsState,
     Uri,
     ViewColumn,
     webviewPanels,
     type MockWebviewPanel,
 } from "../mocks/vscode.js";
+
+/** Registers a command VS Code would have, for one test. */
+const registerCommand = (
+    command: string,
+    callback: () => unknown,
+): void => {
+    registeredCommands.set(command, callback as never);
+};
 
 const extensionUri = Uri.file("/ext");
 
@@ -461,6 +471,123 @@ describe("MrsDialogPanel", () => {
         expect(second.saves).toEqual([VALID]);
         expect(second.saved).toBe(1);
         expect(first.saved).toBe(0);
+    });
+
+    it("tells a spec once it is no longer shown, and closes only its own",
+        async () => {
+            const recorded = createHost();
+            const ended: string[] = [];
+            const close = MrsDialogPanel.show(extensionUri as never,
+                createSpec(recorded, {
+                    onClosed: () => { ended.push("first"); },
+                }), recorded.host);
+            const closeSecond = MrsDialogPanel.show(extensionUri as never,
+                createSpec(recorded, {
+                    onClosed: () => { ended.push("second"); },
+                }), recorded.host);
+
+            // Replaced by the second: told so, and no longer its to close.
+            expect(ended).toEqual(["first"]);
+            close();
+            expect(currentPanel().disposed).toBe(false);
+
+            // Saved: the panel closes, and the second is told.
+            await receive({ type: "save", values: VALID });
+            expect(currentPanel().disposed).toBe(true);
+            expect(ended).toEqual(["first", "second"]);
+            closeSecond();
+        });
+
+    it("closes a dialog from its handle", () => {
+        const recorded = createHost();
+        let ended = 0;
+        const close = MrsDialogPanel.show(extensionUri as never,
+            createSpec(recorded, { onClosed: () => { ended += 1; } }),
+            recorded.host);
+
+        close();
+
+        expect(currentPanel().disposed).toBe(true);
+        expect(ended).toBe(1);
+    });
+
+    describe("below the active editor", () => {
+        const layouts: unknown[] = [];
+        let splits = 0;
+
+        beforeEach(() => {
+            splits = 0;
+            layouts.length = 0;
+            registerCommand("vscode.getEditorLayout", () => {
+                return layouts.shift();
+            });
+            registerCommand("workbench.action.newGroupBelow", () => {
+                splits += 1;
+            });
+            tabGroupsState.activeTabGroup = { viewColumn: 1, tabs: [{}] };
+        });
+
+        const settle = async (): Promise<void> => {
+            await new Promise((resolve) => { setTimeout(resolve, 0); });
+        };
+
+        it("splits a group alone, and opens in the new group", async () => {
+            const recorded = createHost();
+            // VS Code reports a single group as a stack of one.
+            layouts.push({ orientation: 1, groups: [{}] });
+
+            MrsDialogPanel.show(extensionUri as never, createSpec(recorded),
+                recorded.host, "belowActive");
+            await settle();
+
+            expect(splits).toBe(1);
+            expect(currentPanel().viewColumn).toBe(ViewColumn.Active);
+        });
+
+        it("goes in the group under a stacked one, splitting nothing",
+            async () => {
+                const recorded = createHost();
+                layouts.push({ orientation: 1, groups: [{}, {}] });
+
+                MrsDialogPanel.show(extensionUri as never,
+                    createSpec(recorded), recorded.host, "belowActive");
+                await settle();
+
+                expect(splits).toBe(0);
+                expect(currentPanel().viewColumn).toBe(2);
+            });
+
+        it("stays where it is when shown again, nesting nothing",
+            async () => {
+                const recorded = createHost();
+                layouts.push({ orientation: 1, groups: [{}, {}] });
+                MrsDialogPanel.show(extensionUri as never,
+                    createSpec(recorded), recorded.host, "belowActive");
+                await settle();
+
+                MrsDialogPanel.show(extensionUri as never,
+                    createSpec(recorded), recorded.host, "belowActive");
+                await settle();
+
+                expect(webviewPanels).toHaveLength(1);
+                expect(currentPanel().viewColumn).toBe(2);
+                expect(splits).toBe(0);
+            });
+
+        it("is never shown where closed before it was placed", async () => {
+            const recorded = createHost();
+            let ended = 0;
+            layouts.push({ orientation: 1, groups: [{}, {}] });
+
+            const close = MrsDialogPanel.show(extensionUri as never,
+                createSpec(recorded, { onClosed: () => { ended += 1; } }),
+                recorded.host, "belowActive");
+            close();
+            await settle();
+
+            expect(webviewPanels).toHaveLength(0);
+            expect(ended).toBe(1);
+        });
     });
 
     it("opens a panel of its own for another kind of dialog", () => {

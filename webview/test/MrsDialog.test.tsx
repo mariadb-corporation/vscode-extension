@@ -29,6 +29,7 @@ import {
     configureDefaults,
     contentSetDefaults,
     DEFAULT_IGNORE_LIST,
+    loginDefaults,
     objectDefaults,
     openApiUiDefaults,
     schemaDefaults,
@@ -1632,5 +1633,66 @@ describe("a new REST schema's REST Objects tab", () => {
             "Functions"]);
         expect(host.querySelector<HTMLInputElement>(
             "input[name=dbObjectName]")?.placeholder).toBe("Name starts with…");
+    });
+});
+
+describe("the login dialog", () => {
+    const URL = "https://localhost:8443/myService/v1";
+
+    it("shows the service, picks the app, and logs in with the password",
+        async () => {
+            await load("login", loginDefaults(
+                { serviceUrl: URL, apps: ["MRS", "Google"] }, undefined,
+                "jane"), { serviceUrl: URL, apps: ["MRS", "Google"] },
+            "MariaDB REST Service Login");
+
+            expect(title()).toBe("MariaDB REST Service Login");
+            // Two to a row: none of the fields spans the dialog.
+            expect(host.querySelectorAll(".mrs-login .grid > .group"))
+                .toHaveLength(0);
+            expect([...host.querySelectorAll(".mrs-login .grid > label.field")]
+                .map((field) => {
+                    return field.querySelector(".field-caption")?.textContent;
+                })).toEqual(["REST Service", "Authentication App",
+                "User Name", "Password"]);
+            expect(inputOf("REST Service").value).toBe(URL);
+            expect(inputOf("REST Service").readOnly).toBe(true);
+            expect(choices("Authentication App")).toEqual(["", "MRS", "Google"]);
+            expect(inputOf("User Name").value).toBe("jane");
+            expect(inputOf("Password").type).toBe("password");
+            // The user is named: the password is the field to type in.
+            expect(document.activeElement).toBe(inputOf("Password"));
+            expect(okButton().textContent).toBe("Log In");
+
+            await pressOk();
+            expect(postedOf("save")).toEqual([]);
+            expect(messages()).toEqual(["Please select an authentication app."]);
+
+            await choose("Authentication App", "Google");
+            await type("Password", "secret");
+            expect(await save()).toEqual({ app: "Google", username: "jane",
+                password: "secret" });
+        });
+
+    it("types the app in where the service's are not known, and shows why "
+        + "a login failed", async () => {
+        await load("login", loginDefaults({ serviceUrl: URL, apps: [] }),
+            { serviceUrl: URL, apps: [] });
+
+        expect(selectOf("Authentication App")).toBeNull();
+        expect(document.activeElement).toBe(inputOf("User Name"));
+        // A letter typed is no reason to move on to the password.
+        await type("User Name", "j");
+        expect(document.activeElement).toBe(inputOf("User Name"));
+        await type("Authentication App", "MRS");
+        await type("User Name", "jane");
+        await type("Password", "no");
+        await pressOk();
+
+        await send({ type: "saveError", message: "Invalid credentials." });
+        expect(messages()).toEqual(["Invalid credentials."]);
+        // Typing again clears it.
+        await type("Password", "pw");
+        expect(messages()).toEqual([]);
     });
 });

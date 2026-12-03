@@ -50,10 +50,15 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   "Database Connections" and a breadcrumb, `/` and a step per folder.
 - **A click on a connection's tile opens a SQL editor** on it
   (`mariadb.newSqlEditor`). Hovering shows the actions column at its right:
-  More Actions, Create New Notebook (`mariadb.newNotebook`, a MariaDB
-  Notebook on the connection - see [notebooks.md](notebooks.md)) and Open
-  New SQL Editor. More Actions has Edit Connection…, Copy Connection URI
+  More Actions, New Notebook (`mariadb.newNotebook`, a MariaDB
+  Notebook on the connection - see [notebooks.md](notebooks.md)) and New
+  SQL Editor. More Actions has Edit Connection…, Copy Connection URI
   and Delete Connection…, the Connections view's own commands.
+- **Tooltips are the page's own** (`data-tooltip` and `Tooltips` from
+  `dialogParts.tsx`, the table editor's): a tile's (its URI, a folder's
+  path, a sandbox's port), the hover actions' and Close Greeting's. A
+  `title`'s tooltip often does not show in a webview, so the page has
+  none.
 
 - **Database Deployments**, a second section below the connections: the
   Deployments view's folders and sandboxes, walked the same way (its own

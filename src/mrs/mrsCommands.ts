@@ -104,6 +104,7 @@ import {
     type IProjectRestSource,
 } from "../msm/projectRestSource.js";
 import { MrsDialogPanel, type IMrsDialogSpec } from "./mrsDialogPanel.js";
+import type { RestDialogCall } from "../notebook/scriptProtocol.js";
 import type {
     IMrsDataMappingField,
     IMrsObject,
@@ -2026,4 +2027,166 @@ export class MrsCommands {
         }
         await this.#liveSdkTarget(root).dump(folder.fsPath, {});
     }
+
+    // --- a notebook's REST SDK -----------------------------------------
+
+    /**
+     * Opens the dialog a notebook's REST SDK asks for, as the old runtime's
+     * functions did: on the service, schema or object of the notebook's
+     * connection its id names, read as the Connections view reads them.
+     *
+     * @param uri The notebook's connection.
+     * @param dialog The function that asked for it.
+     * @param id The service, schema or object; none to add a service.
+     * @param directory The folder a new content set is made of, if given.
+     *
+     * @returns Once the dialog is up.
+     *
+     * @throws Where the connection has no REST metadata, or nothing of
+     *         that id.
+     */
+    public async openForNotebook(
+        uri: string,
+        dialog: RestDialogCall,
+        id?: string,
+        directory?: string,
+    ): Promise<void> {
+        await this.host.connections.connect(uri, UI_BACKEND_SESSION);
+        if (id === undefined) {
+            if (dialog !== "mrsEditService") {
+                throw new Error(`${dialog} needs the id of what it is for.`);
+            }
+            const root = await this.#rootOf(uri);
+            if (root !== undefined) {
+                await this.addService(root);
+            }
+
+            return;
+        }
+
+        const services = await this.#servicesOf(uri);
+        switch (dialog) {
+            case "mrsEditService":
+            case "mrsExportServiceSdk":
+            case "mrsAddContentSet": {
+                const node = services.find((each) => {
+                    return sameId(each.service.id, id);
+                });
+                if (node === undefined) {
+                    throw new Error(`There is no REST service ${id} on ${uri}.`);
+                }
+                if (dialog === "mrsEditService") {
+                    await this.editService(node);
+                } else if (dialog === "mrsExportServiceSdk") {
+                    await this.exportServiceSdk(node);
+                } else {
+                    await this.#contentSetDialog(node, node.service, undefined,
+                        directory ?? "");
+                }
+                break;
+            }
+
+            case "mrsEditSchema": {
+                const node = (await this.#schemasOf(services)).find((each) => {
+                    return sameId(each.schema.id, id);
+                });
+                if (node === undefined) {
+                    throw new Error(`There is no REST schema ${id} on ${uri}.`);
+                }
+                await this.editSchema(node);
+                break;
+            }
+
+            case "mrsEditDbObject": {
+                for (const schema of await this.#schemasOf(services)) {
+                    const object = (await this.host.api.objects(
+                        this.#scope(schema), schema.service.full_service_path,
+                        schema.schema.request_path)).find((each) => {
+                        return sameId(each.id, id);
+                    });
+                    if (object !== undefined) {
+                        await this.editDbObject({ ...this.#base(schema),
+                            kind: "mrsObject", service: schema.service,
+                            schema: schema.schema, object });
+
+                        return;
+                    }
+                }
+                throw new Error(`There is no REST object ${id} on ${uri}.`);
+            }
+        }
+    }
+
+    /**
+     * @param uri An open connection.
+     *
+     * @returns The REST services of its every metadata schema, the private
+     *          ones too: the SDK names any of them.
+     */
+    async #servicesOf(uri: string): Promise<IMrsServiceNode[]> {
+        const roots = (await this.host.model.rootsOf(uri)).filter(
+            (root): root is IMrsRootNode => { return root.kind === "mrsRoot"; });
+        if (roots.length === 0) {
+            throw new Error("The MariaDB REST Service is not configured on "
+                + `${uri}.`);
+        }
+        const services: IMrsServiceNode[] = [];
+        for (const root of roots) {
+            for (const child of await this.host.model.getChildren(
+                { ...root, showPrivate: true })) {
+                if (child.kind === "mrsService") {
+                    services.push(child);
+                }
+            }
+        }
+
+        return services;
+    }
+
+    /**
+     * @param services REST services.
+     *
+     * @returns Their REST schemas.
+     */
+    async #schemasOf(services: IMrsServiceNode[]): Promise<IMrsSchemaNode[]> {
+        const schemas: IMrsSchemaNode[] = [];
+        for (const service of services) {
+            for (const schema of await this.host.api.schemas(
+                this.#scope(service), service.service.full_service_path)) {
+                schemas.push({ ...this.#base(service), kind: "mrsSchema",
+                    service: service.service, schema, showPrivate: true });
+            }
+        }
+
+        return schemas;
+    }
+
+    /**
+     * @param node A REST Service row.
+     *
+     * @returns Its connection and metadata schema, for a row below it.
+     */
+    #base(node: IMrsNodeBase): IMrsNodeBase {
+        return node.metadataSchema === undefined
+            ? { uri: node.uri }
+            : { uri: node.uri, metadataSchema: node.metadataSchema };
+    }
 }
+
+/**
+ * Compares two REST metadata ids, whichever of their forms each is in: a
+ * UUID with or without hyphens, or `0x` and its hex digits - the SDK's
+ * and the FORMAT=JSON listings' may differ.
+ *
+ * @param a One id.
+ * @param b The other.
+ *
+ * @returns Whether they are the same.
+ */
+export const sameId = (a: string, b: string): boolean => {
+    const plain = (id: string): string => {
+        return id.trim().toLowerCase().replace(/^0x/, "").replace(/-/g, "");
+    };
+
+    return plain(a) === plain(b);
+};

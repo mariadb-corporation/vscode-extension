@@ -32,10 +32,17 @@ import {
     succeeded,
 } from "./notebookFormat.js";
 import { GRAPH_MIME } from "./notebookProtocol.js";
+import { cellOf } from "./notebookConnection.js";
 import type { NotebookResults } from "./notebookResults.js";
+import { LoginDialogs, type LoginDialogShow } from "./loginDialog.js";
 import type { NotebookSdk } from "./notebookSdk.js";
 import { toCellOutput } from "./notebookSerializer.js";
-import type { INotebookSdk, PrintedValue } from "./scriptProtocol.js";
+import {
+    REST_DIALOG_CALLS,
+    type INotebookSdk,
+    type PrintedValue,
+    type RestDialogCall,
+} from "./scriptProtocol.js";
 import type { ScriptRunner } from "./scriptRunner.js";
 import { errorText } from "../text.js";
 
@@ -47,6 +54,45 @@ const NO_CONNECTION = "No connection: pick one for the notebook with Select "
 
 /** The controller's id: the one kernel a MariaDB Notebook has. */
 export const NOTEBOOK_CONTROLLER_ID = "mariadb-notebook-kernel";
+
+/**
+ * @param key The name to give it.
+ * @param value What a cell passed: kept only where it is text.
+ *
+ * @returns It under its name, or nothing.
+ */
+const optionalText = <K extends string>(
+    key: K,
+    value: unknown,
+): Partial<Record<K, string>> => {
+    return typeof value === "string"
+        ? { [key]: value } as Record<K, string> : {};
+};
+
+/**
+ * The dialogs a TypeScript cell's REST SDK opens: the login, and the REST
+ * Service dialogs of the notebook's connection.
+ */
+export interface INotebookDialogs {
+    /** Shows the login dialog of `mrsAuthenticate`. */
+    showLogin: LoginDialogShow;
+    /**
+     * Opens one of the REST Service dialogs, as the SDK's generated code
+     * asks: once it is up, not once it is saved.
+     *
+     * @param uri The notebook's connection.
+     * @param dialog The old runtime's function that asked for it.
+     * @param id The service, schema or object it is for; none to add a
+     *           service.
+     * @param directory The folder a content set is made of, if given.
+     */
+    openRestDialog(
+        uri: string,
+        dialog: RestDialogCall,
+        id?: string,
+        directory?: string,
+    ): Promise<void>;
+}
 
 /**
  * Runs the cells of a MariaDB Notebook on the notebook's connection, one
@@ -67,6 +113,8 @@ export class NotebookController implements vscode.Disposable {
     #executionOrder = 0;
     /** Lets go of a closed notebook's worker. */
     readonly #closing: vscode.Disposable;
+    /** Builds the REST SDK once a cell becomes TypeScript. */
+    readonly #typescriptCells: vscode.Disposable;
     /** Notebook -> the run of its cells under way, which the next waits for. */
     readonly #running = new Map<string, Promise<void>>();
     /** Notebook -> how often it was interrupted: what waited is let go of. */
@@ -81,6 +129,7 @@ export class NotebookController implements vscode.Disposable {
      * @param languages Settles a cell's language before it runs, where it
      *                  was run before typing paused.
      * @param log Where failures are noted.
+     * @param dialogs The dialogs the REST SDK opens.
      */
     public constructor(
         private readonly editors: SqlEditorBinding,
@@ -89,6 +138,7 @@ export class NotebookController implements vscode.Disposable {
         private readonly sdks: NotebookSdk,
         private readonly languages: LanguageSwitcher,
         private readonly log: (message: string) => void,
+        private readonly dialogs: INotebookDialogs,
     ) {
         this.#controller = vscode.notebooks.createNotebookController(
             NOTEBOOK_CONTROLLER_ID, NOTEBOOK_TYPE, "MariaDB");
@@ -112,6 +162,38 @@ export class NotebookController implements vscode.Disposable {
             (notebook) => {
                 this.scripts.interrupt(notebook.uri.toString());
             });
+        // VS Code opens a cell's document again in its new language, so a
+        // cell switched to TypeScript - by what was typed or by hand - and
+        // a notebook opened with TypeScript cells both come by here.
+        this.#typescriptCells = vscode.workspace.onDidOpenTextDocument(
+            (document) => { this.#prepareSdk(document); });
+    }
+
+    /**
+     * Builds the REST SDK of a TypeScript cell's notebook connection ahead
+     * of its first run, so the editor completes `myServiceV1.` before
+     * anything ran. A notebook with no connection is not asked for one.
+     *
+     * @param document A document that was opened.
+     *
+     * @returns Nothing.
+     */
+    #prepareSdk(document: vscode.TextDocument): void {
+        if (document.languageId !== TYPESCRIPT_LANGUAGE_ID) {
+            return;
+        }
+        const notebook = cellOf(document)?.notebook;
+        if (notebook?.notebookType !== NOTEBOOK_TYPE) {
+            return;
+        }
+        const uri = this.editors.notebookConnectionFor(notebook);
+        if (uri !== undefined) {
+            // A failure is the next run's to show: it builds it again.
+            this.sdks.forConnection(uri).catch((error: unknown) => {
+                this.log(`The REST SDK of ${uri} could not be built: `
+                    + errorText(error));
+            });
+        }
     }
 
     /**
@@ -374,6 +456,8 @@ export class NotebookController implements vscode.Disposable {
 
             return uri;
         };
+        // Its logins' dialogs go with the run.
+        const logins = new LoginDialogs(this.dialogs.showLogin);
         const outcome = await this.scripts.run(notebook.uri.toString(), code, {
             print: (value) => {
                 shown = shown.then(() => { return show(value); })
@@ -393,7 +477,18 @@ export class NotebookController implements vscode.Disposable {
                     }
 
                     case "authenticate": {
-                        return { value: await this.sdks.askLogin(on, args) };
+                        return { value: await logins.ask(Number(args.login), {
+                            serviceUrl: String(args.serviceUrl),
+                            ...optionalText("app", args.app),
+                            ...optionalText("username", args.username),
+                            ...optionalText("error", args.error),
+                        }, () => { return this.sdks.authAppsOf(on); }) };
+                    }
+
+                    case "loggedIn": {
+                        logins.succeeded(Number(args.login));
+
+                        return {};
                     }
 
                     case "refreshSdk": {
@@ -404,9 +499,31 @@ export class NotebookController implements vscode.Disposable {
                         return { sdk: await this.sdks.setCurrentService(on,
                             String(args.serviceId)) };
                     }
+
+                    case "setServiceUrl": {
+                        return { sdk: await this.sdks.setServiceUrl(on,
+                            String(args.serviceUrl)) };
+                    }
+
+                    case "openDialog": {
+                        const dialog = REST_DIALOG_CALLS.find((each) => {
+                            return each === args.dialog;
+                        });
+                        if (dialog === undefined) {
+                            throw new Error(
+                                `There is no dialog ${String(args.dialog)}.`);
+                        }
+                        await this.dialogs.openRestDialog(on, dialog,
+                            optionalText("id", args.id).id,
+                            optionalText("directory", args.directory)
+                                .directory);
+
+                        return {};
+                    }
                 }
             },
         }, sdk);
+        logins.end();
         await shown;
 
         if (outcome.interrupted === true) {
@@ -430,6 +547,7 @@ export class NotebookController implements vscode.Disposable {
      */
     public dispose(): void {
         this.#closing.dispose();
+        this.#typescriptCells.dispose();
         this.scripts.dispose();
         this.#controller.dispose();
     }

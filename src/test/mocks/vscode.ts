@@ -991,7 +991,16 @@ export const fileDialogs = {
 /** The files `workspace.fs` holds, by path: written, or put there. */
 export const files = new Map<string, Uint8Array>();
 
+/**
+ * The active editor group, as `window.tabGroups` reports it: a test sets
+ * its column and tabs.
+ */
+export const tabGroupsState = {
+    activeTabGroup: { viewColumn: 1, tabs: [] as unknown[] },
+};
+
 export const window = {
+    tabGroups: tabGroupsState,
     showSaveDialog: (options: unknown): Promise<Uri | undefined> => {
         fileDialogs.saveCalls.push(options);
 
@@ -2033,6 +2042,7 @@ export const extensions = {
 };
 
 export const resetVscodeMock = (): void => {
+    tabGroupsState.activeTabGroup = { viewColumn: 1, tabs: [] };
     openedWith.length = 0;
     semanticTokensProviders.length = 0;
     fileSystemProviders.clear();

@@ -27,7 +27,7 @@ import type { IMsmSchemaEdit } from "../mcp/msmApi.js";
 import type { IOnlineAlterEntry } from "./onlineAlter.js";
 import { errorText } from "../text.js";
 import { buildWebviewHtml, webviewOptions } from "../webview/html.js";
-import { belowActive, type IEditorLayout } from "./editorLayout.js";
+import { columnBelowActive } from "../webview/columnBelowActive.js";
 import {
     tableEditorKey,
     type TableEditorHostMessage,
@@ -152,26 +152,8 @@ export class TableEditorPanel {
                 return editor.#panel.viewColumn;
             }
         }
-        const active = vscode.window.tabGroups.activeTabGroup;
-        if (active.tabs.length === 0) {
-            return vscode.ViewColumn.Active;
-        }
-        try {
-            const layout = await vscode.commands.executeCommand<
-                IEditorLayout | undefined>("vscode.getEditorLayout");
-            const below = layout === undefined
-                ? "split" : belowActive(layout, active.viewColumn);
-            if (below === "split") {
-                await vscode.commands.executeCommand(
-                    "workbench.action.newGroupBelow");
 
-                return vscode.ViewColumn.Active;
-            }
-
-            return below === "active" ? vscode.ViewColumn.Active : below.column;
-        } catch {
-            return vscode.ViewColumn.Beside;
-        }
+        return await columnBelowActive();
     }
 
     /**

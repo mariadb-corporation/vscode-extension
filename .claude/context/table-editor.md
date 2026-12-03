@@ -30,7 +30,8 @@ read-only Object Details view left editing to this editor.
 ## How it behaves
 
 - **Where it opens**: beside the table editors already open; else below
-  the active group (`editorLayout.ts`, `belowActive` on
+  the active group (`src/webview/columnBelowActive.ts`, shared with the
+  notebook's REST login dialog; `editorLayout.ts`, `belowActive` on
   `vscode.getEditorLayout`): where that group is already in a stack (split
   top and bottom), the group under it, or the group itself if it is the
   lowest; only otherwise `workbench.action.newGroupBelow`, so splits do

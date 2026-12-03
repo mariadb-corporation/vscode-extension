@@ -34,12 +34,13 @@ import vm from "node:vm";
 import { parse, type Node } from "acorn";
 import { transform } from "sucrase";
 
-import type {
-    FromWorkerMessage,
-    HostCall,
-    INotebookSdk,
-    PrintedValue,
-    ToWorkerMessage,
+import {
+    REST_DIALOG_CALLS,
+    type FromWorkerMessage,
+    type HostCall,
+    type INotebookSdk,
+    type PrintedValue,
+    type ToWorkerMessage,
 } from "./scriptProtocol.js";
 import { trustingFetch } from "./trustingFetch.js";
 import { errorText } from "../text.js";
@@ -467,16 +468,6 @@ export interface IScriptSandbox {
     receive(message: ToWorkerMessage): void;
 }
 
-/** The host functions of the old runtime that open its dialogs. */
-const DIALOG_FUNCTIONS = [
-    "mrsEditService",
-    "mrsExportServiceSdk",
-    "mrsAddContentSet",
-    "mrsEditSchema",
-    "mrsEditDbObject",
-    "mrsSetServiceUrl",
-] as const;
-
 /**
  * Builds a notebook's TypeScript runtime.
  *
@@ -490,6 +481,8 @@ export const createScriptSandbox = (
     /** The cell running now; what a timer prints later is still its. */
     let runId = 0;
     let requests = 0;
+    /** Numbers each login, which may ask the user several times. */
+    let logins = 0;
     const pending = new Map<number, {
         resolve: (value: unknown) => void;
         reject: (error: Error) => void;
@@ -656,9 +649,11 @@ export const createScriptSandbox = (
 
     /**
      * Logs in to a REST service, as the SDK's generated `authenticate`
-     * asks: the extension asks the user for what is missing - the
-     * password, always - and the SDK is loaded again with the token, so
-     * every service object made from then on is logged in.
+     * asks: the extension's login dialog asks the user for what is missing
+     * - the password, always - and stays open while the SDK logs in with
+     * it, showing why a login failed until one works or the user gives up.
+     * Once logged in, the SDK is loaded again with the token, so every
+     * service object made from then on is logged in.
      *
      * @param serviceUrl The service.
      * @param authPath Its authentication path.
@@ -673,18 +668,6 @@ export const createScriptSandbox = (
         app: unknown,
         username: unknown,
     ): Promise<void> => {
-        const answer = await host("authenticate",
-            { serviceUrl, app, username }) as {
-            app: string;
-            username: string;
-            password: string;
-        } | undefined;
-        if (answer === undefined) {
-            printError("Not logged in: the login was cancelled.");
-
-            return;
-        }
-
         const Service = context.MrsBaseService as (new (
             url: string, path?: string) => {
             authenticate(options: {
@@ -697,23 +680,54 @@ export const createScriptSandbox = (
             return;
         }
 
-        const result = await new Service(String(serviceUrl),
-            typeof authPath === "string" ? authPath : undefined)
-            .authenticate(answer);
-        if (result.jwt === undefined) {
-            printError(result.errorMessage ?? "Not logged in.");
+        logins += 1;
+        const login = logins;
+        let failure: string | undefined;
+        for (;;) {
+            const answer = await host("authenticate", {
+                login,
+                serviceUrl,
+                app,
+                username,
+                ...failure === undefined ? {} : { error: failure },
+            }) as {
+                app: string;
+                username: string;
+                password: string;
+            } | undefined;
+            if (answer === undefined) {
+                printError(failure === undefined
+                    ? "Not logged in: the login was cancelled." : failure);
 
-            return;
-        }
-
-        context.mrsLoginResult = { authApp: result.authApp, jwt: result.jwt };
-        if (sdk !== undefined) {
-            const failed = await loadSdk(sdk);
-            if (failed !== undefined) {
-                printError(`The REST SDK could not be loaded again: ${failed}`);
+                return;
             }
+
+            let result: { authApp?: string; jwt?: string; errorMessage?: string };
+            try {
+                result = await new Service(String(serviceUrl),
+                    typeof authPath === "string" ? authPath : undefined)
+                    .authenticate(answer);
+            } catch (thrown) {
+                result = { errorMessage: errorText(thrown) };
+            }
+            if (result.jwt !== undefined) {
+                await host("loggedIn", { login });
+                context.mrsLoginResult = { authApp: result.authApp,
+                    jwt: result.jwt };
+                if (sdk !== undefined) {
+                    const failed = await loadSdk(sdk);
+                    if (failed !== undefined) {
+                        printError("The REST SDK could not be loaded again: "
+                            + failed);
+                    }
+                }
+                print(`Logged in to ${String(serviceUrl)} as ${
+                    answer.username}.`);
+
+                return;
+            }
+            failure = result.errorMessage ?? "Not logged in.";
         }
-        print(`Logged in to ${String(serviceUrl)} as ${answer.username}.`);
     };
 
     // What the SDK's generated code calls, as the old runtime had them.
@@ -736,10 +750,18 @@ export const createScriptSandbox = (
         ): Promise<void> => {
             return track(authenticate(serviceUrl, authPath, app, username));
         },
-        ...Object.fromEntries(DIALOG_FUNCTIONS.map((name) => {
-            return [name, (): void => {
-                printError(`${name}: not in a notebook yet - use the REST `
-                    + "Service in the MariaDB Connections view.");
+        mrsSetServiceUrl: (serviceUrl: unknown): Promise<unknown> => {
+            return track(host("setServiceUrl",
+                { serviceUrl: String(serviceUrl) }));
+        },
+        // Opened, not waited for: the cell goes on while the dialog is up.
+        ...Object.fromEntries(REST_DIALOG_CALLS.map((name) => {
+            return [name, (id?: unknown, directory?: unknown) => {
+                return track(host("openDialog", {
+                    dialog: name,
+                    ...typeof id === "string" ? { id } : {},
+                    ...typeof directory === "string" ? { directory } : {},
+                }));
             }];
         })),
     });

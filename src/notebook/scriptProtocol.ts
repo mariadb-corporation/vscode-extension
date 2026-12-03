@@ -50,12 +50,41 @@ export interface INotebookSdk {
 export type HostCall =
     /** Runs SQL on the notebook's connection: its rows, `runSql`'s. */
     | "runSql"
-    /** Logs in to a REST service: asks for what it lacks, a password. */
+    /**
+     * Asks for a REST service login, in the login dialog: `login` numbers
+     * it, and `error` says why the one tried before did not go through.
+     */
     | "authenticate"
+    /** The login tried last went through: its dialog closes. */
+    | "loggedIn"
     /** Builds the notebook's SDK again. */
     | "refreshSdk"
     /** Makes a REST service the session's current one. */
-    | "setCurrentService";
+    | "setCurrentService"
+    /** Builds the SDK again for its service at another URL. */
+    | "setServiceUrl"
+    /** Opens one of the REST Service dialogs: {@link RestDialogCall}. */
+    | "openDialog";
+
+/**
+ * The REST Service dialogs the SDK's generated code opens, as the old
+ * runtime's functions name them: `mrsEditService` with no id adds one.
+ */
+export type RestDialogCall =
+    | "mrsEditService"
+    | "mrsExportServiceSdk"
+    | "mrsAddContentSet"
+    | "mrsEditSchema"
+    | "mrsEditDbObject";
+
+/** The dialog functions, for the runtime to define. */
+export const REST_DIALOG_CALLS: readonly RestDialogCall[] = [
+    "mrsEditService",
+    "mrsExportServiceSdk",
+    "mrsAddContentSet",
+    "mrsEditSchema",
+    "mrsEditDbObject",
+];
 
 /** From the extension to the worker. */
 export type ToWorkerMessage =

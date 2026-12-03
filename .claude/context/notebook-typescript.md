@@ -18,8 +18,9 @@ in [notebooks.md](notebooks.md).
 | `src/notebook/scriptRunner.ts` | `ScriptRunner`: a worker thread per notebook, one cell at a time, interrupting. |
 | `src/notebook/scriptSandbox.ts` | The worker's runtime: the cell compiled (sucrase), run in a `vm` context kept across cells, `print` / `runSql` / `console`. Free of the worker API. |
 | `src/notebook/scriptWorker.ts` | The worker's entry, wiring its port to the sandbox; built to `dist/notebookWorker.js` by `vite.worker.config.ts`. |
-| `src/notebook/scriptProtocol.ts` | What the runner and a worker say to each other: the cells, their SQL, the REST SDK (`INotebookSdk`) and the host calls (`HostCall`). |
-| `src/notebook/notebookSdk.ts` | `NotebookSdk`: a connection's REST client SDK, built and kept; making a service current; asking for a login; `publishSdkTypings`. |
+| `src/notebook/scriptProtocol.ts` | What the runner and a worker say to each other: the cells, their SQL, the REST SDK (`INotebookSdk`), the host calls (`HostCall`) and the REST dialogs the SDK opens (`RestDialogCall`). |
+| `src/notebook/notebookSdk.ts` | `NotebookSdk`: a connection's REST client SDK, built and kept; making a service current; a URL a cell gives its service; the service's auth apps for the login; `publishSdkTypings`. |
+| `src/notebook/loginDialog.ts` | `LoginDialogs`: the login dialog of `mrsAuthenticate` (an MRS dialog, kind `login`), held open across a login's tries, ended with the cell's run. |
 | `src/notebook/trustingFetch.ts` | The `fetch` a cell has once the SDK is loaded: HTTPS to this machine trusting the shell's local certificate authority. |
 | `webview/src/graphs/renderGraph.ts` | `renderGraph`: a graph's options, as a cell sent them, drawn as plain SVG - pie, line and bar series. |
 | `webview/src/graphs/graphMath.ts` | Their arithmetic: round ticks and domains, linear and time scales, bands, pie angles and arc paths, line curves, number formats. Free of the DOM. |
@@ -219,9 +220,23 @@ object per service, named after it - and `mrs`, typed in the editor.
   SERVICES` on an open session means no REST metadata, which is kept.
   Then the steps that do not wait on each other - the tools, the
   daemon's URL, the certificate authority - are asked for together.
-- **When**: built the first time a TypeScript cell runs on a connection -
-  a notebook with no connection gets none, and is not asked for one -
-  and kept. Dropped when a run on the connection changes the catalog or
+- **When**: built as soon as a notebook with a connection has a
+  TypeScript cell - one switched to TypeScript, by what was typed or by
+  hand, or a notebook opened with one: VS Code opens a cell's document
+  again in its new language, so `NotebookController` builds it on
+  `onDidOpenTextDocument` - so the editor completes `myServiceV1.` before
+  anything ran; else the first time a TypeScript cell runs. A notebook
+  with no connection gets none, and is not asked for one. Kept once
+  built.
+- **In the Actions**: every build is a row of the connection's Actions
+  (`report`, as REST Service work through `reportMrsAction`): "Generating
+  the REST SDK for REST Service '/myService/v1'…" while it runs, then
+  "Generated …" with the service's URL in the Information column -
+  "Regenerating" / "Regenerated" for a build after the first on that
+  connection (after REST DDL, `mrsRefreshSdkCode`, `mrsSetCurrentService`,
+  `mrsSetServiceUrl`; a login only loads the SDK it has again, with no
+  row), a failure with its error. No row where there is
+  nothing to build (no REST metadata, several services and none current). Dropped when a run on the connection changes the catalog or
   says REST (`onDidRunScript`), so REST DDL in a SQL cell has the next
   TypeScript cell build it again; `mrs.refreshSdkCode()` builds it now.
 - **In the worker**: the runner sends a notebook's SDK before a cell when
@@ -244,23 +259,50 @@ object per service, named after it - and `mrs`, typed in the editor.
 - **What the generated code calls** (the old runtime's functions):
   `mrsPrintSdkCode` prints the SDK; `mrsRefreshSdkCode` builds it again;
   `mrsSetCurrentService(id)` runs `USE REST SERVICE` on the session and
-  builds it for that service; `mrsAuthenticate` - a service's static
-  `authenticate` - asks for the authentication app (where the service has
-  several), the user (where the cell named none) and the password, logs in
-  with the SDK's `MrsBaseService`, sets `mrsLoginResult` and loads the SDK
-  again, so the service objects carry the token. These are host calls
-  (`host` / `hostResult`): the extension answers, with a new SDK where it
-  built one. A cell is over once what it set off without waiting is - the
-  generated `authenticate` does not return its promise. The functions that
-  open the old dialogs (`mrsEditService`, `mrsExportServiceSdk`,
-  `mrsAddContentSet`, `mrsEditSchema`, `mrsEditDbObject`,
-  `mrsSetServiceUrl`) say they are not in a notebook yet.
+  builds it for that service; `mrsSetServiceUrl(url)` builds it again
+  for its service at that URL (kept per connection until another service
+  is current). These are host calls (`host` / `hostResult`): the
+  extension answers, with a new SDK where it built one. A cell is over
+  once what it set off without waiting is - the generated methods do not
+  return their promises.
+- **The login** (`mrsAuthenticate`, a service's static `authenticate`):
+  the MySQL Shell's MRS authentication dialog, ported as an MRS dialog of
+  kind `login` (an editor tab, the user's choice over an overlay in the
+  MariaDB panel, which has no dialog host), opened below the notebook as
+  the table editor opens below its diagram (`MrsDialogPanel.show`'s
+  `belowActive`, `columnBelowActive`: the group under the notebook's, made
+  only where there is none, and shown again where it is open, so splits
+  do not nest): the service's URL, the
+  authentication app (a list of the service's `auth_apps`, typed in where
+  there are none), the user and the password; the app and user the cell
+  named filled in. The worker logs in with the SDK's own
+  `MrsBaseService`, so the login goes back and forth (`LoginDialogs`):
+  the worker's `authenticate` host call - `login` numbering it - is
+  answered by the dialog's Log In, which stays busy ("Authenticating...")
+  while the worker tries; a failure comes back as the next `authenticate`
+  with `error`, which the dialog shows, waiting for another try; success
+  is `loggedIn`, which closes it. Closing the dialog answers no login: the
+  cell prints the last failure, or that it was cancelled. The run's end
+  closes a dialog still open (an interrupted cell). Once logged in, it
+  sets `mrsLoginResult` and loads the SDK again, so the service objects
+  carry the token. The password crosses to the extension and the worker
+  once a try; it is not logged and not reported as an action.
+- **The REST Service dialogs** the generated code opens - `mrsEditService`
+  (no id: add a service), `mrsExportServiceSdk`, `mrsAddContentSet` (with
+  the folder the cell gives), `mrsEditSchema`, `mrsEditDbObject` - are the
+  `openDialog` host call: `MrsCommands.openForNotebook` finds the row of
+  the notebook's connection the id names, private ones too (services
+  through the model, schemas and objects through `MrsApi`; ids compared
+  in any form, `sameId`), and runs the Connections view's own command on
+  it. The cell goes on once the dialog is up; an id that names nothing
+  fails the cell with why.
 - **In the editor**: the SDK's source is written to
   `<global storage>/notebook-sdk/mrs-sdk-<version>.ts` and named to the
   TypeScript server plugin (`configurePlugin`, `{ sdkFile }`), which adds it
   to the cells' projects and marks them to be looked at again. One SDK at a
   time: the last one built - its file written once, the ones before it
-  deleted. `typings.js` declares the host functions and `mrsLoginResult`.
+  deleted. `typings.js` declares the host functions, the dialog functions and
+  `mrsLoginResult`.
 - Checked against the real thing: a sandbox's REST Daemon serving a
   service, its SDK fetched over MCP and loaded into the built worker - a
   cell's `getMetadata()` and `getAuthApps()` reached the daemon over HTTPS -
@@ -269,12 +311,14 @@ object per service, named after it - and `mrs`, typed in the editor.
 
 ## Known gaps
 
+- The login dialog and the dialog functions (`openForNotebook`) are tested
+  against fakes only: a login against a real REST Daemon, and the SDK's
+  ids matching the `FORMAT=JSON` listings' (hence `sameId`), are still to
+  be checked.
 - The editor sees every cell's declarations, not only the cells run
   before it, and another notebook's in the same folder too.
 - `runSql` takes no parameters yet.
-- The REST SDK's dialogs (edit a service, export its SDK, add a content
-  set, edit a schema or an object) are not in a notebook; the editor knows
-  one SDK at a time, the last built.
+- The editor knows one REST SDK at a time, the last built.
 - `trustingFetch`'s loopback HTTPS path does not follow redirects, as
   Node's `fetch` would: a daemon answering 301/302 hands the SDK the 3xx
   itself.

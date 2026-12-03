@@ -277,9 +277,16 @@ describe("OverviewPage", () => {
             return [button.getAttribute("aria-label"), button.disabled];
         })).toEqual([
             ["More Actions", false],
-            ["Create New Notebook", false],
-            ["Open New SQL Editor", false],
+            ["New Notebook", false],
+            ["New SQL Editor", false],
         ]);
+        // The page draws their tooltips: a title's often does not show in
+        // a webview.
+        expect(actions.map((button) => { return button.dataset.tooltip; }))
+            .toEqual(["More Actions", "New Notebook", "New SQL Editor"]);
+        expect(host.querySelectorAll("[title]")).toHaveLength(0);
+        expect(tile("root@localhost:3306").dataset.tooltip)
+            .toBe(LOCAL.uri);
 
         posted.length = 0;
         await click(actions[2]!);

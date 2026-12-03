@@ -28,12 +28,10 @@ import {
     sdkServiceOf,
 } from "../../notebook/notebookSdk.js";
 import type { INotebookSdk } from "../../notebook/scriptProtocol.js";
+import type { IMrsAction } from "../../mrs/mrsActions.js";
 import type { IMrsService } from "../../mrs/mrsTypes.js";
 import {
-    inputBoxAnswers,
-    inputBoxCalls,
     mockExtensions,
-    quickPickAnswers,
     resetVscodeMock,
     Uri,
 } from "../mocks/vscode.js";
@@ -65,6 +63,7 @@ const service = (fields: Partial<IMrsService> = {}): IMrsService => {
 const createSdk = (services: IMrsService[] | Error = [service()]) => {
     const calls: string[] = [];
     const published: INotebookSdk[] = [];
+    const reported: IMrsAction[] = [];
     const deps: INotebookSdkDependencies = {
         connect: () => { return Promise.resolve("uuid-1"); },
         query: (_uri, sql) => {
@@ -99,10 +98,11 @@ const createSdk = (services: IMrsService[] | Error = [service()]) => {
         restdUrl: () => { return Promise.resolve("https://localhost:8443"); },
         certificateAuthority: () => { return Promise.resolve("PEM"); },
         publishTypings: (sdk) => { published.push(sdk); },
+        report: (action) => { reported.push(action); },
         log: () => { /* quiet */ },
     };
 
-    return { sdk: new NotebookSdk(deps), calls, published };
+    return { sdk: new NotebookSdk(deps), calls, published, reported, deps };
 };
 
 describe("NotebookSdk", () => {
@@ -176,29 +176,90 @@ describe("NotebookSdk", () => {
             .rejects.toThrow(/no REST service nowhere/);
     });
 
-    it("asks for what a login lacks, the password always", async () => {
-        const { sdk } = createSdk();
+    it("puts each build in the connection's Actions, a build after as "
+        + "regenerated", async () => {
+        const { sdk, reported } = createSdk();
+
+        await sdk.forConnection(URI);
+        sdk.invalidate(URI);
         await sdk.forConnection(URI);
 
-        inputBoxAnswers.push("jane", "secret");
-        await expect(sdk.askLogin(URI, { serviceUrl: "https://s" }))
-            .resolves.toEqual({ app: "MRS", username: "jane", password: "secret" });
-        expect(inputBoxCalls.map((call) => { return call.prompt; }))
-            .toEqual(["User name", "Password"]);
-
-        inputBoxAnswers.push(undefined);
-        await expect(sdk.askLogin(URI, { app: "MRS", username: "jane" }))
-            .resolves.toBeUndefined();
+        expect(reported.map((action) => {
+            return [action.message, action.pending ?? false,
+                action.detail, action.connectionId];
+        })).toEqual([
+            ["Generating the REST SDK for REST Service '/myService/v1'\u2026",
+                true, undefined, "uuid-1"],
+            ["Generated the REST SDK for REST Service '/myService/v1'",
+                false, "https://localhost:8443/myService/v1", "uuid-1"],
+            ["Regenerating the REST SDK for REST Service '/myService/v1'\u2026",
+                true, undefined, "uuid-1"],
+            ["Regenerated the REST SDK for REST Service '/myService/v1'",
+                false, "https://localhost:8443/myService/v1", "uuid-1"],
+        ]);
+        // A row is reported as it starts and replaced as it ended.
+        expect(reported[0]!.id).toBe(reported[1]!.id);
+        expect(reported[2]!.id).not.toBe(reported[0]!.id);
     });
 
-    it("lets the user pick among a service's authentication apps", async () => {
-        const { sdk } = createSdk([service({ auth_apps: ["MRS", "Google"] })]);
+    it("puts a failed build in the Actions with why, and none where there "
+        + "is nothing to build", async () => {
+        const { sdk, reported, deps } = createSdk();
+        deps.tools = () => { return Promise.reject(new Error("No shell.")); };
+
+        await expect(sdk.forConnection(URI)).rejects.toThrow("No shell.");
+        expect(reported.at(-1)).toMatchObject({
+            message: "Generating the REST SDK for REST Service "
+                + "'/myService/v1' failed",
+            error: "No shell.",
+        });
+
+        const none = createSdk(new Error("No REST metadata."));
+        await none.sdk.forConnection(URI);
+        expect(none.reported).toEqual([]);
+    });
+
+    it("says what the management code of a server without services is",
+        async () => {
+            const { sdk, reported } = createSdk([]);
+
+            await sdk.forConnection(URI);
+
+            expect(reported.at(-1)!.message).toBe("Generated the REST SDK "
+                + "for the MariaDB REST Service (no REST service yet)");
+        });
+
+    it("names the authentication apps of the service it is for",
+        async () => {
+            const { sdk } = createSdk([service({ auth_apps: ["MRS", "Google"] })]);
+            expect(sdk.authAppsOf(URI)).toEqual([]);
+
+            await sdk.forConnection(URI);
+
+            expect(sdk.authAppsOf(URI)).toEqual(["MRS", "Google"]);
+        });
+
+    it("builds the SDK again for a URL a cell gives its service", async () => {
+        const { sdk, calls } = createSdk();
         await sdk.forConnection(URI);
 
-        quickPickAnswers.push("Google");
-        inputBoxAnswers.push("secret");
-        await expect(sdk.askLogin(URI, { username: "jane" })).resolves
-            .toEqual({ app: "Google", username: "jane", password: "secret" });
+        await sdk.setServiceUrl(URI, "https://elsewhere:9443/myService/v1");
+        await sdk.refresh(URI);
+
+        expect(calls.filter((call) => { return call.startsWith("service"); }))
+            .toEqual([
+                "service service-1 https://localhost:8443/myService/v1",
+                "service service-1 https://elsewhere:9443/myService/v1",
+                "service service-1 https://elsewhere:9443/myService/v1",
+            ]);
+    });
+
+    it("refuses a URL where the SDK is for no service", async () => {
+        const { sdk } = createSdk([]);
+        await sdk.forConnection(URI);
+
+        await expect(sdk.setServiceUrl(URI, "https://s"))
+            .rejects.toThrow(/for no REST service/);
     });
 });
 

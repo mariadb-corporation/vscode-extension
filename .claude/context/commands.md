@@ -27,8 +27,8 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 | `mariadb.copyConnectionUri` | Copy Connection URI | Connection context menu (the whole URI, which the tree shortens) |
 | `mariadb.connect` | Connect | Connection context menu; the inline button only in the explicit connect mode |
 | `mariadb.disconnect` | Disconnect | Connection context menu |
-| `mariadb.newSqlEditor` | New SQL Editor | Connection row, beside Connect |
-| `mariadb.newNotebook` | New Notebook | Connection context menu; the Overview's Create New Notebook; the palette, on the default connection. Opens an untitled MariaDB Notebook (see [notebooks.md](notebooks.md)) |
+| `mariadb.newSqlEditor` | New SQL Editor | Connection row, beside Connect: inline with the Overview's new-script icon (`images/{light,dark}/newScript.svg`, a copy of `webview/src/assets/overview/newScript.svg`), and its menu |
+| `mariadb.newNotebook` | New Notebook | Connection row: inline after New SQL Editor with the Overview's new-notebook icon (`images/{light,dark}/newNotebook.svg`), and its context menu; the Overview's New Notebook; the palette, on the default connection. Opens an untitled MariaDB Notebook (see [notebooks.md](notebooks.md)) |
 | `mariadb.selectNotebookConnection` | Select Connection | MariaDB Notebook toolbar, status bar while a notebook is active; the palette in a notebook |
 | `mariadb.setDefaultConnection` | Set as Default Connection | Connection context menu |
 | `mariadb.clearDefaultConnection` | Clear Default Connection | Connection context menu |

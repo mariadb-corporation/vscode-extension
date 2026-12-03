@@ -74,11 +74,31 @@ declare function mrsRefreshSdkCode(): Promise<void>;
 declare function mrsPrintSdkCode(): void;
 
 /**
- * Logs in to a REST service, asking for what is not given - the password,
- * always - and makes the SDK's service objects logged in.
+ * Logs in to a REST service in the login dialog, asking for what is not
+ * given - the password, always - and makes the SDK's service objects
+ * logged in.
  */
 declare function mrsAuthenticate(serviceUrl: string, authPath: string,
     app?: string, username?: string): Promise<void>;
+
+/** Builds the notebook's REST SDK again, for its service at another URL. */
+declare function mrsSetServiceUrl(serviceUrl: string): Promise<void>;
+
+/** Opens the REST Service dialog on a service; with no id, adds one. */
+declare function mrsEditService(serviceId?: string): Promise<void>;
+
+/** Opens the Export MRS SDK Files dialog on a service. */
+declare function mrsExportServiceSdk(serviceId: string): Promise<void>;
+
+/** Opens the new REST Content Set dialog of a service, on a folder. */
+declare function mrsAddContentSet(serviceId: string,
+    directory?: string): Promise<void>;
+
+/** Opens the REST Schema dialog on a REST schema. */
+declare function mrsEditSchema(schemaId: string): Promise<void>;
+
+/** Opens the REST Object dialog on a REST object. */
+declare function mrsEditDbObject(dbObjectId: string): Promise<void>;
 
 // ---------- Graphs ----------
 

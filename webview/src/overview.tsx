@@ -17,10 +17,13 @@
 
 import { render } from "preact";
 
+import { Tooltips } from "./dialogParts.js";
 import { OverviewPage } from "./OverviewPage.js";
 import "./overviewStyles.css";
 
 const root = document.getElementById("root");
 if (root) {
-    render(<OverviewPage />, root);
+    // Drawn by the page: a title's tooltip often does not show in a
+    // webview.
+    render(<><OverviewPage /><Tooltips /></>, root);
 }
