@@ -66,6 +66,24 @@ const rows = (): IDiagramRow[] => {
     ];
 };
 
+/**
+ * @returns The catalog row a deployed server's view has in place of the
+ *          snapshot: the same objects, no places in the script.
+ */
+const catalogRow = (): IDiagramRow => {
+    return { name: "schema_definition", format: CATALOG_FORMAT,
+        document: JSON.stringify({ ...definition, format: CATALOG_FORMAT,
+            schema: "catalog", rest: [], rest_outline: [] }) };
+};
+
+describe("schemaDefinitionOf", () => {
+    it("reads a project's snapshot, never a server's catalog", () => {
+        expect(schemaDefinitionOf([catalogRow(), ...rows()])?.format)
+            .toBe(SCHEMA_DEFINITION_FORMAT);
+        expect(schemaDefinitionOf([catalogRow()])).toBeUndefined();
+    });
+});
+
 describe("assembleSchemaModel", () => {
     it("puts the schema definition and the diagrams together", () => {
         const model = assembleSchemaModel(rows());
@@ -114,34 +132,17 @@ describe("assembleSchemaModel", () => {
     });
 
     it("reads a deployed server's catalog in place of the snapshot", () => {
-        // msm-catalog/1: the snapshot's objects, without their places in
-        // the script.
-        const model = assembleSchemaModel([
-            { name: "schema_definition", format: CATALOG_FORMAT,
-                document: JSON.stringify({ ...definition,
-                    format: CATALOG_FORMAT, rest: [], rest_outline: [] }) },
-            ...rows().slice(1),
-        ]);
+        const model = assembleSchemaModel([catalogRow(), ...rows().slice(1)]);
 
-        expect(model.schema).toBe("test");
+        expect(model.schema).toBe("catalog");
         expect(model.sourceHash).toBe("sha256:abc");
         expect(model.tables[0].name).toBe("t");
         expect(model.diagrams).toHaveLength(2);
     });
 
     it("prefers the snapshot where the catalog is there too", () => {
-        const both: IDiagramRow[] = [
-            { name: "catalog", format: CATALOG_FORMAT, document: JSON
-                .stringify({ ...definition, format: CATALOG_FORMAT,
-                    schema: "catalog" }) },
-            ...rows(),
-        ];
-
-        expect(assembleSchemaModel(both).schema).toBe("test");
-        expect(schemaDefinitionOf(both)?.format).toBe(SCHEMA_DEFINITION_FORMAT);
-        expect(schemaDefinitionOf(both.slice(0, 1))?.format)
-            .toBe(CATALOG_FORMAT);
-        expect(schemaDefinitionOf(rows().slice(1))).toBeUndefined();
+        expect(assembleSchemaModel([catalogRow(), ...rows()]).schema)
+            .toBe("test");
     });
 
     it("rejects a diagram without its parts", () => {

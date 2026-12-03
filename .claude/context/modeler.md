@@ -30,8 +30,11 @@ kept outside the repository.
   `msm-catalog/1` as its first row instead (`CATALOG_FORMAT`: the same
   objects plus `rest` / `rest_outline`, without `range` /
   `selection_range` / `source`, `files`, `notes`). `assembleSchemaModel`
-  and `schemaDefinitionOf` take either, `msm-schema/1` where both are
-  there; the modeler reads neither's ranges. `listDiagramsSql`'s
+  (the server's path) takes either, `msm-schema/1` where both are there;
+  the modeler reads neither's ranges. `schemaDefinitionOf` stays
+  `msm-schema/1` only: its callers (the projects tree, schema objects,
+  `ProjectModelSource`) read msm's answers and send `source_hash` back as
+  an edit base, which a deployed server's catalog never is. `listDiagramsSql`'s
   `LIKE '%diagram%'` excludes both. A diagram
   is named by its row, other formats are skipped, a figure without `left`
   / `top` (not placed by `msm.edit_schema_diagram`'s `layout` yet) sits at the

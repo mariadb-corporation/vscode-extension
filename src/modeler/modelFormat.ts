@@ -415,16 +415,10 @@ export const SCHEMA_DEFINITION_FORMAT = "msm-schema/1";
  */
 export const CATALOG_FORMAT = "msm-catalog/1";
 
-/** The formats a schema's objects come in: the snapshot is preferred. */
-const DEFINITION_FORMATS: readonly string[] = [
-    SCHEMA_DEFINITION_FORMAT,
-    CATALOG_FORMAT,
-];
-
 /** The format of a diagram's document. */
 export const DIAGRAM_FORMAT = "msm-diagram/1";
 
-/** The schema snapshot: the objects the diagrams draw. */
+/** The schema snapshot, or a server's catalog: the objects the diagrams draw. */
 export interface ISchemaDefinition {
     format: typeof SCHEMA_DEFINITION_FORMAT | typeof CATALOG_FORMAT;
     schema: string;
@@ -582,36 +576,19 @@ export const documentOf = (row: IDiagramRow): Record<string, unknown> => {
 };
 
 /**
- * @param rows The rows of a `msm_schema_diagrams` view.
+ * @param rows The rows of a `msm_schema_diagrams` view, as msm answers
+ *             for a project.
  *
- * @returns The row of its schema's objects: the snapshot (`msm-schema/1`)
- *          an msm project has, else the catalog (`msm-catalog/1`) a
- *          deployed server has.
- */
-const definitionRowOf = (
-    rows: readonly IDiagramRow[],
-): IDiagramRow | undefined => {
-    for (const format of DEFINITION_FORMATS) {
-        const row = rows.find((entry) => { return entry.format === format; });
-        if (row !== undefined) {
-            return row;
-        }
-    }
-
-    return undefined;
-};
-
-/**
- * @param rows The rows of a `msm_schema_diagrams` view.
- *
- * @returns Its schema's objects (`msm-schema/1` or `msm-catalog/1`),
- *          where it has them.
- * @throws If their document is not a JSON object.
+ * @returns Its schema snapshot (`msm-schema/1`), where it has one: never a
+ *          server's catalog, whose `source_hash` is no project's edit base.
+ * @throws If the snapshot's document is not a JSON object.
  */
 export const schemaDefinitionOf = (
     rows: readonly IDiagramRow[],
 ): ISchemaDefinition | undefined => {
-    const row = definitionRowOf(rows);
+    const row = rows.find((entry) => {
+        return entry.format === SCHEMA_DEFINITION_FORMAT;
+    });
 
     return row === undefined
         ? undefined
@@ -635,9 +612,18 @@ export const schemaDefinitionOf = (
  *         formats read is not what they say.
  */
 export const assembleSchemaModel = (rows: readonly IDiagramRow[]): ISchemaModel => {
-    const definition = schemaDefinitionOf(rows);
-    if (definition !== undefined && !Array.isArray(definition.tables)) {
-        throw new Error("The schema snapshot has no tables.");
+    // A project's snapshot, else a deployed server's catalog.
+    const row = rows.find((entry) => {
+        return entry.format === SCHEMA_DEFINITION_FORMAT;
+    }) ?? rows.find((entry) => { return entry.format === CATALOG_FORMAT; });
+    if (row === undefined) {
+        throw new Error(`The ${DIAGRAMS_VIEW} view has no schema snapshot `
+            + `(${SCHEMA_DEFINITION_FORMAT} or ${CATALOG_FORMAT}).`);
+    }
+    const definition = documentOf(row) as unknown as ISchemaDefinition;
+    if (!Array.isArray(definition.tables)) {
+        throw new Error(`The schema ${row.format === CATALOG_FORMAT
+            ? "catalog" : "snapshot"} has no tables.`);
     }
     const diagrams: IDiagramDocument[] = [];
     for (const row of rows) {
@@ -659,10 +645,6 @@ export const assembleSchemaModel = (rows: readonly IDiagramRow[]): ISchemaModel 
                 name: row.name,
             });
         }
-    }
-    if (definition === undefined) {
-        throw new Error(`The ${DIAGRAMS_VIEW} view has no schema snapshot `
-            + `(${SCHEMA_DEFINITION_FORMAT} or ${CATALOG_FORMAT}).`);
     }
     if (diagrams.length === 0) {
         throw new Error(`The ${DIAGRAMS_VIEW} view has no diagram `

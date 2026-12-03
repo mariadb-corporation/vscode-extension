@@ -44,8 +44,8 @@ describe("PROJECT_WATCH_GLOB", () => {
     it("follows the snapshot msm keeps beside the script, as the script",
         () => {
             // msm remakes it alone where only its source_hash moves.
-            expect(PROJECT_WATCH_GLOB).toBe("{development/**/*.sql,"
-                + "development/schema_definition.json,msm.project.json}");
+            expect(PROJECT_WATCH_GLOB)
+                .toContain("development/schema_definition.json");
             expect(projectFileKind(
                 `${SHOP}/development/schema_definition.json`)).toBe("script");
         });

@@ -45,12 +45,10 @@ describe("the diagram queries", () => {
     });
 
     it("list the diagrams alone: not the snapshot, nor the catalog", () => {
-        const like = /LIKE '([^']*)'/.exec(listDiagramsSql("x"))![1]!;
-        const matches = new RegExp(`^${like.replace(/%/g, ".*")}$`);
-
-        expect(matches.test(DIAGRAM_FORMAT)).toBe(true);
-        expect(matches.test(SCHEMA_DEFINITION_FORMAT)).toBe(false);
-        expect(matches.test(CATALOG_FORMAT)).toBe(false);
+        expect(listDiagramsSql("x")).toContain("LIKE '%diagram%'");
+        expect(DIAGRAM_FORMAT).toContain("diagram");
+        expect(SCHEMA_DEFINITION_FORMAT).not.toContain("diagram");
+        expect(CATALOG_FORMAT).not.toContain("diagram");
     });
 
     it("tell a schema with the view by a row", () => {

@@ -51,11 +51,15 @@ import type { IActionRow } from "../../webview/protocol.js";
 
 const PROJECT = "/work/shop.msm.project";
 
-const snapshot = (hash = "sha256:one"): IDiagramRow => {
+const snapshot = (
+    hash = "sha256:one",
+    format: typeof SCHEMA_DEFINITION_FORMAT | typeof CATALOG_FORMAT
+        = SCHEMA_DEFINITION_FORMAT,
+): IDiagramRow => {
     return {
         name: "schema_definition",
-        format: SCHEMA_DEFINITION_FORMAT,
-        document: { format: SCHEMA_DEFINITION_FORMAT, schema: "shop",
+        format,
+        document: { format, schema: "shop",
             source_hash: hash, tables: [], views: [], routines: [] },
     };
 };
@@ -595,14 +599,11 @@ describe("ConnectionModelSource", () => {
     it("reads the catalog a server deployed by msm has", async () => {
         const source = new ConnectionModelSource("dba@localhost", "shop",
             () => {
-                return Promise.resolve([{
-                    name: "schema_definition",
-                    format: CATALOG_FORMAT,
-                    document: { format: CATALOG_FORMAT, schema: "shop",
-                        source_hash: "sha256:one", tables: [], views: [],
-                        routines: [], rest: [], rest_outline: [] },
-                }, { name: "Main", format: DIAGRAM_FORMAT,
-                    document: diagram("Main") }]);
+                return Promise.resolve([
+                    snapshot("sha256:one", CATALOG_FORMAT),
+                    { name: "Main", format: DIAGRAM_FORMAT,
+                        document: diagram("Main") },
+                ]);
             });
 
         const { model } = await source.read();
