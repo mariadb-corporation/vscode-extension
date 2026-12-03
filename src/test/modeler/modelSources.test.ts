@@ -29,6 +29,7 @@ import type {
 } from "../../mcp/msmApi.js";
 import { DiagramDrafts } from "../../modeler/diagramDrafts.js";
 import {
+    CATALOG_FORMAT,
     DIAGRAM_FORMAT,
     SCHEMA_DEFINITION_FORMAT,
     type IDiagramDocument,
@@ -50,11 +51,15 @@ import type { IActionRow } from "../../webview/protocol.js";
 
 const PROJECT = "/work/shop.msm.project";
 
-const snapshot = (hash = "sha256:one"): IDiagramRow => {
+const snapshot = (
+    hash = "sha256:one",
+    format: typeof SCHEMA_DEFINITION_FORMAT | typeof CATALOG_FORMAT
+        = SCHEMA_DEFINITION_FORMAT,
+): IDiagramRow => {
     return {
         name: "schema_definition",
-        format: SCHEMA_DEFINITION_FORMAT,
-        document: { format: SCHEMA_DEFINITION_FORMAT, schema: "shop",
+        format,
+        document: { format, schema: "shop",
             source_hash: hash, tables: [], views: [], routines: [] },
     };
 };
@@ -589,6 +594,23 @@ describe("ConnectionModelSource", () => {
         expect(source.target("Main")).toEqual({ kind: "connection",
             connection: "dba@localhost", schema: "shop", diagram: "Main" });
         expect((await source.read()).source).toBe("shop.msm_schema_diagrams");
+    });
+
+    it("reads the catalog a server deployed by msm has", async () => {
+        const source = new ConnectionModelSource("dba@localhost", "shop",
+            () => {
+                return Promise.resolve([
+                    snapshot("sha256:one", CATALOG_FORMAT),
+                    { name: "Main", format: DIAGRAM_FORMAT,
+                        document: diagram("Main") },
+                ]);
+            });
+
+        const { model } = await source.read();
+
+        expect(model.schema).toBe("shop");
+        expect(model.diagrams.map((each) => { return each.name; }))
+            .toEqual(["Main"]);
     });
 });
 

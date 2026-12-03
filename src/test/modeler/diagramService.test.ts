@@ -28,6 +28,11 @@ import {
     DIAGRAM_SESSION,
     DiagramService,
 } from "../../modeler/diagramService.js";
+import {
+    CATALOG_FORMAT,
+    DIAGRAM_FORMAT,
+    SCHEMA_DEFINITION_FORMAT,
+} from "../../modeler/modelFormat.js";
 import type { IActionRow } from "../../webview/protocol.js";
 
 describe("the diagram queries", () => {
@@ -37,6 +42,18 @@ describe("the diagram queries", () => {
         expect(readDiagramsSql("x")).toBe("SELECT `name`, `format`, "
             + "`document` FROM `x`.`msm_schema_diagrams`");
         expect(hasDiagramsSql("it's")).toContain("TABLE_SCHEMA = 'it''s'");
+    });
+
+    it("list the diagrams alone: not the snapshot, nor the catalog", () => {
+        // The filter as the server applies it: LIKE '%diagram%'.
+        const like = /LIKE '%(\w+)%'/u.exec(listDiagramsSql("x"))?.[1];
+        expect(like).toBe("diagram");
+        const listed = (format: string): boolean => {
+            return format.includes(like!);
+        };
+        expect(listed(DIAGRAM_FORMAT)).toBe(true);
+        expect(listed(SCHEMA_DEFINITION_FORMAT)).toBe(false);
+        expect(listed(CATALOG_FORMAT)).toBe(false);
     });
 
     it("tell a schema with the view by a row", () => {

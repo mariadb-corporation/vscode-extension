@@ -251,7 +251,7 @@ export class ConnectionModelSource implements IModelSource {
 
     public async read(): Promise<{ model: ISchemaModel; source: string }> {
         return {
-            model: assembleSchemaModel(await this.readRows()),
+            model: assembleSchemaModel(await this.readRows(), true),
             source: `${this.schema}.msm_schema_diagrams`,
         };
     }

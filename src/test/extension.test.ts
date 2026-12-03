@@ -20,6 +20,7 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type IFolderMemento, memoryMemento } from "../tree/customFolders.js";
 
+import { PROJECT_WATCH_GLOB } from "../msm/projectWatchers.js";
 import { MINIMUM_SHELL_VERSION } from "../shell/constants.js";
 import type { FakeEnvironmentOptions } from "./helpers.js";
 import {
@@ -1123,8 +1124,7 @@ describe("activate", () => {
         const watcher = [...fileWatchers].reverse().find((entry) => {
             return entry.pattern.baseUri.path === "/work/shop";
         });
-        expect(watcher?.pattern.pattern)
-            .toBe("{development/**/*.sql,msm.project.json}");
+        expect(watcher?.pattern.pattern).toBe(PROJECT_WATCH_GLOB);
         const reads = (): number => {
             return toolCalls().filter((call) => {
                 return call.name === "msm.get_schema_diagrams"

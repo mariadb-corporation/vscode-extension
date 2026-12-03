@@ -27,10 +27,14 @@ export type ProjectFileKind = typeof PROJECT_FILE_KINDS[number];
 
 /**
  * The files of a project a watcher follows, relative to its folder: the
- * development script with its sections (Section 160 holds the diagrams
- * and the snapshot), and `msm.project.json`.
+ * development script with its sections (Section 160 holds the diagrams,
+ * and the snapshot before msm moved it), the snapshot msm keeps in
+ * `development/schema_definition.json` - remade on its own where only its
+ * `source_hash` moves - and `msm.project.json`.
  */
-export const PROJECT_WATCH_GLOB = "{development/**/*.sql,msm.project.json}";
+export const PROJECT_WATCH_GLOB =
+    "{development/**/*.sql,development/schema_definition.json,"
+    + "msm.project.json}";
 
 /**
  * @param path A file that changed in a project folder.

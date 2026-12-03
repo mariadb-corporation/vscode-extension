@@ -19,9 +19,11 @@ import { describe, expect, it } from "vitest";
 
 import {
     assembleSchemaModel,
+    CATALOG_FORMAT,
     DIAGRAM_FORMAT,
     diagramDocument,
     routineLabel,
+    schemaDefinitionOf,
     SCHEMA_DEFINITION_FORMAT,
     type IDiagramRow,
     type IModelDiagram,
@@ -63,6 +65,24 @@ const rows = (): IDiagramRow[] => {
             document: JSON.stringify(diagram("d2")) },
     ];
 };
+
+/**
+ * @returns The catalog row a deployed server's view has in place of the
+ *          snapshot: the same objects, no places in the script.
+ */
+const catalogRow = (): IDiagramRow => {
+    return { name: "schema_definition", format: CATALOG_FORMAT,
+        document: JSON.stringify({ ...definition, format: CATALOG_FORMAT,
+            schema: "catalog", rest: [], rest_outline: [] }) };
+};
+
+describe("schemaDefinitionOf", () => {
+    it("reads a project's snapshot, never a server's catalog", () => {
+        expect(schemaDefinitionOf([catalogRow(), ...rows()])?.format)
+            .toBe(SCHEMA_DEFINITION_FORMAT);
+        expect(schemaDefinitionOf([catalogRow()])).toBeUndefined();
+    });
+});
 
 describe("assembleSchemaModel", () => {
     it("puts the schema definition and the diagrams together", () => {
@@ -107,8 +127,31 @@ describe("assembleSchemaModel", () => {
     it("wants a schema definition and a diagram", () => {
         expect(() => { return assembleSchemaModel(rows().slice(1)); })
             .toThrow(/no schema snapshot \(msm-schema\/1\)/);
+        expect(() => { return assembleSchemaModel(rows().slice(1), true); })
+            .toThrow(/no schema snapshot \(msm-schema\/1 or msm-catalog\/1\)/);
         expect(() => { return assembleSchemaModel(rows().slice(0, 1)); })
             .toThrow(/no diagram/);
+    });
+
+    it("reads a deployed server's catalog in place of the snapshot", () => {
+        const model = assembleSchemaModel([catalogRow(), ...rows().slice(1)],
+            true);
+
+        expect(model.schema).toBe("catalog");
+        expect(model.sourceHash).toBe("sha256:abc");
+        expect(model.tables[0].name).toBe("t");
+        expect(model.diagrams).toHaveLength(2);
+    });
+
+    it("prefers the snapshot where the catalog is there too", () => {
+        expect(assembleSchemaModel([catalogRow(), ...rows()], true).schema)
+            .toBe("test");
+    });
+
+    it("takes no catalog for a project's snapshot", () => {
+        expect(() => {
+            return assembleSchemaModel([catalogRow(), ...rows().slice(1)]);
+        }).toThrow(/no schema snapshot \(msm-schema\/1\)/);
     });
 
     it("rejects a diagram without its parts", () => {
@@ -124,6 +167,7 @@ describe("assembleSchemaModel", () => {
 describe("the msm formats", () => {
     it("reads the formats msm writes", () => {
         expect(SCHEMA_DEFINITION_FORMAT).toBe("msm-schema/1");
+        expect(CATALOG_FORMAT).toBe("msm-catalog/1");
         expect(DIAGRAM_FORMAT).toBe("msm-diagram/1");
     });
 
