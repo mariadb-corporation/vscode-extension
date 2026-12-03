@@ -15,6 +15,12 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   version has no deployment script, or a deployment script belongs to no
   release, the dialog says which, instead of starting a deploy that the
   MSM plugin refuses.
+- **The SSL mode says what it does for the connection's protocol.** A
+  `mariadb://` connection follows the mariadb client, so its default requires
+  TLS and verifies the server certificate; a `mysql://` connection follows
+  MySQL Shell, with PREFERRED by default. The SSL Mode list is captioned for
+  the protocol chosen, and keeps a stored value when the protocol changes.
+  Use `mysql://` for a MySQL server.
 
 ## [26.11.3] - 2026-11-28
 
