@@ -30,7 +30,9 @@ kept outside the repository.
   `msm-catalog/1` as its first row instead (`CATALOG_FORMAT`: the same
   objects plus `rest` / `rest_outline`, without `range` /
   `selection_range` / `source`, `files`, `notes`). `assembleSchemaModel`
-  (the server's path) takes either, `msm-schema/1` where both are there;
+  takes either only with `catalog` set, which `ConnectionModelSource`
+  alone passes (msm's answers for a project never fall back), and
+  `msm-schema/1` where both are there;
   the modeler reads neither's ranges. `schemaDefinitionOf` stays
   `msm-schema/1` only: its callers (the projects tree, schema objects,
   `ProjectModelSource`) read msm's answers and send `source_hash` back as

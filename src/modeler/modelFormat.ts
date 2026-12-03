@@ -606,19 +606,29 @@ export const schemaDefinitionOf = (
  * shown at the corner of its layer or the diagram.
  *
  * @param rows The view's rows.
+ * @param catalog Whether a deployed server's catalog may stand in for the
+ *                snapshot: a server's view only, never msm's answers for a
+ *                project, whose `source_hash` is an edit base.
  *
  * @returns The model.
  * @throws If there is no snapshot, no diagram, or a document of the
  *         formats read is not what they say.
  */
-export const assembleSchemaModel = (rows: readonly IDiagramRow[]): ISchemaModel => {
-    // A project's snapshot, else a deployed server's catalog.
+export const assembleSchemaModel = (
+    rows: readonly IDiagramRow[],
+    catalog = false,
+): ISchemaModel => {
+    // A project's snapshot, else (a server's view) a deployed catalog.
     const row = rows.find((entry) => {
         return entry.format === SCHEMA_DEFINITION_FORMAT;
-    }) ?? rows.find((entry) => { return entry.format === CATALOG_FORMAT; });
+    }) ?? (catalog
+        ? rows.find((entry) => { return entry.format === CATALOG_FORMAT; })
+        : undefined);
     if (row === undefined) {
         throw new Error(`The ${DIAGRAMS_VIEW} view has no schema snapshot `
-            + `(${SCHEMA_DEFINITION_FORMAT} or ${CATALOG_FORMAT}).`);
+            + `(${catalog
+                ? `${SCHEMA_DEFINITION_FORMAT} or ${CATALOG_FORMAT}`
+                : SCHEMA_DEFINITION_FORMAT}).`);
     }
     const definition = documentOf(row) as unknown as ISchemaDefinition;
     if (!Array.isArray(definition.tables)) {

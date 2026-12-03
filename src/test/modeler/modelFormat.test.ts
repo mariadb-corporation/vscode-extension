@@ -126,13 +126,16 @@ describe("assembleSchemaModel", () => {
 
     it("wants a schema definition and a diagram", () => {
         expect(() => { return assembleSchemaModel(rows().slice(1)); })
+            .toThrow(/no schema snapshot \(msm-schema\/1\)/);
+        expect(() => { return assembleSchemaModel(rows().slice(1), true); })
             .toThrow(/no schema snapshot \(msm-schema\/1 or msm-catalog\/1\)/);
         expect(() => { return assembleSchemaModel(rows().slice(0, 1)); })
             .toThrow(/no diagram/);
     });
 
     it("reads a deployed server's catalog in place of the snapshot", () => {
-        const model = assembleSchemaModel([catalogRow(), ...rows().slice(1)]);
+        const model = assembleSchemaModel([catalogRow(), ...rows().slice(1)],
+            true);
 
         expect(model.schema).toBe("catalog");
         expect(model.sourceHash).toBe("sha256:abc");
@@ -141,8 +144,14 @@ describe("assembleSchemaModel", () => {
     });
 
     it("prefers the snapshot where the catalog is there too", () => {
-        expect(assembleSchemaModel([catalogRow(), ...rows()]).schema)
+        expect(assembleSchemaModel([catalogRow(), ...rows()], true).schema)
             .toBe("test");
+    });
+
+    it("takes no catalog for a project's snapshot", () => {
+        expect(() => {
+            return assembleSchemaModel([catalogRow(), ...rows().slice(1)]);
+        }).toThrow(/no schema snapshot \(msm-schema\/1\)/);
     });
 
     it("rejects a diagram without its parts", () => {
