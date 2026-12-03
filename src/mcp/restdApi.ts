@@ -101,7 +101,7 @@ export interface IRestdConfigureOptions {
  * that does, and the hard floor. Raise it by hand only when the extension
  * comes to need a newer daemon between releases.
  */
-export const MINIMUM_RESTD_VERSION = "26.11.0";
+export const MINIMUM_RESTD_VERSION = "26.12.0";
 
 /**
  * How long a setup may take. Where mariadb-restd is not installed, it is
