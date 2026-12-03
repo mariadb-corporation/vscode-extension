@@ -30,9 +30,12 @@ An agent reaches a project only where both of these allow it:
 the `createFileSystemWatcher` factory is passed in from `extension.ts`.
 
 - **What it watches:** one watcher per project folder, on
-  `PROJECT_WATCH_GLOB`, which is `{development/**/*.sql,msm.project.json}`.
-  Section 160 (the diagrams and the snapshot) lives in the development
-  script or in `development/sections/160_schema_diagrams.sql`. The glob is
+  `PROJECT_WATCH_GLOB`, which is `{development/**/*.sql,`
+  `development/schema_definition.json,msm.project.json}`. Section 160 (the
+  diagrams, and the snapshot until msm moves it) lives in the development
+  script or in `development/sections/160_schema_diagrams.sql`; msm's
+  snapshot file `development/schema_definition.json` counts as the script
+  (a `source_hash` move remakes it alone, with no SQL written). The glob is
   a `RelativePattern` on the folder, since a project can be outside the
   workspace.
 - **Which folders:** the projects of the server's list, through the tree

@@ -29,6 +29,7 @@ import type {
 } from "../../mcp/msmApi.js";
 import { DiagramDrafts } from "../../modeler/diagramDrafts.js";
 import {
+    CATALOG_FORMAT,
     DIAGRAM_FORMAT,
     SCHEMA_DEFINITION_FORMAT,
     type IDiagramDocument,
@@ -589,6 +590,26 @@ describe("ConnectionModelSource", () => {
         expect(source.target("Main")).toEqual({ kind: "connection",
             connection: "dba@localhost", schema: "shop", diagram: "Main" });
         expect((await source.read()).source).toBe("shop.msm_schema_diagrams");
+    });
+
+    it("reads the catalog a server deployed by msm has", async () => {
+        const source = new ConnectionModelSource("dba@localhost", "shop",
+            () => {
+                return Promise.resolve([{
+                    name: "schema_definition",
+                    format: CATALOG_FORMAT,
+                    document: { format: CATALOG_FORMAT, schema: "shop",
+                        source_hash: "sha256:one", tables: [], views: [],
+                        routines: [], rest: [], rest_outline: [] },
+                }, { name: "Main", format: DIAGRAM_FORMAT,
+                    document: diagram("Main") }]);
+            });
+
+        const { model } = await source.read();
+
+        expect(model.schema).toBe("shop");
+        expect(model.diagrams.map((each) => { return each.name; }))
+            .toEqual(["Main"]);
     });
 });
 

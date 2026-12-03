@@ -21,7 +21,18 @@ kept outside the repository.
   per EER diagram in `msm-diagram/1` (layers, figures, connections,
   Workbench's camelCase keys). `assembleSchemaModel`
   (`src/modeler/modelFormat.ts`) puts them together into the viewer's
-  `ISchemaModel` (`tables`, `views`, `routines`, `sourceHash`); a diagram
+  `ISchemaModel` (`tables`, `views`, `routines`, `sourceHash`).
+  **Two formats of the objects row** (msm's schema-catalog plan): msm's
+  mcp answers (`get_schema_diagrams`, `edit_schema`, ...) keep
+  `msm-schema/1`, built from the project file
+  `development/schema_definition.json` once msm moves the snapshot out of
+  Section 160; a server's view (`ConnectionModelSource`) then has
+  `msm-catalog/1` as its first row instead (`CATALOG_FORMAT`: the same
+  objects plus `rest` / `rest_outline`, without `range` /
+  `selection_range` / `source`, `files`, `notes`). `assembleSchemaModel`
+  and `schemaDefinitionOf` take either, `msm-schema/1` where both are
+  there; the modeler reads neither's ranges. `listDiagramsSql`'s
+  `LIKE '%diagram%'` excludes both. A diagram
   is named by its row, other formats are skipped, a figure without `left`
   / `top` (not placed by `msm.edit_schema_diagram`'s `layout` yet) sits at the
   corner. The `mwb-*` formats never shipped and are gone: no

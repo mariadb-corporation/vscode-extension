@@ -18,6 +18,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+    PROJECT_WATCH_GLOB,
     projectFileKind,
     ProjectWatchers,
     type ProjectFileKind,
@@ -37,6 +38,17 @@ describe("projectFileKind", () => {
             `${SHOP}/development/sections/160_schema_diagrams.sql`))
             .toBe("script");
     });
+});
+
+describe("PROJECT_WATCH_GLOB", () => {
+    it("follows the snapshot msm keeps beside the script, as the script",
+        () => {
+            // msm remakes it alone where only its source_hash moves.
+            expect(PROJECT_WATCH_GLOB).toBe("{development/**/*.sql,"
+                + "development/schema_definition.json,msm.project.json}");
+            expect(projectFileKind(
+                `${SHOP}/development/schema_definition.json`)).toBe("script");
+        });
 });
 
 describe("ProjectWatchers", () => {

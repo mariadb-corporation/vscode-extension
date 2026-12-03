@@ -408,12 +408,25 @@ export interface IRestObjectDefinition {
 /** The format of the schema snapshot's document. */
 export const SCHEMA_DEFINITION_FORMAT = "msm-schema/1";
 
+/**
+ * The format of the schema catalog a deployed server's view has in place of
+ * the snapshot: its objects without their places in the script (no
+ * `range`, `selection_range` or `source`), which the diagrams do not need.
+ */
+export const CATALOG_FORMAT = "msm-catalog/1";
+
+/** The formats a schema's objects come in: the snapshot is preferred. */
+const DEFINITION_FORMATS: readonly string[] = [
+    SCHEMA_DEFINITION_FORMAT,
+    CATALOG_FORMAT,
+];
+
 /** The format of a diagram's document. */
 export const DIAGRAM_FORMAT = "msm-diagram/1";
 
 /** The schema snapshot: the objects the diagrams draw. */
 export interface ISchemaDefinition {
-    format: typeof SCHEMA_DEFINITION_FORMAT;
+    format: typeof SCHEMA_DEFINITION_FORMAT | typeof CATALOG_FORMAT;
     schema: string;
     source_hash?: string;
     tables: IOutlineTable[];
@@ -571,15 +584,34 @@ export const documentOf = (row: IDiagramRow): Record<string, unknown> => {
 /**
  * @param rows The rows of a `msm_schema_diagrams` view.
  *
- * @returns Its schema snapshot (`msm-schema/1`), where it has one.
- * @throws If the snapshot's document is not a JSON object.
+ * @returns The row of its schema's objects: the snapshot (`msm-schema/1`)
+ *          an msm project has, else the catalog (`msm-catalog/1`) a
+ *          deployed server has.
+ */
+const definitionRowOf = (
+    rows: readonly IDiagramRow[],
+): IDiagramRow | undefined => {
+    for (const format of DEFINITION_FORMATS) {
+        const row = rows.find((entry) => { return entry.format === format; });
+        if (row !== undefined) {
+            return row;
+        }
+    }
+
+    return undefined;
+};
+
+/**
+ * @param rows The rows of a `msm_schema_diagrams` view.
+ *
+ * @returns Its schema's objects (`msm-schema/1` or `msm-catalog/1`),
+ *          where it has them.
+ * @throws If their document is not a JSON object.
  */
 export const schemaDefinitionOf = (
     rows: readonly IDiagramRow[],
 ): ISchemaDefinition | undefined => {
-    const row = rows.find((entry) => {
-        return entry.format === SCHEMA_DEFINITION_FORMAT;
-    });
+    const row = definitionRowOf(rows);
 
     return row === undefined
         ? undefined
@@ -588,8 +620,10 @@ export const schemaDefinitionOf = (
 
 /**
  * Puts a schema model together out of the rows of its `msm_schema_diagrams`
- * view: the one snapshot (`msm-schema/1`), and every diagram
- * (`msm-diagram/1`) in the order the view has them. Rows of another format
+ * view: its schema's objects - the snapshot (`msm-schema/1`) of an msm
+ * project, or the catalog (`msm-catalog/1`) of a deployed server, the
+ * snapshot where both are there - and every diagram (`msm-diagram/1`) in
+ * the order the view has them. Rows of another format
  * are skipped, so the view can grow. A figure msm has not placed yet (no
  * `left` / `top`, which `msm.edit_schema_diagram`'s `layout` fills) is
  * shown at the corner of its layer or the diagram.
@@ -601,16 +635,13 @@ export const schemaDefinitionOf = (
  *         formats read is not what they say.
  */
 export const assembleSchemaModel = (rows: readonly IDiagramRow[]): ISchemaModel => {
-    let definition: ISchemaDefinition | undefined;
+    const definition = schemaDefinitionOf(rows);
+    if (definition !== undefined && !Array.isArray(definition.tables)) {
+        throw new Error("The schema snapshot has no tables.");
+    }
     const diagrams: IDiagramDocument[] = [];
     for (const row of rows) {
-        if (row.format === SCHEMA_DEFINITION_FORMAT) {
-            const document = documentOf(row);
-            if (!Array.isArray(document.tables)) {
-                throw new Error("The schema snapshot has no tables.");
-            }
-            definition = document as unknown as ISchemaDefinition;
-        } else if (row.format === DIAGRAM_FORMAT) {
+        if (row.format === DIAGRAM_FORMAT) {
             const document = documentOf(row);
             for (const key of ["layers", "figures", "connections"]) {
                 if (!Array.isArray(document[key])) {
@@ -631,7 +662,7 @@ export const assembleSchemaModel = (rows: readonly IDiagramRow[]): ISchemaModel 
     }
     if (definition === undefined) {
         throw new Error(`The ${DIAGRAMS_VIEW} view has no schema snapshot `
-            + `(${SCHEMA_DEFINITION_FORMAT}).`);
+            + `(${SCHEMA_DEFINITION_FORMAT} or ${CATALOG_FORMAT}).`);
     }
     if (diagrams.length === 0) {
         throw new Error(`The ${DIAGRAMS_VIEW} view has no diagram `
