@@ -117,34 +117,23 @@ change belongs to up to date, and this table with it.
   mcp_plugin's `msm.list_projects` / `add_project` / `update_project` /
   `remove_project` with `mcp_access` (mariadb-shell-plugins #80), which
   26.11.1 is the first to ship: with an older shell its welcome content
-  asks for a newer MariaDB Shell. 26.11.3, the floor since extension
-  26.11.3, is the first with `mcp start-server --toolNameSeparator`
-  (mariadb-shell-plugins #134), which Copilot needs for tool names VS Code
-  accepts (issue #56). The MSM project features need mariadb-shell-plugins
-  #139 (`msm.set_schema_statements` takes CREATE and DROP statements of
-  schema objects and REST items; the separate drop and REST tools are gone)
-  and #140 (`msm.get_project_information` lists the released versions and
-  deployment scripts; the separate version tools are gone) and #141
-  (`msm.get_schema_diagrams` reads and `msm.edit_schema_diagram` writes
-  diagrams; the other diagram tools are gone), which no shell up to
-  26.11.3 ships. The safe editing of a project by an agent and this
-  extension at once needs #146 too (the project lock, diagram hashes,
-  `base_hash`, the `edit` action; see
-  [`context/agent-control.md`](context/agent-control.md)); without it,
-  saves overwrite as before. On such a shell, deleting a schema object or any REST
-  change in an MSM project fails with msm's own error; reading a project
-  (Release, Generate Deployment Script, Deploy Schema, Show MSM Project
-  Information) and New Schema Diagram are refused with Update the MariaDB
-  Shell; the Diagrams folder shows none; saving, laying out, renaming and
-  deleting a diagram fail with msm's unknown-tool error. Raise the floor
-  to the first shell release with all four (#139, #140, #141, #146).
-  The Connections view lists schemas and objects in pages and filters
-  them, which needs `limit`, `offset`, `include_system_schemas` and
-  `name_prefix` on `db.list_schemas` / `db.list_objects`
-  (mariadb-shell-plugins #154), which no shell up to 26.11.3 ships; a
-  shell without them cannot list the tree, so the floor may not be below
-  the first release that ships #154 (see
-  [`context/connections-view.md`](context/connections-view.md)).
+  asks for a newer MariaDB Shell. 26.11.3 is the first with
+  `mcp start-server --toolNameSeparator` (mariadb-shell-plugins #134),
+  which Copilot needs for tool names VS Code accepts (issue #56).
+  26.12.0, the floor since extension 26.12.0, is the first with
+  mariadb-shell-plugins #139 (`msm.set_schema_statements` takes CREATE and
+  DROP statements of schema objects and REST items), #140
+  (`msm.get_project_information` lists the released versions and
+  deployment scripts), #141 (`msm.get_schema_diagrams` reads and
+  `msm.edit_schema_diagram` writes diagrams), #146 (the project lock,
+  diagram hashes, `base_hash`, the `edit` action; see
+  [`context/agent-control.md`](context/agent-control.md)) and #154
+  (`limit`, `offset`, `include_system_schemas` and `name_prefix` on
+  `db.list_schemas` / `db.list_objects`, without which the Connections
+  view cannot list the tree; see
+  [`context/connections-view.md`](context/connections-view.md)). The MSM
+  project features and the Connections view need these, so the floor may
+  not go below 26.12.0.
 - The result grid edits every value as text; there is no type-aware editor
   (date picker, BLOB viewer) yet. Its cell menu has Save / Load Value and
   Set Field to Null only - none of the MySQL Shell's Copy items.
