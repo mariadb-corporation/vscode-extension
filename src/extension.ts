@@ -829,7 +829,9 @@ export const activate = (
         },
         // Each build is a row of the connection's Actions, as REST
         // Service work is.
-        report: (action) => { reportMrsAction(mrsActivity, action); },
+        group: (connectionId, said, work, detail) => {
+            return mrsApi.group(connectionId, said, work, detail);
+        },
         log,
     });
     // DDL - REST SQL above all - may have changed what the SDK has.

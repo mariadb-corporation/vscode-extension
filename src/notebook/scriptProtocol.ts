@@ -68,23 +68,19 @@ export type HostCall =
 
 /**
  * The REST Service dialogs the SDK's generated code opens, as the old
- * runtime's functions name them: `mrsEditService` with no id adds one.
+ * runtime's functions name them, for the runtime to define:
+ * `mrsEditService` with no id adds one.
  */
-export type RestDialogCall =
-    | "mrsEditService"
-    | "mrsExportServiceSdk"
-    | "mrsAddContentSet"
-    | "mrsEditSchema"
-    | "mrsEditDbObject";
-
-/** The dialog functions, for the runtime to define. */
-export const REST_DIALOG_CALLS: readonly RestDialogCall[] = [
+export const REST_DIALOG_CALLS = [
     "mrsEditService",
     "mrsExportServiceSdk",
     "mrsAddContentSet",
     "mrsEditSchema",
     "mrsEditDbObject",
-];
+] as const;
+
+/** One of the {@link REST_DIALOG_CALLS}. */
+export type RestDialogCall = typeof REST_DIALOG_CALLS[number];
 
 /** From the extension to the worker. */
 export type ToWorkerMessage =

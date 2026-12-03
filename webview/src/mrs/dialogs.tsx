@@ -1035,6 +1035,8 @@ const login: IDialogDefinition = {
     busyLabel: "Authenticating...",
     main: (ctx, extras) => {
         const context = extras.context as ILoginContext;
+        const appHint = "The app the user is authenticated by";
+        const named = String(ctx.get("username") ?? "") !== "";
 
         return (
             <section class="grid">
@@ -1050,18 +1052,18 @@ const login: IDialogDefinition = {
                         caption="Authentication App" choices={context.apps}
                         optional={!context.apps.includes(
                             String(ctx.get("app")))}
-                        hint="The app the user is authenticated by" />
+                        hint={appHint} />
                 ) : (
                     <TextField ctx={ctx} field="app"
                         caption="Authentication App"
-                        hint="The app the user is authenticated by" />
+                        hint={appHint} />
                 )}
                 <TextField ctx={ctx} field="username" caption="User Name"
-                    autoFocus={String(ctx.get("username") ?? "") === ""}
+                    autoFocus={!named}
                     hint="The REST user" />
                 <TextField ctx={ctx} field="password" type="password"
                     caption="Password"
-                    autoFocus={String(ctx.get("username") ?? "") !== ""}
+                    autoFocus={named}
                     hint="The REST user's password" />
             </section>
         );

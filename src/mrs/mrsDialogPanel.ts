@@ -137,8 +137,7 @@ export class MrsDialogPanel
         const open = MrsDialogPanel.#current.get(spec.dialog);
         if (placement === "active" || open !== undefined) {
             return MrsDialogPanel.#show(extensionUri, spec, host,
-                open?.panel.viewColumn === undefined || placement === "active"
-                    ? undefined : open.panel.viewColumn);
+                placement === "active" ? undefined : open?.panel.viewColumn);
         }
 
         // Where it goes is worked out first; closed before then, it is

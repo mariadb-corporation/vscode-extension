@@ -2868,6 +2868,7 @@ describe("a notebook's REST SDK", () => {
         [SERVICES]: [service],
         [SCHEMAS]: [schema],
         [VIEWS]: [mrsObject()],
+        [CONTENT_SETS]: [],
         "SHOW REST AUTH APPS ON SERVICE /myService FORMAT=JSON": [mrsAuthApp()],
         [ANY_APPS]: [mrsAuthApp()],
     };

@@ -35,13 +35,6 @@ import type { IMrsDialogSpec } from "../mrs/mrsDialogPanel.js";
  * answers "no login".
  */
 
-/** What a login is made with. */
-export interface ILogin {
-    app: string;
-    username: string;
-    password: string;
-}
-
 /** What the worker asks a login with. */
 export interface ILoginAsk {
     serviceUrl: string;
@@ -67,7 +60,7 @@ export const LOGIN_TITLE = "MariaDB REST Service Login";
 /** One login, from its first ask until it succeeds, gives up or is closed. */
 class Login {
     /** The ask the dialog's next OK answers. */
-    #answer?: (login: ILogin | undefined) => void;
+    #answer?: (login: ILoginDialogValues | undefined) => void;
     /** The OK the worker is logging in with: settled by how it went. */
     #attempt?: { resolve(): void; reject(error: Error): void };
     #close?: () => void;
@@ -87,12 +80,12 @@ class Login {
      *
      * @returns The login to try, or none once the dialog was closed.
      */
-    public ask(request: ILoginAsk): Promise<ILogin | undefined> {
+    public ask(request: ILoginAsk): Promise<ILoginDialogValues | undefined> {
         if (this.#closed) {
             return Promise.resolve(undefined);
         }
 
-        const answer = new Promise<ILogin | undefined>((resolve) => {
+        const answer = new Promise<ILoginDialogValues | undefined>((resolve) => {
             this.#answer = resolve;
         });
         const attempt = this.#attempt;
@@ -112,7 +105,6 @@ class Login {
         const attempt = this.#attempt;
         this.#attempt = undefined;
         attempt?.resolve();
-        this.#closed = true;
     }
 
     /** The cell's run is over: whatever is left of the login goes. */
@@ -196,11 +188,11 @@ export class LoginDialogs {
     public ask(
         id: number,
         request: ILoginAsk,
-        apps: () => string[],
-    ): Promise<ILogin | undefined> {
+        apps: string[],
+    ): Promise<ILoginDialogValues | undefined> {
         let login = this.#logins.get(id);
         if (login === undefined) {
-            login = new Login(this.show, apps());
+            login = new Login(this.show, apps);
             this.#logins.set(id, login);
         }
 

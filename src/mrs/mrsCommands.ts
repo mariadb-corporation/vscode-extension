@@ -221,6 +221,9 @@ interface IProjectRestObjectRow extends IProjectRow {
     object: IMrsObjectNode["object"];
 }
 
+/** What a connection without REST metadata is said to be. */
+const NOT_CONFIGURED = "The MariaDB REST Service is not configured";
+
 /** The title of the dialog adding a REST service, on a server or a project. */
 const ADD_SERVICE_TITLE = "Add New REST Service";
 
@@ -409,13 +412,10 @@ export class MrsCommands {
      *          picked.
      */
     async #rootOf(uri: string): Promise<IMrsRootNode | undefined> {
-        await this.host.connections.connect(uri, UI_BACKEND_SESSION);
-        const roots = (await this.host.model.rootsOf(uri)).filter(
-            (root): root is IMrsRootNode => { return root.kind === "mrsRoot"; });
+        const roots = await this.#rootsOf(uri);
         if (roots.length === 0) {
-            void vscode.window.showErrorMessage("The MariaDB REST Service is "
-                + "not configured on this connection. Use Configure "
-                + "MariaDB REST Service first.");
+            void vscode.window.showErrorMessage(`${NOT_CONFIGURED} on this `
+                + "connection. Use Configure MariaDB REST Service first.");
 
             return undefined;
         }
@@ -2051,7 +2051,6 @@ export class MrsCommands {
         id?: string,
         directory?: string,
     ): Promise<void> {
-        await this.host.connections.connect(uri, UI_BACKEND_SESSION);
         if (id === undefined) {
             if (dialog !== "mrsEditService") {
                 throw new Error(`${dialog} needs the id of what it is for.`);
@@ -2065,113 +2064,112 @@ export class MrsCommands {
         }
 
         const services = await this.#servicesOf(uri);
+        const service = (): IMrsServiceNode => {
+            return orThrow(services.find((each) => {
+                return sameId(each.service.id, id);
+            }), `There is no REST service ${id} on ${uri}.`);
+        };
         switch (dialog) {
-            case "mrsEditService":
-            case "mrsExportServiceSdk":
+            case "mrsEditService": {
+                await this.editService(service());
+                break;
+            }
+
+            case "mrsExportServiceSdk": {
+                await this.exportServiceSdk(service());
+                break;
+            }
+
             case "mrsAddContentSet": {
-                const node = services.find((each) => {
-                    return sameId(each.service.id, id);
-                });
-                if (node === undefined) {
-                    throw new Error(`There is no REST service ${id} on ${uri}.`);
-                }
-                if (dialog === "mrsEditService") {
-                    await this.editService(node);
-                } else if (dialog === "mrsExportServiceSdk") {
-                    await this.exportServiceSdk(node);
-                } else {
-                    await this.#contentSetDialog(node, node.service, undefined,
-                        directory ?? "");
-                }
+                const node = service();
+                await this.#contentSetDialog(node, node.service, undefined,
+                    directory ?? "");
                 break;
             }
 
             case "mrsEditSchema": {
-                const node = (await this.#schemasOf(services)).find((each) => {
-                    return sameId(each.schema.id, id);
-                });
-                if (node === undefined) {
-                    throw new Error(`There is no REST schema ${id} on ${uri}.`);
-                }
-                await this.editSchema(node);
+                await this.editSchema(orThrow((await this.#schemasOf(services))
+                    .find((each) => { return sameId(each.schema.id, id); }),
+                `There is no REST schema ${id} on ${uri}.`));
                 break;
             }
 
             case "mrsEditDbObject": {
-                for (const schema of await this.#schemasOf(services)) {
-                    const object = (await this.host.api.objects(
-                        this.#scope(schema), schema.service.full_service_path,
-                        schema.schema.request_path)).find((each) => {
-                        return sameId(each.id, id);
-                    });
-                    if (object !== undefined) {
-                        await this.editDbObject({ ...this.#base(schema),
-                            kind: "mrsObject", service: schema.service,
-                            schema: schema.schema, object });
-
-                        return;
-                    }
-                }
-                throw new Error(`There is no REST object ${id} on ${uri}.`);
+                const objects = (await Promise.all((await this.#schemasOf(
+                    services)).map(async (schema) => {
+                    return await this.host.model.getChildren(schema);
+                }))).flat().filter((child): child is IMrsObjectNode => {
+                    return child.kind === "mrsObject";
+                });
+                await this.editDbObject(orThrow(objects.find((each) => {
+                    return sameId(each.object.id, id);
+                }), `There is no REST object ${id} on ${uri}.`));
+                break;
             }
         }
     }
 
     /**
-     * @param uri An open connection.
+     * @param uri A connection, which this opens.
+     *
+     * @returns The REST metadata roots of its every metadata schema.
+     */
+    async #rootsOf(uri: string): Promise<IMrsRootNode[]> {
+        await this.host.connections.connect(uri, UI_BACKEND_SESSION);
+
+        return (await this.host.model.rootsOf(uri)).filter(
+            (root): root is IMrsRootNode => { return root.kind === "mrsRoot"; });
+    }
+
+    /**
+     * @param uri A connection, which this opens.
      *
      * @returns The REST services of its every metadata schema, the private
      *          ones too: the SDK names any of them.
      */
     async #servicesOf(uri: string): Promise<IMrsServiceNode[]> {
-        const roots = (await this.host.model.rootsOf(uri)).filter(
-            (root): root is IMrsRootNode => { return root.kind === "mrsRoot"; });
+        const roots = await this.#rootsOf(uri);
         if (roots.length === 0) {
-            throw new Error("The MariaDB REST Service is not configured on "
-                + `${uri}.`);
-        }
-        const services: IMrsServiceNode[] = [];
-        for (const root of roots) {
-            for (const child of await this.host.model.getChildren(
-                { ...root, showPrivate: true })) {
-                if (child.kind === "mrsService") {
-                    services.push(child);
-                }
-            }
+            throw new Error(`${NOT_CONFIGURED} on ${uri}.`);
         }
 
-        return services;
+        return (await Promise.all(roots.map(async (root) => {
+            return await this.host.model.getChildren(
+                { ...root, showPrivate: true });
+        }))).flat().filter((child): child is IMrsServiceNode => {
+            return child.kind === "mrsService";
+        });
     }
 
     /**
-     * @param services REST services.
+     * @param services REST services, the private ones shown.
      *
-     * @returns Their REST schemas.
+     * @returns Their REST schemas, as the tree reads them.
      */
     async #schemasOf(services: IMrsServiceNode[]): Promise<IMrsSchemaNode[]> {
-        const schemas: IMrsSchemaNode[] = [];
-        for (const service of services) {
-            for (const schema of await this.host.api.schemas(
-                this.#scope(service), service.service.full_service_path)) {
-                schemas.push({ ...this.#base(service), kind: "mrsSchema",
-                    service: service.service, schema, showPrivate: true });
-            }
-        }
-
-        return schemas;
-    }
-
-    /**
-     * @param node A REST Service row.
-     *
-     * @returns Its connection and metadata schema, for a row below it.
-     */
-    #base(node: IMrsNodeBase): IMrsNodeBase {
-        return node.metadataSchema === undefined
-            ? { uri: node.uri }
-            : { uri: node.uri, metadataSchema: node.metadataSchema };
+        return (await Promise.all(services.map(async (service) => {
+            return await this.host.model.getChildren(service);
+        }))).flat().filter((child): child is IMrsSchemaNode => {
+            return child.kind === "mrsSchema";
+        });
     }
 }
+
+/**
+ * @param value What was looked for.
+ * @param missing The error where it was not found.
+ *
+ * @returns The value.
+ *
+ * @throws Where it is undefined.
+ */
+const orThrow = <T>(value: T | undefined, missing: string): T => {
+    if (value === undefined) {
+        throw new Error(missing);
+    }
+
+    return value;
+};
 
 /**
  * Compares two REST metadata ids, whichever of their forms each is in: a

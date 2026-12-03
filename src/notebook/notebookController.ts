@@ -32,7 +32,7 @@ import {
     succeeded,
 } from "./notebookFormat.js";
 import { GRAPH_MIME } from "./notebookProtocol.js";
-import { cellOf } from "./notebookConnection.js";
+import { notebookOf } from "./notebookConnection.js";
 import type { NotebookResults } from "./notebookResults.js";
 import { LoginDialogs, type LoginDialogShow } from "./loginDialog.js";
 import type { NotebookSdk } from "./notebookSdk.js";
@@ -56,17 +56,12 @@ const NO_CONNECTION = "No connection: pick one for the notebook with Select "
 export const NOTEBOOK_CONTROLLER_ID = "mariadb-notebook-kernel";
 
 /**
- * @param key The name to give it.
- * @param value What a cell passed: kept only where it is text.
+ * @param value What a cell passed.
  *
- * @returns It under its name, or nothing.
+ * @returns It, where it is text.
  */
-const optionalText = <K extends string>(
-    key: K,
-    value: unknown,
-): Partial<Record<K, string>> => {
-    return typeof value === "string"
-        ? { [key]: value } as Record<K, string> : {};
+const text = (value: unknown): string | undefined => {
+    return typeof value === "string" ? value : undefined;
 };
 
 /**
@@ -119,6 +114,11 @@ export class NotebookController implements vscode.Disposable {
     readonly #running = new Map<string, Promise<void>>();
     /** Notebook -> how often it was interrupted: what waited is let go of. */
     readonly #interruptions = new Map<string, number>();
+    /**
+     * The connections whose SDK could not be built ahead of a run: only a
+     * run tries again, not every TypeScript cell opened.
+     */
+    readonly #unprepared = new Set<string>();
 
     /**
      * @param editors Which connection a notebook runs on, and running a
@@ -182,14 +182,14 @@ export class NotebookController implements vscode.Disposable {
         if (document.languageId !== TYPESCRIPT_LANGUAGE_ID) {
             return;
         }
-        const notebook = cellOf(document)?.notebook;
-        if (notebook?.notebookType !== NOTEBOOK_TYPE) {
-            return;
-        }
-        const uri = this.editors.notebookConnectionFor(notebook);
-        if (uri !== undefined) {
+        const notebook = notebookOf(document);
+        const uri = notebook === undefined
+            ? undefined
+            : this.editors.notebookConnectionFor(notebook);
+        if (uri !== undefined && !this.#unprepared.has(uri)) {
             // A failure is the next run's to show: it builds it again.
             this.sdks.forConnection(uri).catch((error: unknown) => {
+                this.#unprepared.add(uri);
                 this.log(`The REST SDK of ${uri} could not be built: `
                     + errorText(error));
             });
@@ -479,10 +479,10 @@ export class NotebookController implements vscode.Disposable {
                     case "authenticate": {
                         return { value: await logins.ask(Number(args.login), {
                             serviceUrl: String(args.serviceUrl),
-                            ...optionalText("app", args.app),
-                            ...optionalText("username", args.username),
-                            ...optionalText("error", args.error),
-                        }, () => { return this.sdks.authAppsOf(on); }) };
+                            app: text(args.app),
+                            username: text(args.username),
+                            error: text(args.error),
+                        }, this.sdks.authAppsOf(on)) };
                     }
 
                     case "loggedIn": {
@@ -514,9 +514,7 @@ export class NotebookController implements vscode.Disposable {
                                 `There is no dialog ${String(args.dialog)}.`);
                         }
                         await this.dialogs.openRestDialog(on, dialog,
-                            optionalText("id", args.id).id,
-                            optionalText("directory", args.directory)
-                                .directory);
+                            text(args.id), text(args.directory));
 
                         return {};
                     }

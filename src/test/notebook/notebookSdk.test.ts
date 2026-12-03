@@ -29,6 +29,7 @@ import {
 } from "../../notebook/notebookSdk.js";
 import type { INotebookSdk } from "../../notebook/scriptProtocol.js";
 import type { IMrsAction } from "../../mrs/mrsActions.js";
+import { MrsApi } from "../../mrs/mrsApi.js";
 import type { IMrsService } from "../../mrs/mrsTypes.js";
 import {
     mockExtensions,
@@ -64,6 +65,9 @@ const createSdk = (services: IMrsService[] | Error = [service()]) => {
     const calls: string[] = [];
     const published: INotebookSdk[] = [];
     const reported: IMrsAction[] = [];
+    const actions = new MrsApi(() => {
+        return Promise.reject(new Error("No SQL here."));
+    }, (action) => { reported.push(action); });
     const deps: INotebookSdkDependencies = {
         connect: () => { return Promise.resolve("uuid-1"); },
         query: (_uri, sql) => {
@@ -98,7 +102,9 @@ const createSdk = (services: IMrsService[] | Error = [service()]) => {
         restdUrl: () => { return Promise.resolve("https://localhost:8443"); },
         certificateAuthority: () => { return Promise.resolve("PEM"); },
         publishTypings: (sdk) => { published.push(sdk); },
-        report: (action) => { reported.push(action); },
+        group: (connectionId, said, work, detail) => {
+            return actions.group(connectionId, said, work, detail);
+        },
         log: () => { /* quiet */ },
     };
 

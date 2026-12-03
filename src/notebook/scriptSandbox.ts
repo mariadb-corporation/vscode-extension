@@ -43,6 +43,7 @@ import {
     type ToWorkerMessage,
 } from "./scriptProtocol.js";
 import { trustingFetch } from "./trustingFetch.js";
+import type { ILoginDialogValues } from "../mrs/mrsDialogs.js";
 import { errorText } from "../text.js";
 
 /** The file name a cell's code goes by in a stack. */
@@ -670,9 +671,7 @@ export const createScriptSandbox = (
     ): Promise<void> => {
         const Service = context.MrsBaseService as (new (
             url: string, path?: string) => {
-            authenticate(options: {
-                app: string; username: string; password: string;
-            }): Promise<{ authApp?: string; jwt?: string; errorMessage?: string }>;
+            authenticate(options: ILoginDialogValues): Promise<{ authApp?: string; jwt?: string; errorMessage?: string }>;
         }) | undefined;
         if (Service === undefined) {
             printError("Not logged in: the REST SDK is not loaded.");
@@ -690,11 +689,7 @@ export const createScriptSandbox = (
                 app,
                 username,
                 ...failure === undefined ? {} : { error: failure },
-            }) as {
-                app: string;
-                username: string;
-                password: string;
-            } | undefined;
+            }) as ILoginDialogValues | undefined;
             if (answer === undefined) {
                 printError(failure === undefined
                     ? "Not logged in: the login was cancelled." : failure);
@@ -711,15 +706,16 @@ export const createScriptSandbox = (
                 result = { errorMessage: errorText(thrown) };
             }
             if (result.jwt !== undefined) {
-                await host("loggedIn", { login });
                 context.mrsLoginResult = { authApp: result.authApp,
                     jwt: result.jwt };
-                if (sdk !== undefined) {
-                    const failed = await loadSdk(sdk);
-                    if (failed !== undefined) {
-                        printError("The REST SDK could not be loaded again: "
-                            + failed);
-                    }
+                // The dialog closes while the SDK loads again.
+                const [, failed] = await Promise.all([
+                    host("loggedIn", { login }),
+                    sdk === undefined ? undefined : loadSdk(sdk),
+                ]);
+                if (failed !== undefined) {
+                    printError("The REST SDK could not be loaded again: "
+                        + failed);
                 }
                 print(`Logged in to ${String(serviceUrl)} as ${
                     answer.username}.`);

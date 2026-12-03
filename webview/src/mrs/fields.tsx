@@ -75,9 +75,9 @@ export const TextField = (props: {
 }): preact.JSX.Element => {
     const invalid = props.ctx.problem(props.field) !== undefined;
     const input = useRef<HTMLInputElement>(null);
-    const focusFirst = useRef(props.autoFocus === true);
     useEffect(() => {
-        if (focusFirst.current) {
+        // Only as first shown: what is typed after moves no keyboard.
+        if (props.autoFocus === true) {
             input.current?.focus();
         }
     }, []);

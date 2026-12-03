@@ -30,12 +30,12 @@ import type {
     MrsWebviewMessage,
 } from "../../mrs/mrsDialogProtocol.js";
 import {
+    commands,
     env,
     errorMessages,
     fileDialogs,
     informationMessages,
     MockWebview,
-    registeredCommands,
     resetVscodeMock,
     tabGroupsState,
     Uri,
@@ -43,14 +43,6 @@ import {
     webviewPanels,
     type MockWebviewPanel,
 } from "../mocks/vscode.js";
-
-/** Registers a command VS Code would have, for one test. */
-const registerCommand = (
-    command: string,
-    callback: () => unknown,
-): void => {
-    registeredCommands.set(command, callback as never);
-};
 
 const extensionUri = Uri.file("/ext");
 
@@ -495,7 +487,9 @@ describe("MrsDialogPanel", () => {
             await receive({ type: "save", values: VALID });
             expect(currentPanel().disposed).toBe(true);
             expect(ended).toEqual(["first", "second"]);
+            // Its handle, once closed, closes nothing and tells no one.
             closeSecond();
+            expect(ended).toEqual(["first", "second"]);
         });
 
     it("closes a dialog from its handle", () => {
@@ -518,10 +512,10 @@ describe("MrsDialogPanel", () => {
         beforeEach(() => {
             splits = 0;
             layouts.length = 0;
-            registerCommand("vscode.getEditorLayout", () => {
+            commands.registerCommand("vscode.getEditorLayout", () => {
                 return layouts.shift();
             });
-            registerCommand("workbench.action.newGroupBelow", () => {
+            commands.registerCommand("workbench.action.newGroupBelow", () => {
                 splits += 1;
             });
             tabGroupsState.activeTabGroup = { viewColumn: 1, tabs: [{}] };

@@ -44,7 +44,7 @@ describe("LoginDialogs", () => {
             const { logins, specs } = createLogins();
 
             const asked = logins.ask(1, { serviceUrl: URL, username: "jane" },
-                () => { return ["MRS", "Google"]; });
+                ["MRS", "Google"]);
 
             expect(specs).toHaveLength(1);
             expect(specs[0]!.dialog).toBe("login");
@@ -67,7 +67,7 @@ describe("LoginDialogs", () => {
     it("keeps the dialog open with the failure, for another try",
         async () => {
             const { logins, specs } = createLogins();
-            const apps = (): string[] => { return ["MRS"]; };
+            const apps = ["MRS"];
 
             const first = logins.ask(1, { serviceUrl: URL }, apps);
             expect(specs[0]!.values).toEqual({ app: "MRS", username: "",
@@ -90,32 +90,32 @@ describe("LoginDialogs", () => {
     it("answers no login once the dialog is closed", async () => {
         const { logins, specs } = createLogins();
 
-        const asked = logins.ask(1, { serviceUrl: URL }, () => { return []; });
+        const asked = logins.ask(1, { serviceUrl: URL }, []);
         specs[0]!.onClosed?.();
 
         await expect(asked).resolves.toBeUndefined();
         await expect(logins.ask(1, { serviceUrl: URL, error: "x" },
-            () => { return []; })).resolves.toBeUndefined();
+            [])).resolves.toBeUndefined();
         expect(specs).toHaveLength(1);
     });
 
     it("closes what is left of its logins with the run", async () => {
         const { logins, specs, closed } = createLogins();
 
-        const asked = logins.ask(1, { serviceUrl: URL }, () => { return []; });
+        const asked = logins.ask(1, { serviceUrl: URL }, []);
         logins.end();
 
         await expect(asked).resolves.toBeUndefined();
         expect(closed()).toBe(1);
         // Asked again in a new run: a new dialog.
-        void logins.ask(1, { serviceUrl: URL }, () => { return []; });
+        void logins.ask(1, { serviceUrl: URL }, []);
         expect(specs).toHaveLength(2);
     });
 
     it("leaves a dialog that closed itself after a login be", async () => {
         const { logins, specs, closed } = createLogins();
 
-        const asked = logins.ask(1, { serviceUrl: URL }, () => { return []; });
+        const asked = logins.ask(1, { serviceUrl: URL }, []);
         const saved = specs[0]!.save({ app: "MRS", username: "jane",
             password: "pw" });
         await asked;

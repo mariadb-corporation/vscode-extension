@@ -23,7 +23,7 @@ import * as vscode from "vscode";
 
 import { parseCell } from "../mrs/mrsApi.js";
 import { useServiceSql } from "../mrs/restSql.js";
-import type { IMrsAction } from "../mrs/mrsActions.js";
+import { words, type IMrsWords } from "../mrs/mrsActions.js";
 import type { IMrsService } from "../mrs/mrsTypes.js";
 import { errorText } from "../text.js";
 import type { INotebookSdk } from "./scriptProtocol.js";
@@ -56,10 +56,15 @@ export interface INotebookSdkDependencies {
     /** Hands the SDK's source to the editor, for the cells' typings. */
     publishTypings(sdk: INotebookSdk): void;
     /**
-     * Puts a build in the connection's Actions, as it starts and again as
-     * it ended, under one id.
+     * Runs a build as a row of the connection's Actions, as REST Service
+     * work is: `MrsApi.group`.
      */
-    report?(action: IMrsAction): void;
+    group?<T>(
+        connectionId: string,
+        said: IMrsWords,
+        work: () => Promise<T>,
+        detail?: (value: T) => string | undefined,
+    ): Promise<T>;
     log(message: string): void;
 }
 
@@ -95,8 +100,6 @@ export class NotebookSdk {
     readonly #services = new Map<string, IMrsService[]>();
     /** The connections an SDK was built for: a build after is again. */
     readonly #generated = new Set<string>();
-    /** Numbers the builds, for their Actions rows. */
-    #builds = 0;
     /** Connection -> the URL a cell gave its service, and which one. */
     readonly #urls = new Map<string, { serviceId: string; url: string }>();
     /** The base classes: the same for every service, asked for once. */
@@ -252,43 +255,24 @@ export class NotebookSdk {
         const target = service === undefined
             ? "the MariaDB REST Service (no REST service yet)"
             : `REST Service '${service.full_service_path}'`;
-        const again = this.#generated.has(uri);
-        this.#builds += 1;
-        const id = `notebook-sdk-${String(this.#builds)}`;
-        const when = new Date();
-        const started = Date.now();
-        const report = (
-            ended: Pick<IMrsAction, "message" | "detail" | "error"
-                | "pending">,
-        ): void => {
-            this.deps.report?.({ id, connectionId, when,
-                elapsedMs: Date.now() - started, ...ended });
-        };
-        report({
-            message: `${again ? "Regenerating" : "Generating"} the REST SDK `
-                + `for ${target}\u2026`,
-            pending: true,
-        });
-
-        try {
-            const sdk = await this.#generate(uri, connectionId, service);
+        const [doing, done] = this.#generated.has(uri)
+            ? ["Regenerating", "Regenerated"]
+            : ["Generating", "Generated"];
+        const work = async (): Promise<{ sdk: INotebookSdk;
+            serviceUrl?: string; }> => {
+            const generated = await this.#generate(uri, connectionId, service);
             this.#generated.add(uri);
-            report({
-                message: `${again ? "Regenerated" : "Generated"} the REST SDK `
-                    + `for ${target}`,
-                ...sdk.serviceUrl === undefined
-                    ? {} : { detail: sdk.serviceUrl },
-            });
 
-            return sdk.sdk;
-        } catch (error) {
-            report({
-                message: `${again ? "Regenerating" : "Generating"} the REST `
-                    + `SDK for ${target} failed`,
-                error: errorText(error),
-            });
-            throw error;
-        }
+            return generated;
+        };
+        const { sdk } = this.deps.group === undefined
+            ? await work()
+            : await this.deps.group(connectionId,
+                words(`${doing} the REST SDK for ${target}`,
+                    `${done} the REST SDK for ${target}`),
+                work, (generated) => { return generated.serviceUrl; });
+
+        return sdk;
     }
 
     /**
@@ -341,7 +325,7 @@ export class NotebookSdk {
         };
         this.deps.publishTypings(sdk);
 
-        return serviceUrl === undefined ? { sdk } : { sdk, serviceUrl };
+        return { sdk, serviceUrl };
     }
 }
 

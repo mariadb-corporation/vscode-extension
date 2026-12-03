@@ -84,6 +84,37 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
 /**
+ * @param base The SDK's base classes.
+ * @param serviceClasses The service's classes, as each build asks.
+ * @param authApps The service's authentication apps.
+ *
+ * @returns A server with one current REST service, /svc, and its SDK.
+ */
+const restSdk = (
+    base: string,
+    serviceClasses: () => string = () => { return ""; },
+    authApps?: string[],
+): Partial<INotebookSdkDependencies> => {
+    return {
+        query: () => {
+            return Promise.resolve([{ "REST SERVICES": JSON.stringify([{
+                id: "s1", full_service_path: "/svc", is_current: true,
+                ...authApps === undefined ? {} : { auth_apps: authApps },
+            }]) }]);
+        },
+        tools: () => {
+            return Promise.resolve({
+                getSdkBaseClasses: () => { return Promise.resolve(base); },
+                getSdkServiceClasses: () => {
+                    return Promise.resolve(serviceClasses());
+                },
+                getRuntimeManagementCode: () => { return Promise.resolve(""); },
+            });
+        },
+    };
+};
+
+/**
  * @param defaultConnection The default connection, if any.
  *
  * @returns A binding and the notebook controller over a fake server.
@@ -91,10 +122,7 @@ const decoder = new TextDecoder();
 const createController = (
     defaultConnection?: string,
     sdkDeps: Partial<INotebookSdkDependencies> = {},
-    dialogs: INotebookDialogs = {
-        showLogin: () => { return () => { /* none */ }; },
-        openRestDialog: () => { return Promise.resolve(); },
-    },
+    dialogs: Partial<INotebookDialogs> = {},
 ) => {
     const api = createFakeApi({
         connections: ["dba@localhost:3310", "app@localhost:3311"],
@@ -146,7 +174,11 @@ const createController = (
         ...sdkDeps,
     });
     const controller = new NotebookController(binding, results,
-        new ScriptRunner(createInProcessWorker), sdks, languages, log, dialogs);
+        new ScriptRunner(createInProcessWorker), sdks, languages, log, {
+            showLogin: () => { return () => { /* none */ }; },
+            openRestDialog: () => { return Promise.resolve(); },
+            ...dialogs,
+        });
 
     return {
         api,
@@ -807,24 +839,9 @@ describe("TypeScript cells", () => {
     });
 
     it("run with the REST SDK of the notebook's connection", async () => {
-        const { kernel, controller } = createController(undefined, {
-            query: () => {
-                return Promise.resolve([{ "REST SERVICES": JSON.stringify([{
-                    id: "s1", full_service_path: "/svc", is_current: true,
-                }]) }]);
-            },
-            tools: () => {
-                return Promise.resolve({
-                    getSdkBaseClasses: () => {
-                        return Promise.resolve("class Base { hi() { return \"hi\"; } }");
-                    },
-                    getSdkServiceClasses: () => {
-                        return Promise.resolve("const svc = new Base();");
-                    },
-                    getRuntimeManagementCode: () => { return Promise.resolve(""); },
-                });
-            },
-        });
+        const { kernel, controller } = createController(undefined, restSdk(
+            "class Base { hi() { return \"hi\"; } }",
+            () => { return "const svc = new Base();"; }));
         const notebook = notebookOfLanguages([["svc.hi()", "typescript"]]);
 
         await kernel.executeHandler!(notebook.getCells(), notebook);
@@ -837,26 +854,12 @@ describe("TypeScript cells", () => {
     it("build the REST SDK once a cell becomes TypeScript, before it runs",
         async () => {
             const built: string[] = [];
-            const { controller } = createController(undefined, {
-                query: () => {
-                    return Promise.resolve([{ "REST SERVICES": JSON.stringify([{
-                        id: "s1", full_service_path: "/svc", is_current: true,
-                    }]) }]);
-                },
-                tools: () => {
-                    return Promise.resolve({
-                        getSdkBaseClasses: () => { return Promise.resolve(""); },
-                        getSdkServiceClasses: () => {
-                            built.push("svc");
+            const { controller } = createController(undefined, restSdk("",
+                () => {
+                    built.push("svc");
 
-                            return Promise.resolve("const svc = 1;");
-                        },
-                        getRuntimeManagementCode: () => {
-                            return Promise.resolve("");
-                        },
-                    });
-                },
-            });
+                    return "const svc = 1;";
+                }));
             const notebook = notebookOfLanguages([
                 ["SELECT 1;", MARIADB_SQL_LANGUAGE_ID],
                 ["svc", "typescript"],
@@ -880,33 +883,16 @@ describe("TypeScript cells", () => {
             const specs: IMrsDialogSpec[] = [];
             const attempts: string[] = [];
             let closed = 0;
-            const { kernel, controller } = createController(undefined, {
-                query: () => {
-                    return Promise.resolve([{ "REST SERVICES": JSON.stringify([{
-                        id: "s1", full_service_path: "/svc", is_current: true,
-                        auth_apps: ["MRS"],
-                    }]) }]);
-                },
-                tools: () => {
-                    return Promise.resolve({
-                        getSdkBaseClasses: () => {
-                            return Promise.resolve([
-                                "class MrsBaseService {",
-                                "    async authenticate(o) {",
-                                "        return o.password === \"pw\"",
-                                "            ? { authApp: o.app, jwt: \"t\" }",
-                                "            : { errorMessage: \"wrong\" };",
-                                "    }",
-                                "}",
-                            ].join("\n"));
-                        },
-                        getSdkServiceClasses: () => { return Promise.resolve(""); },
-                        getRuntimeManagementCode: () => {
-                            return Promise.resolve("");
-                        },
-                    });
-                },
-            }, {
+            const { kernel, controller } = createController(undefined,
+                restSdk([
+                    "class MrsBaseService {",
+                    "    async authenticate(o) {",
+                    "        return o.password === \"pw\"",
+                    "            ? { authApp: o.app, jwt: \"t\" }",
+                    "            : { errorMessage: \"wrong\" };",
+                    "    }",
+                    "}",
+                ].join("\n"), undefined, ["MRS"]), {
                 showLogin: (spec) => {
                     specs.push(spec);
                     // The user: a wrong password first, then the right one.
@@ -923,7 +909,6 @@ describe("TypeScript cells", () => {
 
                     return () => { closed += 1; };
                 },
-                openRestDialog: () => { return Promise.resolve(); },
             });
             const notebook = notebookOfLanguages([[
                 "mrsAuthenticate(\"https://s/svc\", \"/authentication\");",
@@ -950,25 +935,10 @@ describe("TypeScript cells", () => {
 
     it("close the login dialog once the cell is interrupted", async () => {
         let closed = 0;
-        const { kernel, controller } = createController(undefined, {
-            query: () => {
-                return Promise.resolve([{ "REST SERVICES": JSON.stringify([{
-                    id: "s1", full_service_path: "/svc", is_current: true,
-                }]) }]);
-            },
-            tools: () => {
-                return Promise.resolve({
-                    getSdkBaseClasses: () => {
-                        return Promise.resolve("class MrsBaseService {}");
-                    },
-                    getSdkServiceClasses: () => { return Promise.resolve(""); },
-                    getRuntimeManagementCode: () => { return Promise.resolve(""); },
-                });
-            },
-        }, {
-            showLogin: () => { return () => { closed += 1; }; },
-            openRestDialog: () => { return Promise.resolve(); },
-        });
+        const { kernel, controller } = createController(undefined,
+            restSdk("class MrsBaseService {}"), {
+                showLogin: () => { return () => { closed += 1; }; },
+            });
         const notebook = notebookOfLanguages([[
             "await mrsAuthenticate(\"https://s/svc\", \"/a\");", "typescript",
         ]]);
@@ -986,7 +956,6 @@ describe("TypeScript cells", () => {
     it("open the REST Service dialogs the SDK asks for", async () => {
         const opened: unknown[][] = [];
         const { kernel, controller } = createController(undefined, {}, {
-            showLogin: () => { return () => { /* none */ }; },
             openRestDialog: (_uri, dialog, id, directory) => {
                 opened.push([dialog, id, directory]);
 
@@ -1015,7 +984,6 @@ describe("TypeScript cells", () => {
 
     it("say where a dialog could not be opened", async () => {
         const { kernel, controller } = createController(undefined, {}, {
-            showLogin: () => { return () => { /* none */ }; },
             openRestDialog: () => {
                 return Promise.reject(new Error("There is no REST schema x."));
             },
