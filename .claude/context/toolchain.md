@@ -181,6 +181,21 @@ the user. The rules it rests on:
   next extension release. All three repositories publish only prereleases,
   so `releases/latest` finds nothing: the releases are listed and sorted as
   versions.
+- **A shell release does not name the plugins it bundles.** Its notes give
+  the mariadb-shell commit only; the release build copies
+  mariadb-shell-plugins `main` as it stands when the build starts. To know
+  whether a floor brings a plugins PR, compare the PR's merge time with the
+  build run's start, and to be sure, download the release's tarball and
+  search `lib/mariadb-shell/plugins/` for what the PR added (a tool name,
+  an argument such as `name_prefix`).
+- **PRs often leave the CHANGELOG out.** `/release` turns `[Unreleased]`
+  into the release's section, so reread it against
+  `git log v<last>..main` and write the missing user-facing entries in
+  the release PR.
+- **Tag creation is restricted by a repository ruleset.** Pushing
+  `v<version>` works only for an account that may bypass it (GitHub
+  reports "Bypassed rule violations"); anyone else releasing needs that
+  bypass first.
 - **A Marketplace version is used once**, even after an unpublish, and must
   be a bare `X.Y.Z` (vsce refuses `-rc` suffixes).
 - **Pre-release by default.** A release is stable only with `--stable`,
