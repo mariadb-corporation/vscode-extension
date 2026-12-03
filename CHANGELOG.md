@@ -85,6 +85,8 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   MySQL Shell, with PREFERRED by default. The SSL Mode list is captioned for
   the protocol chosen, and keeps a stored value when the protocol changes.
   Use `mysql://` for a MySQL server.
+  Verify CA checks the certificate against the CA only, on both protocols,
+  as in MySQL; Verify Identity also checks the host name.
 
 ### Fixed
 
