@@ -67,8 +67,8 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   release whose tag carries the install scripts; every
   `restd.configure_restd` carries it as `restd_version`. A shell whose
   plugin does not know it (every one up to 26.11.0) ignores it and installs
-  the newest release, so the pin is not in effect until
-  `MINIMUM_SHELL_VERSION` reaches a plugin that has it.
+  the newest release; the floor's shell (26.12.0 and later) passes it on,
+  so the pin is in effect wherever the extension installed the shell.
   `RestdApi` takes the MariaDB output channel's log (`session.ts` passes
   it): `configure` logs the answer's `install_output` where mariadb-restd
   was installed, one channel line per line, as `installer.ts` logs the

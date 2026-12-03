@@ -182,8 +182,8 @@ tells agents what that line is.
 
 ## What msm provides (mariadb-shell-plugins #146)
 
-Agreed with mariadb-shell-plugins; the shell floor has to reach the first
-release carrying it (see Known gaps in the index).
+Agreed with mariadb-shell-plugins; MariaDB Shell 26.12.0, the floor, is the
+first release carrying it (see Known gaps in the index).
 
 - **Project write lock:** taken by the outermost `@changes_project`
   call, on a file outside the project
