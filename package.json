@@ -14,7 +14,7 @@
     "node": ">=24.15.0"
   },
   "aiPlugins": {
-    "release": "v26.11.1"
+    "release": "v26.12.0"
   },
   "categories": [
     "Other"
