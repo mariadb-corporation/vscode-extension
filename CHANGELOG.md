@@ -6,8 +6,72 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+## [26.12.0] - 2026-12-03
+
+### Added
+
+- **The Connections view lists in pages, with a filter.** A connection's
+  schemas and a folder's objects are listed 200 at a time, with a
+  **Load N more...** row for the next page, so a server with many schemas
+  shows its tree at once. The page sizes are the new settings
+  `mariadb.connections.schemaPageSize` and
+  `mariadb.connections.objectPageSize`. A filter button on an open
+  connection and on an object folder lists only the names that start with
+  the text given, ignoring case and accents. Hide System Schemas now
+  filters on the server, so a page holds a full page of user schemas.
+- **An MSM project follows changes made by an agent.** When Copilot,
+  Claude Code or another agent changes an MSM project through the MariaDB
+  Shell's MCP tools, the MSM Projects view, Object Details and an open
+  diagram follow the change. When an open diagram with unsaved changes was
+  changed outside, the extension asks whether to keep your changes or use
+  the project's.
+- **A REST login dialog in notebooks.** A REST service's `authenticate`
+  in a notebook opens the REST Service login dialog below the notebook,
+  in place of the earlier input boxes. `mrsEditService`,
+  `mrsExportServiceSdk`, `mrsAddContentSet`, `mrsEditSchema` and
+  `mrsEditDbObject` open the REST Service dialogs, and the REST SDK is
+  built as soon as a cell is TypeScript, so it completes before anything
+  has run.
+- **Edit Table and Select Rows in Object Details**, at the right of its
+  title, and an Edit Table button on a table's row in the Connections
+  view. A connection's row has a New Notebook button.
+
 ### Changed
 
+- **Requires MariaDB Shell 26.12.0** (was 26.11.3), which the extension
+  installs when there is none. It brings the MSM tools the MSM project
+  features use and the paged schema and object lists of the Connections
+  view.
+- **Copilot's MariaDB skills come from ai-plugins v26.12.0** (was
+  v26.11.1): the same 85 skills, updated for MariaDB Shell 26.12.0.
+- **Set Up MariaDB REST Daemon installs mariadb-restd 26.12.0** (was
+  26.11.0) where no daemon that new is found, as does New Sandbox with the
+  REST Service.
+- **MSM projects go through MariaDB Shell 26.12.0's MSM tools.** Adding,
+  changing and deleting schema objects and REST items, reading a project's
+  versions and editing its diagrams each use the shell's current tools.
+  An agent and the extension can edit one project at a time without
+  overwriting each other's diagram changes.
+- **Allow MCP Access is on the first page** of New MSM Project, New MSM
+  Project from Schema and Edit MSM Project, where it is easier to find.
+  An agent is refused a project without it.
+- **The table editor marks an online ALTER with an OAT badge** instead of
+  adding a comment block to the SQL Preview. The Actions tab shows the
+  ALTER TABLE an online change ran.
+- **Object Details shows its header at once** with the object's icon,
+  name and type, then the object's comment and schema.
+- **The Actions tab shows long calls while they run**, as pending rows
+  that are replaced when the call ends.
+- **SQL completion reads a schema faster.** The language server can read
+  a whole schema's columns in one call, where its mariadb-lsp asks for it.
+- **Dump to Self-Contained ZIP File** sits under the output path in the
+  Dump dialogs, above the tabs.
+- **MSM section banners are read as msm reads them.** A development script
+  with a repeated or descending section id shows msm's own error instead
+  of being read differently.
+- **Schema diagrams read the server's new MSM catalog format**
+  (`msm-catalog/1`), which coming MSM releases write in place of the schema
+  snapshot.
 - **One call reads an MSM project.** The project's released versions and
   deployment scripts now come with its information, as the MariaDB Shell's
   MSM plugin serves them, rather than from separate calls.
@@ -21,6 +85,13 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   MySQL Shell, with PREFERRED by default. The SSL Mode list is captioned for
   the protocol chosen, and keeps a stored value when the protocol changes.
   Use `mysql://` for a MySQL server.
+
+### Fixed
+
+- **A sandbox deployed with the REST Service grants its REST user Full
+  Access.** The user had no REST role, so every protected endpoint
+  answered 403 for it. Configure's option to create an auth app and user
+  grants the role too.
 
 ## [26.11.3] - 2026-11-28
 
