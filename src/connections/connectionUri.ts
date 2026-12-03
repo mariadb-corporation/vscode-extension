@@ -39,11 +39,16 @@
 /**
  * The protocol schemes the shell's URI parser accepts.
  *
- * `mariadb` is the shell's own name for the classic client-server protocol and
- * the one a URI without a scheme means; `mysql` is a synonym of it kept for
- * URIs written for MySQL Shell. The `+ssh` forms are the same two protocols
- * reached through an SSH tunnel, which is asked for by scheme and by nothing
- * else - there is no option that turns one on.
+ * `mariadb` and `mysql` are the same classic client-server protocol, but they
+ * do not connect the same way: `mariadb`, which a URI without a scheme means,
+ * follows the mariadb client (TLS required and the server certificate
+ * verified), and `mysql` follows MySQL Shell (TLS when the server offers it,
+ * the certificate not checked). A MySQL server needs `mysql`: its self-signed
+ * certificate cannot pass a `mariadb` connection's check. So the two are
+ * different connections, and `ssl-mode` is captioned per scheme (see
+ * {@link sslModes}). The `+ssh` forms are the same two reached through an SSH
+ * tunnel, which is asked for by scheme and by nothing else - there is no
+ * option that turns one on.
  */
 export const CONNECTION_SCHEMES = [
     "mariadb",
@@ -137,15 +142,59 @@ export const withSshTunnel = (scheme: string, on: boolean): string => {
     return on ? `${base}${SSH_SCHEME_SUFFIX}` : base;
 };
 
-/** The values `ssl-mode` takes, and how the editor captions them. */
-export const SSL_MODES = [
+/** One `ssl-mode` value and how the editor captions it. */
+export interface ISslModeChoice {
+    value: string;
+    caption: string;
+}
+
+/**
+ * The values `ssl-mode` takes on a `mariadb://` connection (and one without a
+ * scheme), captioned with what the shell does with them there.
+ *
+ * Every value stays listed, so that a stored connection shows the one it has.
+ * The shell follows the mariadb client: by default TLS is required and the
+ * certificate verified, a self-signed one accepted when the login proves it
+ * through the password. PREFERRED and REQUIRED are not modes of that client:
+ * the shell warns and uses the default, and TLS without the certificate check,
+ * instead. Connector/C has no CA-only check, so VERIFY_CA checks the host name
+ * as well.
+ */
+export const MARIADB_SSL_MODES: readonly ISslModeChoice[] = [
+    { value: "", caption: "Default: Require and Verify, as the mariadb client" },
+    { value: "DISABLED", caption: "Disable" },
+    { value: "PREFERRED", caption: "Preferred: not a mariadb mode, same as the default" },
+    { value: "REQUIRED", caption: "Require, without verifying the certificate" },
+    { value: "VERIFY_CA", caption: "Require and Verify CA (the host name too)" },
+    { value: "VERIFY_IDENTITY", caption: "Require and Verify Identity" },
+];
+
+/**
+ * The values `ssl-mode` takes on a `mysql://` connection, which follows MySQL
+ * Shell: PREFERRED by default, and REQUIRED without the certificate check.
+ */
+export const MYSQL_SSL_MODES: readonly ISslModeChoice[] = [
     { value: "", caption: "Preferred (default)" },
     { value: "DISABLED", caption: "Disable" },
     { value: "PREFERRED", caption: "Preferred" },
     { value: "REQUIRED", caption: "Require" },
-    { value: "VERIFY_CA", caption: "Require and Verify CA" },
+    { value: "VERIFY_CA", caption: "Require and Verify CA (the host name too)" },
     { value: "VERIFY_IDENTITY", caption: "Require and Verify Identity" },
-] as const;
+];
+
+/**
+ * The `ssl-mode` choices for a scheme, captioned with what they do on it.
+ *
+ * @param scheme The connection's scheme. An empty one is the default,
+ *               `mariadb`; a `+ssh` form counts as its base scheme.
+ *
+ * @returns The choices, in the same order for every scheme.
+ */
+export const sslModes = (scheme: string): readonly ISslModeChoice[] => {
+    const base = scheme === "" ? DEFAULT_SCHEME : scheme.replace(SSH_SCHEME_SUFFIX, "");
+
+    return base === "mariadb" ? MARIADB_SSL_MODES : MYSQL_SSL_MODES;
+};
 
 /** The values `compression` takes. */
 export const COMPRESSION_MODES = [

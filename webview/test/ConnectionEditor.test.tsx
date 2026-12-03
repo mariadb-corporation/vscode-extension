@@ -608,6 +608,37 @@ describe("ConnectionEditor", () => {
         expect(save.fields.extraOptions).toEqual([{ name: "", value: "" }]);
     });
 
+    it("captions the SSL mode for the scheme, and keeps it when that changes",
+        async () => {
+            await mount();
+            await load({ scheme: "mysql", user: "dba", sslMode: "REQUIRED" });
+
+            const sslMode = (): HTMLSelectElement => {
+                return inputFor("SSL Mode") as unknown as HTMLSelectElement;
+            };
+            const shown = (): string => {
+                return sslMode().selectedOptions[0]?.textContent ?? "";
+            };
+
+            await click("SSL");
+            expect(sslMode().value).toBe("REQUIRED");
+            expect(shown()).toBe("Require");
+
+            await click("Basic");
+            const protocol = inputFor("Protocol") as unknown as HTMLSelectElement;
+            await act(async () => {
+                protocol.value = "mariadb";
+                protocol.dispatchEvent(new Event("change", { bubbles: true }));
+                await Promise.resolve();
+            });
+
+            await click("SSL");
+            expect(sslMode().value).toBe("REQUIRED");
+            expect(shown()).toBe("Require, without verifying the certificate");
+            expect(sslMode().options[0].textContent)
+                .toBe("Default: Require and Verify, as the mariadb client");
+        });
+
     it("toggles a compression algorithm on and off", async () => {
         await mount();
         await load({ user: "dba" });

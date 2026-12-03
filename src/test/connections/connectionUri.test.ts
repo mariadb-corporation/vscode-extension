@@ -24,7 +24,10 @@ import {
     emptyConnectionFields,
     parseConnectionUri,
     previewConnectionUri,
+    MARIADB_SSL_MODES,
+    MYSQL_SSL_MODES,
     schemeOf,
+    sslModes,
     URI_OPTIONS,
     type IConnectionFields,
 } from "../../connections/connectionUri.js";
@@ -526,5 +529,30 @@ describe("checkConnectionUri", () => {
     it("refuses an empty URI", () => {
         expect(checkConnectionUri("   ").problem?.message)
             .toContain("Type or paste");
+    });
+});
+
+describe("sslModes", () => {
+    it("captions mariadb://, and a URI without a scheme, as the mariadb client", () => {
+        expect(sslModes("mariadb")).toBe(MARIADB_SSL_MODES);
+        expect(sslModes("")).toBe(MARIADB_SSL_MODES);
+        expect(sslModes("mariadb+ssh")).toBe(MARIADB_SSL_MODES);
+        expect(MARIADB_SSL_MODES[0].caption).toContain("Verify");
+    });
+
+    it("captions mysql:// as MySQL Shell", () => {
+        expect(sslModes("mysql")).toBe(MYSQL_SSL_MODES);
+        expect(sslModes("mysql+ssh")).toBe(MYSQL_SSL_MODES);
+        expect(MYSQL_SSL_MODES[0].caption).toBe("Preferred (default)");
+    });
+
+    it("offers every value on every scheme, so a stored one always shows", () => {
+        const values = (choices: readonly { value: string }[]) => {
+            return choices.map((choice) => { return choice.value; });
+        };
+
+        expect(values(MARIADB_SSL_MODES)).toEqual(values(MYSQL_SSL_MODES));
+        expect(values(MARIADB_SSL_MODES)).toEqual(
+            ["", "DISABLED", "PREFERRED", "REQUIRED", "VERIFY_CA", "VERIFY_IDENTITY"]);
     });
 });

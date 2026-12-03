@@ -21,11 +21,11 @@ import {
     COMPRESSION_ALGORITHMS,
     COMPRESSION_MODES,
     CONNECTION_SCHEMES,
-    SSL_MODES,
     buildConnectionUri,
     checkConnectionUri,
     emptyConnectionFields,
     previewConnectionUri,
+    sslModes,
     usesSshTunnel,
     withSshTunnel,
     type IConnectionFields,
@@ -777,7 +777,7 @@ export const ConnectionEditor = (): preact.JSX.Element => {
                 {tab === "SSL" ? (
                     <section class="grid">
                         <Field caption="SSL Mode">
-                            {select("sslMode", SSL_MODES)}
+                            {select("sslMode", sslModes(fields.scheme))}
                         </Field>
                         <Field caption="Permitted ciphers (optional, comma separated list)">
                             {text("sslCipher")}
