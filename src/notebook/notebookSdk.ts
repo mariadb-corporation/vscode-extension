@@ -301,6 +301,10 @@ export class NotebookSdk {
         this.#base ??= tools.getSdkBaseClasses();
         this.#base.catch(() => { this.#base = undefined; });
         const given = this.#urls.get(uri);
+        if (given !== undefined && given.serviceId !== service?.id) {
+            // Another service is current: the URL given goes with it.
+            this.#urls.delete(uri);
+        }
         const serviceUrl = given !== undefined
             && given.serviceId === service?.id
             ? given.url

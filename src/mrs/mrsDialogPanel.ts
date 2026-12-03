@@ -287,9 +287,15 @@ export class MrsDialogPanel
             return;
         }
 
+        const spec = this.#spec;
+        const host = this.#host;
         await this.runBusy(async () => {
-            await this.#spec.save(values);
-            this.#host.onSaved();
+            await spec.save(values);
+            host.onSaved();
+
+            // Replaced by another dialog of its kind while it saved: that
+            // one stays open.
+            return this.#spec === spec;
         }, {
             message: (text) => { return { type: "saveError", message: text }; },
             log: (text) => {

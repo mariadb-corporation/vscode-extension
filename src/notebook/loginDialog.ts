@@ -151,14 +151,18 @@ class Login {
         };
     }
 
-    /** Answers what still waits: no login, and no attempt to wait for. */
+    /**
+     * Answers what still waits: no login, and no attempt to wait for. The
+     * dialog is gone, so its OK ends quietly: a failure would only pop up
+     * as an error notification, or in the dialog that replaced it.
+     */
     #settle(): void {
         const answer = this.#answer;
         this.#answer = undefined;
         answer?.(undefined);
         const attempt = this.#attempt;
         this.#attempt = undefined;
-        attempt?.reject(new Error("The login was ended."));
+        attempt?.resolve();
     }
 }
 

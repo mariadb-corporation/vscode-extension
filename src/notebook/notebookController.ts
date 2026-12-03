@@ -439,6 +439,8 @@ export class NotebookController implements vscode.Disposable {
         if (bound !== undefined) {
             try {
                 sdk = await this.sdks.forConnection(bound);
+                // Built again: an opened TypeScript cell may build it ahead.
+                this.#unprepared.delete(bound);
             } catch (error) {
                 await show({ kind: "text", stream: "stderr", text: "The REST "
                     + `SDK could not be built: ${errorText(error)}` });
