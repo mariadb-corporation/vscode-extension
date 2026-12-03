@@ -662,13 +662,19 @@
         "command": "mariadb.newSqlEditor",
         "title": "New SQL Editor",
         "category": "MariaDB",
-        "icon": "$(new-file)"
+        "icon": {
+          "light": "images/light/newScript.svg",
+          "dark": "images/dark/newScript.svg"
+        }
       },
       {
         "command": "mariadb.newNotebook",
         "title": "New Notebook",
         "category": "MariaDB",
-        "icon": "$(notebook)"
+        "icon": {
+          "light": "images/light/newNotebook.svg",
+          "dark": "images/dark/newNotebook.svg"
+        }
       },
       {
         "command": "mariadb.selectNotebookConnection",
@@ -1661,6 +1667,11 @@
           "group": "inline@2"
         },
         {
+          "command": "mariadb.newNotebook",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbConnection\\./",
+          "group": "inline@3"
+        },
+        {
           "command": "mariadb.newSqlEditor",
           "when": "view == mariadb.connections && viewItem =~ /^mariadbConnection\\./",
           "group": "1_connection@2"
@@ -1713,12 +1724,12 @@
         {
           "command": "mariadb.clearRowFilter",
           "when": "view == mariadb.connections && viewItem =~ /^mariadbConnection\\..*\\.filtered(\\.|$)/",
-          "group": "inline@3"
+          "group": "inline@4"
         },
         {
           "command": "mariadb.filterRows",
           "when": "view == mariadb.connections && viewItem =~ /^mariadbConnection\\.connected/",
-          "group": "inline@4"
+          "group": "inline@5"
         },
         {
           "command": "mariadb.clearRowFilter",

@@ -23,6 +23,7 @@ import * as vscode from "vscode";
 
 import { parseCell } from "../mrs/mrsApi.js";
 import { useServiceSql } from "../mrs/restSql.js";
+import { words, type IMrsWords } from "../mrs/mrsActions.js";
 import type { IMrsService } from "../mrs/mrsTypes.js";
 import { errorText } from "../text.js";
 import type { INotebookSdk } from "./scriptProtocol.js";
@@ -54,21 +55,17 @@ export interface INotebookSdkDependencies {
     certificateAuthority(): Promise<string | undefined>;
     /** Hands the SDK's source to the editor, for the cells' typings. */
     publishTypings(sdk: INotebookSdk): void;
+    /**
+     * Runs a build as a row of the connection's Actions, as REST Service
+     * work is: `MrsApi.group`.
+     */
+    group?<T>(
+        connectionId: string,
+        said: IMrsWords,
+        work: () => Promise<T>,
+        detail?: (value: T) => string | undefined,
+    ): Promise<T>;
     log(message: string): void;
-}
-
-/** What a login asks for, and what the cell named of it. */
-export interface ILoginRequest {
-    serviceUrl?: unknown;
-    app?: unknown;
-    username?: unknown;
-}
-
-/** What a login is made with. */
-export interface ILogin {
-    app: string;
-    username: string;
-    password: string;
 }
 
 /**
@@ -101,6 +98,10 @@ export class NotebookSdk {
     readonly #built = new Map<string, Promise<INotebookSdk | undefined>>();
     /** Connection -> its REST services, as the last build read them. */
     readonly #services = new Map<string, IMrsService[]>();
+    /** The connections an SDK was built for: a build after is again. */
+    readonly #generated = new Set<string>();
+    /** Connection -> the URL a cell gave its service, and which one. */
+    readonly #urls = new Map<string, { serviceId: string; url: string }>();
     /** The base classes: the same for every service, asked for once. */
     #base?: Promise<string>;
 
@@ -182,53 +183,36 @@ export class NotebookSdk {
     }
 
     /**
-     * Asks the user for what a login lacks: the authentication app where
-     * the cell named none and the service has several, the user, and the
-     * password, always.
+     * @param uri The connection.
+     *
+     * @returns The authentication apps of the service its SDK is for, as
+     *          the last build read them.
+     */
+    public authAppsOf(uri: string): string[] {
+        return sdkServiceOf(this.#services.get(uri) ?? [])?.auth_apps ?? [];
+    }
+
+    /**
+     * Builds the SDK again for its service at another URL, as the old
+     * runtime's `mrsSetServiceUrl` did: kept for the service until another
+     * one is current.
      *
      * @param uri The connection.
-     * @param request What the cell named.
+     * @param serviceUrl The service's URL.
      *
-     * @returns The login; none where the user cancelled.
+     * @returns The SDK.
      */
-    public async askLogin(
+    public async setServiceUrl(
         uri: string,
-        request: ILoginRequest,
-    ): Promise<ILogin | undefined> {
-        const url = typeof request.serviceUrl === "string"
-            ? request.serviceUrl
-            : "the REST service";
-        let app = typeof request.app === "string" ? request.app : undefined;
-        if (app === undefined) {
-            const apps = sdkServiceOf(this.#services.get(uri) ?? [])
-                ?.auth_apps ?? [];
-            app = apps.length === 1
-                ? apps[0]
-                : apps.length > 1
-                    ? await vscode.window.showQuickPick(apps,
-                        { title: `Log in to ${url}: the authentication app` })
-                    : await vscode.window.showInputBox(
-                        { title: `Log in to ${url}`, prompt: "Authentication app" });
+        serviceUrl: string,
+    ): Promise<INotebookSdk | undefined> {
+        const service = sdkServiceOf(this.#services.get(uri) ?? []);
+        if (service === undefined) {
+            throw new Error("The notebook's REST SDK is for no REST service.");
         }
-        if (app === undefined) {
-            return undefined;
-        }
+        this.#urls.set(uri, { serviceId: service.id, url: serviceUrl });
 
-        const username = typeof request.username === "string"
-            ? request.username
-            : await vscode.window.showInputBox(
-                { title: `Log in to ${url} (${app})`, prompt: "User name" });
-        if (username === undefined) {
-            return undefined;
-        }
-
-        const password = await vscode.window.showInputBox({
-            title: `Log in to ${url} as ${username}`,
-            prompt: "Password",
-            password: true,
-        });
-
-        return password === undefined ? undefined : { app, username, password };
+        return this.refresh(uri);
     }
 
     /**
@@ -266,6 +250,45 @@ export class NotebookSdk {
             return undefined;
         }
 
+        // What it is for, in the Actions: the service, or the management
+        // code of a server that has none yet.
+        const target = service === undefined
+            ? "the MariaDB REST Service (no REST service yet)"
+            : `REST Service '${service.full_service_path}'`;
+        const [doing, done] = this.#generated.has(uri)
+            ? ["Regenerating", "Regenerated"]
+            : ["Generating", "Generated"];
+        const work = async (): Promise<{ sdk: INotebookSdk;
+            serviceUrl?: string; }> => {
+            const generated = await this.#generate(uri, connectionId, service);
+            this.#generated.add(uri);
+
+            return generated;
+        };
+        const { sdk } = this.deps.group === undefined
+            ? await work()
+            : await this.deps.group(connectionId,
+                words(`${doing} the REST SDK for ${target}`,
+                    `${done} the REST SDK for ${target}`),
+                work, (generated) => { return generated.serviceUrl; });
+
+        return sdk;
+    }
+
+    /**
+     * Asks the shell for the SDK's code, and hands it to the editor.
+     *
+     * @param uri The connection.
+     * @param connectionId Its session.
+     * @param service The service it is for; none for the management code.
+     *
+     * @returns The SDK, and the URL it reaches its service at.
+     */
+    async #generate(
+        uri: string,
+        connectionId: string,
+        service: IMrsService | undefined,
+    ): Promise<{ sdk: INotebookSdk; serviceUrl?: string }> {
         // What does not wait on another is asked for together.
         const [tools, daemon, certificateAuthority] =
             await Promise.all([
@@ -277,14 +300,23 @@ export class NotebookSdk {
             ]);
         this.#base ??= tools.getSdkBaseClasses();
         this.#base.catch(() => { this.#base = undefined; });
+        const given = this.#urls.get(uri);
+        if (given !== undefined && given.serviceId !== service?.id) {
+            // Another service is current: the URL given goes with it.
+            this.#urls.delete(uri);
+        }
+        const serviceUrl = given !== undefined
+            && given.serviceId === service?.id
+            ? given.url
+            : daemon === undefined || service === undefined
+                ? undefined
+                : `${daemon}${service.full_service_path}`;
         const [base, code] = await Promise.all([
             this.#base,
             service === undefined
                 ? tools.getRuntimeManagementCode(connectionId)
                 : tools.getSdkServiceClasses(connectionId, service.id,
-                    daemon === undefined
-                        ? undefined
-                        : `${daemon}${service.full_service_path}`),
+                    serviceUrl),
         ]);
 
         const sourceCode = `${base}\n${code}`;
@@ -297,7 +329,7 @@ export class NotebookSdk {
         };
         this.deps.publishTypings(sdk);
 
-        return sdk;
+        return { sdk, serviceUrl };
     }
 }
 

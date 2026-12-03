@@ -237,7 +237,7 @@ const Tile = (props: ITileProps): preact.JSX.Element => {
                 + (color === undefined ? "" : " colored")}
             role="button"
             tabIndex={0}
-            title={props.title}
+            data-tooltip={props.title}
             style={color === undefined
                 ? undefined
                 : { "--tile-color": `var(--vscode-charts-${color})` }}
@@ -274,7 +274,7 @@ const Tile = (props: ITileProps): preact.JSX.Element => {
                         <button
                             type="button"
                             class="overview-tile-action"
-                            title="More Actions"
+                            data-tooltip="More Actions"
                             aria-label="More Actions"
                             onClick={(event) => {
                                 event.stopPropagation();
@@ -287,8 +287,8 @@ const Tile = (props: ITileProps): preact.JSX.Element => {
                         <button
                             type="button"
                             class="overview-tile-action"
-                            title="Create New Notebook"
-                            aria-label="Create New Notebook"
+                            data-tooltip="New Notebook"
+                            aria-label="New Notebook"
                             onClick={(event) => {
                                 event.stopPropagation();
                                 actions.onNotebook();
@@ -299,8 +299,8 @@ const Tile = (props: ITileProps): preact.JSX.Element => {
                         <button
                             type="button"
                             class="overview-tile-action"
-                            title="Open New SQL Editor"
-                            aria-label="Open New SQL Editor"
+                            data-tooltip="New SQL Editor"
+                            aria-label="New SQL Editor"
                             onClick={(event) => {
                                 event.stopPropagation();
                                 actions.onSqlEditor();
@@ -555,7 +555,7 @@ export const OverviewPage = (): preact.JSX.Element => {
                     <button
                         type="button"
                         class="overview-close"
-                        title="Close Greeting"
+                        data-tooltip="Close Greeting"
                         aria-label="Close Greeting"
                         onClick={() => {
                             setShowGreeting(false);

@@ -78,7 +78,8 @@ export type MrsDialogKind =
     | "authApp"
     | "user"
     | "sdkExport"
-    | "restd";
+    | "restd"
+    | "login";
 
 /** What is wrong with a field. */
 export interface IDialogProblem {
@@ -1799,6 +1800,71 @@ export const validateRestd = (
     return problems;
 };
 
+// --- Login -----------------------------------------------------------
+
+/**
+ * The REST service login a notebook's SDK asks for (`mrsAuthenticate`):
+ * the MySQL Shell's MRS authentication dialog. Its password crosses to the
+ * host on OK and goes on to the notebook's worker, which logs in with it.
+ */
+export interface ILoginDialogValues {
+    /** The authentication app. */
+    app: string;
+    username: string;
+    password: string;
+}
+
+/** What the login dialog is opened on. */
+export interface ILoginContext {
+    /** The REST service's URL. */
+    serviceUrl: string;
+    /**
+     * The service's authentication apps, to pick from; none where they
+     * are not known, and the app is typed in.
+     */
+    apps: string[];
+}
+
+/**
+ * @param context What the dialog is opened on.
+ * @param app The app the cell named, if any.
+ * @param username The user the cell named, if any.
+ *
+ * @returns The dialog's fields: what the cell named, the only app there
+ *          is, and never a password.
+ */
+export const loginDefaults = (
+    context: ILoginContext,
+    app?: string,
+    username?: string,
+): ILoginDialogValues => {
+    return {
+        app: app ?? (context.apps.length === 1 ? context.apps[0]! : ""),
+        username: username ?? "",
+        password: "",
+    };
+};
+
+/**
+ * @param values The fields.
+ *
+ * @returns What is wrong with them: the old dialog's OK was greyed out
+ *          until a user and a password were given.
+ */
+export const validateLogin = (values: ILoginDialogValues): IDialogProblem[] => {
+    return [
+        ...(values.app.trim() === ""
+            ? [{ field: "app", message: "Please select an authentication app." }]
+            : []),
+        ...(values.username.trim() === ""
+            ? [{ field: "username", message: "Please enter a user name." }]
+            : []),
+        ...(values.password === ""
+            ? [{ field: "password", message: "Please enter the password." }]
+            : []),
+    ];
+};
+
 /** A dialog's validation, by kind; the object dialog's needs no context. */
 export const validateDialog = (
     kind: MrsDialogKind,
@@ -1841,6 +1907,10 @@ export const validateDialog = (
         case "restd": {
             return validateRestd(values as IRestdDialogValues,
                 context as IRestdContext);
+        }
+
+        case "login": {
+            return validateLogin(values as ILoginDialogValues);
         }
 
         default: {

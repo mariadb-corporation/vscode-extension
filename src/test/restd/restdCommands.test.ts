@@ -38,6 +38,8 @@ beforeEach(() => {
     shown = [];
     vi.spyOn(MrsDialogPanel, "show").mockImplementation((_uri, spec) => {
         shown.push(spec);
+
+        return () => { /* not shown */ };
     });
 });
 

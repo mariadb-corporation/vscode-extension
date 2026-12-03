@@ -38,6 +38,7 @@ import {
     MRS_DOCS_URL,
     MrsCommands,
     restDaemonUrl,
+    sameId,
 } from "../../mrs/mrsCommands.js";
 import {
     MrsDialogPanel,
@@ -341,7 +342,8 @@ beforeEach(() => {
     vi.spyOn(MrsDialogPanel, "show").mockImplementation(
         (extensionUri, spec, host) => {
             shown.push(spec);
-            show(extensionUri, spec, host);
+
+            return show(extensionUri, spec, host);
         });
 });
 
@@ -2854,5 +2856,101 @@ describe("an MSM project's rows", () => {
             directory: "/work/app/svc.mrs.sdk", options: {} }]);
         expect(dumps(toolCalls)).toEqual([]);
         expect(errorMessages).toEqual([]);
+    });
+});
+
+describe("a notebook's REST SDK", () => {
+    const SCHEMAS = "SHOW REST SCHEMAS ON SERVICE /myService FORMAT=JSON";
+    const VIEWS = "SHOW REST VIEWS ON SERVICE /myService SCHEMA /sakila "
+        + "FORMAT=JSON";
+    const LISTED = {
+        ...CONFIGURED,
+        [SERVICES]: [service],
+        [SCHEMAS]: [schema],
+        [VIEWS]: [mrsObject()],
+        [CONTENT_SETS]: [],
+        "SHOW REST AUTH APPS ON SERVICE /myService FORMAT=JSON": [mrsAuthApp()],
+        [ANY_APPS]: [mrsAuthApp()],
+    };
+
+    it("tells ids apart in any of their forms", () => {
+        expect(sameId("11111111-0000-0000-0000-000000000001",
+            "0x11111111000000000000000000000001")).toBe(true);
+        expect(sameId("AB-cd", "abcd")).toBe(true);
+        expect(sameId("11111111-0000-0000-0000-000000000001",
+            "11111111-0000-0000-0000-000000000002")).toBe(false);
+    });
+
+    it("opens the service dialog on the service an id names", async () => {
+        const { mrsCommands } = await setup(LISTED);
+
+        await mrsCommands.openForNotebook(URI, "mrsEditService",
+            "0x11111111000000000000000000000001");
+
+        const spec = dialog();
+        expect(spec.dialog).toBe("service");
+        expect(spec.title).toBe("Adjust the REST Service Configuration");
+    });
+
+    it("adds a service where no id is given", async () => {
+        const { mrsCommands } = await setup(LISTED);
+
+        await mrsCommands.openForNotebook(URI, "mrsEditService");
+
+        expect(dialog().dialog).toBe("service");
+        expect((dialog().context as { existingPath?: string }).existingPath)
+            .toBeUndefined();
+    });
+
+    it("opens the schema and object dialogs on what an id names",
+        async () => {
+            const { mrsCommands } = await setup({
+                ...LISTED,
+                ["SHOW REST COLUMNS FROM TABLE `sakila`.`actor` FORMAT=JSON"]:
+                    ACTOR_COLUMNS,
+                ["SHOW CREATE REST VIEW /actor ON SERVICE /myService SCHEMA "
+                    + "/sakila FORMAT=JSON"]: { ...mrsObject(),
+                    data_mappings: [] },
+            });
+
+            await mrsCommands.openForNotebook(URI, "mrsEditSchema",
+                schema.id);
+            await mrsCommands.openForNotebook(URI, "mrsEditDbObject",
+                mrsObject().id);
+
+            expect(shown.map((spec) => { return spec.dialog; }))
+                .toEqual(["schema", "object"]);
+        });
+
+    it("opens the content set dialog on a folder the cell gives",
+        async () => {
+            const { mrsCommands } = await setup(LISTED);
+
+            await mrsCommands.openForNotebook(URI, "mrsAddContentSet",
+                service.id, "/work/web");
+
+            const spec = dialog();
+            expect(spec.dialog).toBe("contentSet");
+            expect((spec.values as { directory: string }).directory)
+                .toBe("/work/web");
+        });
+
+    it("says where an id names nothing", async () => {
+        const { mrsCommands } = await setup(LISTED);
+
+        await expect(mrsCommands.openForNotebook(URI, "mrsEditSchema", "x"))
+            .rejects.toThrow(/no REST schema x/);
+        await expect(mrsCommands.openForNotebook(URI, "mrsEditDbObject", "x"))
+            .rejects.toThrow(/no REST object x/);
+        await expect(mrsCommands.openForNotebook(URI, "mrsEditSchema"))
+            .rejects.toThrow(/needs the id/);
+        expect(shown).toEqual([]);
+    });
+
+    it("says where the connection has no REST metadata", async () => {
+        const { mrsCommands } = await setup({ [METADATA_SCHEMAS]: [] });
+
+        await expect(mrsCommands.openForNotebook(URI, "mrsEditService", "s"))
+            .rejects.toThrow(/not configured/);
     });
 });

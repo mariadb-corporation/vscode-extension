@@ -25,6 +25,7 @@
 
 /* The sandbox tiles' pictures, as the Deployments view's rows have them. */
 @import "@vscode/codicons/dist/codicon.css";
+@import "./tooltip.css";
 
 body {
     margin: 0;

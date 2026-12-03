@@ -19,6 +19,7 @@ import * as vscode from "vscode";
 
 import { errorText } from "../text.js";
 import { DialogPanel } from "../webview/dialogPanel.js";
+import { columnBelowActive } from "../webview/columnBelowActive.js";
 import { buildWebviewHtml } from "../webview/html.js";
 import { validateDialog, type MrsDialogKind } from "./mrsDialogs.js";
 import type {
@@ -54,6 +55,11 @@ export interface IMrsDialogSpec {
         language?: string;
         definitions?: IMrsScriptDefinitions;
     }>;
+    /**
+     * Called once the dialog no longer shows this spec: closed - saved,
+     * cancelled or its tab shut - or replaced by another of its kind.
+     */
+    onClosed?(): void;
 }
 
 /** What the panel needs from the extension, so a test can supply its own. */
@@ -100,8 +106,9 @@ export class MrsDialogPanel
         extensionUri: vscode.Uri,
         spec: IMrsDialogSpec,
         host: IMrsDialogHost,
+        column?: vscode.ViewColumn,
     ) {
-        super(MRS_DIALOG_VIEW_TYPE, spec.title, extensionUri);
+        super(MRS_DIALOG_VIEW_TYPE, spec.title, extensionUri, column);
         this.#spec = spec;
         this.#host = host;
         this.panel.webview.html = buildMrsDialogHtml(this.panel.webview,
@@ -114,29 +121,86 @@ export class MrsDialogPanel
      * @param extensionUri The root of the installed extension.
      * @param spec The dialog.
      * @param host What the panel needs from the extension.
+     * @param placement Where it opens: in the active editor group, or
+     *                  below it, as the table editor opens under its
+     *                  diagram - in its own group where it is open
+     *                  already, so splits do not nest.
      *
-     * @returns Nothing.
+     * @returns What closes the dialog, while it still shows this spec.
      */
     public static show(
         extensionUri: vscode.Uri,
         spec: IMrsDialogSpec,
         host: IMrsDialogHost,
-    ): void {
+        placement: "active" | "belowActive" = "active",
+    ): () => void {
+        const open = MrsDialogPanel.#current.get(spec.dialog);
+        if (placement === "active" || open !== undefined) {
+            return MrsDialogPanel.#show(extensionUri, spec, host,
+                placement === "active" ? undefined : open?.panel.viewColumn);
+        }
+
+        // Where it goes is worked out first; closed before then, it is
+        // never shown, and told so.
+        let close: (() => void) | undefined;
+        let cancelled = false;
+        void columnBelowActive(vscode.ViewColumn.Active).then((column) => {
+            if (cancelled) {
+                spec.onClosed?.();
+
+                return;
+            }
+            close = MrsDialogPanel.#show(extensionUri, spec, host, column);
+        });
+
+        return () => {
+            cancelled = true;
+            close?.();
+        };
+    }
+
+    /**
+     * @param extensionUri The root of the installed extension.
+     * @param spec The dialog.
+     * @param host What the panel needs from the extension.
+     * @param column Where a new panel opens, and an open one is revealed:
+     *               the active group where none is given.
+     *
+     * @returns What closes the dialog, while it still shows this spec.
+     */
+    static #show(
+        extensionUri: vscode.Uri,
+        spec: IMrsDialogSpec,
+        host: IMrsDialogHost,
+        column?: vscode.ViewColumn,
+    ): () => void {
+        const close = (): void => {
+            const shown = MrsDialogPanel.#current.get(spec.dialog);
+            if (shown !== undefined && shown.#spec === spec) {
+                shown.close();
+            }
+        };
         const open = MrsDialogPanel.#current.get(spec.dialog);
         if (open !== undefined) {
             // What it shows and who hears of its save are the new caller's.
+            // The one it replaces is told it closed and is not queued: a
+            // second notebook login cancels the first, by design.
+            const replaced = open.#spec;
             open.#spec = spec;
             open.#host = host;
             open.panel.title = spec.title;
             open.panel.webview.html = buildMrsDialogHtml(
                 open.panel.webview, extensionUri, spec.title);
-            open.panel.reveal(vscode.ViewColumn.Active);
+            open.panel.reveal(column ?? vscode.ViewColumn.Active);
+            replaced.onClosed?.();
 
-            return;
+            return close;
         }
 
         MrsDialogPanel.#current.set(spec.dialog,
-            new MrsDialogPanel(extensionUri, spec, host));
+            new MrsDialogPanel(extensionUri, spec, host, column));
+
+        return close;
     }
 
     /**
@@ -152,6 +216,7 @@ export class MrsDialogPanel
 
     protected onDisposed(): void {
         MrsDialogPanel.#current.delete(this.#spec.dialog);
+        this.#spec.onClosed?.();
     }
 
     protected async onMessage(message: MrsWebviewMessage): Promise<void> {
@@ -224,9 +289,15 @@ export class MrsDialogPanel
             return;
         }
 
+        const spec = this.#spec;
+        const host = this.#host;
         await this.runBusy(async () => {
-            await this.#spec.save(values);
-            this.#host.onSaved();
+            await spec.save(values);
+            host.onSaved();
+
+            // Replaced by another dialog of its kind while it saved: that
+            // one stays open.
+            return this.#spec === spec;
         }, {
             message: (text) => { return { type: "saveError", message: text }; },
             log: (text) => {

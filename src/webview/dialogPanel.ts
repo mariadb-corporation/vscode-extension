@@ -82,14 +82,17 @@ export abstract class DialogPanel<H extends { type: string }, W> {
      * @param viewType The panel's view type.
      * @param title Its tab title.
      * @param extensionUri The extension's folder.
+     * @param column The editor group it opens in: the active one, unless
+     *               said otherwise.
      */
     protected constructor(
         viewType: string,
         title: string,
         extensionUri: vscode.Uri,
+        column: vscode.ViewColumn = vscode.ViewColumn.Active,
     ) {
         this.panel = vscode.window.createWebviewPanel(viewType, title,
-            vscode.ViewColumn.Active,
+            column,
             { ...webviewOptions(extensionUri), retainContextWhenHidden: true });
         this.panel.onDidDispose(() => { this.dispose(); }, undefined,
             this.#disposables);

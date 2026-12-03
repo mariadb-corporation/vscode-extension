@@ -25,7 +25,11 @@ import {
     notebookOf,
     openNewNotebook,
 } from "../../notebook/notebookConnection.js";
-import { NotebookController } from "../../notebook/notebookController.js";
+import {
+    NotebookController,
+    type INotebookDialogs,
+} from "../../notebook/notebookController.js";
+import type { IMrsDialogSpec } from "../../mrs/mrsDialogPanel.js";
 import {
     GRAPH_MIME,
     type INotebookResultPayload,
@@ -45,6 +49,7 @@ import {
     STDOUT_MIME,
 } from "../../notebook/notebookFormat.js";
 import { NotebookSerializer } from "../../notebook/notebookSerializer.js";
+import { MARIADB_SQL_LANGUAGE_ID } from "../../editor/sqlLanguage.js";
 import {
     ResultViewProvider,
 } from "../../webview/resultViewProvider.js";
@@ -53,6 +58,7 @@ import { createFakeApi, createFakeSettings, createRecordingLog } from
 import {
     fireActiveNotebookChange,
     fireDocumentEdit,
+    fireDocumentOpen,
     fireNotebookChange,
     fireNotebookClose,
     languageSwitches,
@@ -78,6 +84,37 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
 /**
+ * @param base The SDK's base classes.
+ * @param serviceClasses The service's classes, as each build asks.
+ * @param authApps The service's authentication apps.
+ *
+ * @returns A server with one current REST service, /svc, and its SDK.
+ */
+const restSdk = (
+    base: string,
+    serviceClasses: () => string = () => { return ""; },
+    authApps?: string[],
+): Partial<INotebookSdkDependencies> => {
+    return {
+        query: () => {
+            return Promise.resolve([{ "REST SERVICES": JSON.stringify([{
+                id: "s1", full_service_path: "/svc", is_current: true,
+                ...authApps === undefined ? {} : { auth_apps: authApps },
+            }]) }]);
+        },
+        tools: () => {
+            return Promise.resolve({
+                getSdkBaseClasses: () => { return Promise.resolve(base); },
+                getSdkServiceClasses: () => {
+                    return Promise.resolve(serviceClasses());
+                },
+                getRuntimeManagementCode: () => { return Promise.resolve(""); },
+            });
+        },
+    };
+};
+
+/**
  * @param defaultConnection The default connection, if any.
  *
  * @returns A binding and the notebook controller over a fake server.
@@ -85,6 +122,7 @@ const decoder = new TextDecoder();
 const createController = (
     defaultConnection?: string,
     sdkDeps: Partial<INotebookSdkDependencies> = {},
+    dialogs: Partial<INotebookDialogs> = {},
 ) => {
     const api = createFakeApi({
         connections: ["dba@localhost:3310", "app@localhost:3311"],
@@ -136,7 +174,11 @@ const createController = (
         ...sdkDeps,
     });
     const controller = new NotebookController(binding, results,
-        new ScriptRunner(createInProcessWorker), sdks, languages, log);
+        new ScriptRunner(createInProcessWorker), sdks, languages, log, {
+            showLogin: () => { return () => { /* none */ }; },
+            openRestDialog: () => { return Promise.resolve(); },
+            ...dialogs,
+        });
 
     return {
         api,
@@ -797,29 +839,165 @@ describe("TypeScript cells", () => {
     });
 
     it("run with the REST SDK of the notebook's connection", async () => {
-        const { kernel, controller } = createController(undefined, {
-            query: () => {
-                return Promise.resolve([{ "REST SERVICES": JSON.stringify([{
-                    id: "s1", full_service_path: "/svc", is_current: true,
-                }]) }]);
-            },
-            tools: () => {
-                return Promise.resolve({
-                    getSdkBaseClasses: () => {
-                        return Promise.resolve("class Base { hi() { return \"hi\"; } }");
-                    },
-                    getSdkServiceClasses: () => {
-                        return Promise.resolve("const svc = new Base();");
-                    },
-                    getRuntimeManagementCode: () => { return Promise.resolve(""); },
-                });
-            },
-        });
+        const { kernel, controller } = createController(undefined, restSdk(
+            "class Base { hi() { return \"hi\"; } }",
+            () => { return "const svc = new Base();"; }));
         const notebook = notebookOfLanguages([["svc.hi()", "typescript"]]);
 
         await kernel.executeHandler!(notebook.getCells(), notebook);
 
         expect(itemsOf(kernel.executions[0].outputs[0])[0].text).toBe("hi\n");
+
+        controller.dispose();
+    });
+
+    it("build the REST SDK once a cell becomes TypeScript, before it runs",
+        async () => {
+            const built: string[] = [];
+            const { controller } = createController(undefined, restSdk("",
+                () => {
+                    built.push("svc");
+
+                    return "const svc = 1;";
+                }));
+            const notebook = notebookOfLanguages([
+                ["SELECT 1;", MARIADB_SQL_LANGUAGE_ID],
+                ["svc", "typescript"],
+            ]);
+            const [sql, typescript] = notebook.getCells();
+
+            fireDocumentOpen(sql!.document as unknown as MockTextDocument);
+            await new Promise((resolve) => { setTimeout(resolve, 10); });
+            expect(built).toEqual([]);
+
+            fireDocumentOpen(
+                typescript!.document as unknown as MockTextDocument);
+            await new Promise((resolve) => { setTimeout(resolve, 10); });
+            expect(built).toEqual(["svc"]);
+
+            controller.dispose();
+        });
+
+    it("log in through the login dialog, which says why a login failed",
+        async () => {
+            const specs: IMrsDialogSpec[] = [];
+            const attempts: string[] = [];
+            let closed = 0;
+            const { kernel, controller } = createController(undefined,
+                restSdk([
+                    "class MrsBaseService {",
+                    "    async authenticate(o) {",
+                    "        return o.password === \"pw\"",
+                    "            ? { authApp: o.app, jwt: \"t\" }",
+                    "            : { errorMessage: \"wrong\" };",
+                    "    }",
+                    "}",
+                ].join("\n"), undefined, ["MRS"]), {
+                showLogin: (spec) => {
+                    specs.push(spec);
+                    // The user: a wrong password first, then the right one.
+                    void (async () => {
+                        await spec.save({ app: "MRS", username: "jane",
+                            password: "no" }).catch((error: Error) => {
+                            attempts.push(error.message);
+                        });
+                        await spec.save({ app: "MRS", username: "jane",
+                            password: "pw" });
+                        attempts.push("logged in");
+                        spec.onClosed?.();
+                    })();
+
+                    return () => { closed += 1; };
+                },
+            });
+            const notebook = notebookOfLanguages([[
+                "mrsAuthenticate(\"https://s/svc\", \"/authentication\");",
+                "typescript",
+            ], ["mrsLoginResult.jwt", "typescript"]]);
+
+            await kernel.executeHandler!(notebook.getCells(), notebook);
+
+            expect(specs.map((spec) => { return spec.values; })).toEqual([
+                { app: "MRS", username: "", password: "" },
+            ]);
+            expect(specs[0].context).toEqual({ serviceUrl: "https://s/svc",
+                apps: ["MRS"] });
+            expect(attempts).toEqual(["wrong", "logged in"]);
+            // Closed by its save, not by the end of the run.
+            expect(closed).toBe(0);
+            const [login, token] = kernel.executions;
+            expect(itemsOf(login.outputs[0])[0].text)
+                .toBe("Logged in to https://s/svc as jane.\n");
+            expect(itemsOf(token.outputs[0])[0].text).toBe("t\n");
+
+            controller.dispose();
+        });
+
+    it("close the login dialog once the cell is interrupted", async () => {
+        let closed = 0;
+        const { kernel, controller } = createController(undefined,
+            restSdk("class MrsBaseService {}"), {
+                showLogin: () => { return () => { closed += 1; }; },
+            });
+        const notebook = notebookOfLanguages([[
+            "await mrsAuthenticate(\"https://s/svc\", \"/a\");", "typescript",
+        ]]);
+
+        const running = kernel.executeHandler!(notebook.getCells(), notebook);
+        await new Promise((resolve) => { setTimeout(resolve, 50); });
+        kernel.interruptHandler!(notebook);
+        await running;
+
+        expect(closed).toBe(1);
+
+        controller.dispose();
+    });
+
+    it("open the REST Service dialogs the SDK asks for", async () => {
+        const opened: unknown[][] = [];
+        const { kernel, controller } = createController(undefined, {}, {
+            openRestDialog: (_uri, dialog, id, directory) => {
+                opened.push([dialog, id, directory]);
+
+                return Promise.resolve();
+            },
+        });
+        const notebook = notebookOfLanguages([[
+            "mrsEditService(\"s1\");\nmrsEditService();\n"
+                + "mrsAddContentSet(\"s1\", \"/web\");\n"
+                + "mrsEditDbObject(\"o1\");",
+            "typescript",
+        ]]);
+
+        await kernel.executeHandler!(notebook.getCells(), notebook);
+
+        expect(kernel.executions[0].success).toBe(true);
+        expect(opened).toEqual([
+            ["mrsEditService", "s1", undefined],
+            ["mrsEditService", undefined, undefined],
+            ["mrsAddContentSet", "s1", "/web"],
+            ["mrsEditDbObject", "o1", undefined],
+        ]);
+
+        controller.dispose();
+    });
+
+    it("say where a dialog could not be opened", async () => {
+        const { kernel, controller } = createController(undefined, {}, {
+            openRestDialog: () => {
+                return Promise.reject(new Error("There is no REST schema x."));
+            },
+        });
+        const notebook = notebookOfLanguages([[
+            "mrsEditSchema(\"x\");", "typescript",
+        ]]);
+
+        await kernel.executeHandler!(notebook.getCells(), notebook);
+
+        const [run] = kernel.executions;
+        expect(run.success).toBe(false);
+        expect(itemsOf(run.outputs[0])[0].text)
+            .toMatch(/There is no REST schema x\./);
 
         controller.dispose();
     });
