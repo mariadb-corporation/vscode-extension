@@ -183,6 +183,8 @@ export class MrsDialogPanel
         const open = MrsDialogPanel.#current.get(spec.dialog);
         if (open !== undefined) {
             // What it shows and who hears of its save are the new caller's.
+            // The one it replaces is told it closed and is not queued: a
+            // second notebook login cancels the first, by design.
             const replaced = open.#spec;
             open.#spec = spec;
             open.#host = host;
