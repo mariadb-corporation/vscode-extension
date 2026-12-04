@@ -36,7 +36,10 @@ import {
     answerFileDialog,
     answerInput,
     answerModal,
+    CONNECTION,
     contextMenu,
+    DEPLOY_TIMEOUT,
+    discardEditors,
     driver,
     extensionLog,
     failOnErrorNotification,
@@ -49,11 +52,17 @@ import {
     isDialogOpen,
     menuAction,
     modalUp,
+    openExplorerDialog,
     openSection,
+    pickQuick,
+    runCommand,
+    SANDBOX_PORT,
     screenshot,
+    selectOption,
     SERVER_TIMEOUT,
     setChecked,
     sleep,
+    sqlEditor,
     submitDialog,
     treeItem,
     viewAction,
@@ -517,5 +526,156 @@ describe("MSM schema diagrams", () => {
             await failOnErrorNotification();
             assert.ok(existsSync(PROJECT), "the project where it was");
         });
+    });
+
+    /**
+     * A diagram's drift, always on request: development against the
+     * previous release, with no server; then the deployed schema against
+     * the server, after a change made there by hand.
+     */
+    describe("Drift", () => {
+        /** The version released, read from the project's information. */
+        let released = "";
+
+        /**
+         * Clicks the diagram's Drift button, and waits for the Drift bar to
+         * say what it found.
+         *
+         * @param title The diagram's editor.
+         * @param pick What to compare with, where the viewer asks.
+         * @param said What the bar says once compared.
+         *
+         * @returns The bar's text.
+         */
+        const showDrift = async (title: string, pick: string | undefined,
+            said: RegExp): Promise<string> => {
+            await new EditorView().openEditor(title);
+            const diagram = new FrontWebView();
+            await diagram.switchToFrame(SERVER_TIMEOUT);
+            try {
+                const button = await waitFor(async () => {
+                    return (await diagram.findWebElements(By.xpath(
+                        "//button[normalize-space()='Drift']")))[0];
+                }, "the toolbar's Drift button");
+                await button!.click();
+            } finally {
+                await diagram.switchBack();
+            }
+            if (pick !== undefined) {
+                await pickQuick(pick);
+            }
+            await diagram.switchToFrame(SERVER_TIMEOUT);
+            try {
+                return await waitFor(async () => {
+                    const bar = (await diagram.findWebElements(
+                        By.css(".driftBar")))[0];
+                    const text = bar === undefined ? "" : await bar.getText();
+
+                    return said.test(text) ? text : undefined;
+                }, `the Drift bar to say ${String(said)}`, SERVER_TIMEOUT);
+            } finally {
+                await diagram.switchBack();
+            }
+        };
+
+        it("shows what changed since the previous release, with no server",
+            async () => {
+                const agent = await startAgent();
+                try {
+                    const info = await agent.callTool({
+                        name: "msm_get_project_information",
+                        arguments: { schema_project_path: PROJECT } });
+                    const said = (info.content as Array<{ text?: string }>)
+                        .map((part) => { return part.text ?? ""; }).join("");
+                    released = /"currentDevelopmentVersion":\s*"([\d.]+)"/u
+                        .exec(said)?.[1] ?? "";
+                    assert.notEqual(released, "", "the development version");
+                    const [major, minor, patch] = released.split(".");
+                    await agentCall(agent, "msm_prepare_release", {
+                        version: released,
+                        next_version: `${major}.${minor}.`
+                            + String(Number(patch) + 1) });
+                    // Development moves on: a table the release lacks.
+                    await agentCall(agent, "msm_set_schema_statements", {
+                        statements: ["CREATE TABLE `refund` (`id` INT "
+                            + "UNSIGNED NOT NULL AUTO_INCREMENT, "
+                            + "PRIMARY KEY (`id`));"] });
+                } finally {
+                    await agent.close();
+                }
+                await waitFor(async () => {
+                    return hasTreeItem(await view(),
+                        [...SCHEMA_ROW, "Tables", "refund"]);
+                }, "the new table under the schema's row", SERVER_TIMEOUT);
+
+                const text = await showDrift(`${DIAGRAM} (${SCHEMA})`,
+                    "Previous Release",
+                    /objects? changed since release \d+\.\d+\.\d+/u);
+                // Not on the diagram: listed in the bar.
+                assert.match(text, /not on this diagram/u);
+                await screenshot("11-drift-release");
+            });
+
+        it("shows a change made by hand on the deployed schema",
+            async function () {
+                // It deploys to the sandbox: a suite without one skips it.
+                if (process.env.UI_TEST_SANDBOX === undefined) {
+                    this.skip();
+                }
+                const agent = await startAgent();
+                try {
+                    await agentCall(agent, "msm_generate_deployment_script",
+                        { version: released });
+                } finally {
+                    await agent.close();
+                }
+                const title = `Deploy Schema - ${SCHEMA}`;
+                await openExplorerDialog(
+                    ["projects", `${SCHEMA}.msm.project`],
+                    ["MariaDB Schema Management", "Deploy MSM Schema..."],
+                    title);
+                await inDialog(title, async (dialog) => {
+                    await selectOption(dialog, "connection",
+                        `root@127.0.0.1:${String(SANDBOX_PORT)}`);
+                    await setChecked(dialog, "backup", false);
+                    await submitDialog(dialog, "Deploy", DEPLOY_TIMEOUT,
+                        "Deploying the schema...");
+                });
+                await waitForAction(new RegExp(`^Deployed ${SCHEMA} `, "u"),
+                    DEPLOY_TIMEOUT);
+
+                // A column added on the server, past msm.
+                const connections = await openSection("Connections");
+                const editor = await sqlEditor(connections, CONNECTION,
+                    `ALTER TABLE \`${SCHEMA}\`.\`orders\` ADD COLUMN `
+                    + "`hand_made` INT NULL;");
+                await editor.moveCursor(2, 5);
+                await runCommand("MariaDB: Run SQL Statement at Cursor");
+                await waitForAction(/^Ran 1 statement on /u, SERVER_TIMEOUT);
+                await discardEditors();
+
+                // The deployed diagram, opened from its schema's Diagrams.
+                const row = await waitFor(async () => {
+                    return await hasTreeItem(connections,
+                        [...CONNECTION, SCHEMA, "Diagrams", DIAGRAM])
+                        ? await treeItem(connections,
+                            [...CONNECTION, SCHEMA, "Diagrams", DIAGRAM])
+                        : undefined;
+                }, "the deployed schema's diagram", SERVER_TIMEOUT);
+                // The project's diagram has the same title: closed first.
+                await new EditorView().closeEditor(`${DIAGRAM} (${SCHEMA})`);
+                await driver().actions().doubleClick(row!).perform();
+                await waitFor(async () => {
+                    return (await new EditorView().getOpenEditorTitles())
+                        .includes(`${DIAGRAM} (${SCHEMA})`);
+                }, "the deployed diagram's editor", SERVER_TIMEOUT);
+
+                // Its deployment is all there is to compare with: nothing
+                // asked.
+                const text = await showDrift(`${DIAGRAM} (${SCHEMA})`,
+                    undefined, /1 object differs on /u);
+                assert.match(text, /Missing on the server/u, "the legend");
+                await screenshot("11-drift-deployed");
+            });
     });
 });

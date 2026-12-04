@@ -27,7 +27,28 @@ import { buildWebviewHtml, webviewOptions } from "../webview/html.js";
 import { errorText } from "../text.js";
 import type { IDetailEdits } from "../details/detailEdits.js";
 import type { DiagramViews } from "./diagramViews.js";
-import type { IDiagramDocument } from "./modelFormat.js";
+import type { IMsmApi, IMsmSchemaEdit } from "../mcp/msmApi.js";
+import type { IFolderMemento } from "../tree/customFolders.js";
+import { pickComparison } from "./driftPicker.js";
+import type {
+    DriftObjects,
+    IDiagramDocument,
+    IDriftReport,
+    ISchemaModel,
+} from "./modelFormat.js";
+import {
+    againstOf,
+    compareOptions,
+    comparisonKey,
+    comparisonOf,
+    diagramDriftOf,
+    driftPlaceOf,
+    editedObjects,
+    mergeDriftReports,
+    sameComparison,
+    unionObjects,
+    type DriftComparison,
+} from "./schemaDrift.js";
 import { isStaleSnapshot, type IModelSource } from "./modelSources.js";
 import type {
     DiagramObjectRef,
@@ -86,6 +107,35 @@ export interface IModelerHost {
     editRestObject?(target: ModelerTarget, object: IRestObjectPaths): void;
     /** How each diagram was last looked at, kept by VS Code. */
     views?: DiagramViews;
+    /** What comparing a schema for its drift needs; none, no drift. */
+    drift?: IDriftHost;
+}
+
+/** What a panel needs to compare its schema for its drift. */
+export interface IDriftHost {
+    msmApi(): Promise<IMsmApi>;
+    /**
+     * Opens the session comparisons run on, on a connection.
+     * @param uri The connection.
+     * @returns The session's id.
+     */
+    connect(uri: string): Promise<string>;
+    /** The stored connections, to compare a project with a server's schema. */
+    connections(): Promise<Array<{ uri: string; caption: string }>>;
+    /** @returns What a connection is shown as. */
+    caption(uri: string): Promise<string>;
+    /** Where each source's last comparison is kept. */
+    state: IFolderMemento;
+}
+
+/** A panel's drift: what it was compared with, and what was found. */
+interface IShownDrift {
+    comparison: DriftComparison;
+    /** What the diagram's own connection is shown as, for a live schema. */
+    caption: string;
+    report: IDriftReport;
+    /** Whether the schema changed since in a way no edit here says. */
+    stale: boolean;
 }
 
 /**
@@ -198,6 +248,20 @@ export class ModelerPanel {
     /** What is selected on the diagram shown. */
     #selected: IMsmSelected[] = [];
     #schema: string;
+    /** The drift shown, where the user asked for it. */
+    #drift?: IShownDrift;
+    /** Counts the comparisons started: an older one's answer is dropped. */
+    #driftRun = 0;
+    /** Whether a comparison of the whole schema is running. */
+    #driftWhole = false;
+    /**
+     * The objects a comparison of some objects under way was asked for,
+     * and the ones whose findings it clears: a later one takes them along,
+     * as the answer of this one is dropped.
+     */
+    #driftPartial?: { objects: DriftObjects; cleared: DriftObjects };
+    /** The objects of the model last read, for a table's triggers. */
+    #model?: Pick<ISchemaModel, "triggers">;
 
     private constructor(
         panel: vscode.WebviewPanel,
@@ -480,6 +544,19 @@ export class ModelerPanel {
                 break;
             }
 
+            case "requestDrift": {
+                await this.#requestDrift(message.pick === true);
+                break;
+            }
+
+            case "clearDrift": {
+                // The page hid it already.
+                this.#drift = undefined;
+                this.#driftRun++;
+                this.#driftPartial = undefined;
+                break;
+            }
+
             case "schemaEdit": {
                 // One after the other: each is made against the snapshot
                 // the one before it left.
@@ -506,7 +583,14 @@ export class ModelerPanel {
             this.#reading = undefined;
             const { model, source } = await reading;
             this.#schema = model.schema;
+            // Read again after a change outside the viewer: the drift
+            // shown waits for Refresh.
+            if (this.#drift !== undefined && model.sourceHash !== undefined
+                && model.sourceHash !== this.#sourceHash) {
+                this.#drift.stale = true;
+            }
             this.#sourceHash = model.sourceHash;
+            this.#model = model;
             this.#diagrams = model.diagrams.map((diagram) => {
                 return diagram.name;
             });
@@ -529,6 +613,10 @@ export class ModelerPanel {
                 views: this.host.views?.of(this.source.key),
             });
             this.#loaded = true;
+            // The page's new figures get the drift shown again.
+            if (this.#drift !== undefined) {
+                this.#postDrift();
+            }
             if (this.#toPlace.length > 0) {
                 this.#post({ type: "placeObjects", objects: this.#toPlace });
                 this.#toPlace = [];
@@ -543,6 +631,219 @@ export class ModelerPanel {
                 + `${this.#schema}: ${text}`);
             this.#post({ type: "error", message: text });
         }
+    }
+
+    /**
+     * Sends the page the drift shown, or that there is none, with what a
+     * comparison under way is doing.
+     *
+     * @param status A comparison running, or why one failed.
+     */
+    #postDrift(status: { busy?: string; error?: string } = {}): void {
+        const drift = this.#drift;
+        this.#post({
+            type: "drift",
+            ...(drift === undefined ? {} : {
+                drift: {
+                    ...diagramDriftOf(drift.comparison, drift.report,
+                        drift.caption),
+                    ...(drift.stale ? { stale: true } : {}),
+                },
+            }),
+            ...status,
+        });
+    }
+
+    /**
+     * Compares the schema with what it was compared with last, or with
+     * what the user picks.
+     *
+     * @param pick Whether to ask, whatever was compared with last.
+     */
+    async #requestDrift(pick: boolean): Promise<void> {
+        const host = this.host.drift;
+        if (host === undefined) {
+            return;
+        }
+        const place = driftPlaceOf(this.source.target(this.#diagram),
+            this.#schema);
+        const key = comparisonKey(this.source.key);
+        const last = comparisonOf(host.state.get<unknown>(key, undefined));
+        let comparison = pick ? undefined : last;
+        if (comparison === undefined) {
+            try {
+                const [releases, connections] = place.kind === "project"
+                    ? await Promise.all([
+                        host.msmApi().then(async (api) => {
+                            return (await api.projectInformation(
+                                place.projectPath)).releasedVersions;
+                        }),
+                        host.connections(),
+                    ])
+                    : [[], []];
+                comparison = await pickComparison(place,
+                    { releases, connections }, last);
+            } catch (error) {
+                this.#postDrift({ error: reportError(this.host.log, error,
+                    `find what ${this.#schema} can be compared with`) });
+
+                return;
+            }
+        }
+        // Cancelled: the page shows what it showed.
+        if (comparison === undefined) {
+            this.#postDrift();
+
+            return;
+        }
+        await host.state.update(key, comparison);
+        await this.#compare(comparison);
+    }
+
+    /**
+     * Compares the schema, or some of its objects, and shows the drift.
+     *
+     * @param comparison What to compare with.
+     * @param objects Only these; the findings go into the drift shown.
+     * @param cleared The objects whose findings go, the ones asked for
+     *                with the others the comparison takes along.
+     */
+    async #compare(comparison: DriftComparison, objects?: DriftObjects,
+        cleared?: DriftObjects): Promise<void> {
+        const host = this.host.drift;
+        if (host === undefined) {
+            return;
+        }
+        const run = ++this.#driftRun;
+        this.#driftWhole = objects === undefined;
+        this.#driftPartial = objects === undefined ? undefined
+            : { objects, cleared: cleared ?? objects };
+        const place = driftPlaceOf(this.source.target(this.#diagram),
+            this.#schema);
+        // The connection's own name, where its caption cannot be read.
+        const caption = place.kind === "connection"
+            ? await host.caption(place.connection).catch(() => {
+                return place.connection;
+            }) : "";
+        const against = againstOf(comparison, caption);
+        if (objects === undefined) {
+            this.#postDrift({ busy: `Comparing with ${against}…` });
+        }
+        try {
+            const connection = comparison.kind === "server"
+                ? comparison.connection
+                : place.kind === "connection" ? place.connection : undefined;
+            const [connectionId, api] = await Promise.all([
+                connection === undefined
+                    ? undefined : host.connect(connection),
+                host.msmApi(),
+            ]);
+            let report = await api.compareSchema(compareOptions(place,
+                comparison, connectionId, objects));
+            if (run !== this.#driftRun) {
+                return;
+            }
+            this.#driftWhole = false;
+            this.#driftPartial = undefined;
+            const previous = this.#drift;
+            if (objects !== undefined && previous !== undefined
+                && sameComparison(previous.comparison, comparison)) {
+                report = mergeDriftReports(previous.report, report,
+                    cleared ?? objects);
+            }
+            this.#drift = { comparison, caption, report,
+                stale: objects !== undefined && previous?.stale === true };
+            this.host.log(`Compared ${this.#schema} with ${against}: `
+                + (report.equal ? "no drift" : "drift found")
+                + (objects === undefined ? "" : " (the objects edited)"));
+            this.#postDrift();
+            if (report.snapshot_current === false && objects === undefined
+                && place.kind === "project") {
+                void this.#offerSnapshotUpdate(comparison, place.projectPath);
+            }
+        } catch (error) {
+            if (run !== this.#driftRun) {
+                return;
+            }
+            this.#driftWhole = false;
+            this.#driftPartial = undefined;
+            this.#postDrift({ error: reportError(this.host.log, error,
+                `compare ${this.#schema} with ${against}`) });
+        }
+    }
+
+    /**
+     * The project's snapshot is older than its development script: the
+     * comparison was made with the snapshot. Offers to make it again and
+     * compare once more.
+     */
+    async #offerSnapshotUpdate(comparison: DriftComparison,
+        projectPath: string): Promise<void> {
+        const update = "Update the Snapshot and Compare Again";
+        const answer = await vscode.window.showWarningMessage(
+            `The schema snapshot of ${this.#schema} is older than its `
+            + "development script: the drift shown is of the snapshot.",
+            update);
+        if (answer !== update || this.host.drift === undefined) {
+            return;
+        }
+        try {
+            await (await this.host.drift.msmApi()).updateSchemaDefinition(
+                projectPath);
+        } catch (error) {
+            reportError(this.host.log, error,
+                `update the schema snapshot of ${this.#schema}`);
+
+            return;
+        }
+        await this.#compare(comparison);
+    }
+
+    /**
+     * Compares again what an edit made here touched, and shows the drift
+     * with what that found; the whole schema where the edits do not say.
+     *
+     * @param edits The edits made.
+     * @param models The model before and after, for the tables' triggers.
+     */
+    async #driftAfterEdit(edits: readonly IMsmSchemaEdit[],
+        models: Array<Pick<ISchemaModel, "triggers"> | undefined>,
+    ): Promise<void> {
+        const drift = this.#drift;
+        if (drift === undefined) {
+            return;
+        }
+        const edited = editedObjects(edits);
+        // A whole comparison under way is dropped for this one: whole too.
+        if (edited === undefined || this.#driftWhole) {
+            await this.#compare(drift.comparison);
+
+            return;
+        }
+        // Only figures moved: nothing of the schema to compare again.
+        if (Object.keys(edited).length === 0) {
+            return;
+        }
+        // One of some objects under way is dropped for this one: its
+        // objects come along.
+        const pending = this.#driftPartial;
+        const objects = pending === undefined ? edited
+            : unionObjects(pending.objects, edited);
+        // A table edited brings its triggers: their findings go too.
+        const tables = new Set((objects.tables ?? []).map((name) => {
+            return name.toLowerCase();
+        }));
+        const triggers = new Set(objects.triggers ?? []);
+        for (const model of models) {
+            for (const trigger of model?.triggers ?? []) {
+                if (tables.has(trigger.table.toLowerCase())) {
+                    triggers.add(trigger.name);
+                }
+            }
+        }
+        const cleared = unionObjects(pending?.cleared ?? {}, { ...objects,
+            ...(triggers.size === 0 ? {} : { triggers: [...triggers] }) });
+        await this.#compare(drift.comparison, objects, cleared);
     }
 
     async #sendImage(diagram: string, figureId: string): Promise<void> {
@@ -572,7 +873,9 @@ export class ModelerPanel {
         try {
             const { model, notes } = await this.source.edit(edits,
                 this.#sourceHash, documents);
+            const before = this.#model;
             this.#sourceHash = model.sourceHash;
+            this.#model = model;
             this.host.schemaChanged?.(this.source.target(this.#diagram));
             this.#post({
                 type: "schemaEdited",
@@ -591,6 +894,10 @@ export class ModelerPanel {
                 void vscode.window.showWarningMessage(
                     `The change to ${this.#schema} needs a look: `
                     + notes.join(" "));
+            }
+            // The drift shown follows the edit: of what it touched only.
+            if (this.#drift !== undefined) {
+                void this.#driftAfterEdit(edits, [before, model]);
             }
         } catch (error) {
             const text = reportError(this.host.log, error,

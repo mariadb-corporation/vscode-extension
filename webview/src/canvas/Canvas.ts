@@ -453,6 +453,9 @@ export class Canvas {
         const canvas = this.#renderer.domElement;
         canvas.addEventListener("pointerdown", this.#pointerDown);
         canvas.addEventListener("pointermove", this.#pointerMove);
+        canvas.addEventListener("pointerleave", () => {
+            this.#showTooltip(undefined);
+        });
         canvas.addEventListener("pointerup", this.#pointerUp);
         canvas.addEventListener("pointercancel", this.#pointerUp);
         canvas.addEventListener("dblclick", this.#doubleClick);
@@ -2233,6 +2236,7 @@ export class Canvas {
 
     #pointerDown = (event: PointerEvent): void => {
         this.#syncModifiers(event);
+        this.#showTooltip(undefined);
         if (event.button !== 0) {
             return;
         }
@@ -2377,6 +2381,25 @@ export class Canvas {
         }
     };
 
+    /** What the tooltip says, where one is up. */
+    #tooltip?: string;
+
+    /**
+     * Shows a tooltip where the pointer is, or none; told only as what it
+     * says changes, so it stays where it came up.
+     *
+     * @param text What it says.
+     * @param at Where the pointer is.
+     */
+    #showTooltip(text: string | undefined,
+        at: { x: number; y: number } = { x: 0, y: 0 }): void {
+        if (text === this.#tooltip) {
+            return;
+        }
+        this.#tooltip = text;
+        this.#events.onTooltip?.(text, at.x, at.y);
+    }
+
     #pointerMove = (event: PointerEvent): void => {
         this.#syncModifiers(event);
         const pointer = this.#pointer;
@@ -2401,6 +2424,8 @@ export class Canvas {
                 this.#hover = hover;
                 this.#invalidate();
             }
+            this.#showTooltip(this.#set?.tooltipAt?.(this.#probe(screen)),
+                screen);
 
             return;
         }

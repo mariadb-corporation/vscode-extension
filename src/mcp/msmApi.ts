@@ -24,8 +24,10 @@ import {
     McpToolError,
 } from "./protocol.js";
 import type {
+    DriftObjects,
     IDiagramDocument,
     IDiagramRow,
+    IDriftReport,
 } from "../modeler/modelFormat.js";
 import type {
     IOnlineAlterOptions,
@@ -613,6 +615,27 @@ export const isUnknownTool = (error: unknown, tool: string): boolean => {
             || error.message.includes(`msm_${name}`));
 };
 
+/** What `msm.compare_schema` compares: two sides of a schema. */
+export interface IMsmCompareOptions {
+    /**
+     * What the schema should be: `deployed` (the catalog the deployment
+     * left on the server), `development`, a release `x.y.z`, `release` (the
+     * one the server says it has) or `previous` (the last before the
+     * development version).
+     */
+    expected: string;
+    /** What it is: `live` (the server), `development` or a release. */
+    actual: string;
+    /** The session `db.connect` opened, where a side is on a server. */
+    connectionId?: string;
+    /** The schema on the server. */
+    schema?: string;
+    /** The project, where a side is one of its versions. */
+    projectPath?: string;
+    /** Only these objects, on both sides; the answer is then partial. */
+    objects?: DriftObjects;
+}
+
 /** The `msm.*` tools, as typed calls. */
 export interface IMsmApi {
     createProject(options: IMsmCreateOptions): Promise<string>;
@@ -646,6 +669,7 @@ export interface IMsmApi {
         spec: string, options: IOnlineAlterOptions): Promise<ITaskStarted>;
     listLiveSchemaObjects(connectionId: string,
         schema: string): Promise<IMsmLiveSchema>;
+    compareSchema(options: IMsmCompareOptions): Promise<IDriftReport>;
     importLiveSchema(options: IMsmImportOptions): Promise<ITaskStarted>;
     layoutSchemaDiagram(projectPath: string,
         name: string): Promise<IMsmDiagramLayout>;
@@ -935,6 +959,16 @@ export const msmToolArgs = {
         schema: string,
     ): Record<string, unknown> => {
         return { connection_id: connectionId, schema };
+    },
+    compareSchema: (options: IMsmCompareOptions): Record<string, unknown> => {
+        return given({
+            expected: options.expected,
+            actual: options.actual,
+            connection_id: options.connectionId,
+            schema: options.schema,
+            schema_project_path: options.projectPath,
+            objects: options.objects,
+        });
     },
     importLiveSchema: (options: IMsmImportOptions): Record<string, unknown> => {
         return given({
@@ -1410,6 +1444,24 @@ export class MsmApi implements IMsmApi {
 
         return decodeObject<IMsmLiveSchema>(tool, await this.caller.callTool(
             tool, msmToolArgs.listLiveSchemaObjects(connectionId, schema)));
+    }
+
+    /**
+     * Compares two sides of a schema: a server's objects with the catalog
+     * its deployment left, or with a version of a project, or two versions
+     * of a project. Reads only; nothing is written.
+     *
+     * @param options The two sides, and where they are.
+     *
+     * @returns What differs.
+     */
+    public async compareSchema(
+        options: IMsmCompareOptions,
+    ): Promise<IDriftReport> {
+        const tool = "msm.compare_schema";
+
+        return decodeObject<IDriftReport>(tool, await this.caller.callTool(
+            tool, msmToolArgs.compareSchema(options)));
     }
 
     /**

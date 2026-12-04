@@ -20,6 +20,7 @@ import {
     useCallback,
     useEffect,
     useLayoutEffect,
+    useMemo,
     useRef,
     useState,
 } from "preact/hooks";
@@ -42,6 +43,7 @@ import type { DiagramItem } from "../../../src/details/objectDetails.js";
 import type { IMsmSchemaEdit } from "../../../src/mcp/msmApi.js";
 import {
     diagramDocument,
+    type IDiagramDrift,
     type IModelDiagram,
     type ISchemaModel,
 } from "../../../src/modeler/modelFormat.js";
@@ -91,6 +93,7 @@ import {
     type IToolPanel,
 } from "./diagramTools.js";
 import { DiagramToolbar, ToolPanel } from "./DiagramToolbar.js";
+import { DriftBar } from "./DriftBar.js";
 import { EerFigureSet } from "./EerFigureSet.js";
 import { objectsOfFigures } from "./placeObjects.js";
 import { svgImage, type CardIcons } from "./tableCard.js";
@@ -441,6 +444,18 @@ export const ModelViewer = (): JSX.Element => {
     const [overlays, setOverlays] = useState<ICanvasOverlay[]>([]);
     const [menu, setMenu] = useState<IOpenMenu>();
     const [save, setSave] = useState<SaveState>();
+    /** The drift shown, a comparison under way, or why one failed. */
+    const [drift, setDrift] = useState<{ drift?: IDiagramDrift; busy?: string;
+        error?: string; }>();
+    const [tooltip, setTooltip] = useState<{ text: string; x: number;
+        y: number; }>();
+    /**
+     * The drift the figure set paints, and as JSON what was last given it:
+     * a message with the same drift (a status, a load) paints nothing anew,
+     * and a new set is made with it.
+     */
+    const driftRef = useRef<{ drift?: IDiagramDrift; applied: string }>({
+        applied: "null" });
     /** The model shown, for the canvas's events, which outlive renders. */
     const loadedRef = useRef<ILoaded>();
     loadedRef.current = loaded;
@@ -567,6 +582,13 @@ export const ModelViewer = (): JSX.Element => {
             },
             onTool: (next) => { setTool(next); },
             onHint: setHint,
+            onTooltip: (text, x, y) => {
+                // At the pointer, in the page: the canvas's point moved by
+                // where the canvas is.
+                const box = hostRef.current?.getBoundingClientRect();
+                setTooltip(text === undefined ? undefined
+                    : { text, x: x + (box?.left ?? 0), y: y + (box?.top ?? 0) });
+            },
             onSelection: (ids) => {
                 const before = selectedRef.current;
                 selectedRef.current = ids;
@@ -674,6 +696,7 @@ export const ModelViewer = (): JSX.Element => {
                     }
                     keepState({ target: message.target });
                     const set = new EerFigureSet({
+                        drift: driftRef.current.drift,
                         catalog: catalogFromModel(message.model),
                         diagrams: message.model.diagrams,
                         loadIcons,
@@ -834,6 +857,22 @@ export const ModelViewer = (): JSX.Element => {
 
                 case "error": {
                     setError(message.message);
+                    break;
+                }
+
+                case "drift": {
+                    const shown = message.drift === undefined
+                        && message.busy === undefined
+                        && message.error === undefined
+                        ? undefined
+                        : { drift: message.drift, busy: message.busy,
+                            error: message.error };
+                    setDrift(shown);
+                    const applied = JSON.stringify(message.drift ?? null);
+                    if (applied !== driftRef.current.applied) {
+                        driftRef.current = { drift: message.drift, applied };
+                        loadedRef.current?.set.setDrift(message.drift);
+                    }
                     break;
                 }
 
@@ -1087,6 +1126,28 @@ export const ModelViewer = (): JSX.Element => {
         keepState({ navigator: visible });
     };
 
+    /** Hides the drift: the page first, then the panel forgets it. */
+    const hideDrift = (): void => {
+        setDrift(undefined);
+        driftRef.current = { applied: "null" };
+        loadedRef.current?.set.setDrift(undefined);
+        post({ type: "clearDrift" });
+    };
+
+    /** The triggers of each table, by its lower-cased name. */
+    const triggers = loaded?.model.triggers;
+    const triggersOf = useMemo(() => {
+        const byTable = new Map<string, string[]>();
+        for (const trigger of triggers ?? []) {
+            const table = trigger.table.toLowerCase();
+            byTable.set(table, [...byTable.get(table) ?? [], trigger.name]);
+        }
+
+        return (table: string): readonly string[] => {
+            return byTable.get(table) ?? [];
+        };
+    }, [triggers]);
+
     const diagrams = loaded?.model.diagrams.map((diagram) => {
         return diagram.name;
     }) ?? [];
@@ -1184,6 +1245,22 @@ export const ModelViewer = (): JSX.Element => {
             }}
         >
             <span className="toolbarDivider" />
+            <button type="button"
+                className={"toolbarText" + (drift === undefined
+                    ? "" : " toggled")}
+                aria-pressed={drift !== undefined}
+                disabled={loaded === undefined}
+                title={drift === undefined
+                    ? "Compare the schema and show its drift on the diagram"
+                    : "Hide the drift"}
+                onClick={() => {
+                    if (drift === undefined) {
+                        post({ type: "requestDrift" });
+                    } else {
+                        hideDrift();
+                    }
+                }}>Drift</button>
+            <span className="toolbarDivider" />
             <ToolbarSection label="Diagram:">
                 <select
                     className="toolbarSelect"
@@ -1200,8 +1277,22 @@ export const ModelViewer = (): JSX.Element => {
                 </select>
             </ToolbarSection>
         </CanvasToolbar>
+        {drift !== undefined && <DriftBar
+            drift={drift.drift}
+            busy={drift.busy}
+            error={drift.error}
+            diagram={loaded?.model.diagrams[diagramIndex]}
+            triggersOf={triggersOf}
+            onRefresh={() => { post({ type: "requestDrift" }); }}
+            onCompareWith={() => { post({ type: "requestDrift", pick: true }); }}
+            onHide={hideDrift}
+        />}
         <div className="modelCanvasHost" ref={hostRef}
             onDragOver={onDragOver} onDrop={onDrop}>
+            {tooltip !== undefined && <div className="tooltip driftTooltip"
+                role="tooltip"
+                style={{ left: `${tooltip.x}px`, top: `${tooltip.y}px` }}>
+                {tooltip.text}</div>}
             {overlays.map((overlay) => {
                 return <MenuButton
                     key={overlay.key}

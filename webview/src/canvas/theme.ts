@@ -46,6 +46,14 @@ export interface IDiagramTheme {
     codeFontFamily: string;
     /** The UI font size in CSS pixels. */
     fontSize: number;
+    /** A drift view's colours: what differs, ... */
+    driftChanged: string;
+    /** ... what only the newer side has, ... */
+    driftAdded: string;
+    /** ... what one side lacks that it should have, ... */
+    driftDropped: string;
+    /** ... and what may only be written differently. */
+    driftUncertain: string;
 }
 
 /** How far a dark theme's paper is lifted towards white. */
@@ -136,5 +144,13 @@ export const readTheme = (): IDiagramTheme => {
         codeFontFamily: read("--vscode-editor-font-family",
             "Menlo, Consolas, monospace"),
         fontSize: Number.parseFloat(read("--vscode-font-size", "13px")) || 13,
+        driftChanged: read("--vscode-editorWarning-foreground",
+            dark ? "#cca700" : "#bf8803"),
+        driftAdded: read("--vscode-gitDecoration-addedResourceForeground",
+            dark ? "#81b88b" : "#587c0c"),
+        driftDropped: read("--vscode-editorError-foreground",
+            dark ? "#f14c4c" : "#e51400"),
+        driftUncertain: read("--vscode-editorInfo-foreground",
+            dark ? "#3794ff" : "#1a85ff"),
     };
 };

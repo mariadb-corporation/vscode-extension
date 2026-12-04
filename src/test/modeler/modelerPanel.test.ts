@@ -17,9 +17,14 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { IMsmSchemaEdit } from "../../mcp/msmApi.js";
+import type {
+    IMsmApi,
+    IMsmCompareOptions,
+    IMsmSchemaEdit,
+} from "../../mcp/msmApi.js";
 import type {
     IDiagramDocument,
+    IDriftReport,
     ISchemaModel,
 } from "../../modeler/modelFormat.js";
 import {
@@ -46,6 +51,7 @@ import {
     warningMessageCalls,
     MockWebview,
     MockWebviewPanel,
+    quickPickAnswers,
     resetVscodeMock,
     Uri,
     ViewColumn,
@@ -649,5 +655,213 @@ describe("ModelerPanel.msmContext", () => {
             color: "", editable: true,
             rest: { service: "/shop", schema: "/api", object: "/orders" } }))
             .toEqual([{ kind: "rest", name: "/orders" }]);
+    });
+});
+
+describe("ModelerPanel drift", () => {
+    beforeEach(() => {
+        resetVscodeMock();
+    });
+
+    /** A drift host whose msm answers from a list, recording each call. */
+    const driftHost = (answers: IDriftReport[], logs: string[] = []): {
+        host: IModelerHost;
+        calls: IMsmCompareOptions[];
+        connected: string[];
+        updates: string[];
+    } => {
+        const calls: IMsmCompareOptions[] = [];
+        const connected: string[] = [];
+        const updates: string[] = [];
+        const api = {
+            compareSchema: (options: IMsmCompareOptions) => {
+                calls.push(options);
+
+                return Promise.resolve(answers.shift()!);
+            },
+            projectInformation: () => {
+                return Promise.resolve({ releasedVersions: ["1.0.0"] });
+            },
+            updateSchemaDefinition: (path: string) => {
+                updates.push(path);
+
+                return Promise.resolve();
+            },
+        } as unknown as IMsmApi;
+
+        return {
+            calls,
+            connected,
+            updates,
+            host: {
+                log: (message) => { logs.push(message); },
+                drift: {
+                    msmApi: () => { return Promise.resolve(api); },
+                    connect: (uri) => {
+                        connected.push(uri);
+
+                        return Promise.resolve("session-1");
+                    },
+                    connections: () => { return Promise.resolve([]); },
+                    caption: () => { return Promise.resolve("Production"); },
+                    state: memoryMemento(),
+                },
+            },
+        };
+    };
+
+    const projectSource = (
+        edit?: IModelSource["edit"],
+    ): IFakeSource => {
+        return source("shop", {
+            key: "project:shop",
+            editable: true,
+            target: (diagram): ModelerTarget => {
+                return { kind: "project", projectPath: "/p/shop.msm.project",
+                    diagram };
+            },
+            ...(edit === undefined ? {} : { edit }),
+        });
+    };
+
+    const DRIFT: IDriftReport = { schema: "shop", equal: false,
+        diff: { tables: { changed: [{ name: "orders",
+            columns: { added: ["note"] } }] } },
+        uncertain: [] };
+
+    it("compares a live schema with its deployment, on request only",
+        async () => {
+            const { host: drift, calls, connected } = driftHost([DRIFT]);
+            ModelerPanel.show(extensionUri as never, source("shop"), "Main",
+                drift);
+            const panel = lastPanel();
+            await ready(panel);
+            expect(calls).toEqual([]);
+
+            (panel.webview as MockWebview).receive({ type: "requestDrift" });
+            await flush();
+
+            expect(connected).toEqual(["dba@localhost:3310"]);
+            expect(calls).toEqual([{ expected: "deployed", actual: "live",
+                connectionId: "session-1", schema: "shop" }]);
+            expect(posted(panel).slice(1)).toEqual([
+                { type: "drift", busy: "Comparing with Production…" },
+                { type: "drift", drift: { report: DRIFT,
+                    diagramSide: "expected",
+                    expectedLabel: "the deployment",
+                    actualLabel: "the server", against: "Production" } },
+            ]);
+
+            // Hidden by the page itself: nothing is sent back, and a load
+            // after brings no drift.
+            const sent = posted(panel).length;
+            (panel.webview as MockWebview).receive({ type: "clearDrift" });
+            await flush();
+            expect(posted(panel)).toHaveLength(sent);
+            (panel.webview as MockWebview).receive({ type: "ready" });
+            await flush();
+            expect(posted(panel).at(-1)?.type).toBe("load");
+            panel.dispose();
+        });
+
+    it("compares a project with its previous release, and again only what "
+        + "an edit touched", async () => {
+            const edited: ISchemaModel = { ...model, schema: "shop",
+                sourceHash: "sha256:two",
+                triggers: [{ name: "orders_bi", timing: "BEFORE",
+                    events: "INSERT", table: "orders" }] };
+            const from = projectSource(() => {
+                return Promise.resolve({ model: edited, notes: [] });
+            });
+            const partial: IDriftReport = { schema: "shop", equal: true,
+                partial: true, diff: {}, uncertain: [] };
+            const { host: drift, calls } = driftHost([
+                { ...DRIFT, expected: "1.0.0", actual: "development" },
+                partial]);
+            quickPickAnswers.push("$(history) Previous Release");
+            ModelerPanel.show(extensionUri as never, from, "Main", drift);
+            const panel = lastPanel();
+            await ready(panel);
+
+            (panel.webview as MockWebview).receive({ type: "requestDrift" });
+            await flush();
+            expect(calls[0]).toEqual({ expected: "previous",
+                actual: "development",
+                projectPath: "/p/shop.msm.project" });
+
+            (panel.webview as MockWebview).receive({ type: "schemaEdit",
+                edits: [{ op: "drop_column", table: "orders",
+                    column: "note" }] });
+            await flush();
+            await flush();
+
+            expect(calls[1]).toEqual({ expected: "previous",
+                actual: "development", projectPath: "/p/shop.msm.project",
+                objects: { tables: ["orders"] } });
+            const last = posted(panel).at(-1);
+            expect(last?.type === "drift" && last.drift?.report.equal)
+                .toBe(true);
+            expect(last?.type === "drift" && last.drift?.against)
+                .toBe("release 1.0.0");
+            panel.dispose();
+        });
+
+    it("compares nothing again where an edit only moved figures",
+        async () => {
+            const from = projectSource(() => {
+                return Promise.resolve({ model: { ...model, schema: "shop",
+                    sourceHash: "sha256:two" }, notes: [] });
+            });
+            const { host: drift, calls } = driftHost([DRIFT]);
+            quickPickAnswers.push("$(history) Previous Release");
+            ModelerPanel.show(extensionUri as never, from, "Main", drift);
+            const panel = lastPanel();
+            await ready(panel);
+            (panel.webview as MockWebview).receive({ type: "requestDrift" });
+            await flush();
+
+            (panel.webview as MockWebview).receive({ type: "schemaEdit",
+                edits: [{ op: "move_figures" }] });
+            await flush();
+            await flush();
+
+            expect(calls).toHaveLength(1);
+            panel.dispose();
+        });
+
+    it("offers to update a project's stale snapshot first", async () => {
+        const { host: drift, calls, updates } = driftHost([
+            { ...DRIFT, snapshot_current: false }, DRIFT]);
+        quickPickAnswers.push("$(history) Previous Release");
+        setWarningMessageAnswer("Update the Snapshot and Compare Again");
+        ModelerPanel.show(extensionUri as never, projectSource(), "Main",
+            drift);
+        const panel = lastPanel();
+        await ready(panel);
+
+        (panel.webview as MockWebview).receive({ type: "requestDrift" });
+        await flush();
+        await flush();
+
+        expect(warningMessageCalls.at(-1)?.message).toContain("older than its "
+            + "development script");
+        expect(updates).toEqual(["/p/shop.msm.project"]);
+        expect(calls).toHaveLength(2);
+        panel.dispose();
+    });
+
+    it("keeps what it showed where the pick is cancelled", async () => {
+        const { host: drift, calls } = driftHost([]);
+        ModelerPanel.show(extensionUri as never, projectSource(), "Main",
+            drift);
+        const panel = lastPanel();
+        await ready(panel);
+
+        (panel.webview as MockWebview).receive({ type: "requestDrift" });
+        await flush();
+
+        expect(calls).toEqual([]);
+        expect(posted(panel).at(-1)).toEqual({ type: "drift" });
+        panel.dispose();
     });
 });

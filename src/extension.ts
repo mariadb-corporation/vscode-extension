@@ -168,7 +168,7 @@ import {
     projectSourceKey,
     type IModelSource,
 } from "./modeler/modelSources.js";
-import { DiagramService } from "./modeler/diagramService.js";
+import { DIAGRAM_SESSION, DiagramService } from "./modeler/diagramService.js";
 import { DoubleClick } from "./tree/doubleClick.js";
 import { DIAGRAM_CLICK_COMMAND, LOAD_MORE_COMMAND } from "./tree/treeItems.js";
 import type { IDiagramNode } from "./tree/connectionsModel.js";
@@ -1130,6 +1130,28 @@ export const activate = (
     const modelerHost: IModelerHost = {
         log,
         views: diagramViews,
+        drift: {
+            msmApi: () => { return msmApi(); },
+            // On the Diagram session the diagrams are read on.
+            connect: (uri) => {
+                return connections.connect(uri, DIAGRAM_SESSION);
+            },
+            connections: async () => {
+                return (await connections.listStoredConnections()).map(
+                    (stored) => {
+                        return { uri: stored.uri,
+                            caption: stored.caption
+                                ?? connectionLabel(stored.uri) };
+                    });
+            },
+            caption: async (uri) => {
+                const stored = (await connections.listStoredConnections())
+                    .find((each) => { return each.uri === uri; });
+
+                return stored?.caption ?? connectionLabel(uri);
+            },
+            state: context.workspaceState,
+        },
         schemaChanged: (target) => {
             if (target.kind === "project") {
                 msmProjects.refreshProject(target.projectPath);

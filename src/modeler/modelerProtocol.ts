@@ -29,6 +29,7 @@ import type { IMsmSchemaEdit } from "../mcp/msmApi.js";
 import { OBJECT_TYPES, type ObjectType } from "../mcp/types.js";
 import type {
     IDiagramDocument,
+    IDiagramDrift,
     IRestObjectDefinition,
     ISchemaModel,
 } from "./modelFormat.js";
@@ -268,7 +269,14 @@ export type ModelerWebviewMessage =
      */
     | ({ type: "editRestObject" } & IRestObjectPaths)
     /** The toolbar's menu: Auto Layout, of a project's diagram. */
-    | { type: "layoutDiagram"; diagram: string };
+    | { type: "layoutDiagram"; diagram: string }
+    /**
+     * Compares the schema, with what it was compared with last; asks what
+     * to compare with where there is nothing yet, or `pick` says to.
+     */
+    | { type: "requestDrift"; pick?: boolean }
+    /** The drift is hidden: the report goes. */
+    | { type: "clearDrift" };
 
 /** Messages from the extension to the viewer. */
 export type ModelerHostMessage =
@@ -339,4 +347,9 @@ export type ModelerHostMessage =
      * A change made in the Object Details view: shown, put in the
      * history, sent as a `schemaEdit` and taken back where msm refuses it.
      */
-    | { type: "applySchemaChange"; change: IDetailEdits };
+    | { type: "applySchemaChange"; change: IDetailEdits }
+    /**
+     * The drift to paint over the diagrams; none clears it. `busy` while a
+     * comparison runs, with what it compares with; `error` where it failed.
+     */
+    | { type: "drift"; drift?: IDiagramDrift; busy?: string; error?: string };
