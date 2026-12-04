@@ -1277,16 +1277,6 @@ export const ModelViewer = (): JSX.Element => {
                 </select>
             </ToolbarSection>
         </CanvasToolbar>
-        {drift !== undefined && <DriftBar
-            drift={drift.drift}
-            busy={drift.busy}
-            error={drift.error}
-            diagram={loaded?.model.diagrams[diagramIndex]}
-            triggersOf={triggersOf}
-            onRefresh={() => { post({ type: "requestDrift" }); }}
-            onCompareWith={() => { post({ type: "requestDrift", pick: true }); }}
-            onHide={hideDrift}
-        />}
         <div className="modelCanvasHost" ref={hostRef}
             onDragOver={onDragOver} onDrop={onDrop}>
             {tooltip !== undefined && <div className="tooltip driftTooltip"
@@ -1449,6 +1439,16 @@ export const ModelViewer = (): JSX.Element => {
                 })}
             </ul>}
         </div>
+        {drift !== undefined && <DriftBar
+            drift={drift.drift}
+            busy={drift.busy}
+            error={drift.error}
+            diagram={loaded?.model.diagrams[diagramIndex]}
+            triggersOf={triggersOf}
+            onRefresh={() => { post({ type: "requestDrift" }); }}
+            onCompareWith={() => { post({ type: "requestDrift", pick: true }); }}
+            onHide={hideDrift}
+        />}
         {error !== undefined && <div className="modelError" role="alert">
             {error}
         </div>}

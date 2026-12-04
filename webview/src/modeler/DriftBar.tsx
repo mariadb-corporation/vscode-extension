@@ -43,7 +43,7 @@ export interface IDriftBarProps {
 }
 
 /**
- * The bar above a diagram a drift view is on: how many objects differ and
+ * The bar below a diagram a drift view is on: how many objects differ and
  * on what, what the diagram does not show of it, the legend, and Refresh,
  * Compare With and Hide. Nothing it shows changes the diagram.
  *

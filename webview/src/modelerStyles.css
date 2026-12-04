@@ -708,7 +708,7 @@ button.toolbarText.toggled {
 }
 
 /*
- * The Drift bar (`DriftBar`): above the canvas while a drift view is on.
+ * The Drift bar (`DriftBar`): below the canvas while a drift view is on.
  * Its colours are the cards' (theme.ts `drift*`): what differs, what one
  * side lacks, what only the newer side has, what is uncertain.
  */
@@ -716,7 +716,7 @@ button.toolbarText.toggled {
     flex: 0 0 auto;
     padding: 4px 8px;
     font-size: 0.85em;
-    border-bottom: 1px solid var(--vscode-panel-border,
+    border-top: 1px solid var(--vscode-panel-border,
         var(--vscode-editorWidget-border, transparent));
     background: var(--vscode-editorWidget-background);
 }
