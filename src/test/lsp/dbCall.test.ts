@@ -23,6 +23,7 @@ import {
     DbCallError,
     type IDbCallHost,
 } from "../../lsp/dbCall.js";
+import { McpToolError } from "../../mcp/protocol.js";
 import { createFakeApi, type FakeApi } from "../helpers.js";
 
 /** A host with one configured connection, open on demand. */
@@ -217,6 +218,29 @@ describe("answerDbCall", () => {
                     objectNames: ["RESTOCK", "gone"] } },
             ]);
         });
+
+    it("refuses all types for good where the plugin predates them, so the "
+        + "server lists type by type", async () => {
+        const api = createFakeApi();
+        const refusal = "'all' is not a supported object type.";
+        api.listObjects = (_id, _schema, type) => {
+            return Promise.reject(new McpToolError("db.list_objects",
+                type === "all" ? refusal : "Lost connection to server"));
+        };
+        const h = host(api);
+        const connection = "dba@localhost:3310";
+
+        await expect(answerDbCall(h, {
+            connection, tool: "db.list_objects",
+            arguments: { schema_name: "store", object_type: "all" },
+        })).rejects.toEqual(new DbCallError(refusal, true));
+        // One type, which every plugin has: its failure is no refusal of
+        // the call, and the server may ask again.
+        await expect(answerDbCall(h, {
+            connection, tool: "db.list_objects",
+            arguments: { schema_name: "store", object_type: "table" },
+        })).rejects.not.toBeInstanceOf(DbCallError);
+    });
 
     it.each([
         ["db.list_schemas", { limit: 0 }],

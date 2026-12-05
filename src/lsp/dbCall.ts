@@ -23,6 +23,7 @@
  */
 
 import { withDefaultScheme } from "../connections/connectionUri.js";
+import { McpToolError } from "../mcp/protocol.js";
 import {
     OBJECT_TYPES,
     type IMariaDbApi,
@@ -250,9 +251,21 @@ const TOOLS: Record<string, (args: Record<string, unknown>,
         const type = objectTypes(args);
         const options = { ...listOptions(args),
             objectNames: names(args, "object_names") };
+        // What a plugin before mariadb-shell-plugins #178 refuses for good:
+        // its refusal has to say so, or the server asks again and again
+        // instead of falling back to listing type by type.
+        const newer = typeof type !== "string" || type === "all"
+            || options.objectNames !== undefined;
 
-        return (api, id) => {
-            return api.listObjects(id, schema, type, options);
+        return async (api, id) => {
+            try {
+                return await api.listObjects(id, schema, type, options);
+            } catch (error) {
+                if (newer && error instanceof McpToolError) {
+                    throw new DbCallError(error.message, true);
+                }
+                throw error;
+            }
         };
     },
     "db.get_object_details": (args) => {
