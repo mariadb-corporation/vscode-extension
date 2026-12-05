@@ -89,7 +89,7 @@ const keyWords = (edit: IMsmSchemaEdit, kind: string): string => {
  *
  * @returns `procedure` or `function`, else `routine`.
  */
-const routineKind = (edit: IMsmSchemaEdit): string => {
+export const routineKind = (edit: IMsmSchemaEdit): string => {
     const kind = edit.kind ?? (edit.routine as { kind?: unknown } | undefined)
         ?.kind;
 

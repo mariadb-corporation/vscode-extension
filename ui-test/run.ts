@@ -353,6 +353,9 @@ const runFiles = async (
         UI_TEST_PORT2: String(await freePort()),
         UI_TEST_FILES: files,
         ...(workspace ? { UI_TEST_WORKSPACE: folder } : {}),
+        // Set where the run deploys the sandbox that later files use.
+        ...(testFiles.some((file) => { return file.includes(SETUP); })
+            ? { UI_TEST_SANDBOX: "1" } : {}),
         UI_TEST_SCREENSHOTS: join(storage, "screenshots"),
         UI_TEST_STORAGE: storage,
     };
