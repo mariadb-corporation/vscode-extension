@@ -26,8 +26,16 @@ import type {
     IOutlineView,
 } from "../../../src/modeler/modelFormat.js";
 import {
+    EVENT_GROUP_FIGURE,
     figureColor,
+    figureType,
+    NOTE_FIGURE,
+    REST_OBJECT_FIGURE,
+    ROUTINE_GROUP_FIGURE,
     routineLabel,
+    SEQUENCE_FIGURE,
+    TABLE_FIGURE,
+    VIEW_FIGURE,
 } from "../../../src/modeler/modelFormat.js";
 import type { IRect } from "../../../src/modeler/pageSettings.js";
 import type { IDiagramTheme } from "../canvas/theme.js";
@@ -74,6 +82,21 @@ export type CardIcon = "table" | "view" | "routine" | "primaryKey"
     | "notNull" | "nullable" | "index" | "foreignKey" | "trigger" | "event"
     | "sequence" | "rest";
 
+/**
+ * How a diff view marks a line: it differs, only the newer side has it,
+ * one side lacks it, or it may only be written differently.
+ */
+export type DiffMark = "changed" | "added" | "dropped" | "uncertain";
+
+/** What a card's title is marked with in a diff view. */
+export interface ICardDiff {
+    mark: DiffMark;
+    /** What the tooltip over the title says. */
+    tip: string;
+    /** What the title's badge says: `missing on server`. */
+    badge: string;
+}
+
 /** One line of a card. */
 export interface ICardItem {
     kind: CardItemKind;
@@ -86,6 +109,14 @@ export interface ICardItem {
     icon?: CardIcon;
     /** Whether the name can be edited in place. */
     editable: boolean;
+    /** The object or part the line is of, where its text is more. */
+    key?: string;
+    /** How a diff view marks it. */
+    diff?: DiffMark;
+    /** A diff view's line of what only the other side has. */
+    ghost?: boolean;
+    /** What a tooltip over it says. */
+    tip?: string;
 }
 
 /** A card's layout. */
@@ -96,11 +127,15 @@ export interface ICardLayout {
     /** What the content needs, whatever the card's height. */
     contentHeight: number;
     items: ICardItem[];
+    /** How a diff view marks the card. */
+    diff?: ICardDiff;
 }
 
 /** A section of a card: a heading and its rows; an empty one is left out. */
 export interface ICardSection {
     heading: string;
+    /** What follows the heading: `reordered`. */
+    note?: string;
     lines: Array<Omit<ICardItem, "rect">>;
 }
 
@@ -110,6 +145,8 @@ export interface ICardContent {
     icon: CardIcon;
     titleEditable: boolean;
     sections: ICardSection[];
+    /** How a diff view marks the card. */
+    diff?: ICardDiff;
 }
 
 /** The narrowest a figure can be sized to. */
@@ -145,6 +182,78 @@ export const tableOf = (figure: IModelFigure): string => {
  */
 export const viewOf = (figure: IModelFigure): string => {
     return figure.view ?? figure.name;
+};
+
+/** What a figure is drawn as. */
+export type FigureKind = "table" | "view" | "routines" | "events" | "sequence"
+    | "rest" | "note" | "picture";
+
+/**
+ * @param figure A figure.
+ *
+ * @returns What it is drawn as.
+ */
+export const kindOf = (figure: IModelFigure): FigureKind => {
+    switch (figureType(figure)) {
+        case TABLE_FIGURE: {
+            return "table";
+        }
+
+        case VIEW_FIGURE: {
+            return "view";
+        }
+
+        case ROUTINE_GROUP_FIGURE: {
+            return "routines";
+        }
+
+        case EVENT_GROUP_FIGURE: {
+            return "events";
+        }
+
+        case SEQUENCE_FIGURE: {
+            return "sequence";
+        }
+
+        case REST_OBJECT_FIGURE: {
+            return "rest";
+        }
+
+        case NOTE_FIGURE: {
+            return "note";
+        }
+
+        default: {
+            return "picture";
+        }
+    }
+};
+
+/**
+ * @param kind What a figure is drawn as.
+ * @param figure The figure.
+ *
+ * @returns The name of the object it shows: a table's, a view's, a
+ *          sequence's; its own for a group or anything else.
+ */
+export const shownObject = (kind: FigureKind, figure: IModelFigure): string => {
+    switch (kind) {
+        case "table": {
+            return tableOf(figure);
+        }
+
+        case "view": {
+            return viewOf(figure);
+        }
+
+        case "sequence": {
+            return sequenceOf(figure);
+        }
+
+        default: {
+            return figure.name;
+        }
+    }
 };
 
 /**
@@ -361,6 +470,7 @@ export const routineCardContent = (
                 return {
                     kind: "routine" as const,
                     text: routineLabel(routine),
+                    key: routine.name,
                     icon: "routine" as const,
                     editable: false,
                 };
@@ -481,6 +591,8 @@ export const layoutCard = (
         text: content.title,
         icon: content.icon,
         editable: content.titleEditable,
+        ...(content.diff === undefined ? {} : {
+            diff: content.diff.mark, tip: content.diff.tip }),
     }];
     let top = CARD.headerHeight + CARD.padding;
     const sections = figure.expanded === false ? [] : content.sections.filter(
@@ -495,6 +607,7 @@ export const layoutCard = (
             rect: { left: CARD.padding, top, width: inner,
                 height: CARD.headingHeight },
             text: section.heading,
+            ...(section.note === undefined ? {} : { detail: section.note }),
             editable: false,
         });
         top += CARD.headingHeight;
@@ -519,6 +632,7 @@ export const layoutCard = (
             : contentHeight,
         contentHeight,
         items,
+        ...(content.diff === undefined ? {} : { diff: content.diff }),
     };
 };
 
@@ -673,6 +787,96 @@ export const startCanvas = (
 };
 
 /**
+ * @param theme The theme.
+ * @param mark How a diff view marks something.
+ *
+ * @returns The colour it is marked in.
+ */
+export const diffColor = (theme: IDiagramTheme, mark: DiffMark): string => {
+    switch (mark) {
+        case "changed": {
+            return theme.diffChanged;
+        }
+
+        case "added": {
+            return theme.diffAdded;
+        }
+
+        case "dropped": {
+            return theme.diffDropped;
+        }
+
+        default: {
+            return theme.diffUncertain;
+        }
+    }
+};
+
+/** How strongly a marked row's background is tinted in its colour. */
+const DIFF_TINT = 0.16;
+/** The width of the bar at a marked row's left, in diagram units. */
+const DIFF_BAR = 2;
+/** The badge's font size, and its padding. */
+const BADGE_FONT_SIZE = 10;
+const BADGE_PADDING = 4;
+
+/**
+ * Draws the badge of a card a diff view marks, at the right of its header.
+ *
+ * @returns Where the badge starts: the title ends before.
+ */
+const drawBadge = (context: CanvasRenderingContext2D, diff: ICardDiff,
+    theme: IDiagramTheme, width: number, middle: number): number => {
+    context.font = `bold ${BADGE_FONT_SIZE}px ${theme.fontFamily}`;
+    const textWidth = context.measureText(diff.badge).width;
+    const badgeWidth = Math.min(textWidth + 2 * BADGE_PADDING,
+        Math.max(0, width / 2));
+    const left = width - TITLE_RESERVE - badgeWidth;
+    const height = BADGE_FONT_SIZE + 6;
+    const color = diffColor(theme, diff.mark);
+    context.fillStyle = color;
+    context.beginPath();
+    context.roundRect(left, middle - height / 2, badgeWidth, height,
+        height / 2);
+    context.fill();
+    context.fillStyle = contrastingText(color);
+    drawClipped(context, diff.badge, left + BADGE_PADDING, middle,
+        badgeWidth - 2 * BADGE_PADDING);
+
+    return left;
+};
+
+/**
+ * Marks a row a diff view marks: its background tinted in its colour
+ * with a bar at its left, a dashed outline where only the other side has
+ * it.
+ */
+const drawRowMark = (context: CanvasRenderingContext2D, item: ICardItem,
+    theme: IDiagramTheme): void => {
+    if (item.diff === undefined) {
+        return;
+    }
+    const { rect } = item;
+    const color = diffColor(theme, item.diff);
+    context.save();
+    context.fillStyle = color;
+    context.globalAlpha = DIFF_TINT;
+    context.fillRect(rect.left - CARD.padding / 2, rect.top,
+        rect.width + CARD.padding, rect.height);
+    context.globalAlpha = 1;
+    context.fillRect(rect.left - CARD.padding / 2, rect.top, DIFF_BAR,
+        rect.height);
+    if (item.ghost === true) {
+        context.strokeStyle = color;
+        context.lineWidth = 1;
+        context.setLineDash([3, 2]);
+        context.strokeRect(rect.left - CARD.padding / 2 + 0.5, rect.top + 0.5,
+            rect.width + CARD.padding - 1, rect.height - 1);
+    }
+    context.restore();
+};
+
+/**
  * Draws a card into a canvas.
  *
  * @param layout The card's layout.
@@ -717,11 +921,15 @@ export const drawTableCard = (
             case "title": {
                 context.drawImage(headerIcons[item.icon ?? "table"], TITLE_INSET,
                     middle - TITLE_ICON / 2, TITLE_ICON, TITLE_ICON);
+                const end = layout.diff === undefined
+                    ? width - TITLE_RESERVE
+                    : drawBadge(context, layout.diff, theme, width, middle)
+                        - CARD.gap;
                 context.font = `bold ${CARD.titleFontSize}px ${theme.fontFamily}`;
                 context.fillStyle = headerText;
                 drawClipped(context, item.text, TITLE_INSET + TITLE_ICON
-                    + CARD.gap, middle, width - TITLE_INSET - TITLE_ICON
-                    - CARD.gap - TITLE_RESERVE);
+                    + CARD.gap, middle, end - TITLE_INSET - TITLE_ICON
+                    - CARD.gap);
                 break;
             }
 
@@ -729,11 +937,24 @@ export const drawTableCard = (
                 context.font = `bold ${CARD.headingFontSize}px `
                     + theme.fontFamily;
                 context.fillStyle = theme.foreground;
+                const headingWidth = Math.min(
+                    context.measureText(item.text).width, rect.width);
                 drawClipped(context, item.text, rect.left, middle, rect.width);
+                // A diff view's note: the columns are reordered.
+                if (item.detail !== undefined
+                    && headingWidth + CARD.gap < rect.width) {
+                    context.font = `italic ${CARD.rowFontSize}px `
+                        + theme.fontFamily;
+                    context.fillStyle = theme.diffChanged;
+                    drawClipped(context, item.detail,
+                        rect.left + headingWidth + CARD.gap, middle,
+                        rect.width - headingWidth - CARD.gap);
+                }
                 break;
             }
 
             default: {
+                drawRowMark(context, item, theme);
                 let x = rect.left;
                 if (item.icon !== undefined) {
                     // The icons are square drawings, drawn square. The key
@@ -748,13 +969,26 @@ export const drawTableCard = (
                     x += CARD.iconSize + CARD.gap;
                 }
                 // A REST object's fields are code, indented as written.
-                context.font = `${CARD.rowFontSize}px ${item.kind === "field"
-                    ? theme.codeFontFamily : theme.fontFamily}`;
-                context.fillStyle = theme.foreground;
+                context.font = `${item.ghost === true ? "italic " : ""}`
+                    + `${CARD.rowFontSize}px ${item.kind === "field"
+                        ? theme.codeFontFamily : theme.fontFamily}`;
+                context.fillStyle = item.ghost === true ? theme.dimmed
+                    : theme.foreground;
                 const available = rect.left + rect.width - x;
                 const nameWidth = Math.min(context.measureText(item.text).width,
                     available);
                 drawClipped(context, item.text, x, middle, available);
+                // What one side lacks is struck through.
+                if (item.diff === "dropped") {
+                    context.save();
+                    context.strokeStyle = theme.diffDropped;
+                    context.lineWidth = 1;
+                    context.beginPath();
+                    context.moveTo(x, middle + 0.5);
+                    context.lineTo(x + nameWidth, middle + 0.5);
+                    context.stroke();
+                    context.restore();
+                }
                 if (item.detail !== undefined && nameWidth + CARD.gap < available) {
                     context.font = `italic ${CARD.rowFontSize}px `
                         + theme.fontFamily;
@@ -767,8 +1001,10 @@ export const drawTableCard = (
     }
     context.restore();
 
-    context.strokeStyle = theme.figureBorder;
-    context.lineWidth = 1;
+    // A card a diff view marks: its border in the mark's colour.
+    context.strokeStyle = layout.diff === undefined ? theme.figureBorder
+        : diffColor(theme, layout.diff.mark);
+    context.lineWidth = layout.diff === undefined ? 1 : 2;
     context.stroke(outline);
 
     return canvas;

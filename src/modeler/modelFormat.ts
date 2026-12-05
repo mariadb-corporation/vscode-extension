@@ -431,6 +431,181 @@ export interface ISchemaDefinition {
     sequences?: IOutlineSequence[];
 }
 
+/**
+ * The kinds of schema object `msm.compare_schema` compares, as its `diff`
+ * and its `objects` argument name them.
+ */
+export const DIFF_KINDS = ["tables", "views", "procedures", "functions",
+    "triggers", "events", "sequences"] as const;
+
+export type DiffKind = typeof DIFF_KINDS[number];
+
+/** One object of each kind, as `uncertain` entries name the kinds. */
+export const DIFF_KIND_SINGULAR: Readonly<Record<DiffKind, string>> = {
+    tables: "table",
+    views: "view",
+    procedures: "procedure",
+    functions: "function",
+    triggers: "trigger",
+    events: "event",
+    sequences: "sequence",
+};
+
+/** A member of an object that differs: a column's type, a view's ALGORITHM. */
+export interface IDiffMemberChange {
+    member: string;
+    expected?: unknown;
+    actual?: unknown;
+}
+
+/** A member of a table's part (a column, an index, ...) that differs. */
+export interface IDiffPartChange extends IDiffMemberChange {
+    /** The column's, index's, foreign key's or check's name. */
+    name: string;
+}
+
+/** What differs in one part of a table: its columns, indexes, ... */
+export interface IDiffTablePart {
+    /** Names only the actual side has. */
+    added?: string[];
+    /** Names only the expected side has. */
+    dropped?: string[];
+    changed?: IDiffPartChange[];
+}
+
+/** A table that differs. */
+export interface IDiffTableChange {
+    name: string;
+    columns?: IDiffTablePart & {
+        /** Whether the columns both sides have are in another order. */
+        reordered?: boolean;
+    };
+    indexes?: IDiffTablePart;
+    foreign_keys?: IDiffTablePart;
+    checks?: IDiffTablePart;
+    options?: IDiffMemberChange[];
+}
+
+/** An object of another kind that differs: a view, a routine, ... */
+export interface IDiffObjectChange {
+    name: string;
+    changes?: IDiffMemberChange[];
+}
+
+/** What differs among the objects of one kind. */
+export interface IKindDiff<Changed = IDiffObjectChange> {
+    /** Only on the actual side. */
+    added?: string[];
+    /** Only on the expected side. */
+    dropped?: string[];
+    changed?: Changed[];
+}
+
+/**
+ * What msm could not tell apart for certain: a text the server may only
+ * have rewritten (a view's SELECT, an expression). Not counted in `equal`.
+ */
+export interface IDiffUncertain {
+    /** The object's kind, singular as msm writes it: `table`, `view`. */
+    kind: string;
+    name: string;
+    /** The table's part: `columns`, `checks`; none for a view. */
+    part?: string | null;
+    /** The part's item: the column, the check. */
+    item?: string | null;
+    /** `definition`, `expression`, `generated`, `default`, `partitioning`. */
+    member: string;
+    expected?: unknown;
+    actual?: unknown;
+    /**
+     * Why mariadb-lsp could not key the texts: `syntax-error`,
+     * `unknown-function`, `unknown-table`, `unresolved-column`,
+     * `ambiguous-column`, `unsupported`, `no-key`.
+     */
+    reason?: string;
+    detail?: string;
+}
+
+/**
+ * What `msm.compare_schema` answers: the schema's objects on the actual
+ * side (the server, or a version of the project) against the expected
+ * one. `added` is what only the actual side has, `dropped` what only the
+ * expected side has.
+ */
+export interface IDiffReport {
+    schema: string;
+    /** The expected side, resolved: `deployed`, `development`, `x.y.z`. */
+    expected?: string;
+    /** The actual side: `live`, `development`, `x.y.z`. */
+    actual?: string;
+    /** The version msm deployed of the schema, where a server says one. */
+    version?: string | null;
+    /** The release compared with, where one was. */
+    expected_version?: string | null;
+    /** Whether the project's snapshot matches its development script. */
+    snapshot_current?: boolean;
+    /** Whether `objects` limited the comparison to some objects. */
+    partial?: boolean;
+    equal: boolean;
+    diff: Partial<Record<Exclude<DiffKind, "tables">, IKindDiff>> & {
+        tables?: IKindDiff<IDiffTableChange>;
+        equal?: boolean;
+    };
+    uncertain: IDiffUncertain[];
+    warnings?: string[];
+}
+
+/** The objects a comparison is limited to, by kind. */
+export type DiffObjects = Partial<Record<DiffKind, string[]>>;
+
+/**
+ * A diff report as a diagram shows it: which side the diagram's own
+ * objects are, and what the two sides are called.
+ */
+export interface IDiagramDiff {
+    report: IDiffReport;
+    /**
+     * The side the diagram draws: the expected one (a server's catalog, a
+     * project against a server) or the actual one (development against a
+     * release). What only the other side has has no row of its own.
+     */
+    diagramSide: "expected" | "actual";
+    /** What the sides are called: `the deployment`, `release 1.2.0`. */
+    expectedLabel: string;
+    actualLabel: string;
+    /** What the comparison was made on: `localhost:3306`. */
+    against: string;
+    /** Whether the schema changed since: the report waits for Refresh. */
+    stale?: boolean;
+}
+
+/**
+ * @param report A report.
+ * @param kind A kind of object.
+ *
+ * @returns What differs among the report's objects of the kind.
+ */
+export const kindDiffOf = (report: IDiffReport,
+    kind: DiffKind): IKindDiff<IDiffObjectChange & IDiffTableChange> => {
+    return (report.diff[kind] ?? {}) as IKindDiff<IDiffObjectChange
+        & IDiffTableChange>;
+};
+
+/**
+ * @param report A report.
+ *
+ * @returns How many objects differ: each kind's added, dropped and
+ *          changed; what is only uncertain is not counted.
+ */
+export const differingCount = (report: IDiffReport): number => {
+    return DIFF_KINDS.reduce((count, kind) => {
+        const diff = kindDiffOf(report, kind);
+
+        return count + (diff.added ?? []).length
+            + (diff.dropped ?? []).length + (diff.changed ?? []).length;
+    }, 0);
+};
+
 /** A diagram's document: one EER diagram, in a notation. */
 export interface IDiagramDocument extends IModelDiagram {
     format: typeof DIAGRAM_FORMAT;

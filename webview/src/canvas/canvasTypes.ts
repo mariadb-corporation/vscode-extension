@@ -481,6 +481,11 @@ export interface IFigureSet {
      * @param probe Where it is.
      */
     toolHover?(tool: string, probe: IProbe): void;
+    /**
+     * @param probe What the pointer is over, not pressed.
+     * @returns What a tooltip there says, if anything.
+     */
+    tooltipAt?(probe: IProbe): string | undefined;
     /** The tool was put down: whatever it was in the middle of ends. */
     toolCancel?(): void;
     /**
@@ -607,6 +612,13 @@ export interface ICanvasEvents {
      * `view` once it settles.
      */
     onViewChanged?(): void;
+    /**
+     * The pointer rests over what has a tooltip, or no longer does.
+     * @param text What it says; undefined for none.
+     * @param x Where the pointer is, in the canvas's CSS pixels.
+     * @param y Where the pointer is.
+     */
+    onTooltip?(text: string | undefined, x: number, y: number): void;
 }
 
 /** What the Navigator shows. */

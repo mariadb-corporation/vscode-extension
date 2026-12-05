@@ -222,6 +222,8 @@ const setUp = (options: ISetUp = {}): IRecorded => {
         }),
         setDevelopmentVersion: answer("setDevelopmentVersion", undefined),
         listLiveSchemaObjects: answer("listLiveSchemaObjects", LIVE),
+        compareSchema: answer("compareSchema",
+            { schema: "sakila", equal: true, diff: {}, uncertain: [] }),
         importLiveSchema: answer("importLiveSchema",
             { task_id: "t2", status: "pending" }),
         getObjectTemplates: answer("getObjectTemplates",
