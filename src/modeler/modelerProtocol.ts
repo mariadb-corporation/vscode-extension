@@ -29,6 +29,7 @@ import type { IMsmSchemaEdit } from "../mcp/msmApi.js";
 import { OBJECT_TYPES, type ObjectType } from "../mcp/types.js";
 import type {
     IDiagramDocument,
+    IDiagramDiff,
     IRestObjectDefinition,
     ISchemaModel,
 } from "./modelFormat.js";
@@ -268,7 +269,14 @@ export type ModelerWebviewMessage =
      */
     | ({ type: "editRestObject" } & IRestObjectPaths)
     /** The toolbar's menu: Auto Layout, of a project's diagram. */
-    | { type: "layoutDiagram"; diagram: string };
+    | { type: "layoutDiagram"; diagram: string }
+    /**
+     * Compares the schema, with what it was compared with last; asks what
+     * to compare with where there is nothing yet, or `pick` says to.
+     */
+    | { type: "requestDiff"; pick?: boolean }
+    /** The diff is hidden: the report goes. */
+    | { type: "clearDiff" };
 
 /** Messages from the extension to the viewer. */
 export type ModelerHostMessage =
@@ -339,4 +347,13 @@ export type ModelerHostMessage =
      * A change made in the Object Details view: shown, put in the
      * history, sent as a `schemaEdit` and taken back where msm refuses it.
      */
-    | { type: "applySchemaChange"; change: IDetailEdits };
+    | { type: "applySchemaChange"; change: IDetailEdits }
+    /**
+     * The diff to paint over the diagrams; none clears it. `busy` while a
+     * comparison runs, with what it compares with; `error` where it failed.
+     * `choice` where there is more than one thing to compare with (a
+     * project's diagram): Compare With is offered only then, as a live
+     * schema's diagram is only ever compared with its own deployment.
+     */
+    | { type: "diff"; diff?: IDiagramDiff; busy?: string; error?: string;
+        choice?: boolean };

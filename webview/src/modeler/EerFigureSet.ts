@@ -28,14 +28,8 @@ import {
     IMAGE_FIGURE,
     inElevationRange,
     LAYER_COLOR,
-    NOTE_FIGURE,
-    EVENT_GROUP_FIGURE,
-    ROUTINE_GROUP_FIGURE,
-    REST_OBJECT_FIGURE,
-    SEQUENCE_FIGURE,
     showsRestObject,
-    TABLE_FIGURE,
-    VIEW_FIGURE,
+    type IDiagramDiff,
     type IModelConnection,
     type IModelDiagram,
     type IModelFigure,
@@ -154,7 +148,11 @@ import {
     drawLabel,
     drawSideLabel,
     drawTableCard,
+    diffColor,
     editRect,
+    kindOf,
+    shownObject,
+    type FigureKind,
     layoutCard,
     MIN_FIGURE_WIDTH,
     eventCardContent,
@@ -172,6 +170,7 @@ import {
     type ICardLayout,
     type MeasureText,
 } from "./tableCard.js";
+import { foreignKeyMark, withDiff } from "./diffMarks.js";
 
 /**
  * The EER diagram as a figure set of the canvas: layers on the page, the
@@ -652,9 +651,6 @@ const sameState = <T extends object>(a: T, b: T): boolean => {
  * a note, or a picture (an image; a figure of a type the viewer does not
  * know is a frame saying so).
  */
-type FigureKind = "table" | "view" | "routines" | "events" | "sequence"
-    | "rest" | "note" | "picture";
-
 /** A figure on the canvas. */
 interface IFigureNode {
     kind: FigureKind;
@@ -715,6 +711,12 @@ interface IConnectionNode {
     handle?: THREE.Group;
     /** The handles on a selected connection's ends: start, end. */
     endHandles?: [THREE.Group, THREE.Group];
+    /**
+     * A diff view's warning triangle beside the middle handle, where the
+     * foreign key differs; what it says is the line's tooltip.
+     */
+    diffMark?: { mesh: THREE.Mesh<THREE.PlaneGeometry,
+        THREE.MeshBasicMaterial>; tip: string; color: string; };
     /** The docking points where it meets its tables: start, end. */
     docks: [THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>,
         THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>];
@@ -764,6 +766,8 @@ export interface IEerFigureSetOptions {
      * figures show.
      */
     restObjects?: IRestObjectDefinition[];
+    /** The diff painted over the diagrams, where the user asked for it. */
+    diff?: IDiagramDiff;
 }
 
 /** A picture of an image figure, or why there is none yet. */
@@ -771,47 +775,6 @@ interface IPicture {
     image?: HTMLImageElement;
     status: string;
 }
-
-/**
- * @param figure A figure.
- *
- * @returns What it is drawn as.
- */
-const kindOf = (figure: IModelFigure): FigureKind => {
-    switch (figureType(figure)) {
-        case TABLE_FIGURE: {
-            return "table";
-        }
-
-        case VIEW_FIGURE: {
-            return "view";
-        }
-
-        case ROUTINE_GROUP_FIGURE: {
-            return "routines";
-        }
-
-        case EVENT_GROUP_FIGURE: {
-            return "events";
-        }
-
-        case SEQUENCE_FIGURE: {
-            return "sequence";
-        }
-
-        case REST_OBJECT_FIGURE: {
-            return "rest";
-        }
-
-        case NOTE_FIGURE: {
-            return "note";
-        }
-
-        default: {
-            return "picture";
-        }
-    }
-};
 
 /**
  * @param diagram A diagram's name.
@@ -857,6 +820,8 @@ export class EerFigureSet implements IFigureSet {
      * switch) loads again only what a new theme's colours need.
      */
     #iconCache = new Map<string, Promise<CardIcons>>();
+    /** The diff view's warning triangles, one texture per colour. */
+    readonly #triangles = new Map<string, THREE.CanvasTexture>();
     /** Counts mounts and unmounts, so a mount overtaken while it waits stops. */
     #mounts = 0;
     /** The layers' stacking, by id: see `#restack`. */
@@ -989,6 +954,7 @@ export class EerFigureSet implements IFigureSet {
             ...node.endHandles ?? [], ...node.handle ? [node.handle] : []]) {
             drop(object);
         }
+        dropTriangle(node);
         this.#connectionIndex.delete(node.connection.id);
     }
 
@@ -1001,6 +967,10 @@ export class EerFigureSet implements IFigureSet {
         this.#rasterQueue.clear();
         disposeGroup(this.#base);
         disposeGroup(this.#lifted);
+        for (const texture of this.#triangles.values()) {
+            texture.dispose();
+        }
+        this.#triangles.clear();
         this.#base.removeFromParent();
         this.#lifted.removeFromParent();
         this.#figures.clear();
@@ -1798,8 +1768,16 @@ export class EerFigureSet implements IFigureSet {
         const upright = isUpright(kind, figure);
         // Standing or lying, as wide as it was sized, else its content.
         figure.width ??= cardWidth(content, this.#measure);
-        const layout = layoutCard(content, figure);
+        let layout = layoutCard(content, figure);
         keepAutoHeight(figure, layout);
+        // A diff view marks the card, with ghost rows maybe: as tall as
+        // they need, though the figure keeps the height it had.
+        const diff = this.#options.diff;
+        const marked = diff === undefined ? undefined
+            : withDiff(content, kind, shownObject(kind, figure), diff);
+        if (marked !== undefined) {
+            layout = layoutCard(marked, figure);
+        }
         // What msm's layout keeps clear of the page: an upright card's
         // footprint; a lying one's is the card.
         if (upright) {
@@ -1890,6 +1868,62 @@ export class EerFigureSet implements IFigureSet {
             }
         }
         this.#host?.invalidate();
+    }
+
+    /**
+     * Paints a diff report over the diagrams, or none: every card is laid
+     * out again, every line coloured. The figures are not changed.
+     *
+     * @param diff The diff; undefined clears it.
+     */
+    public setDiff(diff: IDiagramDiff | undefined): void {
+        this.#options.diff = diff;
+        for (const node of this.#figures.values()) {
+            if (isCard(node.kind)) {
+                this.#relayout(node);
+            }
+        }
+        for (const node of this.#connections) {
+            this.#markConnection(node);
+        }
+        this.#host?.invalidate();
+    }
+
+    /**
+     * @param probe What the pointer is over.
+     *
+     * @returns What a tooltip there says: a diff view's, over a marked
+     *          row, a marked card's title, or a marked line's triangle.
+     */
+    public tooltipAt(probe: IProbe): string | undefined {
+        if (this.#options.diff === undefined) {
+            return undefined;
+        }
+        const scale = this.#host?.scale() ?? 1;
+        for (const node of this.#connections) {
+            const mark = node.diffMark;
+            if (mark === undefined || !mark.mesh.visible) {
+                continue;
+            }
+            const point = probe.pointOn("lifted",
+                this.#handleElevation(node));
+            const at = mark.mesh.position;
+            const reach = DIFF_TRIANGLE_PX / scale;
+            if (point !== undefined && Math.abs(point.x - at.x) <= reach
+                && Math.abs(point.y + at.y) <= reach) {
+                return mark.tip;
+            }
+        }
+        const connection = this.#connectionAt(probe);
+        if (connection?.diffMark !== undefined) {
+            return connection.diffMark.tip;
+        }
+        const hit = this.#figureHit(probe);
+        if (hit?.item?.tip !== undefined) {
+            return hit.item.tip;
+        }
+
+        return undefined;
     }
 
     /** Measures a text in a card's fonts, in diagram units. */
@@ -2446,10 +2480,15 @@ export class EerFigureSet implements IFigureSet {
         if (host === undefined) {
             return;
         }
+        const mark = foreignKeyMark(this.#options.diff,
+            node.connection.table, node.connection.foreignKey);
+        const marked = mark === undefined ? undefined
+            : { tip: mark.tip, color: diffColor(host.theme, mark.mark) };
         const color = node.selected ? host.theme.selection
-            : host.theme.connection;
+            : marked?.color ?? host.theme.connection;
         node.line.material.color.set(color);
         node.markers.material.color.set(color);
+        this.#markDiff(node, marked);
         // Each in its own table's colour, darkened.
         node.docks[0].material.color.copy(dockColor(node.start.figure));
         node.docks[1].material.color.copy(dockColor(node.end.figure));
@@ -2472,6 +2511,60 @@ export class EerFigureSet implements IFigureSet {
             this.#handleElevation(node) * host.lift() + Z.liftedDecoration);
         const size = HANDLE_PX / host.scale();
         node.handle.scale.set(size, size, 1);
+    }
+
+    /**
+     * Gives a line a diff view marks its warning triangle, beside the
+     * middle handle; takes it from one no longer marked.
+     *
+     * @param node The connection.
+     * @param mark What the triangle says, and its colour; none, no
+     *             triangle.
+     */
+    #markDiff(node: IConnectionNode,
+        mark: { tip: string; color: string } | undefined): void {
+        if (mark === undefined || node.connection.visible === false) {
+            dropTriangle(node);
+
+            return;
+        }
+        if (node.diffMark?.color !== mark.color) {
+            dropTriangle(node);
+            let texture = this.#triangles.get(mark.color);
+            if (texture === undefined) {
+                texture = warningTriangle(mark.color);
+                this.#triangles.set(mark.color, texture);
+            }
+            const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+                new THREE.MeshBasicMaterial({ map: texture,
+                    transparent: true, depthTest: false }));
+            setDrawOrder(mesh, DRAW_ORDER.decorations);
+            this.#lifted.add(mesh);
+            node.diffMark = { mesh, tip: mark.tip, color: mark.color };
+        }
+        node.diffMark.tip = mark.tip;
+        this.#placeDiffMark(node);
+    }
+
+    /**
+     * Puts a line's warning triangle beside its middle handle, as large
+     * on the screen at every zoom.
+     */
+    #placeDiffMark(node: IConnectionNode): void {
+        const host = this.#host;
+        const mesh = node.diffMark?.mesh;
+        if (mesh === undefined || host === undefined
+            || node.route === undefined || node.route.points.length < 3) {
+            return;
+        }
+        const scale = host.scale();
+        const at = this.#handlePoint(node);
+        // Up and to the right of the handle: the handle stays free to drag.
+        const offset = (HANDLE_PX + DIFF_TRIANGLE_PX) / scale;
+        mesh.position.set(at.x + offset, -(at.y - offset),
+            this.#handleElevation(node) * host.lift() + Z.liftedDecoration);
+        const size = DIFF_TRIANGLE_PX / scale;
+        mesh.scale.set(size, size, 1);
     }
 
     /**
@@ -2794,6 +2887,7 @@ export class EerFigureSet implements IFigureSet {
             for (const handle of node.endHandles ?? []) {
                 handle.scale.set(size, size, 1);
             }
+            this.#placeDiffMark(node);
         }
     }
 
@@ -3889,7 +3983,9 @@ export class EerFigureSet implements IFigureSet {
         return {
             figureId: node.figure.id,
             table: tableOf(node.figure),
-            column: item?.kind === "column" ? item.text : undefined,
+            // A diff view's ghost row is of no column the table has.
+            column: item?.kind === "column" && item.ghost !== true
+                ? item.text : undefined,
         };
     }
 
@@ -4176,4 +4272,54 @@ const keepAutoHeight = (figure: IModelFigure, layout: ICardLayout): void => {
     if (figure.manualSizing !== true) {
         figure.height = layout.height;
     }
+};
+
+/** A diff view's warning triangle's size on the screen, in CSS pixels. */
+const DIFF_TRIANGLE_PX = 14;
+
+/**
+ * Takes a line's warning triangle away: its geometry and material go, the
+ * texture is the set's, shared by every triangle of its colour.
+ *
+ * @param node The connection.
+ */
+const dropTriangle = (node: IConnectionNode): void => {
+    const mesh = node.diffMark?.mesh;
+    if (mesh !== undefined) {
+        mesh.removeFromParent();
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+        node.diffMark = undefined;
+    }
+};
+
+/**
+ * @param color The triangle's colour.
+ *
+ * @returns A warning triangle with an exclamation mark, as a texture.
+ */
+const warningTriangle = (color: string): THREE.CanvasTexture => {
+    const side = 64;
+    const canvas = document.createElement("canvas");
+    canvas.width = side;
+    canvas.height = side;
+    const context = canvas.getContext("2d");
+    if (context !== null) {
+        context.fillStyle = color;
+        context.beginPath();
+        context.moveTo(side / 2, 4);
+        context.lineTo(side - 4, side - 6);
+        context.lineTo(4, side - 6);
+        context.closePath();
+        context.fill();
+        context.fillStyle = contrastingText(color);
+        context.font = `bold ${String(side * 0.55)}px sans-serif`;
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText("!", side / 2, side * 0.6);
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+
+    return texture;
 };

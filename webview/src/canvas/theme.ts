@@ -46,6 +46,14 @@ export interface IDiagramTheme {
     codeFontFamily: string;
     /** The UI font size in CSS pixels. */
     fontSize: number;
+    /** A diff view's colours: what differs, ... */
+    diffChanged: string;
+    /** ... what only the newer side has, ... */
+    diffAdded: string;
+    /** ... what one side lacks that it should have, ... */
+    diffDropped: string;
+    /** ... and what may only be written differently. */
+    diffUncertain: string;
 }
 
 /** How far a dark theme's paper is lifted towards white. */
@@ -136,5 +144,13 @@ export const readTheme = (): IDiagramTheme => {
         codeFontFamily: read("--vscode-editor-font-family",
             "Menlo, Consolas, monospace"),
         fontSize: Number.parseFloat(read("--vscode-font-size", "13px")) || 13,
+        diffChanged: read("--vscode-editorWarning-foreground",
+            dark ? "#cca700" : "#bf8803"),
+        diffAdded: read("--vscode-gitDecoration-addedResourceForeground",
+            dark ? "#81b88b" : "#587c0c"),
+        diffDropped: read("--vscode-editorError-foreground",
+            dark ? "#f14c4c" : "#e51400"),
+        diffUncertain: read("--vscode-editorInfo-foreground",
+            dark ? "#3794ff" : "#1a85ff"),
     };
 };

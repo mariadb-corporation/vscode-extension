@@ -16,6 +16,7 @@
  */
 
 @import "./spinner.css";
+@import "./tooltip.css";
 
 /* The schema model viewer: a toolbar over a canvas that takes the rest. */
 
@@ -704,4 +705,107 @@ button.toolbarText.toggled {
     color: var(--vscode-foreground);
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/*
+ * The Diff bar (`DiffBar`): below the canvas while a diff view is on.
+ * Its colours are the cards' (theme.ts `diff*`): what differs, what one
+ * side lacks, what only the newer side has, what is uncertain.
+ */
+.diffBar {
+    flex: 0 0 auto;
+    padding: 4px 8px;
+    font-size: 0.85em;
+    border-top: 1px solid var(--vscode-panel-border,
+        var(--vscode-editorWidget-border, transparent));
+    background: var(--vscode-editorWidget-background);
+}
+
+.diffHeadline {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 22px;
+}
+
+.diffSpinner {
+    width: 12px;
+    height: 12px;
+}
+
+.diffStale {
+    color: var(--vscode-editorWarning-foreground, #cca700);
+}
+
+.diffUncertainCount {
+    color: var(--vscode-editorInfo-foreground, #3794ff);
+}
+
+.diffButtons {
+    margin-left: auto;
+    display: flex;
+    gap: 4px;
+}
+
+.diffError {
+    color: var(--vscode-errorForeground, #f14c4c);
+    padding: 2px 0;
+}
+
+.diffElsewhere ul {
+    margin: 2px 0;
+    padding-left: 18px;
+    max-height: 120px;
+    overflow: auto;
+}
+
+.diffKind {
+    color: var(--vscode-descriptionForeground);
+}
+
+.diffLegend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-top: 2px;
+    color: var(--vscode-descriptionForeground);
+}
+
+.diffSwatch::before {
+    content: "";
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 4px;
+    vertical-align: -1px;
+    border-left: 2px solid var(--diff-color);
+    background: color-mix(in srgb, var(--diff-color) 20%, transparent);
+}
+
+.diffSwatch.changed { --diff-color: var(--vscode-editorWarning-foreground, #cca700); }
+.diffSwatch.added { --diff-color: var(--vscode-gitDecoration-addedResourceForeground, #81b88b); }
+.diffSwatch.dropped { --diff-color: var(--vscode-editorError-foreground, #f14c4c); }
+.diffSwatch.uncertain { --diff-color: var(--vscode-editorInfo-foreground, #3794ff); }
+
+.diffSwatch.ghost::before {
+    border: 1px dashed var(--diff-color);
+}
+
+.diffSwatch.triangle::before {
+    border: none;
+    width: 0;
+    height: 0;
+    background: none;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-bottom: 10px solid var(--vscode-editorError-foreground, #f14c4c);
+}
+
+/*
+ * A diff view's tooltip, at the pointer over a marked row or line: the
+ * page's own (tooltip.css), the texts in it kept on their lines.
+ */
+.diffTooltip {
+    white-space: pre-wrap;
+    transform: translate(12px, 16px);
 }
