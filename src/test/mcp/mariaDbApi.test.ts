@@ -281,6 +281,18 @@ describe("MariaDbApi", () => {
         });
     });
 
+    it("lists several types at once, or given names", async () => {
+        await api.listObjects("uuid-1", "world", "all", { limit: 1001 });
+        await api.listObjects("uuid-1", "world", ["table", "view"],
+            { objectNames: ["city"] });
+        expect(caller.calls.map((call) => { return call.args; })).toEqual([
+            { connection_id: "uuid-1", schema_name: "world",
+                object_type: "all", limit: 1001 },
+            { connection_id: "uuid-1", schema_name: "world",
+                object_type: ["table", "view"], object_names: ["city"] },
+        ]);
+    });
+
     it("sends no paging arguments unless asked to page", async () => {
         // The call every shell understands, the language server's among
         // them, is the one without them.
@@ -372,22 +384,29 @@ describe("MariaDbApi", () => {
                 ]);
         });
 
-    it("knows the server's tools from one listing", async () => {
-        let listings = 0;
-        const listing = new MariaDbApi({ ...createCaller({}),
-            listToolNames: () => {
-                listings += 1;
+    it("knows the server's tools and their arguments from one listing",
+        async () => {
+            let listings = 0;
+            const listing = new MariaDbApi({ ...createCaller({}),
+                listTools: () => {
+                    listings += 1;
 
-                return Promise.resolve(["db.get_schema_columns"]);
-            } });
+                    return Promise.resolve([{ name: "db.list_objects",
+                        arguments: ["schema_name", "object_type"] }]);
+                } });
 
-        await expect(listing.hasTool("db.get_schema_columns"))
-            .resolves.toBe(true);
-        await expect(listing.hasTool("db.nothing")).resolves.toBe(false);
-        expect(listings).toBe(1);
-        // A caller that cannot list them is taken to have them all.
-        await expect(api.hasTool("db.get_schema_columns")).resolves.toBe(true);
-    });
+            await expect(listing.hasTool("db.list_objects"))
+                .resolves.toBe(true);
+            await expect(listing.hasTool("db.list_objects", "object_type"))
+                .resolves.toBe(true);
+            await expect(listing.hasTool("db.list_objects", "object_names"))
+                .resolves.toBe(false);
+            await expect(listing.hasTool("db.nothing")).resolves.toBe(false);
+            expect(listings).toBe(1);
+            // A caller that cannot list them is taken to have them all.
+            await expect(api.hasTool("db.list_objects", "object_names"))
+                .resolves.toBe(true);
+        });
 
     it("tells no such object apart from the call failing", async () => {
         // As the server words it, with the SDK's own words in front.

@@ -34,7 +34,9 @@ import type {
     IScriptOptions,
     IStatementResult,
     ObjectType,
+    ObjectTypes,
 } from "../mcp/types.js";
+import { OBJECT_TYPES } from "../mcp/types.js";
 import type {
     IMrsAuthApp,
     IMrsContentFile,
@@ -268,6 +270,8 @@ export interface FakeApiOptions {
     details?: Record<string, IObjectDetails>;
     /** The tools the server has, for `hasTool`; all by default. */
     tools?: string[];
+    /** Tool -> the arguments it takes, for `hasTool`; all by default. */
+    toolArguments?: Record<string, string[]>;
     /** Script text -> the results running it produces. */
     results?: Record<string, IStatementResult[]>;
     /** Runs for any script that `results` does not name. */
@@ -509,17 +513,34 @@ export const createFakeApi = (options: FakeApiOptions = {}): FakeApi => {
             return Promise.resolve(pageOf(schemas, listing));
         },
 
-        listObjects: (_id: string, schema: string, type: string,
+        // Several types at once as one list sorted by name, each entry
+        // saying its type, as mariadb-shell-plugins #178 answers.
+        listObjects: (_id: string, schema: string, type: ObjectTypes,
             listing?: IListObjectsOptions) => {
-            const group = `${schema}/${type}`;
+            const group = `${schema}/${typeof type === "string" ? type
+                : type.join("+")}`;
             api.objectListings.push({
                 group,
                 ...(listing ? { options: listing } : {}),
             });
-            const objects = (options.objects?.[group] ?? [])
-                .filter((object) => {
-                    return startsWithPrefix(object.name, listing?.namePrefix);
-                });
+            const single = typeof type === "string" && type !== "all";
+            const types: readonly ObjectType[] = type === "all"
+                ? OBJECT_TYPES : typeof type === "string" ? [type] : type;
+            const wanted = listing?.objectNames?.map((name) => {
+                return name.toLowerCase();
+            });
+            const objects = types.flatMap((each) => {
+                return (options.objects?.[`${schema}/${each}`] ?? [])
+                    .map((object) => {
+                        return single ? object : { ...object, type: each };
+                    });
+            }).filter((object) => {
+                return startsWithPrefix(object.name, listing?.namePrefix)
+                    && (wanted === undefined
+                        || wanted.includes(object.name.toLowerCase()));
+            }).sort((x, y) => {
+                return x.name.localeCompare(y.name);
+            });
 
             return Promise.resolve(pageOf(objects, listing));
         },
@@ -528,8 +549,12 @@ export const createFakeApi = (options: FakeApiOptions = {}): FakeApi => {
             return Promise.resolve({ schema, objects: [] });
         },
 
-        hasTool: (name: string) => {
-            return Promise.resolve(options.tools?.includes(name) ?? true);
+        hasTool: (name: string, argument?: string) => {
+            const takes = argument === undefined
+                || (options.toolArguments?.[name]?.includes(argument) ?? true);
+
+            return Promise.resolve(
+                (options.tools?.includes(name) ?? true) && takes);
         },
 
         getObjectDetails: (

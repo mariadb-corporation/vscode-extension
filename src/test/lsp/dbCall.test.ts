@@ -23,6 +23,7 @@ import {
     DbCallError,
     type IDbCallHost,
 } from "../../lsp/dbCall.js";
+import { McpToolError } from "../../mcp/protocol.js";
 import { createFakeApi, type FakeApi } from "../helpers.js";
 
 /** A host with one configured connection, open on demand. */
@@ -122,7 +123,7 @@ describe("answerDbCall", () => {
     });
 
     it("refuses db.get_schema_columns for good where the MCP server lacks "
-        + "it, so the server reads table by table", async () => {
+        + "it", async () => {
         const h = host(createFakeApi({ tools: ["db.get_object_details"] }));
 
         await expect(answerDbCall(h, {
@@ -154,6 +155,124 @@ describe("answerDbCall", () => {
             })).rejects.toMatchObject({ permanent: true });
             expect(h.opened).toEqual([]);
         });
+
+    it("passes a listing's page, filter and names on, so it stays bounded",
+        async () => {
+            const api = createFakeApi({
+                schemas: [
+                    { schema_name: "store", schema_type: "User Schema",
+                        schema_comment: "" },
+                    { schema_name: "stock", schema_type: "User Schema",
+                        schema_comment: "" },
+                ],
+                objects: {
+                    "store/table": [{ name: "item", comment: "" },
+                        { name: "sale", comment: "" }],
+                    "store/view": [{ name: "cheap", comment: "VIEW" }],
+                    "store/procedure": [{ name: "restock" }],
+                },
+            });
+            const h = host(api);
+            const connection = "dba@localhost:3310";
+
+            await expect(answerDbCall(h, {
+                connection, tool: "db.list_schemas",
+                arguments: { limit: 1001, offset: 0, name_prefix: "sto",
+                    include_system_schemas: false },
+            })).resolves.toHaveLength(2);
+            // Every type in one list, each entry saying its type.
+            await expect(answerDbCall(h, {
+                connection, tool: "db.list_objects",
+                arguments: { schema_name: "store", object_type: "all",
+                    limit: 1001 },
+            })).resolves.toEqual([
+                { name: "cheap", comment: "VIEW", type: "view" },
+                { name: "item", comment: "", type: "table" },
+                { name: "restock", type: "procedure" },
+                { name: "sale", comment: "", type: "table" },
+            ]);
+            await expect(answerDbCall(h, {
+                connection, tool: "db.list_objects",
+                arguments: { schema_name: "store",
+                    object_type: ["table", "view"], name_prefix: "s" },
+            })).resolves.toEqual([{ name: "sale", comment: "",
+                type: "table" }]);
+            // Which of these names exist, in one call.
+            await expect(answerDbCall(h, {
+                connection, tool: "db.list_objects",
+                arguments: { schema_name: "store", object_type: "all",
+                    object_names: ["RESTOCK", "gone"] },
+            })).resolves.toEqual([{ name: "restock", type: "procedure" }]);
+
+            expect(api.schemaListings).toEqual([{ limit: 1001, offset: 0,
+                namePrefix: "sto", includeSystemSchemas: false }]);
+            expect(api.objectListings).toEqual([
+                { group: "store/all", options: { limit: 1001,
+                    offset: undefined, namePrefix: undefined,
+                    objectNames: undefined } },
+                { group: "store/table+view", options: { limit: undefined,
+                    offset: undefined, namePrefix: "s",
+                    objectNames: undefined } },
+                { group: "store/all", options: { limit: undefined,
+                    offset: undefined, namePrefix: undefined,
+                    objectNames: ["RESTOCK", "gone"] } },
+            ]);
+        });
+
+    it.each([
+        { object_type: "all" },
+        { object_type: ["table", "view"] },
+        { object_type: "table", object_names: ["city"] },
+    ])("refuses %j for good, saying why, where the plugin predates it",
+        async (args) => {
+        const api = createFakeApi({ toolArguments: { "db.list_objects": [
+            "connection_id", "schema_name", "object_type", "limit", "offset",
+            "name_prefix"] } });
+        const h = host(api);
+
+        await expect(answerDbCall(h, {
+            connection: "dba@localhost:3310", tool: "db.list_objects",
+            arguments: { schema_name: "store", ...args },
+        })).rejects.toEqual(new DbCallError("the MCP server's "
+            + "db.list_objects does not take object_names: its plugins are "
+            + "older than the SQL language server needs "
+            + "(mariadb-shell-plugins #178)", true));
+        expect(api.objectListings).toEqual([]);
+        // Nothing opened for it.
+        expect(h.opened).toEqual([]);
+    });
+
+    it("leaves a failed listing of all types retryable where the plugin "
+        + "has them", async () => {
+        const api = createFakeApi();
+        api.listObjects = () => {
+            return Promise.reject(new McpToolError("db.list_objects",
+                "Lost connection to server"));
+        };
+
+        await expect(answerDbCall(host(api), {
+            connection: "dba@localhost:3310", tool: "db.list_objects",
+            arguments: { schema_name: "store", object_type: "all" },
+        })).rejects.not.toBeInstanceOf(DbCallError);
+    });
+
+    it.each([
+        ["db.list_schemas", { limit: 0 }],
+        ["db.list_schemas", { name_prefix: 3 }],
+        ["db.list_schemas", { include_system_schemas: "no" }],
+        ["db.list_objects", { schema_name: "store", object_type: ["user"] }],
+        ["db.list_objects", { schema_name: "store", object_type: "table",
+            object_names: "item" }],
+        ["db.list_objects", { schema_name: "store", object_type: "table",
+            offset: -1 }],
+    ])("refuses %s with %o for good, opening nothing", async (tool, args) => {
+        const h = host(createFakeApi());
+
+        await expect(answerDbCall(h, {
+            connection: "dba@localhost:3310", tool, arguments: args,
+        })).rejects.toMatchObject({ permanent: true });
+        expect(h.opened).toEqual([]);
+    });
 
     it("refuses a connection that is not configured, to be asked again",
         async () => {

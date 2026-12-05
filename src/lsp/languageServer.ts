@@ -47,6 +47,15 @@ export const DOCUMENT_CONTEXT_NOTIFICATION = "mariadb/documentContext";
 /** The request that makes the server read a connection's catalog again. */
 export const REFRESH_CATALOG_REQUEST = "mariadb/refreshCatalog";
 
+/**
+ * The longest script, in UTF-8 bytes, that goes along with
+ * `REFRESH_CATALOG_REQUEST`. A longer one (a dump, a schema script)
+ * changes most of what was read anyway, and the server would split all
+ * of it again: without it the server reads again what it had read.
+ * Agreed with lsp-server (2026-12-05; its own chunk size for splitting).
+ */
+export const REFRESH_SQL_MAX_BYTES = 256 * 1024;
+
 /** The notification that hands the server changed settings. */
 export const DID_CHANGE_CONFIGURATION_NOTIFICATION =
     "workspace/didChangeConfiguration";
@@ -162,14 +171,16 @@ export interface ILanguageServerDependencies {
     /**
      * Listens for scripts run on a connection.
      *
-     * @param listener Called with the connection URI, the script and
-     *        whether a statement of it that changes the catalog succeeded.
+     * @param listener Called with the connection URI, the script,
+     *        whether a statement of it that changes the catalog succeeded,
+     *        and the schema the script started in (undefined for none).
      *
      * @returns A function that stops listening.
      */
     onDidRunScript(
         listener: (
             connection: string, script: string, changedCatalog: boolean,
+            schema: string | undefined,
         ) => void,
     ): () => void;
     /**
@@ -269,9 +280,10 @@ export class LanguageServer implements vscode.Disposable {
             },
             {
                 dispose: deps.onDidRunScript(
-                    (connection, _script, changedCatalog) => {
+                    (connection, script, changedCatalog, schema) => {
                         if (changedCatalog) {
-                            this.refreshCatalog(connection);
+                            this.refreshCatalog(connection,
+                                { sql: script, currentSchema: schema });
                         }
                     }),
             },
@@ -565,10 +577,18 @@ export class LanguageServer implements vscode.Disposable {
      *
      * @param connection The connection whose catalog changed; none for
      *        every catalog the server has read, and the workspace catalog.
+     * @param ran The script that changed it, and the schema its session
+     *        was in as it started: the server finds the schemas its
+     *        statements changed and reads again only what it had read of
+     *        those, not the whole catalog. None where no script is known
+     *        (a load, a copy, the refresh button), or where it is longer
+     *        than `REFRESH_SQL_MAX_BYTES`: everything it had read is read
+     *        again.
      *
      * @returns Nothing.
      */
-    public refreshCatalog(connection?: string): void {
+    public refreshCatalog(connection?: string,
+        ran?: { sql: string; currentSchema?: string }): void {
         if (this.#state.kind !== "running") {
             return;
         }
@@ -584,7 +604,12 @@ export class LanguageServer implements vscode.Disposable {
                 // No document uses it, so the server never read it.
                 return;
             }
-            params = { textDocument: { uri: document } };
+            // A server before these members ignores them, and reads the
+            // whole catalog again.
+            const small = ran !== undefined
+                && Buffer.byteLength(ran.sql, "utf8") <= REFRESH_SQL_MAX_BYTES;
+            params = { textDocument: { uri: document },
+                ...(small ? ran : {}) };
         }
         this.#state.client.sendRequest(REFRESH_CATALOG_REQUEST, params)
             .catch((error: unknown) => {

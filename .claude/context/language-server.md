@@ -15,7 +15,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 | --- | --- |
 | `locator.ts` | Finds the binary: `mariadb.lsp.path` alone when set, else `mariadb-lsp` on the PATH, else the one next to `mariadb-shell` in a MariaDB Shell installation, newest version directory first (`shellInstallPath`: `<installPrefix>/<version>/bin/mariadb-lsp`, `.exe` on Windows; the prefix is the shell lookup's, `~/.local/share/mariadb-shell`, `%LOCALAPPDATA%\Programs\mariadb-shell` or `MARIADB_SHELL_PREFIX`). The shell's install scripts (`install.sh`, `install.ps1`) put it there; `~/.local/bin` is not looked at, since only the shell's own symlinks go there. Each candidate is probed with `--version`, which has to print `mariadb-lsp <x.y.z>` at least `MINIMUM_LSP_VERSION` (26.9.4, the first with `--version`). Shares `ShellEnvironment` and the version helpers with the shell lookup. |
 | `languageServer.ts` | `LanguageServer`, the controller: states `stopped` / `starting` / `running` / `unavailable`, the restart on settings changes, the `mariadb/documentContext` notifications. Talks to the client through `ILanguageClientHandle`, so it is tested with a fake. |
-| `dbCall.ts` | `answerDbCall`: the server's `mariadb/dbCall` requests (`{connection, tool, arguments}`) made as typed `db.*` calls on the MCP server, on a session of its own (`LANGUAGE_SERVER_SESSION`, "Language Server") on that URI, opened if need be: on the tree's, a click in the tree and its Object Details queued behind every table the server described. Only `db.list_schemas`, `db.list_objects`, `db.get_object_details`, `db.get_schema_columns` and `db.execute_sql`, the last only for the statements in `ALLOWED_SQL` (compared with runs of blanks as one space and no `;` at the end; see PROJECT_CONTEXT.md, "Kept in sync with lsp-server"); anything else, and a bad argument, is refused for good (`DbCallError.permanent`), before anything is opened. A refused statement is logged in the MariaDB channel, the one place a server newer than the list shows. A URI that is not a configured connection is refused but may be asked again: it may be added later. `db.get_schema_columns` (a schema's tables and views, columns, keys and outgoing foreign keys in one call; agreed with lsp-server 2026-12-02 so the server stops describing table by table) takes `schema_name` and, only where sent, `object_names` (strings), `limit` (whole, >= 1) and `offset` (whole, >= 0), anything else refused for good. Each tool is an entry of `TOOLS`, which checks its arguments before anything is opened and returns the call to make. Any tool the MCP server lacks (`IMariaDbApi.hasTool`, its tool list read once per server start - not the shell's version, as a build between releases has a new tool under the older number) is refused for good, before a session is opened; for `db.get_schema_columns` the server then falls back to `db.get_object_details` per table. |
+| `dbCall.ts` | `answerDbCall`: the server's `mariadb/dbCall` requests (`{connection, tool, arguments}`) made as typed `db.*` calls on the MCP server, on a session of its own (`LANGUAGE_SERVER_SESSION`, "Language Server") on that URI, opened if need be: on the tree's, a click in the tree and its Object Details queued behind every table the server described. Only `db.list_schemas`, `db.list_objects`, `db.get_object_details`, `db.get_schema_columns` and `db.execute_sql`. The listings' `limit`, `offset` and `name_prefix` (and `include_system_schemas`) are passed on, as are `db.list_objects`' `object_type` `"all"` or a list of types and `object_names` (mariadb-shell-plugins #178): they keep a reading to one page or one schema, which is the point of lsp-server's on-demand reading (2026-12-05); until then they were dropped and every listing read everything. A plugin before #178 lacks those forms: where `db.list_objects` does not take `object_names` (`IMariaDbApi.hasTool(tool, argument)`, from its listed input schema), they are refused for good before a session is opened, with a message naming #178 - mariadb-lsp has no fallback for such a plugin since lsp-server #75 (28cef84), so the refusal is what tells the user why completion stays empty, and a plugin that old would also ignore `object_names` and list everything. A tool error stays retryable. `db.execute_sql` runs only the statements in `ALLOWED_SQL` (compared with runs of blanks as one space and no `;` at the end; see PROJECT_CONTEXT.md, "Kept in sync with lsp-server"); anything else, and a bad argument, is refused for good (`DbCallError.permanent`), before anything is opened. A refused statement is logged in the MariaDB channel, the one place a server newer than the list shows. A URI that is not a configured connection is refused but may be asked again: it may be added later. `db.get_schema_columns` (a schema's tables and views, columns, keys and outgoing foreign keys in one call; agreed with lsp-server 2026-12-02 so the server stops describing table by table) takes `schema_name` and, only where sent, `object_names` (strings), `limit` (whole, >= 1) and `offset` (whole, >= 0), anything else refused for good. Each tool is an entry of `TOOLS`, which checks its arguments before anything is opened and returns the call to make. Any tool the MCP server lacks (`IMariaDbApi.hasTool`, its tool list read once per server start - not the shell's version, as a build between releases has a new tool under the older number) is refused for good, before a session is opened. |
 | `settings.ts` | `serverSettings`: the `mariadb.lsp.*` settings under the server's option names (`progressThresholdMB` becomes bytes; values the server would refuse are left out), and which settings restart the server and which are sent to it. |
 | `parseProgress.ts` | `ParseProgressStatus`: the status bar entry for `mariadb/parseProgress`. |
 | `nodeClient.ts` | The only file importing `vscode-languageclient/node`: the `LanguageClient` (id `mariadb.lsp`, output channel **MariaDB SQL Language Server**), the document selector (`mariadb-sql` and `sql`, `file`, `untitled` and `vscode-notebook-cell` - a notebook's SQL cells), and the middleware. `extension.test.ts` mocks this module, since the library needs the real `vscode`. The server process is spawned here (server options as a function) rather than by the library, which keeps its process private and, after a failed start, neither stops nor kills it: the handle kills it after a failed start and after `stop()`. All clients share one output channel; the library's own is not disposed on `stop()`, so every restart left another behind. |
@@ -118,12 +118,25 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   for the server (`wasDisconnected`): its reads are refused, to be asked
   again, until a run, the tree or anything else connects it. That session
   does not follow a `SET sql_mode` or `USE` run in an editor, so the
-  editors' session's state goes with each document's context (below). A
-  reading lists names only; the details of a table, view or routine are
-  one `db.get_object_details` call each, made when a completion, hover or
-  signature help first needs them. A failed call is a JSON-RPC error with
-  `data.permanent`; the server retries the others with its back-off, and
-  `mariadb/refreshCatalog` reads again at once.
+  editors' session's state goes with each document's context (below).
+  The server reads only what a document needs (lsp-server #75, asked for
+  to keep the load off servers with thousands of schemas, the user's
+  rule: no call that has no use): a reading is the `sql_mode` query and
+  one page of schema names; the current schema's objects are listed up
+  front (`db.list_objects` `"all"`, a page), any other schema only when a
+  document names it, and details only for the objects a request meets
+  (`db.get_schema_columns` by name). A failed call is a JSON-RPC error
+  with `data.permanent`; the server retries the others with its
+  back-off, and `mariadb/refreshCatalog` reads again at once. It needs
+  mariadb-shell-plugins #178 (`"all"`, `object_names`) and
+  `db.get_schema_columns`, with no fallback for older plugins (lsp-server
+  #75, 28cef84: the shell and its plugins ship with it). `dbCall.ts`
+  still refuses for good, naming #178, the forms a plugin before it
+  lacks, where its `db.list_objects` does not list `object_names` among
+  its arguments (kept on the user's decision, 2026-12-05): the reason
+  shows instead of a tool error retried forever, and such a plugin
+  would also ignore `object_names` and list everything. Every tool error
+  (maybe a lost connection) stays retryable.
 - Stopped in `deactivate()` before the connections and the MCP session.
 - A start that throws past its own handling leaves the state
   `unavailable`, never `starting`, which every later `start()` and
@@ -156,11 +169,26 @@ too) and whether a `CREATE`, `ALTER`, `DROP` or `RENAME` of it succeeded
 (`changesCatalog`, the same flag that redraws the Connections view; see
 [connections.md](connections.md)), and when one did the controller sends
 `mariadb/refreshCatalog` naming a document the server has open on that
-connection; none open on it, nothing is sent.
+connection; none open on it, nothing is sent. The script goes along as
+`sql`, exactly as it ran, with `currentSchema`, the schema the editors'
+session was in as it started (the listener's fourth argument, read after
+the session was put into a picked schema and before the script's own
+`USE`): the server finds the schemas the script's CREATE, ALTER, DROP and
+RENAME statements changed - the extension parses no SQL for that - and
+reads again only what it had read of those, the schema list only after a
+CREATE or DROP SCHEMA (agreed with lsp-server 2026-12-05, to keep the
+load off servers with thousands of schemas). A server before these
+members ignores them and reads the whole catalog again, so they are
+always sent - but for a script longer than `REFRESH_SQL_MAX_BYTES`
+(256 KiB of UTF-8; a dump or a schema script, which changes most of what
+was read anyway), which leaves both out: the server then reads again
+only what it had read, not splitting the script (agreed with lsp-server
+2026-12-05; its own chunk size for splitting).
 `LanguageServer.refreshCatalog` does the same for a load, a copy (the
 target's connection) or an import that finished (`UtilCommands`' host
 `refresh(uri)`), and with no connection, for every catalog, from the
-Connections view's refresh button. Changes from other clients, or from
+Connections view's refresh button; neither has a script to send, and the
+server then reads again whatever it had read. Changes from other clients, or from
 an agent through the MCP server, are seen only after that button or with
 `catalogRefreshSeconds`.
 The UI test's completion of the sandbox's tables depends on this: the
