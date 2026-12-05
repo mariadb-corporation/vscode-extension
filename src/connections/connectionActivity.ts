@@ -525,7 +525,7 @@ export const createLoggingApi = (
             );
         },
 
-        hasTool: (name) => { return api.hasTool(name); },
+        hasTool: (name, argument) => { return api.hasTool(name, argument); },
 
         // Reported as a run, by the execution service.
         executeScript: (connectionId, sqlScript, stopOnError, limit,

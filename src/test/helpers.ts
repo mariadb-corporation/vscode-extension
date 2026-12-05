@@ -270,6 +270,8 @@ export interface FakeApiOptions {
     details?: Record<string, IObjectDetails>;
     /** The tools the server has, for `hasTool`; all by default. */
     tools?: string[];
+    /** Tool -> the arguments it takes, for `hasTool`; all by default. */
+    toolArguments?: Record<string, string[]>;
     /** Script text -> the results running it produces. */
     results?: Record<string, IStatementResult[]>;
     /** Runs for any script that `results` does not name. */
@@ -547,8 +549,12 @@ export const createFakeApi = (options: FakeApiOptions = {}): FakeApi => {
             return Promise.resolve({ schema, objects: [] });
         },
 
-        hasTool: (name: string) => {
-            return Promise.resolve(options.tools?.includes(name) ?? true);
+        hasTool: (name: string, argument?: string) => {
+            const takes = argument === undefined
+                || (options.toolArguments?.[name]?.includes(argument) ?? true);
+
+            return Promise.resolve(
+                (options.tools?.includes(name) ?? true) && takes);
         },
 
         getObjectDetails: (

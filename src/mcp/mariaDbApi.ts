@@ -127,30 +127,46 @@ export interface IToolCaller {
         timeoutMs?: number,
     ): Promise<IToolResult>;
     /**
-     * @returns The names of the tools the server has. A caller without
-     *          it - most tests' - is taken to have every tool.
+     * @returns The tools the server has, each with the names of its
+     *          arguments. A caller without it - most tests' - is taken
+     *          to have every tool, each taking every argument.
      */
-    listToolNames?(): Promise<string[]>;
+    listTools?(): Promise<IToolInfo[]>;
+}
+
+/** A tool as the server lists it. */
+export interface IToolInfo {
+    name: string;
+    /** The names of its arguments, from its input schema. */
+    arguments: string[];
 }
 
 /**
  * The `db.*` tools of the MariaDB MCP server, as typed calls.
  */
 export class MariaDbApi implements IMariaDbApi {
-    /** The server's tools, read once: one API is one server's run. */
-    #tools?: Promise<Set<string>>;
+    /**
+     * The server's tools and their arguments, read once: one API is one
+     * server's run.
+     */
+    #tools?: Promise<Map<string, Set<string>>>;
 
     public constructor(private readonly caller: IToolCaller) { }
 
-    public async hasTool(name: string): Promise<boolean> {
-        if (this.caller.listToolNames === undefined) {
+    public async hasTool(name: string, argument?: string): Promise<boolean> {
+        if (this.caller.listTools === undefined) {
             return true;
         }
-        this.#tools ??= this.caller.listToolNames().then((names) => {
-            return new Set(names);
+        this.#tools ??= this.caller.listTools().then((tools) => {
+            return new Map(tools.map((tool) => {
+                return [tool.name, new Set(tool.arguments)];
+            }));
         });
         try {
-            return (await this.#tools).has(name);
+            const args = (await this.#tools).get(name);
+
+            return args !== undefined
+                && (argument === undefined || args.has(argument));
         } catch (error) {
             // Asked again next time rather than taken as "none".
             this.#tools = undefined;

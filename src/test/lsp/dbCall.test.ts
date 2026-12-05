@@ -219,26 +219,38 @@ describe("answerDbCall", () => {
             ]);
         });
 
-    it("refuses all types for good where the plugin predates them, so the "
-        + "server lists type by type", async () => {
-        const api = createFakeApi();
-        const refusal = "'all' is not a supported object type.";
-        api.listObjects = (_id, _schema, type) => {
-            return Promise.reject(new McpToolError("db.list_objects",
-                type === "all" ? refusal : "Lost connection to server"));
-        };
+    it.each([
+        { object_type: "all" },
+        { object_type: ["table", "view"] },
+        { object_type: "table", object_names: ["city"] },
+    ])("refuses %j for good where the plugin predates it, so the server "
+        + "lists type by type", async (args) => {
+        const api = createFakeApi({ toolArguments: { "db.list_objects": [
+            "connection_id", "schema_name", "object_type", "limit", "offset",
+            "name_prefix"] } });
         const h = host(api);
-        const connection = "dba@localhost:3310";
 
         await expect(answerDbCall(h, {
-            connection, tool: "db.list_objects",
+            connection: "dba@localhost:3310", tool: "db.list_objects",
+            arguments: { schema_name: "store", ...args },
+        })).rejects.toEqual(new DbCallError("the MCP server's "
+            + "db.list_objects does not take object_names", true));
+        expect(api.objectListings).toEqual([]);
+        // Nothing opened for it.
+        expect(h.opened).toEqual([]);
+    });
+
+    it("leaves a failed listing of all types retryable where the plugin "
+        + "has them", async () => {
+        const api = createFakeApi();
+        api.listObjects = () => {
+            return Promise.reject(new McpToolError("db.list_objects",
+                "Lost connection to server"));
+        };
+
+        await expect(answerDbCall(host(api), {
+            connection: "dba@localhost:3310", tool: "db.list_objects",
             arguments: { schema_name: "store", object_type: "all" },
-        })).rejects.toEqual(new DbCallError(refusal, true));
-        // One type, which every plugin has: its failure is no refusal of
-        // the call, and the server may ask again.
-        await expect(answerDbCall(h, {
-            connection, tool: "db.list_objects",
-            arguments: { schema_name: "store", object_type: "table" },
         })).rejects.not.toBeInstanceOf(DbCallError);
     });
 

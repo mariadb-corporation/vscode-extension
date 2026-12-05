@@ -422,12 +422,14 @@ export interface IMariaDbApi {
     ): Promise<ISchemaColumns>;
     /**
      * @param name A tool.
+     * @param argument One of its arguments; left out, the tool alone.
      *
-     * @returns Whether the MCP server has it - one that predates it does
-     *          not, whatever its version says. A server whose tools cannot
-     *          be listed is taken to have them all.
+     * @returns Whether the MCP server has it, taking the argument - one
+     *          that predates them does not, whatever its version says. A
+     *          server whose tools cannot be listed is taken to have them
+     *          all.
      */
-    hasTool(name: string): Promise<boolean>;
+    hasTool(name: string, argument?: string): Promise<boolean>;
     executeScript(
         connectionId: string,
         sqlScript: string,

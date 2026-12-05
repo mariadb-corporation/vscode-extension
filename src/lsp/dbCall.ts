@@ -23,7 +23,6 @@
  */
 
 import { withDefaultScheme } from "../connections/connectionUri.js";
-import { McpToolError } from "../mcp/protocol.js";
 import {
     OBJECT_TYPES,
     type IListOptions,
@@ -251,21 +250,9 @@ const TOOLS: Record<string, (args: Record<string, unknown>,
         const type = objectTypes(args);
         const options = { ...listOptions(args),
             objectNames: names(args, "object_names") };
-        // What a plugin before mariadb-shell-plugins #178 refuses for good:
-        // its refusal has to say so, or the server asks again and again
-        // instead of falling back to listing type by type.
-        const newer = typeof type !== "string" || type === "all"
-            || options.objectNames !== undefined;
 
-        return async (api, id) => {
-            try {
-                return await api.listObjects(id, schema, type, options);
-            } catch (error) {
-                if (newer && error instanceof McpToolError) {
-                    throw new DbCallError(error.message, true);
-                }
-                throw error;
-            }
+        return (api, id) => {
+            return api.listObjects(id, schema, type, options);
         };
     },
     "db.get_object_details": (args) => {
@@ -303,6 +290,26 @@ const TOOLS: Record<string, (args: Record<string, unknown>,
 };
 
 /**
+ * @param tool The tool the server asked for.
+ * @param args Its arguments.
+ *
+ * @returns The argument of the plugin's tool the call needs beyond the
+ *          tool itself: `object_names`, for given names and for all types
+ *          or a list of them - all three came with mariadb-shell-plugins
+ *          #178. A plugin before it would ignore the names and list
+ *          everything, and fails `"all"` as it would a typo, which the
+ *          server could not tell from a lost connection.
+ */
+const newerArgument = (tool: string,
+    args: Record<string, unknown>): string | undefined => {
+    const type = args.object_type;
+
+    return tool === "db.list_objects" && (Array.isArray(type)
+        || type === "all" || args.object_names !== undefined)
+        ? "object_names" : undefined;
+};
+
+/**
  * Makes the call the server asked for.
  *
  * @param host The connections and the API.
@@ -329,6 +336,14 @@ export const answerDbCall = async (
     if (!await api.hasTool(params.tool)) {
         throw new DbCallError(
             `the MCP server does not have ${params.tool}`, true);
+    }
+    // Refused for good, so the server falls back to listing type by type;
+    // a tool error stays one it may retry.
+    const argument = newerArgument(params.tool, params.arguments);
+    if (argument !== undefined
+        && !await api.hasTool(params.tool, argument)) {
+        throw new DbCallError(`the MCP server's ${params.tool} does not `
+            + `take ${argument}`, true);
     }
     // Only a configured connection is opened: the URI came out of a file's
     // header, and the server would retry one that is not there yet - it
