@@ -45,6 +45,7 @@ import type {
     IScriptOptions,
     IStatementResult,
     ObjectType,
+    ObjectTypes,
 } from "./types.js";
 import { errorText } from "../text.js";
 
@@ -448,20 +449,22 @@ export class MariaDbApi implements IMariaDbApi {
     }
 
     /**
-     * Lists the objects of one type in a schema.
+     * Lists the objects of one type in a schema, or of several types at
+     * once.
      *
      * @param connectionId The UUID returned by `connect`.
      * @param schemaName The schema to look in.
-     * @param objectType The type of object to list.
-     * @param options One page of them, and a name filter; left out, all
-     *                of them.
+     * @param objectType The type of object to list; several, or `"all"`,
+     *                   for one list of them, sorted by name.
+     * @param options One page of them, a name filter and given names;
+     *                left out, all of them.
      *
      * @returns One entry per object.
      */
     public async listObjects(
         connectionId: string,
         schemaName: string,
-        objectType: ObjectType,
+        objectType: ObjectTypes,
         options?: IListObjectsOptions,
     ): Promise<IObjectInfo[]> {
         const name = "db.list_objects";
@@ -471,6 +474,8 @@ export class MariaDbApi implements IMariaDbApi {
             schema_name: schemaName,
             object_type: objectType,
             ...listArguments(options),
+            ...(options?.objectNames === undefined ? {}
+                : { object_names: options.objectNames }),
         }));
     }
 
@@ -603,7 +608,7 @@ export class MariaDbApi implements IMariaDbApi {
  * @returns The arguments to spread into the call.
  */
 const listArguments = (
-    options: IListObjectsOptions | undefined,
+    options: Omit<IListObjectsOptions, "objectNames"> | undefined,
 ): { limit?: number; offset?: number; name_prefix?: string } => {
     return {
         ...pageArguments(options),

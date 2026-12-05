@@ -162,14 +162,16 @@ export interface ILanguageServerDependencies {
     /**
      * Listens for scripts run on a connection.
      *
-     * @param listener Called with the connection URI, the script and
-     *        whether a statement of it that changes the catalog succeeded.
+     * @param listener Called with the connection URI, the script,
+     *        whether a statement of it that changes the catalog succeeded,
+     *        and the schema the script started in (undefined for none).
      *
      * @returns A function that stops listening.
      */
     onDidRunScript(
         listener: (
             connection: string, script: string, changedCatalog: boolean,
+            schema: string | undefined,
         ) => void,
     ): () => void;
     /**
@@ -269,9 +271,10 @@ export class LanguageServer implements vscode.Disposable {
             },
             {
                 dispose: deps.onDidRunScript(
-                    (connection, _script, changedCatalog) => {
+                    (connection, script, changedCatalog, schema) => {
                         if (changedCatalog) {
-                            this.refreshCatalog(connection);
+                            this.refreshCatalog(connection,
+                                { sql: script, currentSchema: schema });
                         }
                     }),
             },
@@ -565,10 +568,17 @@ export class LanguageServer implements vscode.Disposable {
      *
      * @param connection The connection whose catalog changed; none for
      *        every catalog the server has read, and the workspace catalog.
+     * @param ran The script that changed it, and the schema its session
+     *        was in as it started: the server finds the schemas its
+     *        statements changed and reads again only what it had read of
+     *        those, not the whole catalog. None where no script is known
+     *        (a load, a copy, the refresh button): everything it had read
+     *        is read again.
      *
      * @returns Nothing.
      */
-    public refreshCatalog(connection?: string): void {
+    public refreshCatalog(connection?: string,
+        ran?: { sql: string; currentSchema?: string }): void {
         if (this.#state.kind !== "running") {
             return;
         }
@@ -584,7 +594,16 @@ export class LanguageServer implements vscode.Disposable {
                 // No document uses it, so the server never read it.
                 return;
             }
-            params = { textDocument: { uri: document } };
+            // A server before these members ignores them, and reads the
+            // whole catalog again.
+            params = {
+                textDocument: { uri: document },
+                ...(ran === undefined ? {} : {
+                    sql: ran.sql,
+                    ...(ran.currentSchema === undefined ? {}
+                        : { currentSchema: ran.currentSchema }),
+                }),
+            };
         }
         this.#state.client.sendRequest(REFRESH_CATALOG_REQUEST, params)
             .catch((error: unknown) => {

@@ -41,7 +41,8 @@ export interface ISchemaInfo {
  * `limit` the whole listing comes back; a page shorter than `limit` is the
  * last (see `IPageRequest`).
  */
-export interface IListSchemasOptions extends IListObjectsOptions {
+export interface IListSchemasOptions
+    extends Omit<IListObjectsOptions, "objectNames"> {
     /**
      * False leaves the server's own schemas out, on the server, before the
      * page is cut - so a page of 200 holds 200 user schemas. Default true.
@@ -51,7 +52,7 @@ export interface IListSchemasOptions extends IListObjectsOptions {
 
 /**
  * What `db.list_objects` is asked for, beyond the connection, schema and
- * type: a page (see `IListSchemasOptions`), and a name filter.
+ * type: a page (see `IListSchemasOptions`), a name filter, and given names.
  */
 export interface IListObjectsOptions extends Partial<IPageRequest> {
     /**
@@ -59,6 +60,13 @@ export interface IListObjectsOptions extends Partial<IPageRequest> {
      * server escapes `%` and `_`. Empty or left out, no filter.
      */
     namePrefix?: string;
+    /**
+     * Only the objects of these names, whatever their case; one the schema
+     * does not hold is left out of the answer. A server before
+     * `object_type: "all"` (mariadb-shell-plugins #178) refuses the call.
+     * Left out, no such filter.
+     */
+    objectNames?: readonly string[];
 }
 
 /** The object types `db.list_objects` understands. */
@@ -74,9 +82,18 @@ export const OBJECT_TYPES = [
 
 export type ObjectType = (typeof OBJECT_TYPES)[number];
 
+/**
+ * What `db.list_objects` lists: one type, or - on a server with
+ * mariadb-shell-plugins #178; one before it refuses the call - several
+ * types or `"all"` of them in one list, each entry then saying its `type`.
+ */
+export type ObjectTypes = ObjectType | "all" | readonly ObjectType[];
+
 /** One entry of `db.list_objects`. */
 export interface IObjectInfo {
     name: string;
+    /** What it is, where several types were listed at once. */
+    type?: ObjectType;
     /** Tables and views carry a comment. */
     comment?: string;
     /** Sequences carry their value data type. */
@@ -386,7 +403,7 @@ export interface IMariaDbApi {
     listObjects(
         connectionId: string,
         schemaName: string,
-        objectType: ObjectType,
+        objectType: ObjectTypes,
         options?: IListObjectsOptions,
     ): Promise<IObjectInfo[]>;
     getObjectDetails(

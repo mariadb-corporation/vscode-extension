@@ -281,6 +281,18 @@ describe("MariaDbApi", () => {
         });
     });
 
+    it("lists several types at once, or given names", async () => {
+        await api.listObjects("uuid-1", "world", "all", { limit: 1001 });
+        await api.listObjects("uuid-1", "world", ["table", "view"],
+            { objectNames: ["city"] });
+        expect(caller.calls.map((call) => { return call.args; })).toEqual([
+            { connection_id: "uuid-1", schema_name: "world",
+                object_type: "all", limit: 1001 },
+            { connection_id: "uuid-1", schema_name: "world",
+                object_type: ["table", "view"], object_names: ["city"] },
+        ]);
+    });
+
     it("sends no paging arguments unless asked to page", async () => {
         // The call every shell understands, the language server's among
         // them, is the one without them.

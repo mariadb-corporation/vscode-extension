@@ -28,6 +28,7 @@ import {
     type IMariaDbApi,
     type ISchemaColumnsOptions,
     type ObjectType,
+    type ObjectTypes,
 } from "../mcp/types.js";
 
 /** The request, server to client. */
@@ -126,6 +127,23 @@ const count = (args: Record<string, unknown>, name: string,
 };
 
 /**
+ * @param args A call's arguments.
+ * @param name One that may be left out.
+ *
+ * @returns It, where it is given: a list of strings.
+ */
+const names = (args: Record<string, unknown>,
+    name: string): string[] | undefined => {
+    const value = args[name];
+    if (value !== undefined && (!Array.isArray(value)
+        || !value.every((each) => { return typeof each === "string"; }))) {
+        throw new DbCallError(`${name} has to be a list of names`, true);
+    }
+
+    return value as string[] | undefined;
+};
+
+/**
  * @param args `db.get_schema_columns`'s arguments, less the schema.
  *
  * @returns Them, as the API takes them: only those given.
@@ -133,15 +151,40 @@ const count = (args: Record<string, unknown>, name: string,
 const schemaColumnsOptions = (
     args: Record<string, unknown>,
 ): ISchemaColumnsOptions => {
-    const names = args.object_names;
-    if (names !== undefined && (!Array.isArray(names)
-        || !names.every((name) => { return typeof name === "string"; }))) {
-        throw new DbCallError("object_names has to be a list of names", true);
-    }
     return {
-        objectNames: names as string[] | undefined,
+        objectNames: names(args, "object_names"),
         limit: count(args, "limit", 1),
         offset: count(args, "offset", 0),
+    };
+};
+
+/**
+ * @param args A call's arguments.
+ * @param name One that may be left out.
+ *
+ * @returns It, where it is given: a string.
+ */
+const optionalText = (args: Record<string, unknown>,
+    name: string): string | undefined => {
+    return args[name] === undefined ? undefined : text(args, name);
+};
+
+/**
+ * A listing's page and name filter, which bound what the server is asked
+ * for: dropped, a listing meant to be one page would read every schema
+ * or object.
+ *
+ * @param args A listing tool's arguments.
+ *
+ * @returns Them, as the API takes them: only those given.
+ */
+const listOptions = (args: Record<string, unknown>): {
+    limit?: number; offset?: number; namePrefix?: string;
+} => {
+    return {
+        limit: count(args, "limit", 1),
+        offset: count(args, "offset", 0),
+        namePrefix: optionalText(args, "name_prefix"),
     };
 };
 
@@ -154,6 +197,33 @@ const objectType = (args: Record<string, unknown>): ObjectType => {
     return value as ObjectType;
 };
 
+/**
+ * @param args `db.list_objects`'s arguments.
+ *
+ * @returns What to list: a type, or `"all"` or a list of types for one
+ *          list of them (mariadb-shell-plugins #178; a server before it
+ *          refuses those, which the language server takes as its cue to
+ *          list type by type).
+ */
+const objectTypes = (args: Record<string, unknown>): ObjectTypes => {
+    const value = args.object_type;
+    if (value === "all") {
+        return value;
+    }
+    if (!Array.isArray(value)) {
+        return objectType(args);
+    }
+    for (const each of value) {
+        if (!(OBJECT_TYPES as readonly unknown[]).includes(each)) {
+            throw new DbCallError(
+                `${String(each)} is not an object type`, true);
+        }
+    }
+
+    return value as ObjectType[];
+};
+
+
 /** A tool's call, its arguments checked: made once a connection is open. */
 type DbCall = (api: IMariaDbApi, connectionId: string) => Promise<unknown>;
 
@@ -164,14 +234,26 @@ type DbCall = (api: IMariaDbApi, connectionId: string) => Promise<unknown>;
  */
 const TOOLS: Record<string, (args: Record<string, unknown>,
     host: IDbCallHost) => DbCall> = {
-    "db.list_schemas": () => {
-        return (api, id) => { return api.listSchemas(id); };
+    "db.list_schemas": (args) => {
+        const system = args.include_system_schemas;
+        if (system !== undefined && typeof system !== "boolean") {
+            throw new DbCallError(
+                "include_system_schemas has to be true or false", true);
+        }
+        const options = { ...listOptions(args),
+            includeSystemSchemas: system };
+
+        return (api, id) => { return api.listSchemas(id, options); };
     },
     "db.list_objects": (args) => {
         const schema = text(args, "schema_name");
-        const type = objectType(args);
+        const type = objectTypes(args);
+        const options = { ...listOptions(args),
+            objectNames: names(args, "object_names") };
 
-        return (api, id) => { return api.listObjects(id, schema, type); };
+        return (api, id) => {
+            return api.listObjects(id, schema, type, options);
+        };
     },
     "db.get_object_details": (args) => {
         const schema = text(args, "schema_name");

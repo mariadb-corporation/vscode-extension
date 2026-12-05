@@ -450,15 +450,26 @@ export const createLoggingApi = (
         },
 
         listObjects: (connectionId, schemaName, objectType, options) => {
+            // Several types at once (the language server's listings) are
+            // objects; every single type pluralizes with an s.
+            const noun = typeof objectType === "string"
+                && objectType !== "all" ? objectType : "object";
+            const types = typeof objectType === "string" ? objectType
+                : objectType.join("+");
+
             return watch(
                 connectionId,
-                `db.list_objects(${[schemaName, objectType,
-                    callArguments(listArguments(options))]
+                `db.list_objects(${[schemaName, types,
+                    callArguments({
+                        ...listArguments(options),
+                        object_names: options?.objectNames === undefined
+                            ? undefined
+                            : counted(options.objectNames.length, "name"),
+                    })]
                     .filter(Boolean).join(", ")})`,
-                `Listing the ${objectType}s in ${schemaName}`,
+                `Listing the ${noun}s in ${schemaName}`,
                 (objects) => {
-                    // Every object type pluralizes with an s.
-                    return `Listed ${counted(objects.length, objectType)}`
+                    return `Listed ${counted(objects.length, noun)}`
                         + ` in ${schemaName}`;
                 },
                 () => {
