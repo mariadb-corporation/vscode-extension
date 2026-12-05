@@ -861,7 +861,8 @@ describe("ModelerPanel diff", () => {
         await flush();
 
         expect(calls).toEqual([]);
-        expect(posted(panel).at(-1)).toEqual({ type: "diff" });
+        // A project's diagram: Compare With has a choice to offer.
+        expect(posted(panel).at(-1)).toEqual({ type: "diff", choice: true });
         panel.dispose();
     });
 });

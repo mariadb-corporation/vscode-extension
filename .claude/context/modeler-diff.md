@@ -81,7 +81,11 @@ connections without changing the diagram.
 - **The Diff bar** (`DiffBar.tsx`) sits below the canvas, above the
   status line: the count and what it is against, what is not on this
   diagram, a legend, Refresh, Compare With, Hide. Hiding sends
-  `clearDiff`; the panel forgets the report.
+  `clearDiff`; the panel forgets the report. Compare With is shown only
+  for a project's diagram (the `diff` message's `choice`): a live
+  schema's diagram has nothing to pick, its deployment being the one
+  thing it is compared with, and the button there only ran Refresh again
+  (user decision 2026-12-05).
 
 ## Protocol
 

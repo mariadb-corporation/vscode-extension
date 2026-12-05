@@ -351,5 +351,9 @@ export type ModelerHostMessage =
     /**
      * The diff to paint over the diagrams; none clears it. `busy` while a
      * comparison runs, with what it compares with; `error` where it failed.
+     * `choice` where there is more than one thing to compare with (a
+     * project's diagram): Compare With is offered only then, as a live
+     * schema's diagram is only ever compared with its own deployment.
      */
-    | { type: "diff"; diff?: IDiagramDiff; busy?: string; error?: string };
+    | { type: "diff"; diff?: IDiagramDiff; busy?: string; error?: string;
+        choice?: boolean };

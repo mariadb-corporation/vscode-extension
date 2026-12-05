@@ -446,7 +446,7 @@ export const ModelViewer = (): JSX.Element => {
     const [save, setSave] = useState<SaveState>();
     /** The diff shown, a comparison under way, or why one failed. */
     const [diff, setDiff] = useState<{ diff?: IDiagramDiff; busy?: string;
-        error?: string; }>();
+        error?: string; choice?: boolean; }>();
     const [tooltip, setTooltip] = useState<{ text: string; x: number;
         y: number; }>();
     /**
@@ -866,7 +866,8 @@ export const ModelViewer = (): JSX.Element => {
                         && message.error === undefined
                         ? undefined
                         : { diff: message.diff, busy: message.busy,
-                            error: message.error };
+                            error: message.error,
+                            choice: message.choice === true };
                     setDiff(shown);
                     const applied = JSON.stringify(message.diff ?? null);
                     if (applied !== diffRef.current.applied) {
@@ -1446,7 +1447,9 @@ export const ModelViewer = (): JSX.Element => {
             diagram={loaded?.model.diagrams[diagramIndex]}
             triggersOf={triggersOf}
             onRefresh={() => { post({ type: "requestDiff" }); }}
-            onCompareWith={() => { post({ type: "requestDiff", pick: true }); }}
+            onCompareWith={diff.choice
+                ? () => { post({ type: "requestDiff", pick: true }); }
+                : undefined}
             onHide={hideDiff}
         />}
         {error !== undefined && <div className="modelError" role="alert">

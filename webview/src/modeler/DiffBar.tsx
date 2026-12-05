@@ -38,7 +38,11 @@ export interface IDiffBarProps {
     /** The triggers of a table, by its lower-cased name: its card lists them. */
     triggersOf?: (table: string) => readonly string[];
     onRefresh: () => void;
-    onCompareWith: () => void;
+    /**
+     * Asks what to compare with; none where there is no choice (a live
+     * schema's diagram), and no Compare With is shown.
+     */
+    onCompareWith?: () => void;
     onHide: () => void;
 }
 
@@ -90,9 +94,10 @@ export const DiffBar = (props: IDiffBarProps): JSX.Element => {
                 <button type="button" className="toolbarText"
                     disabled={props.busy !== undefined}
                     onClick={props.onRefresh}>Refresh</button>
-                <button type="button" className="toolbarText"
+                {props.onCompareWith !== undefined && <button type="button"
+                    className="toolbarText"
                     disabled={props.busy !== undefined}
-                    onClick={props.onCompareWith}>Compare With...</button>
+                    onClick={props.onCompareWith}>Compare With...</button>}
                 <button type="button" className="toolbarText"
                     onClick={props.onHide}>Hide</button>
             </span>

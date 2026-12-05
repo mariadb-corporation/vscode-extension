@@ -651,6 +651,10 @@ export class ModelerPanel {
                 },
             }),
             ...status,
+            // A live schema's diagram has its deployment alone to be
+            // compared with: no Compare With to offer.
+            ...(diffPlaceOf(this.source.target(this.#diagram), this.#schema)
+                .kind === "project" ? { choice: true } : {}),
         });
     }
 

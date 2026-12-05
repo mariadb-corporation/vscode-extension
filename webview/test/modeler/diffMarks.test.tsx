@@ -262,6 +262,20 @@ describe("DiffBar", () => {
             .toContain("Missing on the server");
     });
 
+    it("offers Compare With only where there is a choice", () => {
+        const onCompareWith = vi.fn();
+        const { unmount } = render(<DiffBar diff={SERVER}
+            onRefresh={vi.fn()} onHide={vi.fn()} />);
+        // A live schema's diagram: its deployment is all there is.
+        expect(screen.queryByText("Compare With...")).toBeNull();
+        unmount();
+
+        render(<DiffBar diff={SERVER} onRefresh={vi.fn()}
+            onCompareWith={onCompareWith} onHide={vi.fn()} />);
+        screen.getByText("Compare With...").click();
+        expect(onCompareWith).toHaveBeenCalledOnce();
+    });
+
     it("shows a comparison under way, and a stale report", () => {
         render(<DiffBar busy="Comparing with Production…"
             diff={{ ...SERVER, stale: true }}
