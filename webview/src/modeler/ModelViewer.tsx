@@ -43,7 +43,7 @@ import type { DiagramItem } from "../../../src/details/objectDetails.js";
 import type { IMsmSchemaEdit } from "../../../src/mcp/msmApi.js";
 import {
     diagramDocument,
-    type IDiagramDrift,
+    type IDiagramDiff,
     type IModelDiagram,
     type ISchemaModel,
 } from "../../../src/modeler/modelFormat.js";
@@ -93,7 +93,7 @@ import {
     type IToolPanel,
 } from "./diagramTools.js";
 import { DiagramToolbar, ToolPanel } from "./DiagramToolbar.js";
-import { DriftBar } from "./DriftBar.js";
+import { DiffBar } from "./DiffBar.js";
 import { EerFigureSet } from "./EerFigureSet.js";
 import { objectsOfFigures } from "./placeObjects.js";
 import { svgImage, type CardIcons } from "./tableCard.js";
@@ -444,17 +444,17 @@ export const ModelViewer = (): JSX.Element => {
     const [overlays, setOverlays] = useState<ICanvasOverlay[]>([]);
     const [menu, setMenu] = useState<IOpenMenu>();
     const [save, setSave] = useState<SaveState>();
-    /** The drift shown, a comparison under way, or why one failed. */
-    const [drift, setDrift] = useState<{ drift?: IDiagramDrift; busy?: string;
+    /** The diff shown, a comparison under way, or why one failed. */
+    const [diff, setDiff] = useState<{ diff?: IDiagramDiff; busy?: string;
         error?: string; }>();
     const [tooltip, setTooltip] = useState<{ text: string; x: number;
         y: number; }>();
     /**
-     * The drift the figure set paints, and as JSON what was last given it:
-     * a message with the same drift (a status, a load) paints nothing anew,
+     * The diff the figure set paints, and as JSON what was last given it:
+     * a message with the same diff (a status, a load) paints nothing anew,
      * and a new set is made with it.
      */
-    const driftRef = useRef<{ drift?: IDiagramDrift; applied: string }>({
+    const diffRef = useRef<{ diff?: IDiagramDiff; applied: string }>({
         applied: "null" });
     /** The model shown, for the canvas's events, which outlive renders. */
     const loadedRef = useRef<ILoaded>();
@@ -696,7 +696,7 @@ export const ModelViewer = (): JSX.Element => {
                     }
                     keepState({ target: message.target });
                     const set = new EerFigureSet({
-                        drift: driftRef.current.drift,
+                        diff: diffRef.current.diff,
                         catalog: catalogFromModel(message.model),
                         diagrams: message.model.diagrams,
                         loadIcons,
@@ -860,18 +860,18 @@ export const ModelViewer = (): JSX.Element => {
                     break;
                 }
 
-                case "drift": {
-                    const shown = message.drift === undefined
+                case "diff": {
+                    const shown = message.diff === undefined
                         && message.busy === undefined
                         && message.error === undefined
                         ? undefined
-                        : { drift: message.drift, busy: message.busy,
+                        : { diff: message.diff, busy: message.busy,
                             error: message.error };
-                    setDrift(shown);
-                    const applied = JSON.stringify(message.drift ?? null);
-                    if (applied !== driftRef.current.applied) {
-                        driftRef.current = { drift: message.drift, applied };
-                        loadedRef.current?.set.setDrift(message.drift);
+                    setDiff(shown);
+                    const applied = JSON.stringify(message.diff ?? null);
+                    if (applied !== diffRef.current.applied) {
+                        diffRef.current = { diff: message.diff, applied };
+                        loadedRef.current?.set.setDiff(message.diff);
                     }
                     break;
                 }
@@ -1126,12 +1126,12 @@ export const ModelViewer = (): JSX.Element => {
         keepState({ navigator: visible });
     };
 
-    /** Hides the drift: the page first, then the panel forgets it. */
-    const hideDrift = (): void => {
-        setDrift(undefined);
-        driftRef.current = { applied: "null" };
-        loadedRef.current?.set.setDrift(undefined);
-        post({ type: "clearDrift" });
+    /** Hides the diff: the page first, then the panel forgets it. */
+    const hideDiff = (): void => {
+        setDiff(undefined);
+        diffRef.current = { applied: "null" };
+        loadedRef.current?.set.setDiff(undefined);
+        post({ type: "clearDiff" });
     };
 
     /** The triggers of each table, by its lower-cased name. */
@@ -1246,20 +1246,20 @@ export const ModelViewer = (): JSX.Element => {
         >
             <span className="toolbarDivider" />
             <button type="button"
-                className={"toolbarText" + (drift === undefined
+                className={"toolbarText" + (diff === undefined
                     ? "" : " toggled")}
-                aria-pressed={drift !== undefined}
+                aria-pressed={diff !== undefined}
                 disabled={loaded === undefined}
-                title={drift === undefined
-                    ? "Compare the schema and show its drift on the diagram"
-                    : "Hide the drift"}
+                title={diff === undefined
+                    ? "Compare the schema and show its diff on the diagram"
+                    : "Hide the diff"}
                 onClick={() => {
-                    if (drift === undefined) {
-                        post({ type: "requestDrift" });
+                    if (diff === undefined) {
+                        post({ type: "requestDiff" });
                     } else {
-                        hideDrift();
+                        hideDiff();
                     }
-                }}>Drift</button>
+                }}>Diff</button>
             <span className="toolbarDivider" />
             <ToolbarSection label="Diagram:">
                 <select
@@ -1279,7 +1279,7 @@ export const ModelViewer = (): JSX.Element => {
         </CanvasToolbar>
         <div className="modelCanvasHost" ref={hostRef}
             onDragOver={onDragOver} onDrop={onDrop}>
-            {tooltip !== undefined && <div className="tooltip driftTooltip"
+            {tooltip !== undefined && <div className="tooltip diffTooltip"
                 role="tooltip"
                 style={{ left: `${tooltip.x}px`, top: `${tooltip.y}px` }}>
                 {tooltip.text}</div>}
@@ -1439,15 +1439,15 @@ export const ModelViewer = (): JSX.Element => {
                 })}
             </ul>}
         </div>
-        {drift !== undefined && <DriftBar
-            drift={drift.drift}
-            busy={drift.busy}
-            error={drift.error}
+        {diff !== undefined && <DiffBar
+            diff={diff.diff}
+            busy={diff.busy}
+            error={diff.error}
             diagram={loaded?.model.diagrams[diagramIndex]}
             triggersOf={triggersOf}
-            onRefresh={() => { post({ type: "requestDrift" }); }}
-            onCompareWith={() => { post({ type: "requestDrift", pick: true }); }}
-            onHide={hideDrift}
+            onRefresh={() => { post({ type: "requestDiff" }); }}
+            onCompareWith={() => { post({ type: "requestDiff", pick: true }); }}
+            onHide={hideDiff}
         />}
         {error !== undefined && <div className="modelError" role="alert">
             {error}

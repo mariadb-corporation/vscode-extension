@@ -16,11 +16,11 @@
  */
 
 /**
- * A diagram's drift: what `msm.compare_schema` finds between the schema a
+ * A diagram's diff: what `msm.compare_schema` finds between the schema a
  * diagram draws and another side of it, which the viewer paints over the
  * diagram without changing it.
  *
- * A comparison only ever runs when the user asks for one (the Drift button,
+ * A comparison only ever runs when the user asks for one (the Diff button,
  * Refresh), or, while one is shown, after an edit made in the viewer, then
  * only for the objects the edit touched: reading a schema off a server is
  * one `SHOW CREATE` per object.
@@ -36,19 +36,19 @@ import type { IMsmCompareOptions, IMsmSchemaEdit } from "../mcp/msmApi.js";
 import { nameOf, routineKind } from "./editTitles.js";
 import {
     differingCount,
-    DRIFT_KIND_SINGULAR,
-    DRIFT_KINDS,
+    DIFF_KIND_SINGULAR,
+    DIFF_KINDS,
     kindDiffOf,
-    type DriftKind,
-    type DriftObjects,
-    type IDiagramDrift,
-    type IDriftReport,
-    type IDriftUncertain,
+    type DiffKind,
+    type DiffObjects,
+    type IDiagramDiff,
+    type IDiffReport,
+    type IDiffUncertain,
 } from "./modelFormat.js";
 import type { ModelerTarget } from "./modelerProtocol.js";
 
 /** What a diagram is compared with. */
-export type DriftComparison =
+export type DiffComparison =
     /** A live schema's diagram: its deployment's catalog against the server. */
     | { kind: "deployment" }
     /**
@@ -60,7 +60,7 @@ export type DriftComparison =
     | { kind: "server"; connection: string; caption: string; schema: string };
 
 /** Where a comparison runs, as the panel's source has it. */
-export type DriftPlace =
+export type DiffPlace =
     | { kind: "connection"; connection: string; schema: string }
     | { kind: "project"; projectPath: string; schema: string };
 
@@ -70,8 +70,8 @@ export type DriftPlace =
  *
  * @returns Where its comparisons run.
  */
-export const driftPlaceOf = (target: ModelerTarget,
-    schema: string): DriftPlace => {
+export const diffPlaceOf = (target: ModelerTarget,
+    schema: string): DiffPlace => {
     return target.kind === "connection"
         ? { kind: "connection", connection: target.connection,
             schema: target.schema }
@@ -88,10 +88,10 @@ export const driftPlaceOf = (target: ModelerTarget,
  * @returns The arguments of `msm.compare_schema`.
  */
 export const compareOptions = (
-    place: DriftPlace,
-    comparison: DriftComparison,
+    place: DiffPlace,
+    comparison: DiffComparison,
     connectionId?: string,
-    objects?: DriftObjects,
+    objects?: DiffObjects,
 ): IMsmCompareOptions => {
     // `msm.compare_schema`'s arguments leave out what is undefined.
     const projectPath = place.kind === "project" ? place.projectPath
@@ -120,8 +120,8 @@ export const compareOptions = (
  *
  * @returns Whether they compare with the same.
  */
-export const sameComparison = (a: DriftComparison | undefined,
-    b: DriftComparison | undefined): boolean => {
+export const sameComparison = (a: DiffComparison | undefined,
+    b: DiffComparison | undefined): boolean => {
     return a !== undefined && b !== undefined
         && JSON.stringify(a) === JSON.stringify(b);
 };
@@ -135,7 +135,7 @@ export const sameComparison = (a: DriftComparison | undefined,
  *
  * @returns What it is compared with, in words: a connection, a release.
  */
-export const againstOf = (comparison: DriftComparison, caption: string,
+export const againstOf = (comparison: DiffComparison, caption: string,
     expected?: string): string => {
     switch (comparison.kind) {
         case "deployment": {
@@ -165,11 +165,11 @@ export const againstOf = (comparison: DriftComparison, caption: string,
  * @returns The report as the diagram shows it: which side it draws, and
  *          what the sides are called.
  */
-export const diagramDriftOf = (
-    comparison: DriftComparison,
-    report: IDriftReport,
+export const diagramDiffOf = (
+    comparison: DiffComparison,
+    report: IDiffReport,
     caption = "",
-): IDiagramDrift => {
+): IDiagramDiff => {
     const against = againstOf(comparison, caption, report.expected);
     switch (comparison.kind) {
         case "deployment": {
@@ -206,13 +206,13 @@ export const diagramDriftOf = (
  */
 export const editedObjects = (
     edits: readonly IMsmSchemaEdit[],
-): DriftObjects | undefined => {
-    const objects = Object.fromEntries(DRIFT_KINDS.map((kind) => {
+): DiffObjects | undefined => {
+    const objects = Object.fromEntries(DIFF_KINDS.map((kind) => {
         return [kind, new Set<string>()];
-    })) as Record<DriftKind, Set<string>>;
+    })) as Record<DiffKind, Set<string>>;
     for (const edit of edits) {
         let found = false;
-        const add = (kind: DriftKind, value: unknown): void => {
+        const add = (kind: DiffKind, value: unknown): void => {
             const name = nameOf(value);
             if (name !== undefined) {
                 objects[kind].add(name);
@@ -238,7 +238,7 @@ export const editedObjects = (
         }
         // A rename's other name, of what it renames.
         if (typeof edit.new_name === "string") {
-            const kind: DriftKind | undefined = edit.op === "rename_table"
+            const kind: DiffKind | undefined = edit.op === "rename_table"
                 ? "tables" : edit.op === "rename_trigger" ? "triggers"
                     : undefined;
             if (kind !== undefined) {
@@ -250,9 +250,9 @@ export const editedObjects = (
         }
     }
 
-    return Object.fromEntries(DRIFT_KINDS.flatMap((kind) => {
+    return Object.fromEntries(DIFF_KINDS.flatMap((kind) => {
         return objects[kind].size === 0 ? [] : [[kind, [...objects[kind]]]];
-    })) as DriftObjects;
+    })) as DiffObjects;
 };
 
 /**
@@ -263,7 +263,7 @@ export const editedObjects = (
  * @returns Whether the name is among the kind's, as the server compares
  *          names: without regard to case.
  */
-const listed = (names: DriftObjects, kind: DriftKind,
+const listed = (names: DiffObjects, kind: DiffKind,
     name: string): boolean => {
     const wanted = name.toLowerCase();
 
@@ -284,13 +284,13 @@ const listed = (names: DriftObjects, kind: DriftKind,
  *
  * @returns The report of the whole schema as it is now.
  */
-export const mergeDriftReports = (
-    full: IDriftReport,
-    partial: IDriftReport,
-    objects: DriftObjects,
-): IDriftReport => {
-    const diff: IDriftReport["diff"] = {};
-    for (const kind of DRIFT_KINDS) {
+export const mergeDiffReports = (
+    full: IDiffReport,
+    partial: IDiffReport,
+    objects: DiffObjects,
+): IDiffReport => {
+    const diff: IDiffReport["diff"] = {};
+    for (const kind of DIFF_KINDS) {
         const before = kindDiffOf(full, kind);
         const after = kindDiffOf(partial, kind);
         const keep = <T>(items: T[] | undefined,
@@ -315,17 +315,17 @@ export const mergeDriftReports = (
             };
         }
     }
-    const uncertain: IDriftUncertain[] = [
+    const uncertain: IDiffUncertain[] = [
         ...full.uncertain.filter((entry) => {
-            const kind = DRIFT_KINDS.find((each) => {
-                return DRIFT_KIND_SINGULAR[each] === entry.kind;
+            const kind = DIFF_KINDS.find((each) => {
+                return DIFF_KIND_SINGULAR[each] === entry.kind;
             });
 
             return kind === undefined || !listed(objects, kind, entry.name);
         }),
         ...partial.uncertain,
     ];
-    const merged: IDriftReport = {
+    const merged: IDiffReport = {
         ...full,
         // What the server says now: its version, the snapshot.
         ...partial.version === undefined ? {} : { version: partial.version },
@@ -349,8 +349,8 @@ export const mergeDriftReports = (
  *
  * @returns Both, by kind, each name once without regard to case.
  */
-export const unionObjects = (a: DriftObjects, b: DriftObjects): DriftObjects => {
-    return Object.fromEntries(DRIFT_KINDS.flatMap((kind) => {
+export const unionObjects = (a: DiffObjects, b: DiffObjects): DiffObjects => {
+    return Object.fromEntries(DIFF_KINDS.flatMap((kind) => {
         const names = [...a[kind] ?? []];
         for (const name of b[kind] ?? []) {
             if (!listed({ [kind]: names }, kind, name)) {
@@ -359,12 +359,12 @@ export const unionObjects = (a: DriftObjects, b: DriftObjects): DriftObjects => 
         }
 
         return names.length === 0 ? [] : [[kind, names]];
-    })) as DriftObjects;
+    })) as DiffObjects;
 };
 
 /** The workspace state key a source's last comparison is kept under. */
 export const comparisonKey = (sourceKey: string): string => {
-    return `mariadb.modeler.drift:${sourceKey}`;
+    return `mariadb.modeler.diff:${sourceKey}`;
 };
 
 /**
@@ -372,7 +372,7 @@ export const comparisonKey = (sourceKey: string): string => {
  *
  * @returns It, where it is a comparison.
  */
-export const comparisonOf = (value: unknown): DriftComparison | undefined => {
+export const comparisonOf = (value: unknown): DiffComparison | undefined => {
     if (typeof value !== "object" || value === null) {
         return undefined;
     }

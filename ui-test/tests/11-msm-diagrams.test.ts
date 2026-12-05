@@ -529,16 +529,16 @@ describe("MSM schema diagrams", () => {
     });
 
     /**
-     * A diagram's drift, always on request: development against the
+     * A diagram's diff, always on request: development against the
      * previous release, with no server; then the deployed schema against
      * the server, after a change made there by hand.
      */
-    describe("Drift", () => {
+    describe("Diff", () => {
         /** The version released, read from the project's information. */
         let released = "";
 
         /**
-         * Clicks the diagram's Drift button, and waits for the Drift bar to
+         * Clicks the diagram's Diff button, and waits for the Diff bar to
          * say what it found.
          *
          * @param title The diagram's editor.
@@ -547,7 +547,7 @@ describe("MSM schema diagrams", () => {
          *
          * @returns The bar's text.
          */
-        const showDrift = async (title: string, pick: string | undefined,
+        const showDiff = async (title: string, pick: string | undefined,
             said: RegExp): Promise<string> => {
             await new EditorView().openEditor(title);
             const diagram = new FrontWebView();
@@ -555,8 +555,8 @@ describe("MSM schema diagrams", () => {
             try {
                 const button = await waitFor(async () => {
                     return (await diagram.findWebElements(By.xpath(
-                        "//button[normalize-space()='Drift']")))[0];
-                }, "the toolbar's Drift button");
+                        "//button[normalize-space()='Diff']")))[0];
+                }, "the toolbar's Diff button");
                 await button!.click();
             } finally {
                 await diagram.switchBack();
@@ -568,11 +568,11 @@ describe("MSM schema diagrams", () => {
             try {
                 return await waitFor(async () => {
                     const bar = (await diagram.findWebElements(
-                        By.css(".driftBar")))[0];
+                        By.css(".diffBar")))[0];
                     const text = bar === undefined ? "" : await bar.getText();
 
                     return said.test(text) ? text : undefined;
-                }, `the Drift bar to say ${String(said)}`, SERVER_TIMEOUT);
+                }, `the Diff bar to say ${String(said)}`, SERVER_TIMEOUT);
             } finally {
                 await diagram.switchBack();
             }
@@ -608,12 +608,12 @@ describe("MSM schema diagrams", () => {
                         [...SCHEMA_ROW, "Tables", "refund"]);
                 }, "the new table under the schema's row", SERVER_TIMEOUT);
 
-                const text = await showDrift(`${DIAGRAM} (${SCHEMA})`,
+                const text = await showDiff(`${DIAGRAM} (${SCHEMA})`,
                     "Previous Release",
                     /objects? changed since release \d+\.\d+\.\d+/u);
                 // Not on the diagram: listed in the bar.
                 assert.match(text, /not on this diagram/u);
-                await screenshot("11-drift-release");
+                await screenshot("11-diff-release");
             });
 
         it("shows a change made by hand on the deployed schema",
@@ -672,10 +672,10 @@ describe("MSM schema diagrams", () => {
 
                 // Its deployment is all there is to compare with: nothing
                 // asked.
-                const text = await showDrift(`${DIAGRAM} (${SCHEMA})`,
+                const text = await showDiff(`${DIAGRAM} (${SCHEMA})`,
                     undefined, /1 object differs on /u);
                 assert.match(text, /Missing on the server/u, "the legend");
-                await screenshot("11-drift-deployed");
+                await screenshot("11-diff-deployed");
             });
     });
 });

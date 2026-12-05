@@ -708,11 +708,11 @@ button.toolbarText.toggled {
 }
 
 /*
- * The Drift bar (`DriftBar`): below the canvas while a drift view is on.
- * Its colours are the cards' (theme.ts `drift*`): what differs, what one
+ * The Diff bar (`DiffBar`): below the canvas while a diff view is on.
+ * Its colours are the cards' (theme.ts `diff*`): what differs, what one
  * side lacks, what only the newer side has, what is uncertain.
  */
-.driftBar {
+.diffBar {
     flex: 0 0 auto;
     padding: 4px 8px;
     font-size: 0.85em;
@@ -721,49 +721,49 @@ button.toolbarText.toggled {
     background: var(--vscode-editorWidget-background);
 }
 
-.driftHeadline {
+.diffHeadline {
     display: flex;
     align-items: center;
     gap: 10px;
     min-height: 22px;
 }
 
-.driftSpinner {
+.diffSpinner {
     width: 12px;
     height: 12px;
 }
 
-.driftStale {
+.diffStale {
     color: var(--vscode-editorWarning-foreground, #cca700);
 }
 
-.driftUncertainCount {
+.diffUncertainCount {
     color: var(--vscode-editorInfo-foreground, #3794ff);
 }
 
-.driftButtons {
+.diffButtons {
     margin-left: auto;
     display: flex;
     gap: 4px;
 }
 
-.driftError {
+.diffError {
     color: var(--vscode-errorForeground, #f14c4c);
     padding: 2px 0;
 }
 
-.driftElsewhere ul {
+.diffElsewhere ul {
     margin: 2px 0;
     padding-left: 18px;
     max-height: 120px;
     overflow: auto;
 }
 
-.driftKind {
+.diffKind {
     color: var(--vscode-descriptionForeground);
 }
 
-.driftLegend {
+.diffLegend {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
@@ -771,27 +771,27 @@ button.toolbarText.toggled {
     color: var(--vscode-descriptionForeground);
 }
 
-.driftSwatch::before {
+.diffSwatch::before {
     content: "";
     display: inline-block;
     width: 10px;
     height: 10px;
     margin-right: 4px;
     vertical-align: -1px;
-    border-left: 2px solid var(--drift-color);
-    background: color-mix(in srgb, var(--drift-color) 20%, transparent);
+    border-left: 2px solid var(--diff-color);
+    background: color-mix(in srgb, var(--diff-color) 20%, transparent);
 }
 
-.driftSwatch.changed { --drift-color: var(--vscode-editorWarning-foreground, #cca700); }
-.driftSwatch.added { --drift-color: var(--vscode-gitDecoration-addedResourceForeground, #81b88b); }
-.driftSwatch.dropped { --drift-color: var(--vscode-editorError-foreground, #f14c4c); }
-.driftSwatch.uncertain { --drift-color: var(--vscode-editorInfo-foreground, #3794ff); }
+.diffSwatch.changed { --diff-color: var(--vscode-editorWarning-foreground, #cca700); }
+.diffSwatch.added { --diff-color: var(--vscode-gitDecoration-addedResourceForeground, #81b88b); }
+.diffSwatch.dropped { --diff-color: var(--vscode-editorError-foreground, #f14c4c); }
+.diffSwatch.uncertain { --diff-color: var(--vscode-editorInfo-foreground, #3794ff); }
 
-.driftSwatch.ghost::before {
-    border: 1px dashed var(--drift-color);
+.diffSwatch.ghost::before {
+    border: 1px dashed var(--diff-color);
 }
 
-.driftSwatch.triangle::before {
+.diffSwatch.triangle::before {
     border: none;
     width: 0;
     height: 0;
@@ -802,10 +802,10 @@ button.toolbarText.toggled {
 }
 
 /*
- * A drift view's tooltip, at the pointer over a marked row or line: the
+ * A diff view's tooltip, at the pointer over a marked row or line: the
  * page's own (tooltip.css), the texts in it kept on their lines.
  */
-.driftTooltip {
+.diffTooltip {
     white-space: pre-wrap;
     transform: translate(12px, 16px);
 }

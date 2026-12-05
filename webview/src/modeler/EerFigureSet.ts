@@ -29,7 +29,7 @@ import {
     inElevationRange,
     LAYER_COLOR,
     showsRestObject,
-    type IDiagramDrift,
+    type IDiagramDiff,
     type IModelConnection,
     type IModelDiagram,
     type IModelFigure,
@@ -148,7 +148,7 @@ import {
     drawLabel,
     drawSideLabel,
     drawTableCard,
-    driftColor,
+    diffColor,
     editRect,
     kindOf,
     shownObject,
@@ -170,7 +170,7 @@ import {
     type ICardLayout,
     type MeasureText,
 } from "./tableCard.js";
-import { foreignKeyMark, withDrift } from "./driftMarks.js";
+import { foreignKeyMark, withDiff } from "./diffMarks.js";
 
 /**
  * The EER diagram as a figure set of the canvas: layers on the page, the
@@ -712,10 +712,10 @@ interface IConnectionNode {
     /** The handles on a selected connection's ends: start, end. */
     endHandles?: [THREE.Group, THREE.Group];
     /**
-     * A drift view's warning triangle beside the middle handle, where the
+     * A diff view's warning triangle beside the middle handle, where the
      * foreign key differs; what it says is the line's tooltip.
      */
-    driftMark?: { mesh: THREE.Mesh<THREE.PlaneGeometry,
+    diffMark?: { mesh: THREE.Mesh<THREE.PlaneGeometry,
         THREE.MeshBasicMaterial>; tip: string; color: string; };
     /** The docking points where it meets its tables: start, end. */
     docks: [THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>,
@@ -766,8 +766,8 @@ export interface IEerFigureSetOptions {
      * figures show.
      */
     restObjects?: IRestObjectDefinition[];
-    /** The drift painted over the diagrams, where the user asked for it. */
-    drift?: IDiagramDrift;
+    /** The diff painted over the diagrams, where the user asked for it. */
+    diff?: IDiagramDiff;
 }
 
 /** A picture of an image figure, or why there is none yet. */
@@ -820,7 +820,7 @@ export class EerFigureSet implements IFigureSet {
      * switch) loads again only what a new theme's colours need.
      */
     #iconCache = new Map<string, Promise<CardIcons>>();
-    /** The drift view's warning triangles, one texture per colour. */
+    /** The diff view's warning triangles, one texture per colour. */
     readonly #triangles = new Map<string, THREE.CanvasTexture>();
     /** Counts mounts and unmounts, so a mount overtaken while it waits stops. */
     #mounts = 0;
@@ -1770,11 +1770,11 @@ export class EerFigureSet implements IFigureSet {
         figure.width ??= cardWidth(content, this.#measure);
         let layout = layoutCard(content, figure);
         keepAutoHeight(figure, layout);
-        // A drift view marks the card, with ghost rows maybe: as tall as
+        // A diff view marks the card, with ghost rows maybe: as tall as
         // they need, though the figure keeps the height it had.
-        const drift = this.#options.drift;
-        const marked = drift === undefined ? undefined
-            : withDrift(content, kind, shownObject(kind, figure), drift);
+        const diff = this.#options.diff;
+        const marked = diff === undefined ? undefined
+            : withDiff(content, kind, shownObject(kind, figure), diff);
         if (marked !== undefined) {
             layout = layoutCard(marked, figure);
         }
@@ -1871,13 +1871,13 @@ export class EerFigureSet implements IFigureSet {
     }
 
     /**
-     * Paints a drift report over the diagrams, or none: every card is laid
+     * Paints a diff report over the diagrams, or none: every card is laid
      * out again, every line coloured. The figures are not changed.
      *
-     * @param drift The drift; undefined clears it.
+     * @param diff The diff; undefined clears it.
      */
-    public setDrift(drift: IDiagramDrift | undefined): void {
-        this.#options.drift = drift;
+    public setDiff(diff: IDiagramDiff | undefined): void {
+        this.#options.diff = diff;
         for (const node of this.#figures.values()) {
             if (isCard(node.kind)) {
                 this.#relayout(node);
@@ -1892,31 +1892,31 @@ export class EerFigureSet implements IFigureSet {
     /**
      * @param probe What the pointer is over.
      *
-     * @returns What a tooltip there says: a drift view's, over a marked
+     * @returns What a tooltip there says: a diff view's, over a marked
      *          row, a marked card's title, or a marked line's triangle.
      */
     public tooltipAt(probe: IProbe): string | undefined {
-        if (this.#options.drift === undefined) {
+        if (this.#options.diff === undefined) {
             return undefined;
         }
         const scale = this.#host?.scale() ?? 1;
         for (const node of this.#connections) {
-            const mark = node.driftMark;
+            const mark = node.diffMark;
             if (mark === undefined || !mark.mesh.visible) {
                 continue;
             }
             const point = probe.pointOn("lifted",
                 this.#handleElevation(node));
             const at = mark.mesh.position;
-            const reach = DRIFT_TRIANGLE_PX / scale;
+            const reach = DIFF_TRIANGLE_PX / scale;
             if (point !== undefined && Math.abs(point.x - at.x) <= reach
                 && Math.abs(point.y + at.y) <= reach) {
                 return mark.tip;
             }
         }
         const connection = this.#connectionAt(probe);
-        if (connection?.driftMark !== undefined) {
-            return connection.driftMark.tip;
+        if (connection?.diffMark !== undefined) {
+            return connection.diffMark.tip;
         }
         const hit = this.#figureHit(probe);
         if (hit?.item?.tip !== undefined) {
@@ -2480,15 +2480,15 @@ export class EerFigureSet implements IFigureSet {
         if (host === undefined) {
             return;
         }
-        const mark = foreignKeyMark(this.#options.drift,
+        const mark = foreignKeyMark(this.#options.diff,
             node.connection.table, node.connection.foreignKey);
         const marked = mark === undefined ? undefined
-            : { tip: mark.tip, color: driftColor(host.theme, mark.mark) };
+            : { tip: mark.tip, color: diffColor(host.theme, mark.mark) };
         const color = node.selected ? host.theme.selection
             : marked?.color ?? host.theme.connection;
         node.line.material.color.set(color);
         node.markers.material.color.set(color);
-        this.#markDrift(node, marked);
+        this.#markDiff(node, marked);
         // Each in its own table's colour, darkened.
         node.docks[0].material.color.copy(dockColor(node.start.figure));
         node.docks[1].material.color.copy(dockColor(node.end.figure));
@@ -2514,21 +2514,21 @@ export class EerFigureSet implements IFigureSet {
     }
 
     /**
-     * Gives a line a drift view marks its warning triangle, beside the
+     * Gives a line a diff view marks its warning triangle, beside the
      * middle handle; takes it from one no longer marked.
      *
      * @param node The connection.
      * @param mark What the triangle says, and its colour; none, no
      *             triangle.
      */
-    #markDrift(node: IConnectionNode,
+    #markDiff(node: IConnectionNode,
         mark: { tip: string; color: string } | undefined): void {
         if (mark === undefined || node.connection.visible === false) {
             dropTriangle(node);
 
             return;
         }
-        if (node.driftMark?.color !== mark.color) {
+        if (node.diffMark?.color !== mark.color) {
             dropTriangle(node);
             let texture = this.#triangles.get(mark.color);
             if (texture === undefined) {
@@ -2540,19 +2540,19 @@ export class EerFigureSet implements IFigureSet {
                     transparent: true, depthTest: false }));
             setDrawOrder(mesh, DRAW_ORDER.decorations);
             this.#lifted.add(mesh);
-            node.driftMark = { mesh, tip: mark.tip, color: mark.color };
+            node.diffMark = { mesh, tip: mark.tip, color: mark.color };
         }
-        node.driftMark.tip = mark.tip;
-        this.#placeDriftMark(node);
+        node.diffMark.tip = mark.tip;
+        this.#placeDiffMark(node);
     }
 
     /**
      * Puts a line's warning triangle beside its middle handle, as large
      * on the screen at every zoom.
      */
-    #placeDriftMark(node: IConnectionNode): void {
+    #placeDiffMark(node: IConnectionNode): void {
         const host = this.#host;
-        const mesh = node.driftMark?.mesh;
+        const mesh = node.diffMark?.mesh;
         if (mesh === undefined || host === undefined
             || node.route === undefined || node.route.points.length < 3) {
             return;
@@ -2560,10 +2560,10 @@ export class EerFigureSet implements IFigureSet {
         const scale = host.scale();
         const at = this.#handlePoint(node);
         // Up and to the right of the handle: the handle stays free to drag.
-        const offset = (HANDLE_PX + DRIFT_TRIANGLE_PX) / scale;
+        const offset = (HANDLE_PX + DIFF_TRIANGLE_PX) / scale;
         mesh.position.set(at.x + offset, -(at.y - offset),
             this.#handleElevation(node) * host.lift() + Z.liftedDecoration);
-        const size = DRIFT_TRIANGLE_PX / scale;
+        const size = DIFF_TRIANGLE_PX / scale;
         mesh.scale.set(size, size, 1);
     }
 
@@ -2887,7 +2887,7 @@ export class EerFigureSet implements IFigureSet {
             for (const handle of node.endHandles ?? []) {
                 handle.scale.set(size, size, 1);
             }
-            this.#placeDriftMark(node);
+            this.#placeDiffMark(node);
         }
     }
 
@@ -3983,7 +3983,7 @@ export class EerFigureSet implements IFigureSet {
         return {
             figureId: node.figure.id,
             table: tableOf(node.figure),
-            // A drift view's ghost row is of no column the table has.
+            // A diff view's ghost row is of no column the table has.
             column: item?.kind === "column" && item.ghost !== true
                 ? item.text : undefined,
         };
@@ -4274,8 +4274,8 @@ const keepAutoHeight = (figure: IModelFigure, layout: ICardLayout): void => {
     }
 };
 
-/** A drift view's warning triangle's size on the screen, in CSS pixels. */
-const DRIFT_TRIANGLE_PX = 14;
+/** A diff view's warning triangle's size on the screen, in CSS pixels. */
+const DIFF_TRIANGLE_PX = 14;
 
 /**
  * Takes a line's warning triangle away: its geometry and material go, the
@@ -4284,12 +4284,12 @@ const DRIFT_TRIANGLE_PX = 14;
  * @param node The connection.
  */
 const dropTriangle = (node: IConnectionNode): void => {
-    const mesh = node.driftMark?.mesh;
+    const mesh = node.diffMark?.mesh;
     if (mesh !== undefined) {
         mesh.removeFromParent();
         mesh.geometry.dispose();
         mesh.material.dispose();
-        node.driftMark = undefined;
+        node.diffMark = undefined;
     }
 };
 

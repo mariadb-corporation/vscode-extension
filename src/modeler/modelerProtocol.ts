@@ -29,7 +29,7 @@ import type { IMsmSchemaEdit } from "../mcp/msmApi.js";
 import { OBJECT_TYPES, type ObjectType } from "../mcp/types.js";
 import type {
     IDiagramDocument,
-    IDiagramDrift,
+    IDiagramDiff,
     IRestObjectDefinition,
     ISchemaModel,
 } from "./modelFormat.js";
@@ -274,9 +274,9 @@ export type ModelerWebviewMessage =
      * Compares the schema, with what it was compared with last; asks what
      * to compare with where there is nothing yet, or `pick` says to.
      */
-    | { type: "requestDrift"; pick?: boolean }
-    /** The drift is hidden: the report goes. */
-    | { type: "clearDrift" };
+    | { type: "requestDiff"; pick?: boolean }
+    /** The diff is hidden: the report goes. */
+    | { type: "clearDiff" };
 
 /** Messages from the extension to the viewer. */
 export type ModelerHostMessage =
@@ -349,7 +349,7 @@ export type ModelerHostMessage =
      */
     | { type: "applySchemaChange"; change: IDetailEdits }
     /**
-     * The drift to paint over the diagrams; none clears it. `busy` while a
+     * The diff to paint over the diagrams; none clears it. `busy` while a
      * comparison runs, with what it compares with; `error` where it failed.
      */
-    | { type: "drift"; drift?: IDiagramDrift; busy?: string; error?: string };
+    | { type: "diff"; diff?: IDiagramDiff; busy?: string; error?: string };

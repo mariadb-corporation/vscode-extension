@@ -19,18 +19,18 @@ import { cleanup, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type {
-    IDiagramDrift,
-    IDriftReport,
+    IDiagramDiff,
+    IDiffReport,
     IModelDiagram,
     IModelFigure,
     IOutlineTable,
 } from "../../../src/modeler/modelFormat.js";
-import { DriftBar } from "../../src/modeler/DriftBar.js";
+import { DiffBar } from "../../src/modeler/DiffBar.js";
 import {
-    driftSummary,
+    diffSummary,
     foreignKeyMark,
-    withDrift,
-} from "../../src/modeler/driftMarks.js";
+    withDiff,
+} from "../../src/modeler/diffMarks.js";
 import {
     layoutCard,
     routineCardContent,
@@ -60,8 +60,8 @@ const figure: IModelFigure = {
     indicesExpanded: true, foreignKeysExpanded: true,
 };
 
-/** A drift on a server: the diagram draws the expected side. */
-const onServer = (report: Partial<IDriftReport>): IDiagramDrift => {
+/** A diff on a server: the diagram draws the expected side. */
+const onServer = (report: Partial<IDiffReport>): IDiagramDiff => {
     return {
         report: { schema: "shop", equal: false, diff: {}, uncertain: [],
             ...report },
@@ -91,38 +91,38 @@ const SERVER = onServer({
 });
 
 /**
- * @param drift The drift.
+ * @param diff The diff.
  *
  * @returns The fixture table's card, marked, laid out.
  */
-const marked = (drift: IDiagramDrift, of = table): ICardItem[] => {
-    return layoutCard(withDrift(tableCardContent(of, figure), "table",
-        "orders", drift)!, figure).items;
+const marked = (diff: IDiagramDiff, of = table): ICardItem[] => {
+    return layoutCard(withDiff(tableCardContent(of, figure), "table",
+        "orders", diff)!, figure).items;
 };
 
 const row = (items: ICardItem[], text: string): ICardItem | undefined => {
     return items.find((item) => { return item.text === text; });
 };
 
-describe("drift marks", () => {
+describe("diff marks", () => {
     it("marks a changed column in the warning colour, both texts in its "
         + "tooltip", () => {
         const total = row(marked(SERVER), "total");
-        expect(total?.drift).toBe("changed");
+        expect(total?.diff).toBe("changed");
         expect(total?.tip).toBe("type: the deployment DECIMAL(10,2) · "
             + "the server DECIMAL(12,2)");
     });
 
     it("strikes a column the server lacks through", () => {
         expect(row(marked(SERVER), "legacy")).toMatchObject({
-            drift: "dropped", tip: "Missing on the server" });
+            diff: "dropped", tip: "Missing on the server" });
     });
 
     it("appends what only the server has as a ghost row of its section",
         () => {
             const items = marked(SERVER);
             const discount = row(items, "discount");
-            expect(discount).toMatchObject({ kind: "column", drift: "added",
+            expect(discount).toMatchObject({ kind: "column", diff: "added",
                 ghost: true, tip: "Only on the server" });
             // Under the columns, before the indexes' heading.
             const order = items.map((item) => { return item.text; });
@@ -137,7 +137,7 @@ describe("drift marks", () => {
 
     it("marks an uncertain text apart, with its reason", () => {
         const note = row(marked(SERVER), "note");
-        expect(note?.drift).toBe("uncertain");
+        expect(note?.diff).toBe("uncertain");
         expect(note?.tip).toContain("(no-key)");
         expect(note?.tip).toContain("the deployment: ''");
         expect(note?.tip).toContain("the server: _utf8mb4''");
@@ -145,17 +145,17 @@ describe("drift marks", () => {
 
     it("badges a table the server lacks, its border in the error colour",
         () => {
-            const content = withDrift(tableCardContent(table, figure),
+            const content = withDiff(tableCardContent(table, figure),
                 "table", "orders",
                 onServer({ diff: { tables: { dropped: ["orders"] } } }))!;
-            expect(content.drift).toEqual({ mark: "dropped",
+            expect(content.diff).toEqual({ mark: "dropped",
                 tip: "Missing on the server", badge: "missing on server" });
-            expect(layoutCard(content, figure).drift?.mark).toBe("dropped");
+            expect(layoutCard(content, figure).diff?.mark).toBe("dropped");
         });
 
     it("marks what is new since a release where the diagram is development",
         () => {
-            const drift: IDiagramDrift = {
+            const diff: IDiagramDiff = {
                 report: { schema: "shop", equal: false, uncertain: [],
                     diff: { tables: { changed: [{ name: "orders",
                         columns: { added: ["note"], dropped: ["old"] } }] } } },
@@ -164,10 +164,10 @@ describe("drift marks", () => {
                 actualLabel: "development",
                 against: "release 1.0.0",
             };
-            const items = marked(drift);
-            expect(row(items, "note")).toMatchObject({ drift: "added",
+            const items = marked(diff);
+            expect(row(items, "note")).toMatchObject({ diff: "added",
                 tip: "Not in release 1.0.0" });
-            expect(row(items, "old")).toMatchObject({ drift: "dropped",
+            expect(row(items, "old")).toMatchObject({ diff: "dropped",
                 ghost: true, tip: "Only in release 1.0.0" });
         });
 
@@ -175,34 +175,34 @@ describe("drift marks", () => {
         const before = JSON.stringify(figure);
         const content = tableCardContent(table, figure);
         const plain = JSON.stringify(content);
-        withDrift(content, "table", "orders", SERVER);
+        withDiff(content, "table", "orders", SERVER);
         expect(JSON.stringify(figure)).toBe(before);
         expect(JSON.stringify(content)).toBe(plain);
         // Nothing of another table differs: drawn as it is.
-        expect(withDrift(content, "table", "customer", SERVER))
+        expect(withDiff(content, "table", "customer", SERVER))
             .toBeUndefined();
     });
 
     it("marks a view's card and a routine group's rows", () => {
         const view: IModelFigure = { id: "v", type: "ViewFigure",
             name: "totals", left: 0, top: 0 };
-        const drift = onServer({ diff: {
+        const diff = onServer({ diff: {
             views: { changed: [{ name: "totals", changes: [
                 { member: "algorithm", expected: "MERGE",
                     actual: "TEMPTABLE" }] }] },
             procedures: { dropped: ["refill"] },
         } });
-        expect(withDrift(viewCardContent({ name: "totals" }, view), "view",
-            "totals", drift)?.drift).toMatchObject({ mark: "changed",
+        expect(withDiff(viewCardContent({ name: "totals" }, view), "view",
+            "totals", diff)?.diff).toMatchObject({ mark: "changed",
             badge: "differs" });
 
         const group: IModelFigure = { id: "g", type: "RoutineGroupFigure",
             name: "Routines", left: 0, top: 0, routines: ["refill"] };
-        const content = withDrift(routineCardContent([{ name: "refill",
+        const content = withDiff(routineCardContent([{ name: "refill",
             kind: "procedure", parameters: [] }], group), "routines",
-        "Routines", drift);
+        "Routines", diff);
         expect(content?.sections[0]?.lines[0]).toMatchObject({
-            text: "refill()", drift: "dropped" });
+            text: "refill()", diff: "dropped" });
     });
 
     it("marks a foreign key line the server lacks", () => {
@@ -217,14 +217,14 @@ describe("drift marks", () => {
     it("lists in the bar what the diagram does not show", () => {
         const diagram: IModelDiagram = { name: "Main", width: 1, height: 1,
             layers: [], connections: [], figures: [figure] };
-        const drift = onServer({ diff: {
+        const diff = onServer({ diff: {
             tables: { added: ["audit"], changed: [
                 { name: "orders", foreign_keys: { added: ["fk_new"] } },
                 { name: "items", columns: { added: ["x"] } }] },
             events: { dropped: ["nightly"] },
         }, uncertain: [{ kind: "view", name: "v", member: "definition" }] });
 
-        const summary = driftSummary(drift, diagram);
+        const summary = diffSummary(diff, diagram);
         expect(summary.differing).toBe(4);
         expect(summary.uncertain).toBe(1);
         expect(summary.elsewhere).toEqual([
@@ -238,7 +238,7 @@ describe("drift marks", () => {
     });
 });
 
-describe("DriftBar", () => {
+describe("DiffBar", () => {
     afterEach(() => {
         cleanup();
     });
@@ -246,7 +246,7 @@ describe("DriftBar", () => {
     it("says how many objects differ, and offers Refresh and Hide", () => {
         const onRefresh = vi.fn();
         const onHide = vi.fn();
-        render(<DriftBar drift={SERVER}
+        render(<DiffBar diff={SERVER}
             diagram={{ name: "Main", width: 1, height: 1, layers: [],
                 connections: [], figures: [figure] }}
             onRefresh={onRefresh} onCompareWith={vi.fn()} onHide={onHide} />);
@@ -263,8 +263,8 @@ describe("DriftBar", () => {
     });
 
     it("shows a comparison under way, and a stale report", () => {
-        render(<DriftBar busy="Comparing with Production…"
-            drift={{ ...SERVER, stale: true }}
+        render(<DiffBar busy="Comparing with Production…"
+            diff={{ ...SERVER, stale: true }}
             onRefresh={vi.fn()} onCompareWith={vi.fn()} onHide={vi.fn()} />);
         expect(screen.getByRole("status").textContent)
             .toBe("Comparing with Production…");

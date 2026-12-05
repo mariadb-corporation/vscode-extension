@@ -16,15 +16,15 @@
  */
 
 /**
- * A drift report painted over a diagram, without changing it: what a card's
+ * A diff report painted over a diagram, without changing it: what a card's
  * rows and title, and a foreign key's line, are marked with, and what the
- * Drift bar lists.
+ * Diff bar lists.
  *
  * The diagram draws one side of the comparison (`diagramSide`). What only
  * that side has is in the diagram already, and is marked: struck through
  * where the diagram is what should be (missing on the server), as new where
  * it is what is (not in the release). What only the other side has gets a
- * ghost row under its section, or a line in the Drift bar.
+ * ghost row under its section, or a line in the Diff bar.
  *
  * What msm could not tell apart for certain (`uncertain`) is marked apart,
  * in a neutral colour, and counts nowhere.
@@ -32,15 +32,15 @@
 
 import {
     differingCount,
-    DRIFT_KIND_SINGULAR,
-    DRIFT_KINDS,
+    DIFF_KIND_SINGULAR,
+    DIFF_KINDS,
     kindDiffOf,
-    type DriftKind,
-    type IDiagramDrift,
-    type IDriftMemberChange,
-    type IDriftTableChange,
-    type IDriftTablePart,
-    type IDriftUncertain,
+    type DiffKind,
+    type IDiagramDiff,
+    type IDiffMemberChange,
+    type IDiffTableChange,
+    type IDiffTablePart,
+    type IDiffUncertain,
     type IModelDiagram,
     type IModelFigure,
 } from "../../../src/modeler/modelFormat.js";
@@ -48,15 +48,15 @@ import { sameName } from "./catalog.js";
 import {
     kindOf,
     shownObject,
-    type DriftMark,
+    type DiffMark,
     type FigureKind,
     type ICardContent,
     type ICardSection,
 } from "./tableCard.js";
 
 /** A line's mark, and why: what its tooltip says. */
-export interface IDriftLineMark {
-    mark: DriftMark;
+export interface IDiffLineMark {
+    mark: DiffMark;
     tip: string;
 }
 
@@ -69,13 +69,13 @@ const TABLE_PARTS = [
 ] as const;
 
 /** The kinds a group card's lines are of, by what the figure is. */
-const GROUP_KINDS: Partial<Record<FigureKind, DriftKind[]>> = {
+const GROUP_KINDS: Partial<Record<FigureKind, DiffKind[]>> = {
     routines: ["procedures", "functions"],
     events: ["events"],
 };
 
 /** The kind a single object's card shows, by what the figure is. */
-const CARD_KINDS: Partial<Record<FigureKind, DriftKind>> = {
+const CARD_KINDS: Partial<Record<FigureKind, DiffKind>> = {
     table: "tables",
     view: "views",
     sequence: "sequences",
@@ -97,7 +97,7 @@ const among = (names: readonly string[] | undefined, name: string): boolean => {
  * @returns It as text: a JSON value other than a string as JSON, none as
  *          "none".
  */
-const driftValue = (value: unknown): string => {
+const diffValue = (value: unknown): string => {
     if (value === undefined || value === null) {
         return "none";
     }
@@ -106,57 +106,57 @@ const driftValue = (value: unknown): string => {
 };
 
 /**
- * @param drift The drift shown.
+ * @param diff The diff shown.
  *
  * @returns The diff lists holding what only the diagram's side has, and
  *          what only the other side has.
  */
-const sidesOf = (drift: IDiagramDrift): {
+const sidesOf = (diff: IDiagramDiff): {
     own: "added" | "dropped";
     other: "added" | "dropped";
 } => {
-    return drift.diagramSide === "expected"
+    return diff.diagramSide === "expected"
         ? { own: "dropped", other: "added" }
         : { own: "added", other: "dropped" };
 };
 
 /** @returns What a line only the diagram's side has is marked with. */
-export const ownOnly = (drift: IDiagramDrift): IDriftLineMark => {
-    return drift.diagramSide === "expected"
-        ? { mark: "dropped", tip: `Missing on ${drift.actualLabel}` }
-        : { mark: "added", tip: `Not in ${drift.expectedLabel}` };
+export const ownOnly = (diff: IDiagramDiff): IDiffLineMark => {
+    return diff.diagramSide === "expected"
+        ? { mark: "dropped", tip: `Missing on ${diff.actualLabel}` }
+        : { mark: "added", tip: `Not in ${diff.expectedLabel}` };
 };
 
 /** @returns What a ghost line only the other side has is marked with. */
-export const otherOnly = (drift: IDiagramDrift): IDriftLineMark => {
-    return drift.diagramSide === "expected"
-        ? { mark: "added", tip: `Only on ${drift.actualLabel}` }
-        : { mark: "dropped", tip: `Only in ${drift.expectedLabel}` };
+export const otherOnly = (diff: IDiagramDiff): IDiffLineMark => {
+    return diff.diagramSide === "expected"
+        ? { mark: "added", tip: `Only on ${diff.actualLabel}` }
+        : { mark: "dropped", tip: `Only in ${diff.expectedLabel}` };
 };
 
 /**
- * @param drift The drift shown.
+ * @param diff The diff shown.
  * @param changes What differs of a thing.
  *
  * @returns The tooltip's lines: each member with both sides' values.
  */
-const changeLines = (drift: IDiagramDrift,
-    changes: readonly IDriftMemberChange[]): string[] => {
+const changeLines = (diff: IDiagramDiff,
+    changes: readonly IDiffMemberChange[]): string[] => {
     return changes.map((change) => {
-        return `${change.member}: ${drift.expectedLabel} `
-            + `${driftValue(change.expected)} · ${drift.actualLabel} `
-            + `${driftValue(change.actual)}`;
+        return `${change.member}: ${diff.expectedLabel} `
+            + `${diffValue(change.expected)} · ${diff.actualLabel} `
+            + `${diffValue(change.actual)}`;
     });
 };
 
 /**
- * @param drift The drift shown.
+ * @param diff The diff shown.
  * @param entries Texts msm could not tell apart for certain.
  *
  * @returns Their mark, both texts and why in its tooltip; none for none.
  */
-const uncertainMark = (drift: IDiagramDrift,
-    entries: readonly IDriftUncertain[]): IDriftLineMark | undefined => {
+const uncertainMark = (diff: IDiagramDiff,
+    entries: readonly IDiffUncertain[]): IDiffLineMark | undefined => {
     if (entries.length === 0) {
         return undefined;
     }
@@ -172,101 +172,101 @@ const uncertainMark = (drift: IDiagramDrift,
         return [
             `${what}: written differently, maybe only rewritten by the `
                 + `server${reason}`,
-            `${drift.expectedLabel}: ${driftValue(entry.expected)}`,
-            `${drift.actualLabel}: ${driftValue(entry.actual)}`,
+            `${diff.expectedLabel}: ${diffValue(entry.expected)}`,
+            `${diff.actualLabel}: ${diffValue(entry.actual)}`,
         ].join("\n");
     }).join("\n\n") };
 };
 
 /**
- * @param drift The drift shown.
+ * @param diff The diff shown.
  * @param kind A kind of object.
  * @param name An object.
  *
  * @returns Its `uncertain` entries.
  */
-const uncertainOf = (drift: IDiagramDrift, kind: DriftKind,
-    name: string): IDriftUncertain[] => {
-    return drift.report.uncertain.filter((entry) => {
-        return entry.kind === DRIFT_KIND_SINGULAR[kind]
+const uncertainOf = (diff: IDiagramDiff, kind: DiffKind,
+    name: string): IDiffUncertain[] => {
+    return diff.report.uncertain.filter((entry) => {
+        return entry.kind === DIFF_KIND_SINGULAR[kind]
             && sameName(entry.name, name);
     });
 };
 
 /**
- * @param drift The drift shown.
+ * @param diff The diff shown.
  * @param table A table.
  *
  * @returns What differs of it, where it is changed.
  */
-const tableChange = (drift: IDiagramDrift,
-    table: string): IDriftTableChange | undefined => {
-    return kindDiffOf(drift.report, "tables").changed?.find((each) => {
+const tableChange = (diff: IDiagramDiff,
+    table: string): IDiffTableChange | undefined => {
+    return kindDiffOf(diff.report, "tables").changed?.find((each) => {
         return sameName(each.name, table);
     });
 };
 
 /**
- * @param drift The drift shown.
+ * @param diff The diff shown.
  * @param kind A kind of object.
  * @param name An object of it.
  *
  * @returns What its line in a list (a routine group's, a table's
  *          triggers) is marked with; none where it does not differ.
  */
-const objectMark = (drift: IDiagramDrift, kind: DriftKind,
-    name: string): IDriftLineMark | undefined => {
-    const diff = kindDiffOf(drift.report, kind);
-    if (among(diff[sidesOf(drift).own], name)) {
-        return ownOnly(drift);
+const objectMark = (diff: IDiagramDiff, kind: DiffKind,
+    name: string): IDiffLineMark | undefined => {
+    const kindDiff = kindDiffOf(diff.report, kind);
+    if (among(kindDiff[sidesOf(diff).own], name)) {
+        return ownOnly(diff);
     }
-    const changed = diff.changed?.find((change) => {
+    const changed = kindDiff.changed?.find((change) => {
         return sameName(change.name, name);
     });
     if (changed !== undefined) {
         return { mark: "changed",
-            tip: changeLines(drift, changed.changes ?? []).join("\n")
+            tip: changeLines(diff, changed.changes ?? []).join("\n")
                 || "Differs" };
     }
 
-    return uncertainMark(drift, uncertainOf(drift, kind, name));
+    return uncertainMark(diff, uncertainOf(diff, kind, name));
 };
 
 /**
- * Marks lines by what the drift has for each.
+ * Marks lines by what the diff has for each.
  *
  * @param lines The lines.
  * @param markOf A line's mark, by its object's name.
  */
 const markLines = (lines: ICardSection["lines"],
-    markOf: (name: string) => IDriftLineMark | undefined): void => {
+    markOf: (name: string) => IDiffLineMark | undefined): void => {
     for (const line of lines) {
         const mark = markOf(line.key ?? line.text);
         if (mark !== undefined) {
-            line.drift = mark.mark;
+            line.diff = mark.mark;
             line.tip = mark.tip;
         }
     }
 };
 
 /**
- * @param drift The drift shown.
+ * @param diff The diff shown.
  * @param mark What a card's title is marked with.
  *
  * @returns The badge its title carries.
  */
-const badgeOf = (drift: IDiagramDrift, mark: IDriftLineMark): string => {
+const badgeOf = (diff: IDiagramDiff, mark: IDiffLineMark): string => {
     switch (mark.mark) {
         case "dropped": {
-            return drift.diagramSide === "expected"
-                ? `missing on ${drift.actualLabel.replace(/^the /u, "")}`
-                : `only in ${drift.expectedLabel}`;
+            return diff.diagramSide === "expected"
+                ? `missing on ${diff.actualLabel.replace(/^the /u, "")}`
+                : `only in ${diff.expectedLabel}`;
         }
 
         case "added": {
-            return drift.diagramSide === "expected"
-                ? `only on ${drift.actualLabel.replace(/^the /u, "")}`
-                : `new since ${drift.expectedLabel}`;
+            return diff.diagramSide === "expected"
+                ? `only on ${diff.actualLabel.replace(/^the /u, "")}`
+                : `new since ${diff.expectedLabel}`;
         }
 
         case "changed": {
@@ -280,7 +280,7 @@ const badgeOf = (drift: IDiagramDrift, mark: IDriftLineMark): string => {
 };
 
 /**
- * @param drift The drift shown.
+ * @param diff The diff shown.
  * @param table A table.
  * @param change What differs of it.
  *
@@ -288,25 +288,25 @@ const badgeOf = (drift: IDiagramDrift, mark: IDriftLineMark): string => {
  *          side, or changed (every change in the tooltip, those its rows
  *          cannot show too); none where it does not differ.
  */
-const tableTitleMark = (drift: IDiagramDrift, table: string,
-    change: IDriftTableChange | undefined): IDriftLineMark | undefined => {
-    const own = objectMark(drift, "tables", table);
+const tableTitleMark = (diff: IDiagramDiff, table: string,
+    change: IDiffTableChange | undefined): IDiffLineMark | undefined => {
+    const own = objectMark(diff, "tables", table);
     if (own?.mark === "added" || own?.mark === "dropped") {
         return own;
     }
-    const sides = sidesOf(drift);
+    const sides = sidesOf(diff);
     const lines: string[] = [];
     for (const [part, , noun] of TABLE_PARTS) {
-        const diff = change?.[part];
-        for (const name of diff?.[sides.own] ?? []) {
-            lines.push(`${noun} ${name}: ${ownOnly(drift).tip.toLowerCase()}`);
+        const partDiff = change?.[part];
+        for (const name of partDiff?.[sides.own] ?? []) {
+            lines.push(`${noun} ${name}: ${ownOnly(diff).tip.toLowerCase()}`);
         }
-        for (const name of diff?.[sides.other] ?? []) {
+        for (const name of partDiff?.[sides.other] ?? []) {
             lines.push(`${noun} ${name}: `
-                + `${otherOnly(drift).tip.toLowerCase()}`);
+                + `${otherOnly(diff).tip.toLowerCase()}`);
         }
-        for (const each of diff?.changed ?? []) {
-            lines.push(...changeLines(drift, [each]).map((line) => {
+        for (const each of partDiff?.changed ?? []) {
+            lines.push(...changeLines(diff, [each]).map((line) => {
                 return `${noun} ${each.name}, ${line}`;
             }));
         }
@@ -314,53 +314,53 @@ const tableTitleMark = (drift: IDiagramDrift, table: string,
     if (change?.columns?.reordered === true) {
         lines.push("columns: in another order");
     }
-    lines.push(...changeLines(drift, change?.options ?? []).map((line) => {
+    lines.push(...changeLines(diff, change?.options ?? []).map((line) => {
         return `option ${line}`;
     }));
     if (lines.length > 0) {
         return { mark: "changed", tip: lines.join("\n") };
     }
 
-    return uncertainMark(drift, uncertainOf(drift, "tables", table));
+    return uncertainMark(diff, uncertainOf(diff, "tables", table));
 };
 
 /**
- * Marks a section's lines, by the names the drift has for them; adds a
+ * Marks a section's lines, by the names the diff has for them; adds a
  * ghost line for each name only the other side has.
  *
- * @param drift The drift shown.
+ * @param diff The diff shown.
  * @param section The card's section.
  * @param part What differs in the part the section shows.
  * @param uncertain The section's `uncertain` entries, by item.
  */
-const markSection = (drift: IDiagramDrift, section: ICardSection,
-    part: IDriftTablePart | undefined,
-    uncertain: IDriftUncertain[]): void => {
-    const sides = sidesOf(drift);
+const markSection = (diff: IDiagramDiff, section: ICardSection,
+    part: IDiffTablePart | undefined,
+    uncertain: IDiffUncertain[]): void => {
+    const sides = sidesOf(diff);
     markLines(section.lines, (name) => {
         if (among(part?.[sides.own], name)) {
-            return ownOnly(drift);
+            return ownOnly(diff);
         }
         const changed = part?.changed?.filter((change) => {
             return sameName(change.name, name);
         }) ?? [];
         if (changed.length > 0) {
             return { mark: "changed",
-                tip: changeLines(drift, changed).join("\n") };
+                tip: changeLines(diff, changed).join("\n") };
         }
 
-        return uncertainMark(drift, uncertain.filter((entry) => {
+        return uncertainMark(diff, uncertain.filter((entry) => {
             return typeof entry.item === "string"
                 && sameName(entry.item, name);
         }));
     });
-    const ghost = otherOnly(drift);
+    const ghost = otherOnly(diff);
     for (const name of part?.[sides.other] ?? []) {
         section.lines.push({
             kind: section.lines[0]?.kind ?? "column",
             text: name,
             editable: false,
-            drift: ghost.mark,
+            diff: ghost.mark,
             ghost: true,
             tip: ghost.tip,
         });
@@ -368,26 +368,26 @@ const markSection = (drift: IDiagramDrift, section: ICardSection,
 };
 
 /**
- * Marks a table card's content with the table's drift: its title, the
+ * Marks a table card's content with the table's diff: its title, the
  * rows of its columns, indexes, foreign keys and triggers, ghost rows for
  * what only the other side has, a note where the columns are reordered.
  *
  * @param content The card's content, as the table's snapshot has it.
- * @param drift The drift shown.
+ * @param diff The diff shown.
  * @param table The table.
  */
-const markTable = (content: ICardContent, drift: IDiagramDrift,
+const markTable = (content: ICardContent, diff: IDiagramDiff,
     table: string): void => {
-    const change = tableChange(drift, table);
-    const title = tableTitleMark(drift, table, change);
+    const change = tableChange(diff, table);
+    const title = tableTitleMark(diff, table, change);
     if (title !== undefined) {
-        content.drift = { ...title, badge: badgeOf(drift, title) };
+        content.diff = { ...title, badge: badgeOf(diff, title) };
     }
-    const uncertain = uncertainOf(drift, "tables", table);
+    const uncertain = uncertainOf(diff, "tables", table);
     for (const section of content.sections) {
         if (section.heading === "Triggers") {
             markLines(section.lines, (name) => {
-                return objectMark(drift, "triggers", name);
+                return objectMark(diff, "triggers", name);
             });
             continue;
         }
@@ -397,7 +397,7 @@ const markTable = (content: ICardContent, drift: IDiagramDrift,
         if (part === undefined) {
             continue;
         }
-        markSection(drift, section, change?.[part], uncertain.filter((each) => {
+        markSection(diff, section, change?.[part], uncertain.filter((each) => {
             return each.part === part;
         }));
         if (part === "columns" && change?.columns?.reordered === true) {
@@ -407,66 +407,66 @@ const markTable = (content: ICardContent, drift: IDiagramDrift,
 };
 
 /**
- * Marks a card's content with the drift of what it shows; the figure is
+ * Marks a card's content with the diff of what it shows; the figure is
  * not changed.
  *
  * @param content The card's content, left as it is.
  * @param kind What the figure is drawn as.
  * @param name The object it shows: a table's, a view's, a sequence's name.
- * @param drift The drift shown.
+ * @param diff The diff shown.
  *
  * @returns The content marked, a copy; undefined where nothing of it
  *          differs, and the content is drawn as it is.
  */
-export const withDrift = (content: ICardContent, kind: FigureKind,
-    name: string, drift: IDiagramDrift): ICardContent | undefined => {
+export const withDiff = (content: ICardContent, kind: FigureKind,
+    name: string, diff: IDiagramDiff): ICardContent | undefined => {
     const marked = structuredClone(content);
     const single = CARD_KINDS[kind];
     const group = GROUP_KINDS[kind];
     if (kind === "table") {
-        markTable(marked, drift, name);
+        markTable(marked, diff, name);
     } else if (single !== undefined) {
-        const mark = objectMark(drift, single, name);
+        const mark = objectMark(diff, single, name);
         if (mark !== undefined) {
-            marked.drift = { ...mark, badge: badgeOf(drift, mark) };
+            marked.diff = { ...mark, badge: badgeOf(diff, mark) };
         }
     } else if (group !== undefined) {
         for (const section of marked.sections) {
             markLines(section.lines, (line) => {
                 return group.map((each) => {
-                    return objectMark(drift, each, line);
+                    return objectMark(diff, each, line);
                 }).find((mark) => { return mark !== undefined; });
             });
         }
     }
 
-    return marked.drift !== undefined || marked.sections.some((section) => {
+    return marked.diff !== undefined || marked.sections.some((section) => {
         return section.note !== undefined || section.lines.some((line) => {
-            return line.drift !== undefined;
+            return line.diff !== undefined;
         });
     }) ? marked : undefined;
 };
 
 /**
- * @param drift The drift shown.
+ * @param diff The diff shown.
  * @param table The table owning a foreign key.
  * @param foreignKey The foreign key a line draws.
  *
  * @returns What its line is marked with: red with a warning triangle where
  *          the server lacks it; none where it does not differ.
  */
-export const foreignKeyMark = (drift: IDiagramDrift | undefined,
-    table: string, foreignKey: string): IDriftLineMark | undefined => {
-    if (drift === undefined) {
+export const foreignKeyMark = (diff: IDiagramDiff | undefined,
+    table: string, foreignKey: string): IDiffLineMark | undefined => {
+    if (diff === undefined) {
         return undefined;
     }
-    const own = ownOnly(drift);
-    const ownList = sidesOf(drift).own;
+    const own = ownOnly(diff);
+    const ownList = sidesOf(diff).own;
     // The table only one side has: its foreign keys with it.
-    if (among(kindDiffOf(drift.report, "tables")[ownList], table)) {
+    if (among(kindDiffOf(diff.report, "tables")[ownList], table)) {
         return own;
     }
-    const part = tableChange(drift, table)?.foreign_keys;
+    const part = tableChange(diff, table)?.foreign_keys;
     if (among(part?.[ownList], foreignKey)) {
         return { ...own,
             tip: `Foreign key ${foreignKey}: ${own.tip.toLowerCase()}` };
@@ -477,11 +477,11 @@ export const foreignKeyMark = (drift: IDiagramDrift | undefined,
 
     return changed.length === 0 ? undefined
         : { mark: "changed", tip: [`Foreign key ${foreignKey}`,
-            ...changeLines(drift, changed)].join("\n") };
+            ...changeLines(diff, changed)].join("\n") };
 };
 
-/** A line of the Drift bar's list. */
-interface IDriftListEntry {
+/** A line of the Diff bar's list. */
+interface IDiffListEntry {
     /** `table`, `view`, `foreign key`. */
     kind: string;
     name: string;
@@ -489,8 +489,8 @@ interface IDriftListEntry {
     state: string;
 }
 
-/** What the Drift bar says. */
-interface IDriftSummary {
+/** What the Diff bar says. */
+interface IDiffSummary {
     /** How many objects differ: what is only uncertain is not counted. */
     differing: number;
     /** How many texts msm could not tell apart for certain. */
@@ -500,7 +500,7 @@ interface IDriftSummary {
      * objects that differ without a figure here, foreign keys only the
      * other side has.
      */
-    elsewhere: IDriftListEntry[];
+    elsewhere: IDiffListEntry[];
 }
 
 /**
@@ -525,17 +525,17 @@ const shownBy = (figure: IModelFigure): string[] => {
 };
 
 /**
- * @param drift The drift shown.
+ * @param diff The diff shown.
  * @param diagram The diagram shown.
  * @param triggersOf The triggers of a table, by its lower-cased name, as
  *                   the diagram's snapshot has them: a table card lists
  *                   them.
  *
- * @returns What the Drift bar says of it.
+ * @returns What the Diff bar says of it.
  */
-export const driftSummary = (drift: IDiagramDrift, diagram: IModelDiagram,
+export const diffSummary = (diff: IDiagramDiff, diagram: IModelDiagram,
     triggersOf: (table: string) => readonly string[] = () => { return []; },
-): IDriftSummary => {
+): IDiffSummary => {
     const shown = new Set(diagram.figures.flatMap(shownBy));
     for (const key of [...shown]) {
         if (key.startsWith("tables:")) {
@@ -544,25 +544,25 @@ export const driftSummary = (drift: IDiagramDrift, diagram: IModelDiagram,
             }
         }
     }
-    const isShown = (kind: DriftKind, name: string): boolean => {
+    const isShown = (kind: DiffKind, name: string): boolean => {
         return shown.has(`${kind}:${name.toLowerCase()}`);
     };
-    const sides = sidesOf(drift);
-    const onOther = otherOnly(drift).tip.toLowerCase();
-    const onOwn = ownOnly(drift).tip.toLowerCase();
-    const elsewhere: IDriftListEntry[] = [];
-    for (const kind of DRIFT_KINDS) {
-        const diff = kindDiffOf(drift.report, kind);
-        const noun = DRIFT_KIND_SINGULAR[kind];
-        for (const name of diff[sides.other] ?? []) {
+    const sides = sidesOf(diff);
+    const onOther = otherOnly(diff).tip.toLowerCase();
+    const onOwn = ownOnly(diff).tip.toLowerCase();
+    const elsewhere: IDiffListEntry[] = [];
+    for (const kind of DIFF_KINDS) {
+        const kindDiff = kindDiffOf(diff.report, kind);
+        const noun = DIFF_KIND_SINGULAR[kind];
+        for (const name of kindDiff[sides.other] ?? []) {
             elsewhere.push({ kind: noun, name, state: onOther });
         }
-        for (const name of diff[sides.own] ?? []) {
+        for (const name of kindDiff[sides.own] ?? []) {
             if (!isShown(kind, name)) {
                 elsewhere.push({ kind: noun, name, state: onOwn });
             }
         }
-        for (const change of diff.changed ?? []) {
+        for (const change of kindDiff.changed ?? []) {
             if (!isShown(kind, change.name)) {
                 elsewhere.push({ kind: noun, name: change.name,
                     state: "differs" });
@@ -570,8 +570,8 @@ export const driftSummary = (drift: IDiagramDrift, diagram: IModelDiagram,
         }
     }
     // A foreign key only the other side has is listed, not drawn: the
-    // diagram's lines are not changed by a drift view.
-    for (const table of kindDiffOf(drift.report, "tables").changed ?? []) {
+    // diagram's lines are not changed by a diff view.
+    for (const table of kindDiffOf(diff.report, "tables").changed ?? []) {
         if (!isShown("tables", table.name)) {
             continue;
         }
@@ -582,8 +582,8 @@ export const driftSummary = (drift: IDiagramDrift, diagram: IModelDiagram,
     }
 
     return {
-        differing: differingCount(drift.report),
-        uncertain: drift.report.uncertain.length,
+        differing: differingCount(diff.report),
+        uncertain: diff.report.uncertain.length,
         elsewhere,
     };
 };

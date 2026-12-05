@@ -15,15 +15,15 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-/** Asks what a diagram's schema is compared with, for its drift. */
+/** Asks what a diagram's schema is compared with, for its diff. */
 
 import * as vscode from "vscode";
 
 import { newestFirst } from "../versionOrder.js";
-import type { DriftComparison, DriftPlace } from "./schemaDrift.js";
+import type { DiffComparison, DiffPlace } from "./schemaDiff.js";
 
 /** What the picker offers. */
-export interface IDriftChoices {
+export interface IDiffChoices {
     /** The project's releases, in any order. */
     releases: readonly string[];
     /** The stored connections. */
@@ -31,7 +31,7 @@ export interface IDriftChoices {
 }
 
 interface IComparisonItem extends vscode.QuickPickItem {
-    comparison?: DriftComparison;
+    comparison?: DiffComparison;
     /** Picks a release, or a connection, next. */
     next?: "release" | "server";
 }
@@ -47,10 +47,10 @@ interface IComparisonItem extends vscode.QuickPickItem {
  * @returns The comparison; undefined where the user cancelled.
  */
 export const pickComparison = async (
-    place: DriftPlace,
-    choices: IDriftChoices,
-    last?: DriftComparison,
-): Promise<DriftComparison | undefined> => {
+    place: DiffPlace,
+    choices: IDiffChoices,
+    last?: DiffComparison,
+): Promise<DiffComparison | undefined> => {
     if (place.kind === "connection") {
         return { kind: "deployment" };
     }
@@ -97,7 +97,7 @@ export const pickComparison = async (
     }
     const picked = await vscode.window.showQuickPick(items, {
         title: `Compare ${place.schema} with`,
-        placeHolder: "What the diagram's drift is shown against",
+        placeHolder: "What the diagram's diff is shown against",
     });
     if (picked === undefined) {
         return undefined;

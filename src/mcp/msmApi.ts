@@ -24,10 +24,10 @@ import {
     McpToolError,
 } from "./protocol.js";
 import type {
-    DriftObjects,
+    DiffObjects,
     IDiagramDocument,
     IDiagramRow,
-    IDriftReport,
+    IDiffReport,
 } from "../modeler/modelFormat.js";
 import type {
     IOnlineAlterOptions,
@@ -633,7 +633,7 @@ export interface IMsmCompareOptions {
     /** The project, where a side is one of its versions. */
     projectPath?: string;
     /** Only these objects, on both sides; the answer is then partial. */
-    objects?: DriftObjects;
+    objects?: DiffObjects;
 }
 
 /** The `msm.*` tools, as typed calls. */
@@ -669,7 +669,7 @@ export interface IMsmApi {
         spec: string, options: IOnlineAlterOptions): Promise<ITaskStarted>;
     listLiveSchemaObjects(connectionId: string,
         schema: string): Promise<IMsmLiveSchema>;
-    compareSchema(options: IMsmCompareOptions): Promise<IDriftReport>;
+    compareSchema(options: IMsmCompareOptions): Promise<IDiffReport>;
     importLiveSchema(options: IMsmImportOptions): Promise<ITaskStarted>;
     layoutSchemaDiagram(projectPath: string,
         name: string): Promise<IMsmDiagramLayout>;
@@ -1457,10 +1457,10 @@ export class MsmApi implements IMsmApi {
      */
     public async compareSchema(
         options: IMsmCompareOptions,
-    ): Promise<IDriftReport> {
+    ): Promise<IDiffReport> {
         const tool = "msm.compare_schema";
 
-        return decodeObject<IDriftReport>(tool, await this.caller.callTool(
+        return decodeObject<IDiffReport>(tool, await this.caller.callTool(
             tool, msmToolArgs.compareSchema(options)));
     }
 

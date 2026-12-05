@@ -1130,7 +1130,7 @@ export const activate = (
     const modelerHost: IModelerHost = {
         log,
         views: diagramViews,
-        drift: {
+        diff: {
             msmApi: () => { return msmApi(); },
             // On the Diagram session the diagrams are read on.
             connect: (uri) => {

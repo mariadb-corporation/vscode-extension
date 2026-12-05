@@ -83,14 +83,14 @@ export type CardIcon = "table" | "view" | "routine" | "primaryKey"
     | "sequence" | "rest";
 
 /**
- * How a drift view marks a line: it differs, only the newer side has it,
+ * How a diff view marks a line: it differs, only the newer side has it,
  * one side lacks it, or it may only be written differently.
  */
-export type DriftMark = "changed" | "added" | "dropped" | "uncertain";
+export type DiffMark = "changed" | "added" | "dropped" | "uncertain";
 
-/** What a card's title is marked with in a drift view. */
-export interface ICardDrift {
-    mark: DriftMark;
+/** What a card's title is marked with in a diff view. */
+export interface ICardDiff {
+    mark: DiffMark;
     /** What the tooltip over the title says. */
     tip: string;
     /** What the title's badge says: `missing on server`. */
@@ -111,9 +111,9 @@ export interface ICardItem {
     editable: boolean;
     /** The object or part the line is of, where its text is more. */
     key?: string;
-    /** How a drift view marks it. */
-    drift?: DriftMark;
-    /** A drift view's line of what only the other side has. */
+    /** How a diff view marks it. */
+    diff?: DiffMark;
+    /** A diff view's line of what only the other side has. */
     ghost?: boolean;
     /** What a tooltip over it says. */
     tip?: string;
@@ -127,8 +127,8 @@ export interface ICardLayout {
     /** What the content needs, whatever the card's height. */
     contentHeight: number;
     items: ICardItem[];
-    /** How a drift view marks the card. */
-    drift?: ICardDrift;
+    /** How a diff view marks the card. */
+    diff?: ICardDiff;
 }
 
 /** A section of a card: a heading and its rows; an empty one is left out. */
@@ -145,8 +145,8 @@ export interface ICardContent {
     icon: CardIcon;
     titleEditable: boolean;
     sections: ICardSection[];
-    /** How a drift view marks the card. */
-    drift?: ICardDrift;
+    /** How a diff view marks the card. */
+    diff?: ICardDiff;
 }
 
 /** The narrowest a figure can be sized to. */
@@ -591,8 +591,8 @@ export const layoutCard = (
         text: content.title,
         icon: content.icon,
         editable: content.titleEditable,
-        ...(content.drift === undefined ? {} : {
-            drift: content.drift.mark, tip: content.drift.tip }),
+        ...(content.diff === undefined ? {} : {
+            diff: content.diff.mark, tip: content.diff.tip }),
     }];
     let top = CARD.headerHeight + CARD.padding;
     const sections = figure.expanded === false ? [] : content.sections.filter(
@@ -632,7 +632,7 @@ export const layoutCard = (
             : contentHeight,
         contentHeight,
         items,
-        ...(content.drift === undefined ? {} : { drift: content.drift }),
+        ...(content.diff === undefined ? {} : { diff: content.diff }),
     };
 };
 
@@ -788,83 +788,83 @@ export const startCanvas = (
 
 /**
  * @param theme The theme.
- * @param mark How a drift view marks something.
+ * @param mark How a diff view marks something.
  *
  * @returns The colour it is marked in.
  */
-export const driftColor = (theme: IDiagramTheme, mark: DriftMark): string => {
+export const diffColor = (theme: IDiagramTheme, mark: DiffMark): string => {
     switch (mark) {
         case "changed": {
-            return theme.driftChanged;
+            return theme.diffChanged;
         }
 
         case "added": {
-            return theme.driftAdded;
+            return theme.diffAdded;
         }
 
         case "dropped": {
-            return theme.driftDropped;
+            return theme.diffDropped;
         }
 
         default: {
-            return theme.driftUncertain;
+            return theme.diffUncertain;
         }
     }
 };
 
 /** How strongly a marked row's background is tinted in its colour. */
-const DRIFT_TINT = 0.16;
+const DIFF_TINT = 0.16;
 /** The width of the bar at a marked row's left, in diagram units. */
-const DRIFT_BAR = 2;
+const DIFF_BAR = 2;
 /** The badge's font size, and its padding. */
 const BADGE_FONT_SIZE = 10;
 const BADGE_PADDING = 4;
 
 /**
- * Draws the badge of a card a drift view marks, at the right of its header.
+ * Draws the badge of a card a diff view marks, at the right of its header.
  *
  * @returns Where the badge starts: the title ends before.
  */
-const drawBadge = (context: CanvasRenderingContext2D, drift: ICardDrift,
+const drawBadge = (context: CanvasRenderingContext2D, diff: ICardDiff,
     theme: IDiagramTheme, width: number, middle: number): number => {
     context.font = `bold ${BADGE_FONT_SIZE}px ${theme.fontFamily}`;
-    const textWidth = context.measureText(drift.badge).width;
+    const textWidth = context.measureText(diff.badge).width;
     const badgeWidth = Math.min(textWidth + 2 * BADGE_PADDING,
         Math.max(0, width / 2));
     const left = width - TITLE_RESERVE - badgeWidth;
     const height = BADGE_FONT_SIZE + 6;
-    const color = driftColor(theme, drift.mark);
+    const color = diffColor(theme, diff.mark);
     context.fillStyle = color;
     context.beginPath();
     context.roundRect(left, middle - height / 2, badgeWidth, height,
         height / 2);
     context.fill();
     context.fillStyle = contrastingText(color);
-    drawClipped(context, drift.badge, left + BADGE_PADDING, middle,
+    drawClipped(context, diff.badge, left + BADGE_PADDING, middle,
         badgeWidth - 2 * BADGE_PADDING);
 
     return left;
 };
 
 /**
- * Marks a row a drift view marks: its background tinted in its colour
+ * Marks a row a diff view marks: its background tinted in its colour
  * with a bar at its left, a dashed outline where only the other side has
  * it.
  */
 const drawRowMark = (context: CanvasRenderingContext2D, item: ICardItem,
     theme: IDiagramTheme): void => {
-    if (item.drift === undefined) {
+    if (item.diff === undefined) {
         return;
     }
     const { rect } = item;
-    const color = driftColor(theme, item.drift);
+    const color = diffColor(theme, item.diff);
     context.save();
     context.fillStyle = color;
-    context.globalAlpha = DRIFT_TINT;
+    context.globalAlpha = DIFF_TINT;
     context.fillRect(rect.left - CARD.padding / 2, rect.top,
         rect.width + CARD.padding, rect.height);
     context.globalAlpha = 1;
-    context.fillRect(rect.left - CARD.padding / 2, rect.top, DRIFT_BAR,
+    context.fillRect(rect.left - CARD.padding / 2, rect.top, DIFF_BAR,
         rect.height);
     if (item.ghost === true) {
         context.strokeStyle = color;
@@ -921,9 +921,9 @@ export const drawTableCard = (
             case "title": {
                 context.drawImage(headerIcons[item.icon ?? "table"], TITLE_INSET,
                     middle - TITLE_ICON / 2, TITLE_ICON, TITLE_ICON);
-                const end = layout.drift === undefined
+                const end = layout.diff === undefined
                     ? width - TITLE_RESERVE
-                    : drawBadge(context, layout.drift, theme, width, middle)
+                    : drawBadge(context, layout.diff, theme, width, middle)
                         - CARD.gap;
                 context.font = `bold ${CARD.titleFontSize}px ${theme.fontFamily}`;
                 context.fillStyle = headerText;
@@ -940,12 +940,12 @@ export const drawTableCard = (
                 const headingWidth = Math.min(
                     context.measureText(item.text).width, rect.width);
                 drawClipped(context, item.text, rect.left, middle, rect.width);
-                // A drift view's note: the columns are reordered.
+                // A diff view's note: the columns are reordered.
                 if (item.detail !== undefined
                     && headingWidth + CARD.gap < rect.width) {
                     context.font = `italic ${CARD.rowFontSize}px `
                         + theme.fontFamily;
-                    context.fillStyle = theme.driftChanged;
+                    context.fillStyle = theme.diffChanged;
                     drawClipped(context, item.detail,
                         rect.left + headingWidth + CARD.gap, middle,
                         rect.width - headingWidth - CARD.gap);
@@ -979,9 +979,9 @@ export const drawTableCard = (
                     available);
                 drawClipped(context, item.text, x, middle, available);
                 // What one side lacks is struck through.
-                if (item.drift === "dropped") {
+                if (item.diff === "dropped") {
                     context.save();
-                    context.strokeStyle = theme.driftDropped;
+                    context.strokeStyle = theme.diffDropped;
                     context.lineWidth = 1;
                     context.beginPath();
                     context.moveTo(x, middle + 0.5);
@@ -1001,10 +1001,10 @@ export const drawTableCard = (
     }
     context.restore();
 
-    // A card a drift view marks: its border in the mark's colour.
-    context.strokeStyle = layout.drift === undefined ? theme.figureBorder
-        : driftColor(theme, layout.drift.mark);
-    context.lineWidth = layout.drift === undefined ? 1 : 2;
+    // A card a diff view marks: its border in the mark's colour.
+    context.strokeStyle = layout.diff === undefined ? theme.figureBorder
+        : diffColor(theme, layout.diff.mark);
+    context.lineWidth = layout.diff === undefined ? 1 : 2;
     context.stroke(outline);
 
     return canvas;

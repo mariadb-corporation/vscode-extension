@@ -18,20 +18,20 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { msmToolArgs } from "../../mcp/msmApi.js";
-import { pickComparison } from "../../modeler/driftPicker.js";
+import { pickComparison } from "../../modeler/diffPicker.js";
 import {
     differingCount,
-    type IDriftReport,
+    type IDiffReport,
 } from "../../modeler/modelFormat.js";
 import {
     compareOptions,
     comparisonOf,
-    diagramDriftOf,
-    driftPlaceOf,
+    diagramDiffOf,
+    diffPlaceOf,
     editedObjects,
-    mergeDriftReports,
-    type DriftPlace,
-} from "../../modeler/schemaDrift.js";
+    mergeDiffReports,
+    type DiffPlace,
+} from "../../modeler/schemaDiff.js";
 import {
     inputBoxAnswers,
     quickPickAnswers,
@@ -39,22 +39,22 @@ import {
     resetVscodeMock,
 } from "../mocks/vscode.js";
 
-const LIVE: DriftPlace = { kind: "connection",
+const LIVE: DiffPlace = { kind: "connection",
     connection: "dba@localhost:3310", schema: "shop" };
-const PROJECT: DriftPlace = { kind: "project",
+const PROJECT: DiffPlace = { kind: "project",
     projectPath: "/p/shop.msm.project", schema: "shop" };
 
-const report = (over: Partial<IDriftReport> = {}): IDriftReport => {
+const report = (over: Partial<IDiffReport> = {}): IDiffReport => {
     return { schema: "shop", equal: true, diff: {}, uncertain: [], ...over };
 };
 
-describe("schema drift", () => {
+describe("schema diff", () => {
     beforeEach(() => {
         resetVscodeMock();
     });
 
     it("compares a live schema's diagram with its deployment", () => {
-        expect(driftPlaceOf({ kind: "connection", connection: "c",
+        expect(diffPlaceOf({ kind: "connection", connection: "c",
             schema: "shop", diagram: "Main" }, "shop"))
             .toEqual({ kind: "connection", connection: "c", schema: "shop" });
         const options = compareOptions(LIVE, { kind: "deployment" }, "id-1");
@@ -86,7 +86,7 @@ describe("schema drift", () => {
     });
 
     it("names the sides as the diagram shows them", () => {
-        expect(diagramDriftOf({ kind: "deployment" },
+        expect(diagramDiffOf({ kind: "deployment" },
             report({ version: "1.2.0" }), "Production")).toMatchObject({
             diagramSide: "expected",
             expectedLabel: "the deployment of 1.2.0",
@@ -94,7 +94,7 @@ describe("schema drift", () => {
             against: "Production",
         });
         // "previous" comes back as the release it was.
-        expect(diagramDriftOf({ kind: "release", version: "previous" },
+        expect(diagramDiffOf({ kind: "release", version: "previous" },
             report({ expected: "1.1.0", actual: "development" })))
             .toMatchObject({ diagramSide: "actual",
                 expectedLabel: "release 1.1.0", actualLabel: "development",
@@ -142,7 +142,7 @@ describe("schema drift", () => {
                 columns: { changed: [{ name: "id", member: "type",
                     expected: "INT", actual: "BIGINT" }] } }] },
         } });
-        const merged = mergeDriftReports(full, partial,
+        const merged = mergeDiffReports(full, partial,
             { tables: ["orders"], triggers: ["orders_bi"] });
 
         expect(merged.partial).toBe(false);
@@ -155,8 +155,8 @@ describe("schema drift", () => {
         expect(merged.uncertain).toEqual([]);
         expect(differingCount(merged)).toBe(3);
 
-        // All put right: no drift left.
-        const fixed = mergeDriftReports(report({ equal: false, diff: {
+        // All put right: no diff left.
+        const fixed = mergeDiffReports(report({ equal: false, diff: {
             views: { changed: [{ name: "v", changes: [] }] } } }),
         report({ partial: true }), { views: ["v"] });
         expect(fixed.equal).toBe(true);
