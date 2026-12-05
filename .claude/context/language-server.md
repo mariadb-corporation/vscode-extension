@@ -118,12 +118,22 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   for the server (`wasDisconnected`): its reads are refused, to be asked
   again, until a run, the tree or anything else connects it. That session
   does not follow a `SET sql_mode` or `USE` run in an editor, so the
-  editors' session's state goes with each document's context (below). A
-  reading lists names only; the details of a table, view or routine are
-  one `db.get_object_details` call each, made when a completion, hover or
-  signature help first needs them. A failed call is a JSON-RPC error with
-  `data.permanent`; the server retries the others with its back-off, and
-  `mariadb/refreshCatalog` reads again at once.
+  editors' session's state goes with each document's context (below).
+  The server reads only what a document needs (lsp-server #75, asked for
+  to keep the load off servers with thousands of schemas, the user's
+  rule: no call that has no use): a reading is the `sql_mode` query and
+  one page of schema names; the current schema's objects are listed up
+  front (`db.list_objects` `"all"`, a page), any other schema only when a
+  document names it, and details only for the objects a request meets
+  (`db.get_schema_columns` by name). A failed call is a JSON-RPC error
+  with `data.permanent`; the server retries the others with its
+  back-off, and `mariadb/refreshCatalog` reads again at once. It falls
+  back from `"all"` to listing type by type only on a permanent refusal,
+  which is why `dbCall.ts` makes a tool error permanent for the forms a
+  plugin before #178 lacks (`"all"`, a list of types, `object_names`),
+  and leaves a one-type listing's failure (maybe a lost connection)
+  retryable. Without that, completion stays empty against an older
+  plugin.
 - Stopped in `deactivate()` before the connections and the MCP session.
 - A start that throws past its own handling leaves the state
   `unavailable`, never `starting`, which every later `start()` and
