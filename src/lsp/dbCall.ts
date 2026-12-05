@@ -209,9 +209,8 @@ const objectType = (args: Record<string, unknown>): ObjectType => {
  * @param args `db.list_objects`'s arguments.
  *
  * @returns What to list: a type, or `"all"` or a list of types for one
- *          list of them (mariadb-shell-plugins #178; a server before it
- *          refuses those, which the language server takes as its cue to
- *          list type by type).
+ *          list of them (mariadb-shell-plugins #178; see
+ *          `newerArgument` for a plugin before it).
  */
 const objectTypes = (args: Record<string, unknown>): ObjectTypes => {
     const value = args.object_type;
@@ -330,20 +329,20 @@ export const answerDbCall = async (
     const call = tool(params.arguments, host);
     // By what the MCP server has, not by its version - a build from
     // between releases has a new tool under the older number - and refused
-    // for good where it lacks it: the server falls back (from
-    // db.get_schema_columns to db.get_object_details per table).
+    // for good where it lacks it: asking again would not help.
     const api = await host.api();
     if (!await api.hasTool(params.tool)) {
         throw new DbCallError(
             `the MCP server does not have ${params.tool}`, true);
     }
-    // Refused for good, so the server falls back to listing type by type;
-    // a tool error stays one it may retry.
+    // Refused for good, saying why: mariadb-lsp has no fallback for a
+    // plugin this old (lsp-server #75). A tool error stays one it may retry.
     const argument = newerArgument(params.tool, params.arguments);
     if (argument !== undefined
         && !await api.hasTool(params.tool, argument)) {
         throw new DbCallError(`the MCP server's ${params.tool} does not `
-            + `take ${argument}`, true);
+            + `take ${argument}: its plugins are older than the SQL `
+            + "language server needs (mariadb-shell-plugins #178)", true);
     }
     // Only a configured connection is opened: the URI came out of a file's
     // header, and the server would retry one that is not there yet - it

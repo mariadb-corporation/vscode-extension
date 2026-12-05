@@ -123,7 +123,7 @@ describe("answerDbCall", () => {
     });
 
     it("refuses db.get_schema_columns for good where the MCP server lacks "
-        + "it, so the server reads table by table", async () => {
+        + "it", async () => {
         const h = host(createFakeApi({ tools: ["db.get_object_details"] }));
 
         await expect(answerDbCall(h, {
@@ -223,8 +223,8 @@ describe("answerDbCall", () => {
         { object_type: "all" },
         { object_type: ["table", "view"] },
         { object_type: "table", object_names: ["city"] },
-    ])("refuses %j for good where the plugin predates it, so the server "
-        + "lists type by type", async (args) => {
+    ])("refuses %j for good, saying why, where the plugin predates it",
+        async (args) => {
         const api = createFakeApi({ toolArguments: { "db.list_objects": [
             "connection_id", "schema_name", "object_type", "limit", "offset",
             "name_prefix"] } });
@@ -234,7 +234,9 @@ describe("answerDbCall", () => {
             connection: "dba@localhost:3310", tool: "db.list_objects",
             arguments: { schema_name: "store", ...args },
         })).rejects.toEqual(new DbCallError("the MCP server's "
-            + "db.list_objects does not take object_names", true));
+            + "db.list_objects does not take object_names: its plugins are "
+            + "older than the SQL language server needs "
+            + "(mariadb-shell-plugins #178)", true));
         expect(api.objectListings).toEqual([]);
         // Nothing opened for it.
         expect(h.opened).toEqual([]);
