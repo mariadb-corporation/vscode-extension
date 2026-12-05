@@ -177,7 +177,11 @@ reads again only what it had read of those, the schema list only after a
 CREATE or DROP SCHEMA (agreed with lsp-server 2026-12-05, to keep the
 load off servers with thousands of schemas). A server before these
 members ignores them and reads the whole catalog again, so they are
-always sent.
+always sent - but for a script longer than `REFRESH_SQL_MAX_BYTES`
+(256 KiB of UTF-8; a dump or a schema script, which changes most of what
+was read anyway), which leaves both out: the server then reads again
+only what it had read, not splitting the script (agreed with lsp-server
+2026-12-05; its own chunk size for splitting).
 `LanguageServer.refreshCatalog` does the same for a load, a copy (the
 target's connection) or an import that finished (`UtilCommands`' host
 `refresh(uri)`), and with no connection, for every catalog, from the

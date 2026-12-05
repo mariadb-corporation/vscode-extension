@@ -47,6 +47,15 @@ export const DOCUMENT_CONTEXT_NOTIFICATION = "mariadb/documentContext";
 /** The request that makes the server read a connection's catalog again. */
 export const REFRESH_CATALOG_REQUEST = "mariadb/refreshCatalog";
 
+/**
+ * The longest script, in UTF-8 bytes, that goes along with
+ * `REFRESH_CATALOG_REQUEST`. A longer one (a dump, a schema script)
+ * changes most of what was read anyway, and the server would split all
+ * of it again: without it the server reads again what it had read.
+ * Agreed with lsp-server (2026-12-05; its own chunk size for splitting).
+ */
+export const REFRESH_SQL_MAX_BYTES = 256 * 1024;
+
 /** The notification that hands the server changed settings. */
 export const DID_CHANGE_CONFIGURATION_NOTIFICATION =
     "workspace/didChangeConfiguration";
@@ -572,8 +581,9 @@ export class LanguageServer implements vscode.Disposable {
      *        was in as it started: the server finds the schemas its
      *        statements changed and reads again only what it had read of
      *        those, not the whole catalog. None where no script is known
-     *        (a load, a copy, the refresh button): everything it had read
-     *        is read again.
+     *        (a load, a copy, the refresh button), or where it is longer
+     *        than `REFRESH_SQL_MAX_BYTES`: everything it had read is read
+     *        again.
      *
      * @returns Nothing.
      */
@@ -596,7 +606,10 @@ export class LanguageServer implements vscode.Disposable {
             }
             // A server before these members ignores them, and reads the
             // whole catalog again.
-            params = { textDocument: { uri: document }, ...ran };
+            const small = ran !== undefined
+                && Buffer.byteLength(ran.sql, "utf8") <= REFRESH_SQL_MAX_BYTES;
+            params = { textDocument: { uri: document },
+                ...(small ? ran : {}) };
         }
         this.#state.client.sendRequest(REFRESH_CATALOG_REQUEST, params)
             .catch((error: unknown) => {

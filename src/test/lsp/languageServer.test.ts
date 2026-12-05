@@ -25,6 +25,7 @@ import {
     DOCUMENT_CONTEXT_NOTIFICATION,
     LanguageServer,
     REFRESH_CATALOG_REQUEST,
+    REFRESH_SQL_MAX_BYTES,
     type ILanguageClientOptions,
 } from "../../lsp/languageServer.js";
 import { createFakeEnvironment } from "../helpers.js";
@@ -479,6 +480,28 @@ describe("LanguageServer", () => {
             ran("mariadb://root@other:1", "DROP TABLE t;", true);
             expect(clients[0].requests).toHaveLength(2);
         });
+
+    it("leaves a script too long to send out of the refresh", async () => {
+        const { clients, connections, server, ran } = build();
+        const document = sqlDocument("dump.sql");
+        connections.set(document.uri.toString(), "mariadb://root@h:1");
+        await server.start();
+        clients[0].options.onDidOpen(asDocument(document));
+        // Counted in UTF-8 bytes, not characters: "é" is two.
+        const atMost = "é".repeat(REFRESH_SQL_MAX_BYTES / 2);
+
+        ran("mariadb://root@h:1", atMost, true, "shop");
+        ran("mariadb://root@h:1", `${atMost};`, true, "shop");
+        expect(clients[0].requests).toEqual([{
+            method: REFRESH_CATALOG_REQUEST,
+            params: { textDocument: { uri: document.uri.toString() },
+                sql: atMost, currentSchema: "shop" },
+        }, {
+            // The server reads again what it had read, schema and all.
+            method: REFRESH_CATALOG_REQUEST,
+            params: { textDocument: { uri: document.uri.toString() } },
+        }]);
+    });
 
     it("has catalogs read again when asked", async () => {
         const { clients, connections, server } = build();
