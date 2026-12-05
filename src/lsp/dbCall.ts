@@ -26,6 +26,7 @@ import { withDefaultScheme } from "../connections/connectionUri.js";
 import { McpToolError } from "../mcp/protocol.js";
 import {
     OBJECT_TYPES,
+    type IListOptions,
     type IMariaDbApi,
     type ISchemaColumnsOptions,
     type ObjectType,
@@ -179,9 +180,7 @@ const optionalText = (args: Record<string, unknown>,
  *
  * @returns Them, as the API takes them: only those given.
  */
-const listOptions = (args: Record<string, unknown>): {
-    limit?: number; offset?: number; namePrefix?: string;
-} => {
+const listOptions = (args: Record<string, unknown>): IListOptions => {
     return {
         limit: count(args, "limit", 1),
         offset: count(args, "offset", 0),
@@ -189,13 +188,22 @@ const listOptions = (args: Record<string, unknown>): {
     };
 };
 
-const objectType = (args: Record<string, unknown>): ObjectType => {
-    const value = text(args, "object_type");
-    if (!(OBJECT_TYPES as readonly string[]).includes(value)) {
-        throw new DbCallError(`${value} is not an object type`, true);
+/**
+ * @param value One object type, as the server sent it.
+ *
+ * @returns It, if it is one `db.list_objects` understands; refused for
+ *          good otherwise.
+ */
+const checkedType = (value: unknown): ObjectType => {
+    if (!(OBJECT_TYPES as readonly unknown[]).includes(value)) {
+        throw new DbCallError(`${String(value)} is not an object type`, true);
     }
 
     return value as ObjectType;
+};
+
+const objectType = (args: Record<string, unknown>): ObjectType => {
+    return checkedType(text(args, "object_type"));
 };
 
 /**
@@ -214,16 +222,8 @@ const objectTypes = (args: Record<string, unknown>): ObjectTypes => {
     if (!Array.isArray(value)) {
         return objectType(args);
     }
-    for (const each of value) {
-        if (!(OBJECT_TYPES as readonly unknown[]).includes(each)) {
-            throw new DbCallError(
-                `${String(each)} is not an object type`, true);
-        }
-    }
-
-    return value as ObjectType[];
+    return value.map(checkedType);
 };
-
 
 /** A tool's call, its arguments checked: made once a connection is open. */
 type DbCall = (api: IMariaDbApi, connectionId: string) => Promise<unknown>;

@@ -39,6 +39,7 @@ import type {
     ISchemaColumnsOptions,
     ISchemaInfo,
     IListObjectsOptions,
+    IListOptions,
     IListSchemasOptions,
     IPageRequest,
     IResultSetData,
@@ -179,8 +180,7 @@ export class MariaDbApi implements IMariaDbApi {
             name, {
                 connection_id: connectionId,
                 schema_name: schemaName,
-                ...(options.objectNames === undefined
-                    ? {} : { object_names: options.objectNames }),
+                ...namesArgument(options),
                 ...pageArguments(options),
             }));
     }
@@ -474,8 +474,7 @@ export class MariaDbApi implements IMariaDbApi {
             schema_name: schemaName,
             object_type: objectType,
             ...listArguments(options),
-            ...(options?.objectNames === undefined ? {}
-                : { object_names: options.objectNames }),
+            ...namesArgument(options),
         }));
     }
 
@@ -608,12 +607,26 @@ export class MariaDbApi implements IMariaDbApi {
  * @returns The arguments to spread into the call.
  */
 const listArguments = (
-    options: Omit<IListObjectsOptions, "objectNames"> | undefined,
+    options: IListOptions | undefined,
 ): { limit?: number; offset?: number; name_prefix?: string } => {
     return {
         ...pageArguments(options),
         ...(options?.namePrefix ? { name_prefix: options.namePrefix } : {}),
     };
+};
+
+/**
+ * The `object_names` argument, left out where no names are given.
+ *
+ * @param options The call's options; undefined for no such filter.
+ *
+ * @returns The argument to spread into the call.
+ */
+const namesArgument = (
+    options: { objectNames?: readonly string[] } | undefined,
+): { object_names?: readonly string[] } => {
+    return options?.objectNames === undefined
+        ? {} : { object_names: options.objectNames };
 };
 
 /**

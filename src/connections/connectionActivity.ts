@@ -460,11 +460,10 @@ export const createLoggingApi = (
             return watch(
                 connectionId,
                 `db.list_objects(${[schemaName, types,
+                    // How many names, not the names: there may be a hundred.
                     callArguments({
                         ...listArguments(options),
-                        object_names: options?.objectNames === undefined
-                            ? undefined
-                            : counted(options.objectNames.length, "name"),
+                        object_names: options?.objectNames?.length,
                     })]
                     .filter(Boolean).join(", ")})`,
                 `Listing the ${noun}s in ${schemaName}`,

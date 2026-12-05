@@ -37,12 +37,20 @@ export interface ISchemaInfo {
 }
 
 /**
- * What `db.list_schemas` is asked for, beyond the connection. Without a
+ * What a listing is asked for: a page and a name filter. Without a
  * `limit` the whole listing comes back; a page shorter than `limit` is the
  * last (see `IPageRequest`).
  */
-export interface IListSchemasOptions
-    extends Omit<IListObjectsOptions, "objectNames"> {
+export interface IListOptions extends Partial<IPageRequest> {
+    /**
+     * Only names starting with this, whatever their case. Plain text: the
+     * server escapes `%` and `_`. Empty or left out, no filter.
+     */
+    namePrefix?: string;
+}
+
+/** What `db.list_schemas` is asked for, beyond the connection. */
+export interface IListSchemasOptions extends IListOptions {
     /**
      * False leaves the server's own schemas out, on the server, before the
      * page is cut - so a page of 200 holds 200 user schemas. Default true.
@@ -52,14 +60,9 @@ export interface IListSchemasOptions
 
 /**
  * What `db.list_objects` is asked for, beyond the connection, schema and
- * type: a page (see `IListSchemasOptions`), a name filter, and given names.
+ * type: a page and a name filter (see `IListOptions`), and given names.
  */
-export interface IListObjectsOptions extends Partial<IPageRequest> {
-    /**
-     * Only names starting with this, whatever their case. Plain text: the
-     * server escapes `%` and `_`. Empty or left out, no filter.
-     */
-    namePrefix?: string;
+export interface IListObjectsOptions extends IListOptions {
     /**
      * Only the objects of these names, whatever their case; one the schema
      * does not hold is left out of the answer. A server before

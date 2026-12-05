@@ -596,14 +596,7 @@ export class LanguageServer implements vscode.Disposable {
             }
             // A server before these members ignores them, and reads the
             // whole catalog again.
-            params = {
-                textDocument: { uri: document },
-                ...(ran === undefined ? {} : {
-                    sql: ran.sql,
-                    ...(ran.currentSchema === undefined ? {}
-                        : { currentSchema: ran.currentSchema }),
-                }),
-            };
+            params = { textDocument: { uri: document }, ...ran };
         }
         this.#state.client.sendRequest(REFRESH_CATALOG_REQUEST, params)
             .catch((error: unknown) => {
