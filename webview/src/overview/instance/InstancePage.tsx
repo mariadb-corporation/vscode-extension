@@ -25,6 +25,7 @@ import {
 } from "../../../../src/overview/instance/instanceModel.js";
 import {
     pointsWithin,
+    STATUS_INTERVAL,
     type IStatusPoint,
 } from "../../../../src/overview/instance/instanceStatus.js";
 import type { IInstancePageRef }
@@ -35,6 +36,7 @@ import {
     useSubPageMessages,
     type ISubPageProps,
 } from "../pages.js";
+import { PollMark } from "../PollMark.js";
 import { StatusCards } from "./StatusCards.js";
 
 /**
@@ -50,6 +52,10 @@ interface IInstanceState {
     info?: IInstanceInfo;
     failed?: string;
 }
+
+/** What the pause button says while the status is polled. */
+const POLLING_LABEL = "Polling the server's status every "
+    + `${String(STATUS_INTERVAL / 1000)} seconds. Click to pause.`;
 
 /** The ids of the page's sections, as their collapsed state is kept. */
 const STATUS_SECTION = "instance.status";
@@ -191,15 +197,17 @@ export const InstancePage = (
 
     /**
      * @param section A section's id.
+     * @param startCollapsed Whether it starts collapsed, until the user
+     *        expands it.
      *
      * @returns Whether it is collapsed, and what collapses it.
      */
-    const toggle = (section: string): {
+    const toggle = (section: string, startCollapsed = false): {
         collapsed: boolean;
         onToggle(isCollapsed: boolean): void;
     } => {
         return {
-            collapsed: collapsed[section] ?? false,
+            collapsed: collapsed[section] ?? startCollapsed,
             onToggle: (isCollapsed) => { setCollapsed(section, isCollapsed); },
         };
     };
@@ -226,33 +234,6 @@ export const InstancePage = (
                                         ?? page.connection.uri}
                                 </div>
                             </div>
-                            <div class={`instance-status ${reachable}`}>
-                                <div class="instance-status-line">
-                                    <span class="instance-dot" />
-                                    <span class="instance-status-text">
-                                        {{
-                                            running: "Running",
-                                            connecting: "Connecting...",
-                                            failed: "Not Reachable",
-                                        }[reachable]}
-                                    </span>
-                                </div>
-                                {state.failed !== undefined && (
-                                    <>
-                                        <p class="instance-failed">{state.failed}</p>
-                                        <button
-                                            type="button"
-                                            class="instance-retry"
-                                            onClick={() => {
-                                                setState({});
-                                                send({ type: "retry" });
-                                            }}
-                                        >
-                                            Retry
-                                        </button>
-                                    </>
-                                )}
-                            </div>
                         </div>
                         {state.info !== undefined && (
                             <>
@@ -267,7 +248,7 @@ export const InstancePage = (
                                 <CollapsibleSection
                                     title="Server Directories"
                                     minor
-                                    {...toggle(DIRECTORIES_SECTION)}
+                                    {...toggle(DIRECTORIES_SECTION, true)}
                                 >
                                     <dl class="instance-info">
                                         {state.info.directories.map((directory) => {
@@ -285,7 +266,7 @@ export const InstancePage = (
                                 <CollapsibleSection
                                     title="Available Server Features"
                                     minor
-                                    {...toggle(FEATURES_SECTION)}
+                                    {...toggle(FEATURES_SECTION, true)}
                                 >
                                     <dl class="instance-info">
                                         {state.info.features.map((feature) => {
@@ -304,13 +285,56 @@ export const InstancePage = (
                         )}
                     </div>
                     <div class="instance-column">
+                        <div class={`instance-status ${reachable}`}>
+                            <div class="instance-status-line">
+                                <span class="instance-dot" />
+                                <span class="instance-status-text">
+                                    {{
+                                        running: "Running",
+                                        connecting: "Connecting...",
+                                        failed: "Not Reachable",
+                                    }[reachable]}
+                                </span>
+                                {/* The live status: polled, or paused. */}
+                                <PollMark
+                                    paused={status.stopped === true}
+                                    label={status.stopped === true
+                                        ? "Resume polling the server's status"
+                                        : POLLING_LABEL}
+                                    onClick={() => {
+                                        if (status.stopped === true) {
+                                            setStatus((last) => {
+                                                return { points: last.points };
+                                            });
+                                            send({ type: "resumeStatus" });
+                                        } else {
+                                            send({ type: "pauseStatus" });
+                                        }
+                                    }}
+                                />
+                                {status.stopped === true && (
+                                    <span class="instance-paused">Paused</span>
+                                )}
+                            </div>
+                            {state.failed !== undefined && (
+                                <>
+                                    <p class="instance-failed">{state.failed}</p>
+                                    <button
+                                        type="button"
+                                        class="instance-retry"
+                                        onClick={() => {
+                                            setState({});
+                                            send({ type: "retry" });
+                                        }}
+                                    >
+                                        Retry
+                                    </button>
+                                </>
+                            )}
+                        </div>
                         <StatusCards
                             points={status.points}
                             failed={status.failed}
-                            onResume={status.stopped === true ? () => {
-                                setStatus((last) => { return { points: last.points }; });
-                                send({ type: "resumeStatus" });
-                            } : undefined}
                         />
                     </div>
                 </div>

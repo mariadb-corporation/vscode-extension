@@ -22,15 +22,21 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 
 - **The title**, in the Server Status section: the connection's icon, as
   tall as the Connection Name label and its caption (or address) beside
-  it, and on the right the state: Connecting..., Running, or Not
-  Reachable with the error and a Retry button. Under it, from the left
+  it. Under it, from the left
   edge as the lists below: Host, Socket, Port, Version (`version` and
   `version_comment`), Compiled For and Running Since (from `Uptime`, as a
   date and a duration) - `n/a` where the server says nothing.
 - **Server Directories and Available Server Features** are sections of
   their own inside Server Status (`CollapsibleSection` with `minor`:
   `instance.directories`, `instance.features`), collapsed per workspace
-  as the rest.
+  as the rest, and **collapsed until the user expands them** (the user's
+  call: `toggle`'s `startCollapsed`).
+- **The server's state over the cards**: Connecting..., Running, or Not
+  Reachable with the error and a Retry button, and **the pause button**
+  (`PollMark`, the tile's mark: a pulse, a stop sign under the pointer;
+  paused, a start sign and "Paused"). Pausing (`pauseStatus`) stops the
+  poll for every tab, as the tile's mark does; a click again resumes it
+  (`resumeStatus`).
 - **Read once, as the page opens**, in one statement (`INFO_SQL`): the
   names shown from `information_schema.GLOBAL_VARIABLES` `UNION ALL`
   `GLOBAL_STATUS` `UNION ALL` `PLUGINS` (a plugin as `plugin:<name>`, its
@@ -60,9 +66,9 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   out page's - whether the tab is in front, the page still shown or the
   section collapsed (the user's call). Each tab is a holder of the
   connection's monitor; the poll stops with the last one. **The mark on a
-  polled connection's tile** (a pulse over the icon's corner, a stop sign
-  under the pointer) stops it for every tab (the `stopPolling` connection action); a page
-  then showing says so, with Resume. The tiles learn which are polled
+  polled connection's tile** (`PollMark` over the icon's top left
+  corner) stops it for every tab (the `stopPolling` connection action);
+  a page then showing turns its pause button into a resume. The tiles learn which are polled
   from the listing (`polled`): a poll starting or stopping fires the
   overview's change event. Deleting the connection stops it too: the
   host's `list` drops the monitors of connections no longer listed
@@ -70,7 +76,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   the tree is not opened again by the poll (`wasDisconnected`): its reads
   fail, saying so, until the user opens it; opening the page does. A read
   that ends after a stop is kept with the points but not sent, so the
-  page keeps its Resume. A rate is the counter's
+  page keeps its resume button. A rate is the counter's
   delta over the real time between two samples, none across a gap longer
   than `STATUS_GAP` (2.5 intervals) or a restart (`Uptime` going down).
   The poll's own statement is left out: one running thread, one

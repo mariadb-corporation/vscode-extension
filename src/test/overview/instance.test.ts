@@ -601,7 +601,7 @@ describe("InstancePageController", () => {
             expect(reads).toBe(2);
         });
 
-    it("says the poll stopped, and resumes it on asking", async () => {
+    it("pauses the poll, says so, and resumes it on asking", async () => {
         let reads = 0;
         const { controller, monitors, posted } = controllerOver(readerOf(
             () => { return Promise.resolve(bareInfo(1)); },
@@ -614,7 +614,9 @@ describe("InstancePageController", () => {
 
         controller.start();
         await settle();
-        monitors.of(CONNECTION).stop();
+        // The page's pause button, as the mark on the tile.
+        await controller.onMessage({ type: "pauseStatus" });
+        expect(monitors.polling).toEqual([]);
         expect(posted.at(-1)).toEqual({ type: "statusStopped" });
 
         await controller.onMessage({ type: "resumeStatus" });

@@ -17,6 +17,8 @@
 
 import { useRef } from "preact/hooks";
 
+import { PollMark } from "./PollMark.js";
+
 /** How long a tile ignores further clicks once clicked. */
 const CLICK_GUARD_MS = 200;
 
@@ -113,21 +115,11 @@ export const Tile = (props: ITileProps): preact.JSX.Element => {
                 }}
             />
             {badge && (
-                <button
-                    type="button"
+                <PollMark
                     class="overview-tile-badge"
-                    data-tooltip={badge.label}
-                    aria-label={badge.label}
-                    onClick={(event) => {
-                        event.stopPropagation();
-                        badge.onClick();
-                    }}
-                    onKeyDown={(event) => { event.stopPropagation(); }}
-                >
-                    {/* The pulse while it polls; a stop under the pointer. */}
-                    <span class="codicon codicon-pulse" />
-                    <span class="codicon codicon-debug-stop" />
-                </button>
+                    label={badge.label}
+                    onClick={badge.onClick}
+                />
             )}
             <span class="overview-tile-text">
                 <span class="overview-tile-caption">{caption}</span>

@@ -79,6 +79,15 @@ export interface IResumeStatusMessage {
     type: "resumeStatus";
 }
 
+/**
+ * Stop polling the live status, for every tab: the page's pause button,
+ * as the mark on the connection's tile does.
+ */
+export interface IPauseStatusMessage {
+    type: "pauseStatus";
+}
+
 export type InstanceWebviewMessage =
     | IInstanceRetryMessage
-    | IResumeStatusMessage;
+    | IResumeStatusMessage
+    | IPauseStatusMessage;

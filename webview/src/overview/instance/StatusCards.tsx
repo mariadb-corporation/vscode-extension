@@ -305,17 +305,15 @@ const StatusChart = (props: {
  * The cards.
  *
  * @param props `points`: the live status, oldest first; `failed`: why the
- *              last read failed, if it did; `onResume`: where its poll was
- *              stopped, starts it again.
+ *              last read failed, if it did.
  *
  * @returns The cards.
  */
 export const StatusCards = (props: {
     points: readonly IStatusPoint[];
     failed?: string;
-    onResume?(): void;
 }): preact.JSX.Element => {
-    const { points, failed, onResume } = props;
+    const { points, failed } = props;
     const latest = points.at(-1);
     const end = latest?.at ?? Date.now();
     const gaps = gapsOf(points);
@@ -325,15 +323,6 @@ export const StatusCards = (props: {
             {failed !== undefined && (
                 <p class="status-failed">
                     The live status could not be read: {failed}
-                </p>
-            )}
-            {onResume !== undefined && (
-                <p class="status-stopped">
-                    The live status is no longer polled.
-                    <button type="button" class="instance-retry"
-                        onClick={onResume}>
-                        Resume
-                    </button>
                 </p>
             )}
             <div class="status-cards">

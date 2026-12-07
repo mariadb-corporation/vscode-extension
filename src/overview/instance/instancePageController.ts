@@ -74,11 +74,13 @@ export class InstancePageController implements IOverviewSubPage {
     }
 
     public async onMessage(message: InstanceWebviewMessage): Promise<void> {
+        const monitor = this.services.monitors.of(this.page.connection);
         if (message.type === "retry") {
             await this.#read();
+        } else if (message.type === "pauseStatus") {
+            monitor.stop();
         } else if (!this.#disposed) {
-            this.services.monitors.of(this.page.connection)
-                .hold(this.holder);
+            monitor.hold(this.holder);
         }
     }
 

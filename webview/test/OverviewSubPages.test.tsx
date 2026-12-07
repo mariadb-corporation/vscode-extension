@@ -256,27 +256,28 @@ describe("A sub-page of the overview", () => {
         expect(host.querySelector(".instance-title")).not.toBeNull();
     });
 
-    it("collapses the server's directories and features apart",
-        async () => {
-            await mount();
-            await openSandboxPage();
-            await send({ type: "page", key: pageKey(PAGE),
-                message: { type: "instanceInfo", info: INFO } });
-            const features = host.querySelector(
-                ".overview-subsection.minor[aria-label="
-                + "'Available Server Features'] .overview-subsection-toggle");
-
-            await click(features);
-
-            expect(posted).toContainEqual({ type: "setCollapsed",
-                section: "instance.features", collapsed: true });
-            const bodies = [...host.querySelectorAll(
+    it("starts the server's directories and features collapsed, and "
+        + "expands them apart", async () => {
+        await mount();
+        await openSandboxPage();
+        await send({ type: "page", key: pageKey(PAGE),
+            message: { type: "instanceInfo", info: INFO } });
+        const bodies = (): boolean[] => {
+            return [...host.querySelectorAll(
                 ".overview-subsection.minor")].map((section) => {
                 return section.querySelector(".overview-subsection-body")
                     !== null;
             });
-            expect(bodies).toEqual([true, false]);
-        });
+        };
+        expect(bodies()).toEqual([false, false]);
+
+        await click(host.querySelector(".overview-subsection.minor[aria-label="
+            + "'Available Server Features'] .overview-subsection-toggle"));
+
+        expect(posted).toContainEqual({ type: "setCollapsed",
+            section: "instance.features", collapsed: false });
+        expect(bodies()).toEqual([false, true]);
+    });
 });
 
 describe("A moved out sub-page", () => {
@@ -338,7 +339,9 @@ describe("The Database Instance page", () => {
             .toContain("11.8.2-MariaDB (MariaDB Server)");
 
         // The directories first, then the features, under the header,
-        // each a section of its own.
+        // each a section of its own, here expanded.
+        await send({ type: "collapsed", sections: {
+            "instance.directories": false, "instance.features": false } });
         const minor = [...host.querySelectorAll(
             ".overview-subsection.minor")];
         expect(minor.map((section) => {
@@ -388,22 +391,33 @@ describe("The Database Instance page", () => {
         expect(host.querySelector(".status-failed")).toBeNull();
     });
 
-    it("says the poll was stopped, and resumes it", async () => {
+    it("pauses the poll on its button, and resumes it", async () => {
         await mount(PAGE);
         await send({ type: "page", key, message: { type: "statusPoint",
             point: { at: 3000, connected: 4 } } });
-
-        await send({ type: "page", key,
-            message: { type: "statusStopped" } });
-        expect(host.querySelector(".status-stopped")?.textContent)
-            .toContain("no longer polled");
+        const mark = (): Element | null => {
+            return host.querySelector(".instance-status .overview-poll-mark");
+        };
         posted.length = 0;
 
-        await click(host.querySelector(".status-stopped button"));
+        await click(mark());
+        expect(posted).toEqual([{ type: "page", key,
+            message: { type: "pauseStatus" } }]);
+
+        // Paused, here or by the mark on the connection's tile.
+        await send({ type: "page", key,
+            message: { type: "statusStopped" } });
+        expect(mark()?.classList.contains("paused")).toBe(true);
+        expect(host.querySelector(".instance-paused")?.textContent)
+            .toBe("Paused");
+        posted.length = 0;
+
+        await click(mark());
 
         expect(posted).toEqual([{ type: "page", key,
             message: { type: "resumeStatus" } }]);
-        expect(host.querySelector(".status-stopped")).toBeNull();
+        expect(mark()?.classList.contains("paused")).toBe(false);
+        expect(host.querySelector(".instance-paused")).toBeNull();
         // What was drawn stays.
         expect(host.querySelector(".status-figure-value")?.textContent)
             .toBe("4");

@@ -322,13 +322,10 @@ body.vscode-light .overview-title-workbench {
 }
 
 /*
- * The mark over a connection icon's lower right corner while its live
- * status is polled: a pulse, a stop sign under the pointer.
+ * The mark of a connection's live status polled (`PollMark`): a pulse, a
+ * stop sign under the pointer; paused, a start sign.
  */
-.overview-tile-badge {
-    position: absolute;
-    top: 44px;
-    left: 38px;
+.overview-poll-mark {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -342,25 +339,40 @@ body.vscode-light .overview-title-workbench {
     cursor: pointer;
 }
 
-.overview-tile-connection.colored .overview-tile-badge {
-    left: 34px;
-}
-
-.overview-tile-badge .codicon {
+.overview-poll-mark .codicon {
     font-size: 12px;
 }
 
-.overview-tile-badge .codicon-debug-stop,
-.overview-tile-badge:hover .codicon-pulse {
+.overview-poll-mark .codicon-debug-stop,
+.overview-poll-mark:hover .codicon-pulse {
     display: none;
 }
 
-.overview-tile-badge:hover .codicon-debug-stop {
+.overview-poll-mark:hover .codicon-debug-stop {
     display: block;
 }
 
-.overview-tile-badge:hover {
+.overview-poll-mark:hover {
     color: var(--vscode-charts-red);
+}
+
+.overview-poll-mark.paused {
+    color: var(--vscode-foreground);
+}
+
+.overview-poll-mark.paused:hover {
+    color: var(--vscode-charts-green);
+}
+
+/* On a tile: over its icon's top left corner. */
+.overview-tile-badge {
+    position: absolute;
+    top: 14px;
+    left: 11px;
+}
+
+.overview-tile-connection.colored .overview-tile-badge {
+    left: 7px;
 }
 
 .overview-tile:active {

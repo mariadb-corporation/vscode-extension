@@ -22,7 +22,8 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   five minutes, updated every 3 seconds from when the page is opened
   until the Overview tab, or the page's own tab, is closed - also while
   another editor is in front. A mark on the connection's tile shows
-  that its status is polled; a click on it stops that. Beside the cards,
+  that its status is polled; a click on it stops that, as does the pause
+  button beside the server's state on the page. Beside the cards,
   under the server's details, its directories and log files and its
   features (Performance Schema, thread pool, replication, SSL, PAM,
   password validation, audit log, Galera, binary log, encryption, query
