@@ -16,6 +16,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+    listBatch,
+    type IInstanceCatalog,
+} from "../../overview/instance/instanceCatalog.js";
 import { InstanceMonitors } from "../../overview/instance/instanceMonitor.js";
 import {
     InstancePageController,
@@ -58,6 +62,15 @@ const CONNECTION: IOverviewConnectionRef = {
 };
 
 const PAGE: IInstancePageRef = { kind: "instance", connection: CONNECTION };
+
+/** A catalog the tests of the header and the live status never ask. */
+const NO_CATALOG: IInstanceCatalog = {
+    listSchemas: () => { return Promise.resolve([]); },
+    listObjects: () => { return Promise.resolve([]); },
+    showObject: () => { /* Not clicked. */ },
+    objectAction: () => { /* Not clicked. */ },
+    pageSizes: { schemas: () => { return 10; }, objects: () => { return 10; } },
+};
 
 const settle = async (): Promise<void> => {
     for (let turn = 0; turn < 5; turn += 1) {
@@ -581,6 +594,7 @@ describe("InstancePageController", () => {
         const services: IInstancePageServices = {
             reader,
             monitors,
+            catalog: NO_CATALOG,
             log: (message) => { logs.push(message); },
         };
         const controller = new InstancePageController(PAGE, services,
@@ -792,7 +806,8 @@ describe("InstancePageController", () => {
 
             // Opened again: told at once, and not polled.
             const reopened = new InstancePageController(PAGE, {
-                reader, monitors, log: () => { /* Not looked at. */ },
+                reader, monitors, catalog: NO_CATALOG,
+                log: () => { /* Not looked at. */ },
             }, (message) => { posted.push(message); }, HOLDER);
             posted.length = 0;
             reopened.start();
@@ -831,7 +846,8 @@ describe("InstancePageController", () => {
             // The stop on the connection's tile, the page closed.
             monitors.of(CONNECTION).stop();
             const services: IInstancePageServices = {
-                reader, monitors, log: () => { /* Not looked at. */ },
+                reader, monitors, catalog: NO_CATALOG,
+                log: () => { /* Not looked at. */ },
             };
             const reopened = new InstancePageController(PAGE, services,
                 (message) => { posted.push(message); }, HOLDER);
@@ -850,4 +866,241 @@ describe("InstancePageController", () => {
             reopened.dispose();
             monitors.dispose();
         });
+});
+
+describe("listBatch", () => {
+    it("asks for one more than a batch holds, to tell there are more",
+        async () => {
+            const limits: number[] = [];
+            const list = (names: string[]) => {
+                return (limit: number): Promise<string[]> => {
+                    limits.push(limit);
+
+                    return Promise.resolve(names.slice(0, limit));
+                };
+            };
+
+            expect(await listBatch(2, list(["a", "b", "c"]))).toEqual(
+                { names: ["a", "b"], more: true, pageSize: 2 });
+            expect(await listBatch(2, list(["a", "b"]))).toEqual(
+                { names: ["a", "b"], more: false, pageSize: 2 });
+            expect(limits).toEqual([3, 3]);
+        });
+});
+
+describe("InstancePageController's Schemas section", () => {
+    const HOLDER = {};
+
+    /** A catalog whose listings the test resolves, and what it was asked. */
+    const catalogOf = (): {
+        catalog: IInstanceCatalog;
+        asked: unknown[][];
+        resolve(index: number, names: string[]): void;
+        reject(index: number, error: Error): void;
+        shown: unknown[][];
+    } => {
+        const asked: unknown[][] = [];
+        const pending: Array<{
+            resolve(names: string[]): void;
+            reject(error: Error): void;
+        }> = [];
+        const shown: unknown[][] = [];
+        const listed = (...args: unknown[]): Promise<string[]> => {
+            asked.push(args);
+
+            return new Promise((resolve, reject) => {
+                pending.push({ resolve, reject });
+            });
+        };
+
+        return {
+            catalog: {
+                listSchemas: (connection, options) => {
+                    return listed("schemas", connection.uri, options);
+                },
+                listObjects: (connection, schema, type, options) => {
+                    return listed("objects", connection.uri, schema, type,
+                        options);
+                },
+                showObject: (connection, schema, type, name) => {
+                    shown.push([connection.uri, schema, type, name]);
+                },
+                objectAction: (connection, schema, name, action) => {
+                    shown.push([action, connection.uri, schema, name]);
+                },
+                pageSizes: {
+                    schemas: () => { return 2; },
+                    objects: () => { return 3; },
+                },
+            },
+            asked,
+            resolve: (index, names) => { pending[index]!.resolve(names); },
+            reject: (index, error) => { pending[index]!.reject(error); },
+            shown,
+        };
+    };
+
+    const controllerWith = (catalog: IInstanceCatalog): {
+        controller: InstancePageController;
+        posted: InstanceHostMessage[];
+        logs: string[];
+    } => {
+        const posted: InstanceHostMessage[] = [];
+        const logs: string[] = [];
+        const reader = readerOf(() => { return Promise.resolve(bareInfo(1)); });
+        const controller = new InstancePageController(PAGE, {
+            reader,
+            monitors: new InstanceMonitors(reader),
+            catalog,
+            log: (message) => { logs.push(message); },
+        }, (message) => { posted.push(message); }, HOLDER);
+
+        return { controller, posted, logs };
+    };
+
+    it("lists the schemas a page at a time, under the filter", async () => {
+        const { catalog, asked, resolve } = catalogOf();
+        const { controller, posted } = controllerWith(catalog);
+
+        const first = controller.onMessage(
+            { type: "listSchemas", filter: "sa", offset: 0 });
+        resolve(0, ["sakila", "sales", "samples"]);
+        await first;
+        // Load More: the next batch only, after those shown.
+        const more = controller.onMessage(
+            { type: "listSchemas", filter: "sa", offset: 2 });
+        resolve(1, ["samples"]);
+        await more;
+
+        expect(asked).toEqual([
+            ["schemas", CONNECTION.uri,
+                { limit: 3, offset: 0, namePrefix: "sa" }],
+            ["schemas", CONNECTION.uri,
+                { limit: 3, offset: 2, namePrefix: "sa" }],
+        ]);
+        expect(posted).toEqual([
+            { type: "schemas", filter: "sa", offset: 0,
+                names: ["sakila", "sales"], more: true, pageSize: 2 },
+            { type: "schemas", filter: "sa", offset: 2, names: ["samples"],
+                more: false, pageSize: 2 },
+        ]);
+    });
+
+    it("drops a schema listing a newer one overtook", async () => {
+        const { catalog, resolve } = catalogOf();
+        const { controller, posted } = controllerWith(catalog);
+
+        const stale = controller.onMessage(
+            { type: "listSchemas", filter: "s", offset: 0 });
+        const fresh = controller.onMessage(
+            { type: "listSchemas", filter: "sa", offset: 0 });
+        resolve(1, ["sakila"]);
+        resolve(0, ["sakila", "sys"]);
+        await Promise.all([stale, fresh]);
+
+        expect(posted).toEqual([{ type: "schemas", filter: "sa", offset: 0,
+            names: ["sakila"], more: false, pageSize: 2 }]);
+    });
+
+    it("says why the schemas could not be listed", async () => {
+        const { catalog, reject } = catalogOf();
+        const { controller, posted, logs } = controllerWith(catalog);
+
+        const listing = controller.onMessage(
+            { type: "listSchemas", filter: "", offset: 0 });
+        reject(0, new Error("Lost connection"));
+        await listing;
+
+        expect(posted).toEqual([{ type: "schemasFailed", filter: "",
+            message: "Lost connection" }]);
+        expect(logs).toHaveLength(1);
+    });
+
+    it("lists a schema's objects of one type, each group on its own",
+        async () => {
+            const { catalog, asked, resolve } = catalogOf();
+            const { controller, posted } = controllerWith(catalog);
+
+            const tables = controller.onMessage({ type: "listObjects",
+                schema: "sakila", objectType: "table", filter: "", offset: 0 });
+            const views = controller.onMessage({ type: "listObjects",
+                schema: "sakila", objectType: "view", filter: "", offset: 0 });
+            resolve(1, ["actor_info"]);
+            resolve(0, ["actor", "address", "category", "city"]);
+            await Promise.all([tables, views]);
+
+            expect(asked).toEqual([
+                ["objects", CONNECTION.uri, "sakila", "table",
+                    { limit: 4, offset: 0, namePrefix: "" }],
+                ["objects", CONNECTION.uri, "sakila", "view",
+                    { limit: 4, offset: 0, namePrefix: "" }],
+            ]);
+            expect(posted).toEqual([
+                { type: "objects", schema: "sakila", objectType: "view",
+                    filter: "", offset: 0, names: ["actor_info"],
+                    more: false, pageSize: 3 },
+                { type: "objects", schema: "sakila", objectType: "table",
+                    filter: "", offset: 0,
+                    names: ["actor", "address", "category"], more: true,
+                    pageSize: 3 },
+            ]);
+        });
+
+    it("lists a group's objects under its filter", async () => {
+        const { catalog, asked, reject } = catalogOf();
+        const { controller, posted } = controllerWith(catalog);
+
+        const listing = controller.onMessage({ type: "listObjects",
+            schema: "sakila", objectType: "table", filter: "act", offset: 3 });
+        reject(0, new Error("Lost connection"));
+        await listing;
+
+        expect(asked).toEqual([["objects", CONNECTION.uri, "sakila", "table",
+            { limit: 4, offset: 3, namePrefix: "act" }]]);
+        expect(posted).toEqual([{ type: "objectsFailed", schema: "sakila",
+            objectType: "table", filter: "act", message: "Lost connection" }]);
+    });
+
+    it("sends nothing once the page closed", async () => {
+        const { catalog, resolve, reject } = catalogOf();
+        const { controller, posted } = controllerWith(catalog);
+
+        const schemas = controller.onMessage(
+            { type: "listSchemas", filter: "", offset: 0 });
+        const objects = controller.onMessage({ type: "listObjects",
+            schema: "sakila", objectType: "table", filter: "", offset: 0 });
+        controller.dispose();
+        resolve(0, ["sakila"]);
+        reject(1, new Error("gone"));
+        await Promise.all([schemas, objects]);
+
+        expect(posted).toEqual([]);
+    });
+
+    it("shows a clicked object in Object Details", async () => {
+        const { catalog, shown } = catalogOf();
+        const { controller } = controllerWith(catalog);
+
+        await controller.onMessage({ type: "showObject", schema: "sakila",
+            objectType: "view", name: "actor_info" });
+
+        expect(shown).toEqual([[CONNECTION.uri, "sakila", "view",
+            "actor_info"]]);
+    });
+
+    it("edits a table and selects its rows, as its hover buttons ask",
+        async () => {
+            const { catalog, shown } = catalogOf();
+            const { controller } = controllerWith(catalog);
+
+            await controller.onMessage({ type: "objectAction",
+                action: "editTable", schema: "sakila", name: "actor" });
+            await controller.onMessage({ type: "objectAction",
+                action: "selectRows", schema: "sakila", name: "actor_info" });
+
+            expect(shown).toEqual([
+                ["editTable", CONNECTION.uri, "sakila", "actor"],
+                ["selectRows", CONNECTION.uri, "sakila", "actor_info"],
+            ]);
+    });
 });

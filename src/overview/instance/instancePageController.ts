@@ -18,6 +18,7 @@
 import { errorText } from "../../text.js";
 import type { IOverviewSubPage } from "../overviewSubPage.js";
 import type { IInstancePageRef } from "../overviewProtocol.js";
+import { listBatch, type IInstanceCatalog } from "./instanceCatalog.js";
 import type { InstanceMonitors, IStatusWatch } from "./instanceMonitor.js";
 import type { InstanceHostMessage, InstanceWebviewMessage }
     from "./instanceProtocol.js";
@@ -29,6 +30,8 @@ export interface IInstancePageServices {
     reader: IInstanceReader;
     /** The live status of each connection. */
     monitors: InstanceMonitors;
+    /** Where the Schemas section lists the schemas and their objects. */
+    catalog: IInstanceCatalog;
     /** Writes to the extension's log. */
     log(message: string): void;
 }
@@ -43,13 +46,16 @@ export interface IInstancePageServices {
  * page. A server not reached is not polled; one whose status the user
  * lacks the privileges for stops at the first poll and is not polled
  * again until the user tries (the pause button). The page is sent the points
- * while it is shown.
+ * while it is shown. Its Schemas section lists what it asks for, when it
+ * asks: a listing that a newer one of the same overtook is dropped.
  */
 export class InstancePageController implements IOverviewSubPage {
     #disposed = false;
     /** Each read; a newer one makes the one under way stale. */
     #reading = 0;
     #watch?: IStatusWatch;
+    /** Each listing, by what it lists; a newer one makes it stale. */
+    readonly #listing = new Map<string, number>();
 
     /**
      * @param page The page: the connection it is of.
@@ -88,13 +94,77 @@ export class InstancePageController implements IOverviewSubPage {
     }
 
     public async onMessage(message: InstanceWebviewMessage): Promise<void> {
-        const monitor = this.services.monitors.of(this.page.connection);
-        if (message.type === "retry") {
-            await this.#read();
-        } else if (message.type === "pauseStatus") {
-            monitor.stop();
-        } else if (!this.#disposed) {
-            monitor.resume(this.holder);
+        const { connection } = this.page;
+        const { catalog, monitors } = this.services;
+        switch (message.type) {
+            case "retry": {
+                await this.#read();
+                break;
+            }
+
+            case "pauseStatus": {
+                monitors.of(connection).stop();
+                break;
+            }
+
+            case "resumeStatus": {
+                if (!this.#disposed) {
+                    monitors.of(connection).resume(this.holder);
+                }
+                break;
+            }
+
+            case "listSchemas": {
+                const { filter, offset } = message;
+                await this.#list("schemas", async () => {
+                    const batch = await listBatch(
+                        catalog.pageSizes.schemas(), (limit) => {
+                            return catalog.listSchemas(connection,
+                                { limit, offset, namePrefix: filter });
+                        });
+
+                    return { type: "schemas", filter, offset, ...batch };
+                }, (error) => {
+                    return { type: "schemasFailed", filter, message: error };
+                });
+                break;
+            }
+
+            case "listObjects": {
+                const { schema, objectType, filter, offset } = message;
+                await this.#list(`objects:${objectType}:${schema}`,
+                    async () => {
+                        const batch = await listBatch(
+                            catalog.pageSizes.objects(), (limit) => {
+                                return catalog.listObjects(connection,
+                                    schema, objectType,
+                                    { limit, offset, namePrefix: filter });
+                            });
+
+                        return { type: "objects", schema, objectType,
+                            filter, offset, ...batch };
+                    }, (error) => {
+                        return { type: "objectsFailed", schema, objectType,
+                            filter, message: error };
+                    });
+                break;
+            }
+
+            case "showObject": {
+                catalog.showObject(connection, message.schema,
+                    message.objectType, message.name);
+                break;
+            }
+
+            case "objectAction": {
+                catalog.objectAction(connection, message.schema,
+                    message.name, message.action);
+                break;
+            }
+
+            default: {
+                break;
+            }
         }
     }
 
@@ -102,6 +172,42 @@ export class InstancePageController implements IOverviewSubPage {
         this.#disposed = true;
         // The poll goes on for the tab: the tile shows it, and stops it.
         this.#watch?.dispose();
+    }
+
+    /**
+     * Lists one thing the Schemas section asked for and sends it, or why
+     * it could not be listed; neither once the page closed or a newer
+     * listing of the same started.
+     *
+     * @param key What is listed.
+     * @param list Lists it: the message that sends it.
+     * @param failed The message that says why it could not be listed.
+     *
+     * @returns Nothing.
+     */
+    async #list(
+        key: string,
+        list: () => Promise<InstanceHostMessage>,
+        failed: (message: string) => InstanceHostMessage,
+    ): Promise<void> {
+        const listing = (this.#listing.get(key) ?? 0) + 1;
+        this.#listing.set(key, listing);
+        const current = (): boolean => {
+            return !this.#disposed && this.#listing.get(key) === listing;
+        };
+        try {
+            const message = await list();
+            if (current()) {
+                this.post(message);
+            }
+        } catch (error) {
+            if (current()) {
+                this.services.log(`The Database Instance page could not list ${
+                    key} of '${this.page.connection.uri}': ${
+                    errorText(error)}`);
+                this.post(failed(errorText(error)));
+            }
+        }
     }
 
     /**

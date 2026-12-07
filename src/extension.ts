@@ -236,6 +236,8 @@ import {
 } from "./overview/overviewPanelBase.js";
 import { InstancePageController }
     from "./overview/instance/instancePageController.js";
+import type { IInstanceCatalog }
+    from "./overview/instance/instanceCatalog.js";
 import { InstanceMonitors } from "./overview/instance/instanceMonitor.js";
 import { SqlInstanceReader } from "./overview/instance/instanceReader.js";
 import { redrawWhenShown } from "./tree/redrawWhenShown.js";
@@ -2530,6 +2532,47 @@ export const activate = (
         return rowsOf(await (await connections.api()).executeSql(
             connectionId, sql));
     });
+    // The page's Schemas section lists as the Connections view does: a
+    // page at a time, its system schemas hidden where the view hides them.
+    const instanceCatalog: IInstanceCatalog = {
+        listSchemas: async (ref, options) => {
+            const connectionId = await connections.connect(ref.uri,
+                UI_BACKEND_SESSION, { quiet: true });
+            const schemas = await (await connections.api()).listSchemas(
+                connectionId, { ...options,
+                    includeSystemSchemas: !systemSchemas.hides(ref.uri) });
+
+            return schemas.map((schema) => { return schema.schema_name; });
+        },
+        listObjects: async (ref, schema, type, options) => {
+            const connectionId = await connections.connect(ref.uri,
+                UI_BACKEND_SESSION, { quiet: true });
+            const objects = await (await connections.api()).listObjects(
+                connectionId, schema, type, options);
+
+            return objects.map((object) => { return object.name; });
+        },
+        showObject: (ref, schema, type, name) => {
+            const place = { connection: ref.uri, schema };
+            objectDetails.show(place, { type, name });
+            if (!objectDetails.shownFor(place)) {
+                void vscode.commands.executeCommand(
+                    `${OBJECT_DETAILS_VIEWS[0]}.focus`);
+            }
+        },
+        // As the Connections view's row buttons.
+        objectAction: (ref, schema, name, action) => {
+            if (action === "editTable") {
+                editTable({ kind: "connection", connection: ref.uri, schema,
+                    table: name });
+            } else {
+                void guard(log, async () => {
+                    await editors.selectRows(ref.uri, schema, name);
+                });
+            }
+        },
+        pageSizes: { schemas: schemaPageSize, objects: objectPageSize },
+    };
     // A connection's live status is polled from when its page opens until
     // the tabs that opened it close, or the stop on its tile.
     // The tiles mark the connections polled: a change relists them.
@@ -2656,6 +2699,7 @@ export const activate = (
             return new InstancePageController(page, {
                 reader: instanceReader,
                 monitors: instanceMonitors,
+                catalog: instanceCatalog,
                 log,
             }, post, holder);
         },

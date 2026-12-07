@@ -314,6 +314,18 @@ export class ObjectDetailsProvider
         this.#views.clear();
     }
 
+    /**
+     * @param place Where an object is.
+     *
+     * @returns Whether a view that shows an object of that place is
+     *          visible.
+     */
+    public shownFor(place: SchemaObjectPlace): boolean {
+        return this.#viewsOf(sideOf(place)).some((view) => {
+            return view.visible;
+        });
+    }
+
     /** @returns The views of a side bar. */
     #viewsOf(side: DetailsSide): vscode.WebviewView[] {
         return [...this.#views].filter((view) => {

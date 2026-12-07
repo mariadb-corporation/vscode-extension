@@ -169,14 +169,31 @@ In this order:
 
 1. **Schemas**: the first `mariadb.connections.schemaPageSize` schemas
    (`db.list_schemas`, the connection's system schemas hidden as in the
-   Connections view), Load More past them, as large icons - the schema
-   icon above, the name below in two lines at most, broken after `_`, `-`
-   or a space - in a section of a maximum height that scrolls. **A clicked
+   Connections view), then a "Load N more..." entry as the grid's last
+   (as the view's row) that lists only the next batch (`offset`, never
+   the ones shown again) - objects alike, `objectPageSize` a batch - as a
+   grid of 180px entries -
+   the schema icon (18px) on the left, the name beside it in two lines at
+   most, broken after `_`, `-` or a space - in a section of a maximum height that scrolls. **A clicked
    schema's icon becomes a tab label, and its content opens directly
    under that icon's row**, the full width, pushing the rows after it
-   down (Workbench's Physical Schemas, not below the whole grid): Tables
-   (n items), Views, Routines and so on as small icons, listed on demand,
-   `objectPageSize` at a time. Another schema's click moves the tab; the
-   open one's closes it.
+   down (Workbench's Physical Schemas, not below the whole grid): the
+   Connections view's seven groups (Tables, Views, Functions, Procedures,
+   Sequences, Triggers, Events), without counts - nothing is read until a
+   group is opened; Tables starts open, the rest closed - their objects as
+   small icons, listed on demand, `objectPageSize` at a time. A group's
+   heading has a filter button at its right, shown on hover, which opens
+   a text box with the focus in it (a prefix the server applies; Escape
+   clears it). A click on an object shows it in Object Details, as
+   selecting it in the Connections view does; on hover, a table has Edit
+   Table and Select Rows buttons and a view Select Rows, as their rows in
+   the view. The opened schema's panel is always the grid's full width,
+   past the last 180px column. Another
+   schema's click moves the tab; the open one's closes it. The section's
+   heading has a name filter, a prefix the server applies
+   (`namePrefix`), as the Connections view's: a filter button always
+   shown, which opens the text box with the filter icon left of it. A
+   section that scrolls past its height fades into the background at an
+   edge with more beyond it (`ScrollFade`; the fades let clicks through).
 2. **User Accounts**: large icons, `user@host`, roles told apart; not
    expandable yet. Where `mysql.user` cannot be read, the section says so.
