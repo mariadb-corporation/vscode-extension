@@ -128,7 +128,7 @@ export class InstancePageController implements IOverviewSubPage {
                         return { type: "schemas", filter, offset, ...batch };
                     },
                     (error) => {
-                        return { type: "schemasFailed", filter,
+                        return { type: "schemasFailed", filter, offset,
                             message: error };
                     });
                 break;
@@ -149,7 +149,7 @@ export class InstancePageController implements IOverviewSubPage {
                     },
                     (error) => {
                         return { type: "objectsFailed", schema, objectType,
-                            filter, message: error };
+                            filter, offset, message: error };
                     });
                 break;
             }

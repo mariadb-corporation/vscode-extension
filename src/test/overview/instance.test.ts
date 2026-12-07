@@ -996,7 +996,7 @@ describe("InstancePageController's Schemas section", () => {
         await listing;
 
         expect(posted).toEqual([{ type: "schemasFailed", filter: "",
-            message: "Lost connection" }]);
+            offset: 0, message: "Lost connection" }]);
         expect(logs).toHaveLength(1);
     });
 
@@ -1042,7 +1042,8 @@ describe("InstancePageController's Schemas section", () => {
         expect(asked).toEqual([["objects", CONNECTION.uri, "sakila", "table",
             { limit: 4, offset: 3, namePrefix: "act" }]]);
         expect(posted).toEqual([{ type: "objectsFailed", schema: "sakila",
-            objectType: "table", filter: "act", message: "Lost connection" }]);
+            objectType: "table", filter: "act", offset: 3,
+            message: "Lost connection" }]);
     });
 
     it("sends nothing once the page closed", async () => {

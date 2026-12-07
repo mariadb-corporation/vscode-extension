@@ -685,7 +685,7 @@ describe("The Database Instance page's Schemas section", () => {
     it("says why the schemas could not be listed", async () => {
         await reach();
         await send({ type: "page", key, message: { type: "schemasFailed",
-            filter: "", message: "Lost connection" } });
+            filter: "", offset: 0, message: "Lost connection" } });
 
         expect(host.querySelector(".schema-error")?.textContent)
             .toBe("Could not be listed: Lost connection");
@@ -777,6 +777,50 @@ describe("The Database Instance page's Schemas section", () => {
         await click(iconOf("world"));
         expect(host.querySelector(".schema-panel")).toBeNull();
     });
+
+    it("lists a group again that failed, once it opens again", async () => {
+        await reach();
+        await send({ type: "page", key, message: { type: "schemas", offset: 0,
+            pageSize: 2, filter: "", names: ["sakila"], more: false } });
+        await click(iconOf("sakila"));
+        await send({ type: "page", key, message: { type: "objectsFailed",
+            schema: "sakila", objectType: "table", filter: "", offset: 0,
+            message: "Lost connection" } });
+        expect(host.querySelector(".schema-panel .schema-error")?.textContent)
+            .toBe("Could not be listed: Lost connection");
+        posted.length = 0;
+        const tables = host.querySelector(".schema-panel "
+            + ".overview-subsection-toggle");
+
+        await click(tables);
+        await click(tables);
+
+        expect(sent()).toEqual([{ type: "listObjects", schema: "sakila",
+            objectType: "table", filter: "", offset: 0 }]);
+    });
+
+    it("lists an opened schema's groups again after a new read",
+        async () => {
+            await reach();
+            await send({ type: "page", key, message: { type: "schemas",
+                offset: 0, pageSize: 2, filter: "", names: ["sakila"],
+                more: false } });
+            await click(iconOf("sakila"));
+            await send({ type: "page", key, message: { type: "objects",
+                schema: "sakila", objectType: "table", filter: "", offset: 0,
+                pageSize: 2, names: ["actor"], more: false } });
+            posted.length = 0;
+
+            // Connect after a failure: the server read again.
+            await send({ type: "page", key,
+                message: { type: "instanceInfo", info: { ...INFO } } });
+
+            expect(sent()).toEqual([
+                { type: "listSchemas", filter: "", offset: 0 },
+                { type: "listObjects", schema: "sakila", objectType: "table",
+                    filter: "", offset: 0 },
+            ]);
+        });
 
     it("edits a table and selects a table's or view's rows on hover",
         async () => {

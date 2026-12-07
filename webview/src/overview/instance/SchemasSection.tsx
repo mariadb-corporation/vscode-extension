@@ -108,7 +108,7 @@ const loading = (filter: string): IListState => {
  * @returns The listing with the reply: a batch alone at offset 0, else
  *          after the names shown; the listing as it was where the reply is
  *          for another filter, or its batch does not follow the names
- *          shown (stale).
+ *          shown (stale), whether it is a batch or why one failed.
  */
 const withReply = (last: IListState,
     reply: ISchemasMessage | ISchemasFailedMessage | IObjectsMessage
@@ -116,11 +116,11 @@ const withReply = (last: IListState,
     if (reply.filter !== last.filter) {
         return last;
     }
-    if (reply.type === "schemasFailed" || reply.type === "objectsFailed") {
-        return { ...last, loading: false, error: reply.message };
-    }
     if (reply.offset !== 0 && reply.offset !== last.names.length) {
         return last;
+    }
+    if (reply.type === "schemasFailed" || reply.type === "objectsFailed") {
+        return { ...last, loading: false, error: reply.message };
     }
 
     return { ...last,
@@ -429,6 +429,9 @@ export const SchemasSection = (props: {
     // The read of the server and the filter last listed for: expanded
     // again, the section keeps what it listed.
     const listedFor = useRef<{ reached: unknown; filter: string }>();
+    // Counts the reads of the server listed for: a new one lists an opened
+    // schema's open groups again.
+    const [generation, setGeneration] = useState(0);
 
     useSubPageMessages(pageKey, (message) => {
         switch (message.type) {
@@ -470,12 +473,20 @@ export const SchemasSection = (props: {
     };
 
     // Listed once shown and the server reached; again for a new read of
-    // the server, not for being expanded again.
+    // the server, or where the last listing failed, not for being expanded
+    // again. A new read drops the groups listed before it.
     useEffect(() => {
         if (collapsed || reached === undefined
             || (listedFor.current?.reached === reached
-                && listedFor.current.filter === schemas.filter)) {
+                && listedFor.current.filter === schemas.filter
+                && schemas.error === undefined)) {
             return;
+        }
+        if (listedFor.current !== undefined
+            && listedFor.current.reached !== undefined
+            && listedFor.current.reached !== reached) {
+            setGroups({});
+            setGeneration((last) => { return last + 1; });
         }
         listedFor.current = { reached, filter: schemas.filter };
         listSchemas(schemas.filter, 0);
@@ -541,18 +552,20 @@ export const SchemasSection = (props: {
             offset });
     };
 
-    // An opened schema's open groups are listed, the first time.
+    // An opened schema's open groups are listed, the first time, again
+    // after a new read of the server, and again where their listing failed.
     useEffect(() => {
         if (opened === undefined) {
             return;
         }
         for (const type of OBJECT_TYPES) {
+            const group = groups[groupKey(opened, type)];
             if (isOpen(opened, type)
-                && groups[groupKey(opened, type)] === undefined) {
-                listObjects(opened, type, "", 0);
+                && (group === undefined || group.error !== undefined)) {
+                listObjects(opened, type, group?.filter ?? "", 0);
             }
         }
-    }, [opened]);
+    }, [opened, generation]);
 
     const { names } = schemas;
     // Load More is the grid's last entry.
@@ -580,9 +593,12 @@ export const SchemasSection = (props: {
                         open={isOpen(opened, type)}
                         onToggle={(open) => {
                             setToggled({ ...toggled, [key]: open });
-                            // Listed the first time it opens.
-                            if (open && group === undefined) {
-                                listObjects(opened, type, "", 0);
+                            // Listed the first time it opens, and again
+                            // where its listing failed.
+                            if (open && (group === undefined
+                                || group.error !== undefined)) {
+                                listObjects(opened, type,
+                                    group?.filter ?? "", 0);
                             }
                         }}
                         onFilter={(filter) => {
@@ -614,6 +630,12 @@ export const SchemasSection = (props: {
             actions={
                 <FilterBox noun="schemas" applied={schemas.filter} permanent
                     onFilter={(filter) => {
+                        // Before the server is reached, kept for when it is.
+                        if (reached === undefined) {
+                            setSchemas(loading(filter));
+
+                            return;
+                        }
                         listedFor.current = { reached, filter };
                         listSchemas(filter, 0);
                     }}

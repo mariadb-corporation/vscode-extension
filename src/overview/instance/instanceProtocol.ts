@@ -104,9 +104,10 @@ export interface ISchemasMessage extends ISchemasListing, IBatchMessage {
     type: "schemas";
 }
 
-/** The schemas could not be listed: why. */
+/** The schemas could not be listed: why, and the batch asked for. */
 export interface ISchemasFailedMessage extends ISchemasListing {
     type: "schemasFailed";
+    offset: number;
     message: string;
 }
 
@@ -115,9 +116,10 @@ export interface IObjectsMessage extends IObjectsListing, IBatchMessage {
     type: "objects";
 }
 
-/** The objects could not be listed: why. */
+/** The objects could not be listed: why, and the batch asked for. */
 export interface IObjectsFailedMessage extends IObjectsListing {
     type: "objectsFailed";
+    offset: number;
     message: string;
 }
 
