@@ -6,6 +6,17 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+### Added
+
+- **A Database Instance page in the Overview.** A click on a connection's
+  tile now opens a page about that server in the Overview, with the
+  server's host, socket, port, version, platform and start time. A path at
+  the top leads back to the Overview, the Database Connections section or
+  the connection's folder, and a button at the top right opens the page in
+  an editor tab of its own, so it can stay open. Its sections can be
+  collapsed, which is remembered for the workspace. New SQL Editor and New
+  Notebook stay on the tile's hover buttons.
+
 ## [26.12.0] - 2026-12-03
 
 ### Added

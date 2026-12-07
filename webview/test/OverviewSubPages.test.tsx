@@ -1,0 +1,339 @@
+/*
+ * Copyright (c) 2026, MariaDB plc.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License, version 2.0,
+ * as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See
+ * the GNU General Public License, version 2.0, for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software Foundation, Inc.,
+ * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
+ */
+import { render } from "preact";
+import { act } from "preact/test-utils";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { posted } from "./setup.js";
+
+import type { IInstanceInfo }
+    from "../../src/overview/instance/instanceModel.js";
+import type { IOverviewConnection }
+    from "../../src/overview/overviewModel.js";
+import {
+    pageKey,
+    type IInstancePageRef,
+    type OverviewHostMessage,
+} from "../../src/overview/overviewProtocol.js";
+import { infoRows } from "../src/overview/instance/InstancePage.js";
+import { OverviewApp } from "../src/overview/OverviewApp.js";
+import { saveState } from "../src/vscodeApi.js";
+
+let host: HTMLDivElement;
+
+const LOCAL: IOverviewConnection = {
+    uri: "mariadb://root@localhost:3306",
+    kind: "gui",
+    path: "/",
+    address: "root@localhost:3306",
+    isDefault: false,
+    icon: "connectionMariaDB",
+};
+
+const SANDBOX: IOverviewConnection = {
+    uri: "mariadb://dba@localhost:3311",
+    kind: "gui",
+    path: "/Sandboxes",
+    address: "dba@localhost:3311",
+    isDefault: false,
+    icon: "connectionMariaDB",
+};
+
+const PAGE: IInstancePageRef = {
+    kind: "instance",
+    connection: { uri: SANDBOX.uri, kind: "gui" },
+};
+
+const INFO: IInstanceInfo = {
+    hostname: "db1",
+    socket: "/tmp/mysql.sock",
+    port: "3311",
+    version: "11.8.2-MariaDB",
+    versionComment: "MariaDB Server",
+    compileOs: "osx10.20",
+    compileMachine: "arm64",
+    uptime: 3720,
+    readAt: Date.UTC(2026, 11, 7, 12, 0, 0),
+};
+
+const send = async (message: OverviewHostMessage): Promise<void> => {
+    await act(async () => {
+        window.dispatchEvent(new MessageEvent("message", { data: message }));
+        await Promise.resolve();
+    });
+};
+
+const sendConnections = async (
+    connections: IOverviewConnection[] = [LOCAL, SANDBOX],
+): Promise<void> => {
+    await send({
+        type: "connections",
+        connections,
+        customFolders: [],
+        folderColors: {},
+    });
+};
+
+const mount = async (fixedPage?: IInstancePageRef): Promise<void> => {
+    await act(async () => {
+        render(<OverviewApp fixedPage={fixedPage} />, host);
+        await Promise.resolve();
+    });
+    await send({ type: "greeting", showGreeting: false });
+    await sendConnections();
+};
+
+const click = async (element: Element | null | undefined): Promise<void> => {
+    if (!element) {
+        throw new Error("Nothing to click.");
+    }
+    await act(async () => {
+        (element as HTMLElement).click();
+        await Promise.resolve();
+    });
+};
+
+const tile = (caption: string): HTMLElement | undefined => {
+    return [...host.querySelectorAll<HTMLElement>(".overview-tile")]
+        .find((node) => {
+            return node.querySelector(".overview-tile-caption")
+                ?.textContent === caption;
+        });
+};
+
+/** @returns The toolbar's path, step by step. */
+const path = (): string[] => {
+    return [...host.querySelectorAll(".overview-page-path .overview-crumb")]
+        .map((step) => { return step.textContent ?? ""; });
+};
+
+const step = (label: string): Element | undefined => {
+    return [...host.querySelectorAll(".overview-page-path .overview-crumb")]
+        .find((node) => { return node.textContent === label; });
+};
+
+/** Opens the sandbox's page from its tile, in its folder. */
+const openSandboxPage = async (): Promise<void> => {
+    await click(host.querySelector(".overview-tile-folder"));
+    await click(tile("dba@localhost:3311"));
+};
+
+beforeEach(() => {
+    posted.length = 0;
+    saveState(undefined);
+    host = document.createElement("div");
+    document.body.append(host);
+});
+
+afterEach(() => {
+    render(null, host);
+    host.remove();
+});
+
+describe("A sub-page of the overview", () => {
+    it("shows its path, the connection's folders in it", async () => {
+        await mount();
+        await openSandboxPage();
+
+        expect(path()).toEqual([
+            "Overview",
+            "Database Connections",
+            "Sandboxes",
+            "Database Instance (dba@localhost:3311)",
+        ]);
+        expect(host.querySelector(".overview-page-path .overview-crumb.current")
+            ?.textContent).toBe("Database Instance (dba@localhost:3311)");
+        expect(posted).toContainEqual({ type: "openPage", page: PAGE });
+        expect(host.querySelector(".overview-tile")).toBeNull();
+    });
+
+    it("goes back home by its path, to the folder of a step", async () => {
+        await mount();
+        await openSandboxPage();
+        posted.length = 0;
+
+        await click(step("Database Connections"));
+
+        expect(posted).toEqual([{ type: "closePage" }]);
+        expect(host.querySelector(".overview-page-toolbar")).toBeNull();
+        expect(tile("root@localhost:3306")).toBeDefined();
+
+        await click(tile("Sandboxes"));
+        await click(tile("dba@localhost:3311"));
+        await click(step("Sandboxes"));
+        expect(tile("dba@localhost:3311")).toBeDefined();
+
+        await click(tile("dba@localhost:3311"));
+        await click(step("Overview"));
+        expect(host.querySelector(".overview-page-toolbar")).toBeNull();
+    });
+
+    it("moves out into a tab of its own, and leaves home here", async () => {
+        await mount();
+        await openSandboxPage();
+        posted.length = 0;
+
+        await click(host.querySelector(".overview-page-move"));
+
+        expect(posted).toEqual([
+            { type: "movePageOut", page: PAGE },
+            { type: "closePage" },
+        ]);
+        expect(host.querySelector(".overview-page-toolbar")).toBeNull();
+    });
+
+    it("is back after a reload, and its controller started again",
+        async () => {
+            saveState({ page: PAGE });
+
+            await mount();
+
+            expect(posted.slice(0, 2)).toEqual([
+                { type: "ready" },
+                { type: "openPage", page: PAGE },
+            ]);
+            expect(path().at(-1)).toBe("Database Instance (dba@localhost:3311)");
+        });
+
+    it("goes home where the host asks, and where its connection is gone",
+        async () => {
+            await mount();
+            await openSandboxPage();
+
+            await send({ type: "showHome",
+                target: { section: "connections", folder: "/" } });
+            expect(host.querySelector(".overview-page-toolbar")).toBeNull();
+            expect(tile("root@localhost:3306")).toBeDefined();
+
+            await click(tile("Sandboxes"));
+            await click(tile("dba@localhost:3311"));
+            posted.length = 0;
+            await sendConnections([LOCAL]);
+            expect(posted).toEqual([{ type: "closePage" }]);
+            expect(host.querySelector(".overview-page-toolbar")).toBeNull();
+        });
+
+    it("collapses a section, kept by the host", async () => {
+        await mount();
+        await openSandboxPage();
+        const toggle = host.querySelector(".overview-subsection-toggle");
+
+        await click(toggle);
+
+        expect(posted).toContainEqual({ type: "setCollapsed",
+            section: "instance.status", collapsed: true });
+        expect(host.querySelector(".instance-header")).toBeNull();
+        expect(toggle?.getAttribute("aria-expanded")).toBe("false");
+
+        // As another tab of the workspace changed it.
+        await send({ type: "collapsed",
+            sections: { "instance.status": false } });
+        expect(host.querySelector(".instance-header")).not.toBeNull();
+    });
+});
+
+describe("A moved out sub-page", () => {
+    it("shows its page alone, its path showing the overview's tab",
+        async () => {
+            await mount(PAGE);
+
+            expect(posted.slice(0, 2)).toEqual([
+                { type: "ready" },
+                { type: "openPage", page: PAGE },
+            ]);
+            expect(host.querySelector(".overview-page-move")).toBeNull();
+            posted.length = 0;
+
+            await click(step("Sandboxes"));
+
+            expect(posted).toEqual([{ type: "showOverview",
+                target: { section: "connections", folder: "/Sandboxes" } }]);
+            expect(path().at(-1))
+                .toBe("Database Instance (dba@localhost:3311)");
+        });
+
+    it("closes where its connection is gone", async () => {
+        await mount(PAGE);
+        posted.length = 0;
+
+        await sendConnections([LOCAL]);
+
+        expect(posted).toEqual([{ type: "closePage" }]);
+    });
+});
+
+describe("The Database Instance page", () => {
+    const key = pageKey(PAGE);
+
+    it("connects, then shows what was read of the server", async () => {
+        await mount(PAGE);
+
+        expect(host.querySelector(".instance-status")?.textContent)
+            .toContain("Connecting...");
+        expect(host.querySelector(".instance-name")?.textContent)
+            .toBe("dba@localhost:3311");
+
+        // Another page's message is not this one's.
+        await send({ type: "page", key: "instance:gui:other",
+            message: { type: "instanceInfo", info: INFO } });
+        expect(host.querySelector(".instance-info")).toBeNull();
+
+        await send({ type: "page", key,
+            message: { type: "instanceInfo", info: INFO } });
+        expect(host.querySelector(".instance-status")?.textContent)
+            .toContain("Running");
+        const labels = [...host.querySelectorAll(".instance-info dt")]
+            .map((node) => { return node.textContent; });
+        expect(labels).toEqual(["Host:", "Socket:", "Port:", "Version:",
+            "Compiled For:", "Running Since:"]);
+        expect(host.querySelector(".instance-info")?.textContent)
+            .toContain("11.8.2-MariaDB (MariaDB Server)");
+    });
+
+    it("says why it could not read the server, and tries again", async () => {
+        await mount(PAGE);
+
+        await send({ type: "page", key,
+            message: { type: "instanceFailed", message: "Access denied" } });
+        expect(host.querySelector(".instance-status")?.textContent)
+            .toContain("Not Reachable");
+        expect(host.querySelector(".instance-failed")?.textContent)
+            .toBe("Access denied");
+        posted.length = 0;
+
+        await click(host.querySelector(".instance-retry"));
+
+        expect(posted).toEqual([{ type: "page", key,
+            message: { type: "retry" } }]);
+        expect(host.querySelector(".instance-status")?.textContent)
+            .toContain("Connecting...");
+    });
+
+    it("says n/a for what the server did not say", () => {
+        const rows = infoRows({ version: "11.8.2-MariaDB", readAt: 0 });
+
+        expect(rows).toEqual([
+            ["Host", "n/a"],
+            ["Socket", "n/a"],
+            ["Port", "n/a"],
+            ["Version", "11.8.2-MariaDB"],
+            ["Compiled For", "n/a"],
+            ["Running Since", "n/a"],
+        ]);
+        expect(infoRows(INFO)[5]![1]).toMatch(/\(1h 2m\)$/u);
+    });
+});

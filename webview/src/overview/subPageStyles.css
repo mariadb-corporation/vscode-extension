@@ -1,0 +1,207 @@
+/*
+ * Copyright (c) 2026, MariaDB plc.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License, version 2.0,
+ * as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See
+ * the GNU General Public License, version 2.0, for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software Foundation, Inc.,
+ * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
+ */
+
+/*
+ * The overview's sub-pages: the toolbar fixed at the top with the path
+ * back, the collapsible sections, and the Database Instance page.
+ */
+
+/* Fixed at the top while the page scrolls, over what passes under it. */
+.overview-page-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 -40px;
+    padding: 10px 40px;
+    background: var(--vscode-editor-background);
+    border-bottom: 1px solid var(--vscode-panel-border,
+        var(--vscode-widget-border, transparent));
+}
+
+.overview-page-path {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    min-width: 0;
+}
+
+.overview-page-step {
+    display: flex;
+    align-items: center;
+}
+
+.overview-page-separator {
+    padding: 0 2px;
+    opacity: 0.6;
+}
+
+/* The page itself, last in the path: no link. */
+.overview-page-path .overview-crumb.current {
+    cursor: default;
+}
+
+.overview-page-path .overview-crumb.current:hover {
+    background: none;
+}
+
+.overview-page-move {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 3px;
+    color: var(--vscode-foreground);
+    background: none;
+    cursor: pointer;
+}
+
+.overview-page-move:hover {
+    background: var(--vscode-toolbar-hoverBackground);
+}
+
+/* A section whose heading collapses it. */
+.overview-subsection {
+    margin-top: 16px;
+}
+
+.overview-subsection-heading {
+    margin: 0;
+    font-size: 110%;
+    font-weight: normal;
+}
+
+.overview-subsection-toggle {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    padding: 4px 0;
+    border: none;
+    border-bottom: 1px solid var(--vscode-panel-border,
+        var(--vscode-widget-border, transparent));
+    color: var(--vscode-foreground);
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.overview-subsection-body {
+    padding: 16px 0 8px;
+}
+
+/* The Database Instance page's header: who the server is, and its state. */
+.instance-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 24px;
+}
+
+.instance-icon {
+    flex: none;
+    width: 72px;
+    height: 72px;
+}
+
+.instance-identity {
+    flex: 1;
+    min-width: 260px;
+}
+
+.instance-label {
+    opacity: 0.8;
+}
+
+.instance-name {
+    margin: 2px 0 12px;
+    font-size: 180%;
+    overflow-wrap: anywhere;
+}
+
+.instance-info {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 24px;
+    margin: 0;
+}
+
+.instance-info dt {
+    opacity: 0.8;
+}
+
+.instance-info dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+.instance-status {
+    min-width: 160px;
+}
+
+.instance-status-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 150%;
+}
+
+.instance-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--vscode-disabledForeground);
+}
+
+.instance-status.running .instance-dot {
+    background: var(--vscode-testing-iconPassed);
+}
+
+.instance-status.failed .instance-dot {
+    background: var(--vscode-testing-iconFailed);
+}
+
+.instance-failed {
+    max-width: 320px;
+    margin: 8px 0;
+    color: var(--vscode-errorForeground);
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+.instance-retry {
+    padding: 4px 12px;
+    border: none;
+    border-radius: 2px;
+    color: var(--vscode-button-foreground);
+    background: var(--vscode-button-background);
+    font: inherit;
+    cursor: pointer;
+}
+
+.instance-retry:hover {
+    background: var(--vscode-button-hoverBackground);
+}

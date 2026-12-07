@@ -83,7 +83,7 @@ import {
     type ServerStepPhase,
 } from "./mcp/serverStarter.js";
 import { McpSession } from "./mcp/session.js";
-import type { IMariaDbApi } from "./mcp/types.js";
+import { rowsOf, type IMariaDbApi } from "./mcp/types.js";
 import { registerCopilotMcpServer } from "./copilot/mcpServerProvider.js";
 import { answerDbCall, DbCallError } from "./lsp/dbCall.js";
 import { LanguageServer } from "./lsp/languageServer.js";
@@ -224,9 +224,16 @@ import {
     OverviewPanel,
     overviewDeployments,
     overviewSnapshot,
-    type IOverviewHost,
 } from "./overview/overviewPanel.js";
 import type { IOverviewConnectionRef } from "./overview/overviewProtocol.js";
+import { OverviewPagePanel } from "./overview/overviewPagePanel.js";
+import {
+    OVERVIEW_COLLAPSED_KEY,
+    type IOverviewHost,
+} from "./overview/overviewPanelBase.js";
+import { InstancePageController }
+    from "./overview/instance/instancePageController.js";
+import { SqlInstanceReader } from "./overview/instance/instanceReader.js";
 import { redrawWhenShown } from "./tree/redrawWhenShown.js";
 import {
     askForFolderName,
@@ -1831,14 +1838,8 @@ export const activate = (
 
         return new LiveTableSource(target.schema, target.table, {
             query: async (sql) => {
-                const result = await (await connections.api()).executeSql(
-                    await connectionId(), sql, { limit: 100000, offset: 0 });
-                if (result.error !== undefined) {
-                    throw new Error(result.error);
-                }
-
-                return (result.result_sets?.[0]?.rows ?? []) as
-                    Array<Record<string, unknown>>;
+                return rowsOf(await (await connections.api()).executeSql(
+                    await connectionId(), sql, { limit: 100000, offset: 0 }));
             },
             execute: async (sql) => {
                 const result = await (await connections.api()).executeSql(
@@ -2463,9 +2464,11 @@ export const activate = (
     // and when the default connection changes, which redraws nothing.
     const overviewChanged = new vscode.EventEmitter<void>();
     const greetingChanged = new vscode.EventEmitter<void>();
+    const collapsedChanged = new vscode.EventEmitter<void>();
     context.subscriptions.push(
         overviewChanged,
         greetingChanged,
+        collapsedChanged,
         tree.onDidChangeTreeData((node) => {
             if (node === undefined) {
                 overviewChanged.fire();
@@ -2513,6 +2516,15 @@ export const activate = (
     const commandTitle = (command: string): string => {
         return commandTitles.get(command) ?? command;
     };
+
+    // The Database Instance page reads the server on the UI session, so
+    // it neither waits behind an editor's run nor shows in its actions.
+    const instanceReader = new SqlInstanceReader(async (ref, sql) => {
+        const connectionId = await connections.connect(ref.uri,
+            UI_BACKEND_SESSION);
+        return rowsOf(await (await connections.api()).executeSql(
+            connectionId, sql));
+    });
 
     const overviewHost: IOverviewHost = {
         list: async () => {
@@ -2593,6 +2605,29 @@ export const activate = (
                 await vscode.commands.executeCommand(command,
                     await overviewNode(ref));
             });
+        },
+        collapsedSections: () => {
+            return context.workspaceState.get<Record<string, boolean>>(
+                OVERVIEW_COLLAPSED_KEY, {});
+        },
+        setCollapsed: async (section, collapsed) => {
+            await context.workspaceState.update(OVERVIEW_COLLAPSED_KEY, {
+                ...context.workspaceState.get<Record<string, boolean>>(
+                    OVERVIEW_COLLAPSED_KEY, {}),
+                [section]: collapsed,
+            });
+            collapsedChanged.fire();
+        },
+        onDidChangeCollapsed: collapsedChanged.event,
+        createSubPage: (page, post) => {
+            return new InstancePageController(page, instanceReader, post,
+                log);
+        },
+        showOverview: (target) => {
+            OverviewPanel.show(context.extensionUri, overviewHost, target);
+        },
+        showPage: (page) => {
+            OverviewPagePanel.show(context.extensionUri, overviewHost, page);
         },
         log,
     };
@@ -3349,6 +3384,7 @@ export const deactivate = async (): Promise<void> => {
     SandboxEditorPanel.disposeCurrent();
     DeploymentWizardPanel.disposeCurrent();
     OverviewPanel.disposeCurrent();
+    OverviewPagePanel.disposeAll();
     MrsDialogPanel.disposeAll();
     UtilDialogPanel.disposeCurrent();
     MsmDialogPanel.disposeCurrent();

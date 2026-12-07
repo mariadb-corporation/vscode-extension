@@ -71,7 +71,12 @@ Without VS Code or ExTester, to see a viewer or Object Details change:
   size (about 0.25 shows a whole diagram); clicks and drags go through
   CDP `Input.dispatchMouseEvent`, `Runtime.evaluate` answers in
   `result.result.value`. Object Details renders the same way from
-  `dist/webview/details.{js,css}` (`vite.details.config.ts`).
+  `dist/webview/details.{js,css}` (`vite.details.config.ts`), and the
+  Overview from `dist/webview/overview.{js,css}`
+  (`vite.overview.config.ts`): a page in `dist/webview` itself, linking
+  `overview.css` so its icons resolve, the script inlined; a stand-in
+  `getState` returning `{ page }` opens a sub-page, and `openPage` is
+  answered with its `page` messages.
 
 ## Debugging in VS Code
 

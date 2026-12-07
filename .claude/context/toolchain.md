@@ -41,6 +41,8 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   for the extension (Node) and `tsconfig.webview.json` for the frontend
   (DOM + Preact JSX).
 - **Lint**: ESLint with `typescript-eslint`, over `src` and `webview`.
+  Its config matches `**/*.ts` only, so no `.tsx` file - every webview
+  component - is linted; the typecheck is all they get.
 - **Webview assets are files, never inlined**: `vite.webview.config.ts`
   has `assetsInlineLimit: 0`, and `assetFileNames` puts an icon from
   `images/light/` or `images/dark/` under `dist/webview/icons/light|dark/`

@@ -10,9 +10,12 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 | File | Purpose |
 | --- | --- |
 | `src/overview/overviewModel.ts` | The snapshot the page shows (every connection, the folders made with New Folder) and the deployments, and walking either: `folderContents`, `existingFolder` (generic over anything with a `path`), `folderTrail`. Pure; shared by the webview and the host. |
-| `src/overview/overviewProtocol.ts` | The messages: `greeting`, `connections`, `deployments`, `failed` (with its `section`) to the page; `ready`, `open`, `newConnection`, `connectionAction`, `newDeployment`, `deploymentCommand`, `closeGreeting` from it. |
-| `src/overview/overviewPanel.ts` | `OverviewPanel` (one at a time, on `DialogPanel`), `IOverviewHost`, and `overviewSnapshot`, which turns the stored connections into the snapshot. |
-| `webview/src/OverviewPage.tsx` | The page; `overview.tsx` is its entry (not `Overview.tsx`: macOS's file system is case-insensitive), `overviewStyles.css` its styles, `assets/overview/` the MySQL Shell's icons, `vite.overview.config.ts` its build. |
+| `src/overview/overviewProtocol.ts` | The messages: `greeting`, `connections`, `deployments`, `failed` (with its `section`), `collapsed`, `showHome`, `page` to the page; `ready`, `open`, `newConnection`, `connectionAction`, `newDeployment`, `deploymentCommand`, `closeGreeting`, `openPage`, `closePage`, `movePageOut`, `showOverview`, `setCollapsed`, `page` from it. `OverviewPageRef` and `pageKey` name a sub-page. |
+| `src/overview/overviewPanelBase.ts` | `IOverviewHost`, and `OverviewPanelBase` (on `DialogPanel`): what the overview's tab and a moved out page's tab share - the bundle, the connections, the collapsed sections, the sub-page's controller and every click. |
+| `src/overview/overviewPanel.ts` | `OverviewPanel` (one at a time), and `overviewSnapshot`, which turns the stored connections into the snapshot. |
+| `src/overview/overviewPagePanel.ts` | `OverviewPagePanel`: a sub-page moved out into a tab of its own, one per `pageKey`. |
+| `src/overview/overviewSubPage.ts` | `IOverviewSubPage`, the host's half of a sub-page, and `SubPageFactory`. |
+| `webview/src/overview/` | `OverviewApp.tsx` (the router: the state, the messages, home or a sub-page), `HomePage.tsx`, `Tile.tsx`, `Section.tsx`, `PageToolbar.tsx`, `CollapsibleSection.tsx`, `pages.tsx` (the sub-page registry) and a folder per sub-page; `subPageStyles.css`. `webview/src/overview.tsx` is the entry (not `Overview.tsx`: macOS's file system is case-insensitive), `overviewStyles.css` the home page's styles, `assets/overview/` the MySQL Shell's icons, `vite.overview.config.ts` the build. |
 
 ## What the user decided
 
@@ -48,8 +51,10 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   Back tile in a folder, folders first, then connections, then New
   Connection, which files the new one in the folder shown. Above them,
   "Database Connections" and a breadcrumb, `/` and a step per folder.
-- **A click on a connection's tile opens a SQL editor** on it
-  (`mariadb.newSqlEditor`). Hovering shows the actions column at its right:
+- **A click on a connection's tile opens its Database Instance page**
+  (the user's call) - see
+  [overview-instance.md](overview-instance.md). Hovering shows the actions
+  column at its right:
   More Actions, New Notebook (`mariadb.newNotebook`, a MariaDB
   Notebook on the connection - see [notebooks.md](notebooks.md)) and New
   SQL Editor. More Actions has Edit Connection…, Copy Connection URI
@@ -78,6 +83,46 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   pick sends `deploymentCommand` with the command id; the host finds the
   row in the same listing, runs the command only if the row offers it
   now (the page may be older than the row's state), on that row.
+
+## Sub-pages
+
+A sub-page replaces the home page in the same tab, under a toolbar fixed
+at the top. The Database Instance page is the first; an MSM project's and
+a deployment's are to follow. A new kind is one more member of
+`OverviewPageRef` and of `PAGE_KINDS` (`overviewProtocol.ts`: its key and
+title, shared by the host and the webview), one more entry of `SUB_PAGES`
+(`webview/src/overview/pages.tsx`: its path, when it is gone, its page)
+and one more controller the host's `createSubPage` makes. A page gets
+its controller's messages through `useSubPageMessages` and sends with
+its `send` prop: the `page` envelope is the router's, not the page's.
+
+- **The path** (`PageToolbar`): `Overview / Database Connections /
+  <folders> / Database Instance (<address>)`. `Overview` goes home at the
+  top, `Database Connections` home at that section, at its top folder, a
+  folder step home at the section, in that folder. The page itself is
+  the last step, not a link.
+- **Move to editor**, the icon at the right: the page in a tab of its own
+  (`OverviewPagePanel`, the same bundle started on the page through the
+  root's `data-page`), one per page, titled by the connection's address;
+  the overview's tab goes home. In a moved out tab the path's steps show
+  the overview's tab at that place (`showOverview`, which the overview
+  gets as `showHome`). Not restored after a window reload (the user's
+  call).
+- **The host runs a controller per page shown** (`IOverviewSubPage`): the
+  webview sends `openPage` whenever the page shown becomes a sub-page - a
+  reload's restored one too - and `closePage` when the home page is back,
+  which closes a moved out tab. A page's own messages go both ways as
+  `page` with the page's `pageKey`; one for another page is dropped.
+- **A sub-page whose connection is gone** (deleted, or its kind changed)
+  goes home; a moved out tab closes.
+- **The home page, back,** is where it was left (its scroll position kept
+  while the sub-page showed), or at the place a path step named - a
+  section found by its element's id (`sectionId`).
+- **Collapsed sections** (`CollapsibleSection`) are kept per workspace in
+  `workspaceState` (`OVERVIEW_COLLAPSED_KEY`), by section id, shared by
+  every tab: a change is sent to them all as `collapsed`.
+- **The sub-page shown is kept in the webview state**, so a reload of the
+  overview's tab shows it again.
 
 ## Decisions
 

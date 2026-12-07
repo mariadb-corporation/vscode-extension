@@ -17,13 +17,33 @@
 
 import { render } from "preact";
 
+import type { OverviewPageRef }
+    from "../../src/overview/overviewProtocol.js";
 import { Tooltips } from "./dialogParts.js";
-import { OverviewPage } from "./OverviewPage.js";
+import { OverviewApp } from "./overview/OverviewApp.js";
+import { SUB_PAGES } from "./overview/pages.js";
 import "./overviewStyles.css";
+import "./overview/subPageStyles.css";
+
+/**
+ * @param data The root's `data-page`: a moved out tab's page, as JSON.
+ *
+ * @returns The page, where there is one.
+ */
+const fixedPageOf = (data: string | undefined): OverviewPageRef | undefined => {
+    if (data === undefined) {
+        return undefined;
+    }
+    const page = JSON.parse(data) as Partial<OverviewPageRef>;
+
+    return page.kind !== undefined && page.kind in SUB_PAGES
+        ? page as OverviewPageRef : undefined;
+};
 
 const root = document.getElementById("root");
 if (root) {
     // Drawn by the page: a title's tooltip often does not show in a
     // webview.
-    render(<><OverviewPage /><Tooltips /></>, root);
+    render(<><OverviewApp fixedPage={fixedPageOf(root.dataset.page)} />
+        <Tooltips /></>, root);
 }

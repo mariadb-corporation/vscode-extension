@@ -28,7 +28,8 @@ import type {
 import type { OverviewHostMessage }
     from "../../src/overview/overviewProtocol.js";
 import { closeCopyMenu } from "../src/contextMenu.js";
-import { GREETING, OverviewPage } from "../src/OverviewPage.js";
+import { GREETING } from "../src/overview/HomePage.js";
+import { OverviewApp } from "../src/overview/OverviewApp.js";
 import { saveState } from "../src/vscodeApi.js";
 
 let host: HTMLDivElement;
@@ -62,7 +63,7 @@ const send = async (message: OverviewHostMessage): Promise<void> => {
 
 const mount = async (showGreeting = true): Promise<void> => {
     await act(async () => {
-        render(<OverviewPage />, host);
+        render(<OverviewApp />, host);
         await Promise.resolve();
     });
     await send({ type: "greeting", showGreeting });
@@ -127,10 +128,10 @@ afterEach(() => {
     host.remove();
 });
 
-describe("OverviewPage", () => {
+describe("OverviewApp", () => {
     it("asks for the connections, and says it is looking", async () => {
         await act(async () => {
-            render(<OverviewPage />, host);
+            render(<OverviewApp />, host);
             await Promise.resolve();
         });
 
@@ -141,7 +142,7 @@ describe("OverviewPage", () => {
     it("greets and heads the tiles while the connections are looked for",
         async () => {
             await act(async () => {
-                render(<OverviewPage />, host);
+                render(<OverviewApp />, host);
                 await Promise.resolve();
             });
 
@@ -246,17 +247,23 @@ describe("OverviewPage", () => {
             expect(tiles()[0]).toBe("folder: Empty");
         });
 
-    it("opens a SQL editor on a connection's tile", async () => {
-        await mount();
+    it("opens a connection's Database Instance page on its tile",
+        async () => {
+            await mount();
 
-        await click(tile("root@localhost:3306"));
+            await click(tile("root@localhost:3306"));
 
-        expect(posted).toContainEqual({
-            type: "open",
-            connection: { uri: LOCAL.uri, kind: "gui" },
-            editor: "script",
+            expect(posted).toContainEqual({
+                type: "openPage",
+                page: {
+                    kind: "instance",
+                    connection: { uri: LOCAL.uri, kind: "gui" },
+                },
+            });
+            expect(posted).not.toContainEqual(
+                expect.objectContaining({ type: "open" }));
+            expect(host.querySelector(".overview-page-toolbar")).not.toBeNull();
         });
-    });
 
     it("adds a new connection in the folder shown", async () => {
         await mount();
@@ -344,7 +351,7 @@ describe("OverviewPage", () => {
 
     it("starts in the folder of its one connection", async () => {
         await act(async () => {
-            render(<OverviewPage />, host);
+            render(<OverviewApp />, host);
             await Promise.resolve();
         });
         await send({ type: "connections", connections: [],
@@ -371,7 +378,7 @@ describe("OverviewPage", () => {
 
             // Saved as none: the reload starts in its one connection's folder.
             await act(async () => {
-                render(<OverviewPage />, host);
+                render(<OverviewApp />, host);
                 await Promise.resolve();
             });
             await send({ type: "connections",
@@ -382,7 +389,7 @@ describe("OverviewPage", () => {
 
             // Saved as landed: a second connection does not throw it out.
             await act(async () => {
-                render(<OverviewPage />, host);
+                render(<OverviewApp />, host);
                 await Promise.resolve();
             });
             await send({ type: "connections",
@@ -393,7 +400,7 @@ describe("OverviewPage", () => {
 
     it("says why the connections could not be listed", async () => {
         await act(async () => {
-            render(<OverviewPage />, host);
+            render(<OverviewApp />, host);
             await Promise.resolve();
         });
 
