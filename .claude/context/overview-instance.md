@@ -58,7 +58,11 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   from the listing (`polled`): a poll starting or stopping fires the
   overview's change event. Deleting the connection stops it too: the
   host's `list` drops the monitors of connections no longer listed
-  (`retain`), with no listing of its own. A rate is the counter's
+  (`retain`), with no listing of its own. A connection disconnected in
+  the tree is not opened again by the poll (`wasDisconnected`): its reads
+  fail, saying so, until the user opens it; opening the page does. A read
+  that ends after a stop is kept with the points but not sent, so the
+  page keeps its Resume. A rate is the counter's
   delta over the real time between two samples, none across a gap longer
   than `STATUS_GAP` (2.5 intervals) or a restart (`Uptime` going down).
   The poll's own statement is left out: one running thread, one

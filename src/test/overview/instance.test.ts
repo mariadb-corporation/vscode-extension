@@ -403,6 +403,35 @@ describe("InstanceMonitors", () => {
         monitors.dispose();
     });
 
+    it("tells no watcher of a read that ends after a stop", async () => {
+        let finish: (() => void) | undefined;
+        const monitors = new InstanceMonitors(readerOf(
+            () => { return Promise.resolve(bareInfo(0)); },
+            () => {
+                return new Promise((resolve) => {
+                    finish = () => {
+                        resolve({ at: Date.now(), values: {} });
+                    };
+                });
+            },
+        ));
+        const monitor = monitors.of(CONNECTION);
+        const told: string[] = [];
+        monitor.watch({
+            point: () => { told.push("point"); },
+            failed: () => { told.push("failed"); },
+            stopped: () => { told.push("stopped"); },
+        });
+
+        monitor.hold({});
+        monitor.stop();
+        finish?.();
+        await settle();
+
+        expect(told).toEqual(["stopped"]);
+        monitors.dispose();
+    });
+
     it("stops a connection no longer listed", async () => {
         const { monitors, reads } = counting();
         monitors.of(CONNECTION).hold({});

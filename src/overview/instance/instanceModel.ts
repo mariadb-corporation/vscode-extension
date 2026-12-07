@@ -254,7 +254,8 @@ export const featuresOf = (
  */
 const underDatadir = (path: string, datadir: string | undefined): string => {
     return datadir === undefined || /^([/\\]|[A-Za-z]:)/.test(path)
-        ? path : `${datadir.replace(/[/\\]$/, "")}/${path}`;
+        ? path : `${datadir.replace(/[/\\]$/, "")}/${
+            path.replace(/^\.[/\\]/, "")}`;
 };
 
 /**

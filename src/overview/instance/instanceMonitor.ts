@@ -29,6 +29,9 @@ import {
     type IStatusSample,
 } from "./instanceStatus.js";
 
+/** What the status is read with: a reader's `readStatus`. */
+export type StatusReader = Pick<IInstanceReader, "readStatus">;
+
 /** What a page showing a connection's status is told. */
 export interface IStatusWatcher {
     /** A new point. */
@@ -66,7 +69,7 @@ export class InstanceMonitor {
      */
     public constructor(
         public readonly connection: IOverviewConnectionRef,
-        private readonly reader: IInstanceReader,
+        private readonly reader: StatusReader,
         private readonly changed: () => void,
     ) { }
 
@@ -160,12 +163,18 @@ export class InstanceMonitor {
             const point = statusPointOf(sample, this.#last);
             this.#last = sample;
             this.#points = pointsWithin([...this.#points, point], point.at);
-            for (const watcher of this.#watchers) {
-                watcher.point(point);
+            // A read that ends after a stop would undo the stop on the
+            // page: it is only kept with the points.
+            if (this.polling) {
+                for (const watcher of this.#watchers) {
+                    watcher.point(point);
+                }
             }
         } catch (error) {
-            for (const watcher of this.#watchers) {
-                watcher.failed(errorText(error));
+            if (this.polling) {
+                for (const watcher of this.#watchers) {
+                    watcher.failed(errorText(error));
+                }
             }
         } finally {
             this.#reading = false;
@@ -185,7 +194,7 @@ export class InstanceMonitors {
     /**
      * @param reader Where the status is read.
      */
-    public constructor(private readonly reader: IInstanceReader) { }
+    public constructor(private readonly reader: StatusReader) { }
 
     /**
      * @param connection A connection.

@@ -2532,7 +2532,17 @@ export const activate = (
     // A connection's live status is polled from when its page opens until
     // the tabs that opened it close, or the stop on its tile.
     // The tiles mark the connections polled: a change relists them.
-    const instanceMonitors = new InstanceMonitors(instanceReader);
+    // The poll reads on its own account: it leaves a connection that was
+    // disconnected alone rather than open it again every interval.
+    const instanceMonitors = new InstanceMonitors({
+        readStatus: async (ref) => {
+            if (connections.wasDisconnected(ref.uri)) {
+                throw new Error(`${ref.uri} was disconnected`);
+            }
+
+            return await instanceReader.readStatus(ref);
+        },
+    });
     context.subscriptions.push(
         instanceMonitors.onDidChange(() => { overviewChanged.fire(); }),
         { dispose: () => { instanceMonitors.dispose(); } });
