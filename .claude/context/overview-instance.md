@@ -173,12 +173,13 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   more..." entry as the grid's last that lists only the next batch
   (`offset`, never the ones shown again; one more than the page size is
   asked for, to tell whether there are more) - objects alike,
-  `objectPageSize` a batch. A grid of 180px entries: the schema icon
+  `objectPageSize` a batch. A grid of entries at least 180px wide,
+  stretched to fill the row, as the objects' are: the schema icon
   (18px) on the left, the name beside it in two lines at most, broken
   after `_` or `-`, in a section of a maximum height (480px) that
   scrolls. **A clicked schema's entry becomes a tab label, and its panel
   opens directly under that entry's row**, the grid's full width (past
-  the last 180px column), pushing the rows after it down (Workbench's
+  its last column), pushing the rows after it down (Workbench's
   Physical Schemas). Another schema's click moves the tab; the open
   one's closes it. The panel holds the Connections view's seven groups
   (Tables, Views, Functions, Procedures, Sequences, Triggers, Events),

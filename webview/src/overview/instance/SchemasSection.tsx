@@ -42,8 +42,8 @@ import { ScrollFade } from "../ScrollFade.js";
 /**
  * The Database Instance page's Schemas section, as MySQL Workbench's
  * Physical Schemas showed them: the server's schemas as icons, each with
- * its name beside it, 180px an entry, a batch at a time, filtered by the
- * start of their names. A click on one opens it as a tab under its icon's
+ * its name beside it, at least 180px an entry, stretched to fill the row,
+ * a batch at a time, filtered by the start of their names. A click on one opens it as a tab under its icon's
  * row, the full width, pushing the rows after it down: the Connections
  * view's seven groups of objects, each listed when it is opened (Tables
  * open from the start), a batch at a time, filtered by the start of their

@@ -600,7 +600,7 @@ body.vscode-light .status-card {
 .schema-grid {
     container-type: inline-size;
     display: grid;
-    grid-template-columns: repeat(auto-fill, 180px);
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
     gap: 0 8px;
 }
 
