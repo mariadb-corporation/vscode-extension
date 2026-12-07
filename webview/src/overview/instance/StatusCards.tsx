@@ -27,8 +27,9 @@ import {
 } from "../../graphs/graphMath.js";
 
 /**
- * The Server Status section's live cards: each an uppercase caption, its
- * latest figures with a dot in their line's color, and a line chart of
+ * The Server Status section's live cards: each an uppercase caption with
+ * its latest figures on the right, each with a dot in its line's color,
+ * and below them a line chart of
  * the last five minutes - a light grid, the y labels on the right, from 0
  * to the peak and a bit, the stretches without samples shaded. As the
  * stats panel of slipstream-menubar-item draws them.
@@ -302,6 +303,42 @@ const StatusChart = (props: {
 };
 
 /**
+ * One card's latest figures, each under its label and its line's dot.
+ *
+ * @param props `card`; `latest`, the last point, if there is one.
+ *
+ * @returns The figures.
+ */
+const StatusFigures = (props: {
+    card: ICard;
+    latest: IStatusPoint | undefined;
+}): preact.JSX.Element => {
+    const { card, latest } = props;
+
+    return (
+        <div class="status-figures">
+            {card.series.map((series) => {
+                const value = latest?.[series.key];
+
+                return (
+                    <div key={series.key} class="status-figure">
+                        <div class="status-figure-label">
+                            {series.label}
+                            <span class={`status-dot status-${series.color}`} />
+                        </div>
+                        <div class="status-figure-value">
+                            {value === undefined ? "-"
+                                : formatFigure(value, card.unit)
+                                + (card.perSecond ? "/s" : "")}
+                        </div>
+                    </div>
+                );
+            })}
+        </div>
+    );
+};
+
+/**
  * The cards.
  *
  * @param props `points`: the live status, oldest first; `failed`: why the
@@ -330,30 +367,13 @@ export const StatusCards = (props: {
                     return (
                         <div key={card.title} class="status-card"
                             aria-label={card.title}>
-                            <div class="status-card-title">{card.title}</div>
-                            <div class="status-figures">
-                                {card.series.map((series) => {
-                                    const value = latest?.[series.key];
-
-                                    return (
-                                        <div key={series.key}
-                                            class="status-figure">
-                                            <div class="status-figure-label">
-                                                {series.label}
-                                                <span class={"status-dot "
-                                                    + `status-${series.color}`}
-                                                />
-                                            </div>
-                                            <div class="status-figure-value">
-                                                {value === undefined ? "-"
-                                                    : formatFigure(value,
-                                                        card.unit)
-                                                    + (card.perSecond
-                                                        ? "/s" : "")}
-                                            </div>
-                                        </div>
-                                    );
-                                })}
+                            <div class="status-card-head">
+                                <div class="status-card-title"
+                                    title={card.title}>
+                                    {card.title}
+                                </div>
+                                <StatusFigures card={card}
+                                    latest={latest} />
                             </div>
                             <StatusChart card={card} points={points}
                                 gaps={gaps} end={end} />

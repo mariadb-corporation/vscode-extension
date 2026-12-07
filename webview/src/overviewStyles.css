@@ -364,15 +364,15 @@ body.vscode-light .overview-title-workbench {
     color: var(--vscode-charts-green);
 }
 
-/* On a tile: over its icon's top left corner. */
+/* On a tile: over its icon's top right corner. */
 .overview-tile-badge {
     position: absolute;
     top: 14px;
-    left: 11px;
+    left: 41px;
 }
 
 .overview-tile-connection.colored .overview-tile-badge {
-    left: 7px;
+    left: 37px;
 }
 
 .overview-tile:active {

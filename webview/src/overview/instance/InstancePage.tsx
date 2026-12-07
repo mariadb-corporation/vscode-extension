@@ -145,6 +145,8 @@ export const InstancePage = (
     const [state, setState] = useState<IInstanceState>({});
     const [status, setStatus] = useState<IStatusState>({ points: [] });
     const connection = pageConnection(page, snapshot);
+    const name = connection?.caption ?? connection?.address
+        ?? page.connection.uri;
 
     useSubPageMessages(pageKey, (message) => {
         switch (message.type) {
@@ -229,9 +231,8 @@ export const InstancePage = (
                                 + (connection?.icon ?? "connectionMariaDB")} />
                             <div class="instance-identity">
                                 <div class="instance-label">Connection Name</div>
-                                <div class="instance-name">
-                                    {connection?.caption ?? connection?.address
-                                        ?? page.connection.uri}
+                                <div class="instance-name" title={name}>
+                                    {name}
                                 </div>
                             </div>
                         </div>

@@ -31,8 +31,6 @@
     margin: 0 -40px;
     padding: 10px 40px;
     background: var(--vscode-editor-background);
-    border-bottom: 1px solid var(--vscode-panel-border,
-        var(--vscode-widget-border, transparent));
 }
 
 .overview-page-path {
@@ -81,10 +79,6 @@
 }
 
 /* A section whose heading collapses it. */
-.overview-subsection {
-    margin-top: 16px;
-}
-
 .overview-subsection-heading {
     margin: 0;
     font-size: 110%;
@@ -159,7 +153,9 @@
 .instance-name {
     font-size: 180%;
     line-height: 28px;
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 /* What was read of the server, from the left edge as the lists below. */
@@ -253,17 +249,17 @@
 
 /*
  * The Server Status section in two columns: the server's identity, its
- * directories and features on the left, the live cards on the right; one
- * above the other where the tab is narrow.
+ * directories and features on the left, the live cards on the right with
+ * 60% of the width; one above the other where the tab is narrow.
  */
 .instance-columns {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 32px;
     align-items: start;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 750px) {
     .instance-columns {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -297,8 +293,21 @@
         var(--vscode-sideBar-background));
 }
 
+/* The caption on the left, the figures on the right, both from the top. */
+.status-card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
 .status-card-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     font-size: 75%;
+    line-height: 1.2;
     font-weight: 600;
     text-transform: uppercase;
     opacity: 0.7;
@@ -306,12 +315,15 @@
 
 .status-figures {
     display: flex;
+    flex: none;
     gap: 10px;
+    text-align: right;
 }
 
 .status-figure-label {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 3px;
     font-size: 70%;
     opacity: 0.7;
@@ -329,12 +341,17 @@
     background: var(--series);
 }
 
-/* The plot, and the y labels on its right in a column of their own. */
+/*
+ * The plot, and the y labels on its right in a column of their own. It
+ * takes the height the caption had in a row of its own before the
+ * figures moved beside it: its 36px, the caption's line (75% at a line
+ * height of 1.2) and the card's 4px gap.
+ */
 .status-chart {
     display: grid;
     grid-template-columns: 1fr 38px;
     gap: 3px;
-    height: 36px;
+    height: calc(40px + 0.9em);
 }
 
 .status-plot {
