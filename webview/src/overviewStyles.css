@@ -48,11 +48,13 @@ body {
     --tile-plain-hover-background: #444444;
     --tile-plain-active-background: #2C2C2C;
     --tile-plain-active-border: #3D3D3D;
+    /* The page's side padding; the sub-page toolbar reaches past it. */
+    --overview-padding: 20px;
 
     position: relative;
     box-sizing: border-box;
     min-height: 100vh;
-    padding: 0 20px 20px;
+    padding: 0 var(--overview-padding) var(--overview-padding);
     user-select: none;
 }
 
