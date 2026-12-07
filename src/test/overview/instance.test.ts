@@ -35,6 +35,7 @@ import {
     STATUS_INTERVAL,
     STATUS_WINDOW,
     statusPointOf,
+    isPrivilegeError,
     statusSampleOf,
     type IStatusSample,
 } from "../../overview/instance/instanceStatus.js";
@@ -244,7 +245,7 @@ describe("SqlInstanceReader", () => {
 
         expect(await reader.readStatus(CONNECTION)).toEqual({ at: 7,
             values: { threads_connected: 3 } });
-        expect(STATUS_SQL).toMatch(/FROM information_schema\.GLOBAL_STATUS WHERE VARIABLE_NAME IN \('Uptime', 'Threads_connected', .*'Memory_used'\)$/u);
+        expect(STATUS_SQL).toMatch(/FROM information_schema\.GLOBAL_STATUS WHERE VARIABLE_NAME IN \('Uptime', 'Threads_connected', .*'Innodb_checkpoint_max_age'\)$/u);
     });
 });
 
@@ -254,6 +255,20 @@ describe("The live status", () => {
         return { at, values };
     };
 
+    it("tells a missing privilege from a server not reached", () => {
+        expect(isPrivilegeError("MySQL Error (1227): Access denied; you "
+            + "need (at least one of) the PROCESS privilege(s) for this "
+            + "operation")).toBe(true);
+        expect(isPrivilegeError("MySQL Error (1142): SELECT command denied "
+            + "to user 'mcp'@'localhost' for table `mysql`.`user`"))
+            .toBe(true);
+        expect(isPrivilegeError("MySQL Error (2003): Can't connect to "
+            + "server on '127.0.0.1' (111)")).toBe(false);
+        // A login refused is not reaching the server.
+        expect(isPrivilegeError("MySQL Error (1045): Access denied for user "
+            + "'x'@'localhost' (using password: YES)")).toBe(false);
+    });
+
     it("keeps only the numbers a sample has", () => {
         expect(statusSampleOf({ uptime: "5", version: "x", empty: " " }, 1))
             .toEqual({ at: 1, values: { uptime: 5 } });
@@ -262,24 +277,32 @@ describe("The live status", () => {
     it("turns counters into rates, the poll's own left out", () => {
         const first = sample(0, { uptime: 100, bytes_sent: 1000,
             com_select: 10, questions: 20, threads_running: 3,
+            com_insert: 4, com_update_multi: 2,
+            innodb_buffer_pool_reads: 100, table_open_cache_hits: 7,
             threads_connected: 4, innodb_buffer_pool_pages_free: 25,
-            innodb_buffer_pool_pages_total: 100, memory_used: 512 });
+            innodb_buffer_pool_pages_total: 100 });
         const second = sample(2000, { uptime: 102, bytes_sent: 3000,
-            com_select: 15, questions: 21, threads_running: 1 });
+            com_select: 15, questions: 21, threads_running: 1,
+            com_insert: 8, com_update_multi: 4,
+            innodb_buffer_pool_reads: 110 });
 
         expect(statusPointOf(first)).toEqual({
             at: 0,
             connected: 4,
             running: 2,
             bufferPool: 75,
-            memory: 512,
+            poolReads: 100,
+            cacheHits: 7,
         });
         expect(statusPointOf(second, first)).toEqual({
             at: 2000,
             running: 0,
             sent: 1000,
             selects: 2,
+            dml: 3,
             questions: 0,
+            diskReads: 5,
+            poolReads: 110,
         });
     });
 
@@ -355,6 +378,7 @@ describe("InstanceMonitors", () => {
             point: (point) => { seen.push(point.connected ?? -1); },
             failed: () => { /* none */ },
             stopped: () => { /* none */ },
+            denied: () => { /* none */ },
         });
 
         monitor.hold(overview);
@@ -389,6 +413,7 @@ describe("InstanceMonitors", () => {
             point: () => { told.push("point"); },
             failed: () => { /* none */ },
             stopped: () => { told.push("stopped"); },
+            denied: () => { /* none */ },
         });
 
         monitor.hold({});
@@ -421,6 +446,7 @@ describe("InstanceMonitors", () => {
             point: () => { told.push("point"); },
             failed: () => { told.push("failed"); },
             stopped: () => { told.push("stopped"); },
+            denied: () => { /* none */ },
         });
 
         monitor.hold({});
@@ -459,10 +485,15 @@ describe("InstanceMonitors", () => {
             point: () => { /* none */ },
             failed: (message) => { failures.push(message); },
             stopped: () => { /* none */ },
+            denied: () => { /* none */ },
         });
 
         monitor.hold({});
         await settle();
+        // Not reachable: the poll stops, and asks no more.
+        await vi.advanceTimersByTimeAsync(5 * STATUS_INTERVAL);
+        expect(monitors.polling).toEqual([]);
+        expect(monitor.paused).toBe(false);
         monitors.dispose();
 
         expect(failures).toEqual(["gone"]);
@@ -626,6 +657,98 @@ describe("InstancePageController", () => {
         controller.dispose();
         monitors.dispose();
     });
+
+    it("polls only a server it reached, again after Connect", async () => {
+        let up = false;
+        let reads = 0;
+        const { controller, monitors, posted } = controllerOver(readerOf(
+            () => {
+                return up ? Promise.resolve(bareInfo(1))
+                    : Promise.reject(new Error("Can't connect"));
+            },
+            () => {
+                reads += 1;
+
+                return up ? Promise.resolve({ at: reads * 1000, values: {} })
+                    : Promise.reject(new Error("Can't connect"));
+            },
+        ));
+
+        controller.start();
+        await settle();
+        await vi.advanceTimersByTimeAsync(3 * STATUS_INTERVAL);
+        expect(posted.at(-1)).toEqual({ type: "instanceFailed",
+            message: "Can't connect" });
+        expect(reads).toBe(0);
+        expect(monitors.polling).toEqual([]);
+
+        // The page's Connect, the server up again.
+        up = true;
+        await controller.onMessage({ type: "retry" });
+        await settle();
+        expect(reads).toBe(1);
+        expect(monitors.polling).toEqual([CONNECTION]);
+
+        // Down again: the failed poll stops it, and says so.
+        up = false;
+        await vi.advanceTimersByTimeAsync(STATUS_INTERVAL);
+        expect(posted.at(-1)).toEqual({ type: "statusFailed",
+            message: "Can't connect" });
+        await vi.advanceTimersByTimeAsync(5 * STATUS_INTERVAL);
+        expect(reads).toBe(2);
+        expect(monitors.polling).toEqual([]);
+        controller.dispose();
+        monitors.dispose();
+    });
+
+    it("stops at a missing privilege, and asks again only on a try",
+        async () => {
+            let reads = 0;
+            const denied = "MySQL Error (1227): Access denied; you need (at "
+                + "least one of) the PROCESS privilege(s) for this operation";
+            const reader = readerOf(
+                () => { return Promise.resolve(bareInfo(1)); },
+                () => {
+                    reads += 1;
+
+                    return Promise.reject(new Error(denied));
+                },
+            );
+            const { controller, monitors, posted } = controllerOver(reader);
+            controller.start();
+            await settle();
+            await vi.advanceTimersByTimeAsync(3 * STATUS_INTERVAL);
+
+            expect(reads).toBe(1);
+            expect(posted.at(-1)).toEqual({ type: "statusDenied",
+                message: denied });
+            // Reached all the same: not Not Reachable.
+            expect(posted).not.toContainEqual(expect.objectContaining({
+                type: "statusFailed" }));
+            expect(monitors.of(CONNECTION).denied).toBe(denied);
+            controller.dispose();
+
+            // Opened again: told at once, and not polled.
+            const reopened = new InstancePageController(PAGE, {
+                reader, monitors, log: () => { /* Not looked at. */ },
+            }, (message) => { posted.push(message); }, HOLDER);
+            posted.length = 0;
+            reopened.start();
+            await settle();
+            await vi.advanceTimersByTimeAsync(3 * STATUS_INTERVAL);
+            expect(reads).toBe(1);
+            expect(posted).toContainEqual({ type: "statusDenied",
+                message: denied });
+
+            // The user tries again: one read, denied again.
+            await reopened.onMessage({ type: "resumeStatus" });
+            await settle();
+            await vi.advanceTimersByTimeAsync(3 * STATUS_INTERVAL);
+            expect(reads).toBe(2);
+            expect(monitors.polling).toEqual([]);
+            reopened.dispose();
+            monitors.dispose();
+        });
 
     it("stays paused when the page opens after a stop on the tile",
         async () => {

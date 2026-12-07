@@ -701,6 +701,12 @@
         "icon": "$(home)"
       },
       {
+        "command": "mariadb.instanceOverview",
+        "title": "Instance Overview",
+        "category": "MariaDB",
+        "icon": "$(dashboard)"
+      },
+      {
         "command": "mariadb.newDeployment",
         "title": "New Deployment…",
         "category": "MariaDB",
@@ -881,7 +887,7 @@
       },
       {
         "command": "mariadb.mrs.docs",
-        "title": "Browse the MariaDB REST Service Documentation",
+        "title": "Browse the MariaDB REST Service Docs",
         "category": "MariaDB",
         "icon": {
           "light": "images/light/docs.svg",
@@ -1674,12 +1680,12 @@
         {
           "command": "mariadb.newSqlEditor",
           "when": "view == mariadb.connections && viewItem =~ /^mariadbConnection\\./",
-          "group": "1_connection@2"
+          "group": "1_open@1"
         },
         {
           "command": "mariadb.newNotebook",
           "when": "view == mariadb.connections && viewItem =~ /^mariadbConnection\\./",
-          "group": "1_connection@3"
+          "group": "1_open@2"
         },
         {
           "command": "mariadb.connect",
@@ -1690,6 +1696,11 @@
           "command": "mariadb.disconnect",
           "when": "view == mariadb.connections && viewItem =~ /^mariadbConnection\\.connected/",
           "group": "1_connection@1"
+        },
+        {
+          "command": "mariadb.instanceOverview",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbConnection\\./",
+          "group": "1_connection@2"
         },
         {
           "command": "mariadb.setDefaultConnection",
@@ -2554,7 +2565,7 @@
         {
           "command": "mariadb.loadSqlScript",
           "when": "view == mariadb.connections && viewItem =~ /^mariadbConnection\\./",
-          "group": "1_connection@4"
+          "group": "1_open@3"
         },
         {
           "command": "mariadb.duplicateConnection",
@@ -2824,6 +2835,10 @@
         },
         {
           "command": "mariadb.disconnect",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.instanceOverview",
           "when": "false"
         },
         {

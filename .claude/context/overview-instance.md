@@ -12,17 +12,19 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 | `src/overview/instance/instanceModel.ts` | `IInstanceInfo`, the variables and plugins read (`INFO_VARIABLES`, `INFO_STATUS`, `INFO_PLUGINS`), turning name / value rows into it (`variablesOf`, `instanceInfoOf`, `featuresOf`, `directoriesOf`), `formatDuration`, `runningSince`. Pure; shared by the webview and the host. |
 | `src/overview/instance/instanceStatus.ts` | The live status: `STATUS_INTERVAL`, `STATUS_WINDOW`, `STATUS_GAP`, `STATUS_VARIABLES`, a sample (`statusSampleOf`) and the cards' figures from two samples (`statusPointOf`), `pointsWithin`. Pure; shared. |
 | `src/overview/instance/instanceReader.ts` | `IInstanceReader`, the one place with the page's SQL (`INFO_SQL`, `STATUS_SQL`), and `SqlInstanceReader` over a `RowsQuery` (in `extension.ts`: `connect` on the UI Backend, `executeSql`, `rowsOf`). |
-| `src/overview/instance/instanceMonitor.ts` | `InstanceMonitors` / `InstanceMonitor`: per connection, the poll while any tab holds it, the watchers told of each point, the points of the window; `release` (a tab closed), `stop` (the tile's mark or the page's pause: sets `paused`), `resume` (clears it and holds), `retain` (deleted connections). |
-| `src/overview/instance/instancePageController.ts` | The page's controller: reads once it starts and on `retry`, drops a read the page closed on or a newer one overtook; starts the live status for its tab (`hold`) unless the monitor is `paused` (then it posts `statusStopped`), watches it while the page is shown, `pauseStatus` stops it, `resumeStatus` resumes it. |
-| `src/overview/instance/instanceProtocol.ts` | `instanceInfo`, `instanceFailed`, `statusHistory`, `statusPoint`, `statusFailed`, `statusStopped` to the page; `retry`, `resumeStatus` from it - inside the overview's `page` messages. |
+| `src/overview/instance/instanceMonitor.ts` | `InstanceMonitors` / `InstanceMonitor`: per connection, the poll while any tab holds it, the watchers told of each point, the points of the window; `release` (a tab closed), `stop` (the tile's mark or the page's pause: sets `paused`), `resume` (clears `paused` and `denied`, and holds), `retain` (deleted connections); a failed read drops every holder, and keeps `denied` where it was a privilege error. |
+| `src/overview/instance/instancePageController.ts` | The page's controller: reads once it starts and on `retry`, drops a read the page closed on or a newer one overtook; starts the live status for its tab (`hold`) only once a read succeeded, and not where the monitor is `paused` or `denied` (it posts `statusStopped` / `statusDenied` instead); watches it while the page is shown, `pauseStatus` stops it, `resumeStatus` resumes it. |
+| `src/overview/instance/instanceProtocol.ts` | `instanceInfo`, `instanceFailed`, `statusHistory`, `statusPoint`, `statusFailed`, `statusDenied`, `statusStopped` to the page; `retry` (Connect), `pauseStatus`, `resumeStatus` from it - inside the overview's `page` messages. |
 | `webview/src/overview/instance/InstancePage.tsx` | The page: the Server Status section - the header, the cards, the features and directories. |
+| `webview/src/overview/instance/StatusDonuts.tsx` | The two donut tiles: `mysqlDonuts` / `innodbDonuts` (a point to slices, hints and a center figure), `formatShare`; rings drawn as dashed `circle` strokes, passed into `StatusCards`' grid as its children. |
 | `webview/src/overview/instance/StatusCards.tsx` | The live cards (`STATUS_CARDS`) as hand-made SVG on `graphMath.ts`'s `linePath` and `linearTicks`; `StatusFigures` (a card's legend); `formatFigure`, `ticksOf`, `gapsOf`. |
 
 ## What it does now
 
 - **The title**, in the Server Status section: the connection's icon, as
-  tall as the Connection Name label and its caption (or address) beside
-  it, on one line, cut with `…` where it does not fit (the whole name as
+  tall as the Connection label and its caption (or address) beside
+  it; at the label's right end, the server's state: Connecting...,
+  Running or Not Reachable, then its dot. The name is on one line, cut with `…` where it does not fit (the whole name as
   its tooltip). Under it, from the left
   edge as the lists below: Host, Socket, Port, Version (`version` and
   `version_comment`), Compiled For and Running Since (from `Uptime`, as a
@@ -32,9 +34,14 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   `instance.directories`, `instance.features`), collapsed per workspace
   as the rest, and **collapsed until the user expands them** (the user's
   call: `toggle`'s `startCollapsed`).
-- **The server's state over the cards**: Connecting..., Running, or Not
-  Reachable with the error and a Retry button, and **the pause button**
-  at the right end of that line (`PollMark`, the tile's mark: a pulse, a
+- **Not Reachable** puts a Connect button (the `retry` message) under
+  the title; the error is only the state's tooltip. No error text is
+  shown in red, neither the server's nor a failed poll's (`statusFailed`
+  only turns the page Not Reachable): a stopped server says enough by its
+  state (the user's call).
+  **The pause button** is at the Server Status heading's right end,
+  nudged 2px up and left to sit centered under the toolbar's move-out
+  button (`CollapsibleSection`'s `actions`; `PollMark`, the tile's mark: a pulse, a
   stop sign under the pointer; paused, a pause sign, a start sign under
   the pointer - no "Paused" text). Pausing (`pauseStatus`) stops the poll
   for every tab, as the tile's mark does; a click again resumes it
@@ -47,7 +54,10 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   runs on the connection's **`UI Backend` session** (the tree's), so it
   never waits behind an editor's run nor touches its session. The reads
   go through `executeSql`, which the Actions tab does not report. Opening
-  the page connects a connection that was not open.
+  the page connects a connection that was not open, **quietly**
+  (`connect`'s `{ quiet: true }`): the session's open is not reported in
+  the Actions tab either, opened or failed, so a server that is down
+  leaves no trail of errors there (the user's call).
 - **Two columns** (the user's layout): the title and info, Server
   Directories and Available Server Features on the left (40%), the live
   cards on the right (60%: `2fr 3fr`), two to a row; one column under
@@ -59,21 +69,55 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   grid, one line a minute, and the y labels on the right, 0 to peak x
   1.15, the ticks round in the unit shown): Connections
   (`Threads_connected`, `Threads_running`), Traffic (`Bytes_sent`,
-  `Bytes_received` per second), Queries (`Questions`, `Com_select` per
-  second), InnoDB Buffer Pool (usage from `Innodb_buffer_pool_pages_free`
-  / `_total`, 0 to 100%), InnoDB I/O (`Innodb_data_reads`, `_writes` per
-  second), Memory (`Memory_used`). Workbench's CPU/Load (it ran `uptime`
-  on the host) is replaced by Running threads and Memory; Key Efficiency
-  (the MyISAM key cache) is dropped (the user's calls). The chart takes
+  `Bytes_received` per second), SQL (SELECT: `Com_select`; DML: the sum
+  of `DML_COUNTERS` - insert, update, delete, replace and their
+  `_select` / `_multi` forms; Total: `Questions`; all per second - the
+  old MySQL Shell dashboard's SELECT / DML / DDL with DDL dropped, as it
+  is almost always 0, and Total kept for the load), InnoDB I/O
+  (`Innodb_data_reads`, `_writes`, and Disk: `Innodb_buffer_pool_reads`,
+  all per second). Workbench's CPU/Load (it ran `uptime` on the host) is
+  replaced by Running threads; Key Efficiency (the MyISAM key cache) is
+  dropped; the InnoDB Buffer Pool and Memory (`Memory_used`) line cards
+  are dropped to save height, the buffer pool's usage left to its donut
+  (the user's calls). The chart takes
   the height a caption row of its own would have (`calc(40px + 0.9em)`),
   so the legend beside the caption gives the lines more room, not a
   shorter card. In the light theme (`body.vscode-light`) the cards get a
   1px inset `box-shadow` border of their background mixed with 3% black:
   the widget background is all but white there (a darker background was
   tried and judged too heavy at any strength).
+- **Two donut tiles under the cards**, without captions (only their
+  `aria-label`s, MySQL Status and InnoDB Status) (`StatusDonuts`, the old MySQL
+  Shell for VS Code's Performance Dashboard pies, the user's pick of
+  six): MySQL Status - Table Cache (`Table_open_cache_hits` /
+  `_misses`), Threads (running, idle = connected - running - the poll's,
+  `Threads_cached`), Open Objects (`Open_files`, `_streams`,
+  `_table_definitions`, `_tables`); InnoDB Status - InnoDB Buffer Pool
+  (used / free), Checkpoint Age (`Innodb_checkpoint_age` against
+  `Innodb_checkpoint_max_age`: age, available up to 7/8 of the maximum,
+  where async flushing starts, and that last 1/8), Disk Read Ratio
+  (`Innodb_buffer_pool_reads` / `_read_requests`). The old dashboard's
+  cumulative `Threads_created` and `Opened_*` slices are left out, as is
+  Transactions; ratios are since the server started. The latest point
+  only, its key figure in the middle; **every slice and donut label has
+  a `data-tooltip`** - never `title`, which a webview does not show. All
+  their variables are in the same one `STATUS_SQL` statement.
 - **Polled every 3 seconds** (Workbench's interval, `STATUS_SQL`, only
-  the variables used) on the UI Backend session, **from when the page
-  opens until the tab that opened it closes** - the overview's or a moved
+  the variables used) on the UI Backend session, **from when the page's
+  info read (`INFO_SQL`) succeeds until the tab that opened it closes or
+  a poll fails** - **a server not reached is never polled** (the user's
+  call): the first failed poll stops it (not a pause: `paused` stays
+  false) and the page turns Not Reachable (`statusFailed`); only Connect
+  reading the server again starts it. **A poll the user lacks a
+  privilege for** (`isPrivilegeError`: errors 1044, 1142, 1143, 1227 as
+  `(NNNN)` in the shell's text) stops it too, but the server was reached:
+  the monitor keeps `denied` (sticky like `paused`, opening the page does
+  not poll), the page gets `statusDenied` and shows "Missing privileges
+  to read the server's status" (the error as its tooltip) left of the
+  pause button, which turns into a warning sign that tries again
+  (`resumeStatus`). On MariaDB a user with no global privileges can still
+  read `information_schema.GLOBAL_STATUS`, so this is for servers that
+  restrict it. The tab is the overview's or a moved
   out page's - whether the tab is in front, the page still shown or the
   section collapsed (the user's call). Each tab is a holder of the
   connection's monitor; the poll stops with the last one. **The mark on a
@@ -89,8 +133,8 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   overview's change event. Deleting the connection stops it too: the
   host's `list` drops the monitors of connections no longer listed
   (`retain`), with no listing of its own. A connection disconnected in
-  the tree is not opened again by the poll (`wasDisconnected`): its reads
-  fail, saying so, until the user opens it; opening the page does. A read
+  the tree is not opened again by the poll (`wasDisconnected`): its read
+  fails, which stops the poll; opening the page or Connect opens it. A read
   that ends after a stop is kept with the points but not sent, so the
   page keeps its resume button. A rate is the counter's
   delta over the real time between two samples, none across a gap longer
@@ -100,8 +144,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 - **The history is the host's**, per connection: a page shown starts
   with `statusHistory` (the window's points), then a `statusPoint` a
   sample, so a page moved out or opened again has the last 5 minutes at
-  once. A stretch without samples is shaded and breaks the lines. A
-  failed poll says so above the cards until the next point.
+  once. A stretch without samples is shaded and breaks the lines. 
 - **Available Server Features** mapped to MariaDB (`featuresOf`), with
   On / Off dots or `n/a` where the server has no such variable:
   Performance Schema, Thread Pool (`thread_handling`), Semisync

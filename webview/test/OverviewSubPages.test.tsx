@@ -238,6 +238,21 @@ describe("A sub-page of the overview", () => {
             expect(host.querySelector(".overview-page-toolbar")).toBeNull();
         });
 
+    it("shows the sub-page the host asks for, from home or another page",
+        async () => {
+            await mount();
+            posted.length = 0;
+
+            await send({ type: "showPage", page: PAGE });
+            expect(posted).toEqual([{ type: "openPage", page: PAGE }]);
+            expect(host.querySelector(".overview-page-toolbar")).not.toBeNull();
+
+            // Asked again for the page shown: nothing new to start.
+            posted.length = 0;
+            await send({ type: "showPage", page: PAGE });
+            expect(posted).toEqual([]);
+        });
+
     it("collapses a section, kept by the host", async () => {
         await mount();
         await openSandboxPage();
@@ -320,6 +335,11 @@ describe("The Database Instance page", () => {
             .toContain("Connecting...");
         expect(host.querySelector(".instance-name")?.textContent)
             .toBe("dba@localhost:3311");
+        // The state at the right of the label: its text, then its dot.
+        expect(host.querySelector(".instance-label-line")?.textContent)
+            .toBe("ConnectionConnecting...");
+        expect(host.querySelector(".instance-status")?.lastElementChild
+            ?.classList.contains("instance-dot")).toBe(true);
 
         // Another page's message is not this one's.
         await send({ type: "page", key: "instance:gui:other",
@@ -373,30 +393,62 @@ describe("The Database Instance page", () => {
             points: [{ at: 0, connected: 3, running: 1 }] } });
         await send({ type: "page", key, message: { type: "statusPoint",
             point: { at: 3000, connected: 4, running: 0, sent: 2048,
-                received: 512, memory: 3 * 1024 * 1024 } } });
+                received: 512 } } });
 
         expect(figures("Connections")).toEqual(["4", "0"]);
         expect(figures("Traffic")).toEqual(["2 KB/s", "512 B/s"]);
-        expect(figures("Memory")).toEqual(["3 MB"]);
         const line = host.querySelector(
             ".status-card[aria-label=\"Connections\"] .status-line");
         expect(line?.getAttribute("d")).toMatch(/^M.*L/u);
 
+        // A failed read stops the poll: Not Reachable, with Connect, and
+        // no red text over the cards.
         await send({ type: "page", key, message: { type: "statusFailed",
             message: "Lost connection" } });
-        expect(host.querySelector(".status-failed")?.textContent)
-            .toContain("Lost connection");
-        await send({ type: "page", key, message: { type: "statusPoint",
-            point: { at: 6000 } } });
-        expect(host.querySelector(".status-failed")).toBeNull();
+        expect(host.textContent).not.toContain("Lost connection");
+        expect(host.querySelector(".instance-status")?.textContent)
+            .toContain("Not Reachable");
+        expect(host.querySelector(".instance-connect")).not.toBeNull();
     });
+
+    it("says a missing privilege by its pause button, which tries again",
+        async () => {
+            await mount(PAGE);
+            const denied = "MySQL Error (1227): Access denied; you need the "
+                + "PROCESS privilege(s) for this operation.";
+            await send({ type: "page", key, message: { type: "statusDenied",
+                message: denied } });
+
+            const mark = host.querySelector(".instance-poll-mark");
+            expect(mark?.classList.contains("denied")).toBe(true);
+            expect(mark?.querySelector(".codicon-warning")).not.toBeNull();
+            expect(mark?.getAttribute("data-tooltip")).toBe("You lack the "
+                + `privileges to read the server's status: ${denied.slice(0,
+                    -1)}. Click to try again.`);
+            const note = host.querySelector(
+                ".overview-subsection-actions .instance-denied");
+            expect(note?.textContent)
+                .toBe("Missing privileges to read the server's status");
+            expect(note?.getAttribute("data-tooltip")).toBe(denied);
+            // Reached: no Not Reachable, no Connect.
+            expect(host.querySelector(".instance-connect")).toBeNull();
+            posted.length = 0;
+
+            await click(mark);
+
+            expect(posted).toEqual([{ type: "page", key,
+                message: { type: "resumeStatus" } }]);
+            expect(host.querySelector(".instance-denied")).toBeNull();
+        });
 
     it("pauses the poll on its button, and resumes it", async () => {
         await mount(PAGE);
         await send({ type: "page", key, message: { type: "statusPoint",
             point: { at: 3000, connected: 4 } } });
         const mark = (): Element | null => {
-            return host.querySelector(".instance-status .overview-poll-mark");
+            // At the Server Status heading's right end.
+            return host.querySelector(".overview-subsection-heading "
+                + ".overview-subsection-actions .instance-poll-mark");
         };
         posted.length = 0;
 
@@ -437,18 +489,22 @@ describe("The Database Instance page", () => {
                 { at: 63000 }])).toEqual([[3000, 60000]]);
         });
 
-    it("says why it could not read the server, and tries again", async () => {
+    it("says the server is not reachable, and connects again", async () => {
         await mount(PAGE);
 
         await send({ type: "page", key,
             message: { type: "instanceFailed", message: "Access denied" } });
         expect(host.querySelector(".instance-status")?.textContent)
             .toContain("Not Reachable");
-        expect(host.querySelector(".instance-failed")?.textContent)
-            .toBe("Access denied");
+        // Why, only as the state's tooltip: nothing in red on the page.
+        expect(host.textContent).not.toContain("Access denied");
+        expect(host.querySelector(".instance-status")
+            ?.getAttribute("data-tooltip")).toBe("Access denied");
+        const connect = host.querySelector(".instance-connect");
+        expect(connect?.textContent?.trim()).toBe("Connect");
         posted.length = 0;
 
-        await click(host.querySelector(".instance-retry"));
+        await click(connect);
 
         expect(posted).toEqual([{ type: "page", key,
             message: { type: "retry" } }]);

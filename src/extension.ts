@@ -2524,8 +2524,9 @@ export const activate = (
     // The Database Instance page reads the server on the UI session, so
     // it neither waits behind an editor's run nor shows in its actions.
     const instanceReader = new SqlInstanceReader(async (ref, sql) => {
+        // Quiet: a server that is down fills no Actions tab with failures.
         const connectionId = await connections.connect(ref.uri,
-            UI_BACKEND_SESSION);
+            UI_BACKEND_SESSION, { quiet: true });
         return rowsOf(await (await connections.api()).executeSql(
             connectionId, sql));
     });
@@ -2937,6 +2938,22 @@ export const activate = (
         vscode.commands.registerCommand("mariadb.showOverview", () => {
             showOverview();
         }),
+
+        // The Connections view's Instance Overview: the connection's
+        // Database Instance page, in the overview's tab.
+        vscode.commands.registerCommand(
+            "mariadb.instanceOverview",
+            (node?: IConnectionNode) => {
+                if (node === undefined) {
+                    return;
+                }
+
+                OverviewPanel.show(context.extensionUri, overviewHost, {
+                    kind: "instance",
+                    connection: { uri: node.uri, kind: node.connectionKind },
+                });
+            },
+        ),
 
         vscode.commands.registerCommand("mariadb.newDeployment", () => {
             DeploymentWizardPanel.show(context.extensionUri, {

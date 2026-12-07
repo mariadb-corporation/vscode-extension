@@ -35,11 +35,15 @@ export interface IInstancePageServices {
 
 /**
  * The host's half of the Database Instance page: reads the server once
- * the page opens, and again when it asks after a failure. Opening the
- * page starts its connection's live status, kept polled for the tab that
- * opened it until that tab closes or the user stops it, on the tile or the
- * page; stopped, it stays so until the user resumes it on the page. The
- * page is sent the points while it is shown.
+ * the page opens, and again when its Connect asks after a failure. A read
+ * that reaches the server starts its connection's live status, kept polled
+ * for the tab that opened it until that tab closes, a poll fails (the
+ * server is not reachable: Connect again) or the user stops it, on the
+ * tile or the page; stopped, it stays so until the user resumes it on the
+ * page. A server not reached is not polled; one whose status the user
+ * lacks the privileges for stops at the first poll and is not polled
+ * again until the user tries (the pause button). The page is sent the points
+ * while it is shown.
  */
 export class InstancePageController implements IOverviewSubPage {
     #disposed = false;
@@ -61,7 +65,6 @@ export class InstancePageController implements IOverviewSubPage {
     ) { }
 
     public start(): void {
-        void this.#read();
         const monitor = this.services.monitors.of(this.page.connection);
         this.post({ type: "statusHistory", points: monitor.points });
         this.#watch = monitor.watch({
@@ -70,13 +73,18 @@ export class InstancePageController implements IOverviewSubPage {
                 this.post({ type: "statusFailed", message });
             },
             stopped: () => { this.post({ type: "statusStopped" }); },
+            denied: (message) => {
+                this.post({ type: "statusDenied", message });
+            },
         });
         if (monitor.paused) {
             // The user stopped it, here or on the tile: it stays stopped.
             this.post({ type: "statusStopped" });
-        } else {
-            monitor.hold(this.holder);
+        } else if (monitor.denied !== undefined) {
+            // Not the user's to read: not asked again until they try.
+            this.post({ type: "statusDenied", message: monitor.denied });
         }
+        void this.#read();
     }
 
     public async onMessage(message: InstanceWebviewMessage): Promise<void> {
@@ -111,6 +119,13 @@ export class InstancePageController implements IOverviewSubPage {
             const info = await this.services.reader.readInfo(this.page.connection);
             if (current()) {
                 this.post({ type: "instanceInfo", info });
+                // Reached: polled, unless the user stopped it or may not
+                // read it.
+                const monitor = this.services.monitors.of(
+                    this.page.connection);
+                if (!monitor.paused && monitor.denied === undefined) {
+                    monitor.hold(this.holder);
+                }
             }
         } catch (error) {
             if (current()) {

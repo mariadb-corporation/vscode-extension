@@ -143,7 +143,7 @@ import {
 
 /** Where the MariaDB REST Service documentation is. */
 export const MRS_DOCS_URL =
-    "https://mariadb.com/docs/tools/mariadb-shell/mariadb-rest-service";
+    "https://mariadb.com/docs/tools/community/mariadb-rest-service/";
 
 /** What the commands need from the extension. */
 export interface IMrsCommandsHost {

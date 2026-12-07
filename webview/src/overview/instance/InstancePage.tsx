@@ -38,6 +38,7 @@ import {
 } from "../pages.js";
 import { PollMark } from "../PollMark.js";
 import { StatusCards } from "./StatusCards.js";
+import { StatusDonuts } from "./StatusDonuts.js";
 
 /**
  * The Database Instance page of a connection: what MySQL Workbench's
@@ -57,19 +58,36 @@ interface IInstanceState {
 const POLLING_LABEL = "Polling the server's status every "
     + `${String(STATUS_INTERVAL / 1000)} seconds. Click to pause.`;
 
+/**
+ * @param status The live status.
+ *
+ * @returns What its pause button says.
+ */
+const statusLabel = (status: IStatusState): string => {
+    if (status.denied !== undefined) {
+        return "You lack the privileges to read the server's status: "
+            + `${status.denied.replace(/\.$/u, "")}. Click to try again.`;
+    }
+
+    return status.stopped === true ? "Resume polling the server's status"
+        : POLLING_LABEL;
+};
+
 /** The ids of the page's sections, as their collapsed state is kept. */
 const STATUS_SECTION = "instance.status";
 const DIRECTORIES_SECTION = "instance.directories";
 const FEATURES_SECTION = "instance.features";
 
 /**
- * The live status: what the host kept and sent, why it last failed, and
- * whether its poll was stopped (on the connection's tile).
+ * The live status: what the host kept and sent, and whether its poll was
+ * stopped (on the connection's tile). A failed read makes the server Not
+ * Reachable, why only as its state's tooltip.
  */
 interface IStatusState {
     points: IStatusPoint[];
-    failed?: string;
     stopped?: boolean;
+    /** Why the user may not read it: the poll stopped. */
+    denied?: string;
 }
 
 /**
@@ -178,8 +196,16 @@ export const InstancePage = (
             }
 
             case "statusFailed": {
-                setStatus((last) => {
+                // The poll stopped: Not Reachable, until Connect.
+                setState((last) => {
                     return { ...last, failed: message.message };
+                });
+                break;
+            }
+
+            case "statusDenied": {
+                setStatus((last) => {
+                    return { points: last.points, denied: message.message };
                 });
                 break;
             }
@@ -222,6 +248,34 @@ export const InstancePage = (
             <CollapsibleSection
                 title="Server Status"
                 {...toggle(STATUS_SECTION)}
+                actions={
+                    <>
+                        {status.denied !== undefined && (
+                            <span class="instance-denied"
+                                data-tooltip={status.denied}>
+                                Missing privileges to read the server's status
+                            </span>
+                        )}
+                        {/* The live status: polled, paused or denied. */}
+                        <PollMark
+                            class="instance-poll-mark"
+                            paused={status.stopped === true}
+                            denied={status.denied !== undefined}
+                            label={statusLabel(status)}
+                            onClick={() => {
+                                if (status.stopped === true
+                                    || status.denied !== undefined) {
+                                    setStatus((last) => {
+                                        return { points: last.points };
+                                    });
+                                    send({ type: "resumeStatus" });
+                                } else {
+                                    send({ type: "pauseStatus" });
+                                }
+                            }}
+                        />
+                    </>
+                }
             >
                 {/* What the server is on the left, how it does on the right. */}
                 <div class="instance-columns">
@@ -230,12 +284,43 @@ export const InstancePage = (
                             <span class={"instance-icon overview-icon-"
                                 + (connection?.icon ?? "connectionMariaDB")} />
                             <div class="instance-identity">
-                                <div class="instance-label">Connection Name</div>
-                                <div class="instance-name" title={name}>
+                                <div class="instance-label-line">
+                                    <span class="instance-label">
+                                        Connection
+                                    </span>
+                                    <span
+                                        class={`instance-status ${reachable}`}
+                                        data-tooltip={state.failed}
+                                    >
+                                        <span class="instance-status-text">
+                                            {{
+                                                running: "Running",
+                                                connecting: "Connecting...",
+                                                failed: "Not Reachable",
+                                            }[reachable]}
+                                        </span>
+                                        <span class="instance-dot" />
+                                    </span>
+                                </div>
+                                <div class="instance-name" data-tooltip={name}>
                                     {name}
                                 </div>
                             </div>
                         </div>
+                        {state.failed !== undefined && (
+                            <div class="instance-unreachable">
+                                <button
+                                    type="button"
+                                    class="instance-connect"
+                                    onClick={() => {
+                                        setState({});
+                                        send({ type: "retry" });
+                                    }}
+                                >
+                                    Connect
+                                </button>
+                            </div>
+                        )}
                         {state.info !== undefined && (
                             <>
                                 <dl class="instance-info">
@@ -286,55 +371,11 @@ export const InstancePage = (
                         )}
                     </div>
                     <div class="instance-column">
-                        <div class={`instance-status ${reachable}`}>
-                            <div class="instance-status-line">
-                                <span class="instance-dot" />
-                                <span class="instance-status-text">
-                                    {{
-                                        running: "Running",
-                                        connecting: "Connecting...",
-                                        failed: "Not Reachable",
-                                    }[reachable]}
-                                </span>
-                                {/* The live status: polled, or paused. */}
-                                <PollMark
-                                    class="instance-poll-mark"
-                                    paused={status.stopped === true}
-                                    label={status.stopped === true
-                                        ? "Resume polling the server's status"
-                                        : POLLING_LABEL}
-                                    onClick={() => {
-                                        if (status.stopped === true) {
-                                            setStatus((last) => {
-                                                return { points: last.points };
-                                            });
-                                            send({ type: "resumeStatus" });
-                                        } else {
-                                            send({ type: "pauseStatus" });
-                                        }
-                                    }}
-                                />
-                            </div>
-                            {state.failed !== undefined && (
-                                <>
-                                    <p class="instance-failed">{state.failed}</p>
-                                    <button
-                                        type="button"
-                                        class="instance-retry"
-                                        onClick={() => {
-                                            setState({});
-                                            send({ type: "retry" });
-                                        }}
-                                    >
-                                        Retry
-                                    </button>
-                                </>
-                            )}
-                        </div>
                         <StatusCards
                             points={status.points}
-                            failed={status.failed}
-                        />
+                        >
+                            <StatusDonuts latest={status.points.at(-1)} />
+                        </StatusCards>
                     </div>
                 </div>
             </CollapsibleSection>

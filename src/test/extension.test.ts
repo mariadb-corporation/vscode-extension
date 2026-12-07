@@ -402,6 +402,7 @@ describe("activate", () => {
             "mariadb.formatSql",
             "mariadb.hideSystemSchemas",
             "mariadb.importTable",
+            "mariadb.instanceOverview",
             "mariadb.loadDump",
             "mariadb.loadMoreRows",
             "mariadb.loadSqlScript",

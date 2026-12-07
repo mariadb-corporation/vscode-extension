@@ -18,27 +18,31 @@
 /**
  * The mark of a connection's live status being polled: a pulse, a stop
  * sign under the pointer, which stops it on a click; where it is paused, a
- * pause sign, and a start sign under the pointer that resumes it. On a
- * connection's tile, over its icon's corner, and on its Database Instance
- * page at the top right of the live cards.
+ * pause sign, and a start sign under the pointer that resumes it; where
+ * the user lacks the privileges for it, a warning sign, and the start
+ * sign under the pointer that tries again. On a connection's tile, over
+ * its icon's corner, and on its Database Instance page at the right end
+ * of the Server Status heading.
  *
- * @param props `paused`; `label`, its tooltip; `onClick`; `class`, where
- *              it goes.
+ * @param props `paused`; `denied`; `label`, its tooltip; `onClick`;
+ *              `class`, where it goes.
  *
  * @returns The mark.
  */
 export const PollMark = (props: {
     paused?: boolean;
+    denied?: boolean;
     label: string;
     onClick(): void;
     class?: string;
 }): preact.JSX.Element => {
-    const { paused, label, onClick } = props;
+    const { paused, denied, label, onClick } = props;
 
     return (
         <button
             type="button"
             class={"overview-poll-mark" + (paused === true ? " paused" : "")
+                + (denied === true ? " denied" : "")
                 + (props.class === undefined ? "" : ` ${props.class}`)}
             data-tooltip={label}
             aria-label={label}
@@ -49,7 +53,12 @@ export const PollMark = (props: {
             }}
             onKeyDown={(event) => { event.stopPropagation(); }}
         >
-            {paused === true ? (
+            {denied === true ? (
+                <>
+                    <span class="codicon codicon-warning" />
+                    <span class="codicon codicon-debug-start" />
+                </>
+            ) : paused === true ? (
                 <>
                     <span class="codicon codicon-debug-pause" />
                     <span class="codicon codicon-debug-start" />

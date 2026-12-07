@@ -658,6 +658,21 @@ describe("OverviewPanel", () => {
         ]);
     });
 
+    it("shows a connection's sub-page, once up or at once", async () => {
+        OverviewPanel.show(extensionUri as never, host, PAGE);
+        expect(currentPanel().webview.posted).toEqual([]);
+
+        await receive({ type: "ready" });
+        expect(currentPanel().webview.posted).toContainEqual(
+            { type: "showPage", page: PAGE });
+
+        // Up: the Instance Overview reveals the tab and shows the page.
+        OverviewPanel.show(extensionUri as never, host, PAGE);
+        expect(currentPanel().revealed).toBe(1);
+        expect(currentPanel().webview.posted.at(-1))
+            .toEqual({ type: "showPage", page: PAGE });
+    });
+
     it("keeps a place asked for before its webview is up", async () => {
         OverviewPanel.show(extensionUri as never, host);
         const target = { section: "connections", folder: "/" } as const;

@@ -50,9 +50,21 @@ export interface IStatusPointMessage {
     point: IStatusPoint;
 }
 
-/** The live status could not be read: why. The next point clears it. */
+/**
+ * The live status could not be read: why. The poll stopped; the page is
+ * Not Reachable until its Connect reads the server again.
+ */
 export interface IStatusFailedMessage {
     type: "statusFailed";
+    message: string;
+}
+
+/**
+ * The user lacks a privilege the live status needs: why. The poll stopped;
+ * the pause button says so, and tries again on a click.
+ */
+export interface IStatusDeniedMessage {
+    type: "statusDenied";
     message: string;
 }
 
@@ -67,14 +79,15 @@ export type InstanceHostMessage =
     | IStatusHistoryMessage
     | IStatusPointMessage
     | IStatusFailedMessage
+    | IStatusDeniedMessage
     | IStatusStoppedMessage;
 
-/** Read the server again, after it failed. */
+/** Read the server again, after it failed: the page's Connect. */
 export interface IInstanceRetryMessage {
     type: "retry";
 }
 
-/** Poll the live status again, after it was stopped. */
+/** Poll the live status again, after it was stopped or denied. */
 export interface IResumeStatusMessage {
     type: "resumeStatus";
 }

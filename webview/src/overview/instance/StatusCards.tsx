@@ -20,6 +20,8 @@ import {
     STATUS_WINDOW,
     type IStatusPoint,
 } from "../../../../src/overview/instance/instanceStatus.js";
+import type { ComponentChildren } from "preact";
+
 import {
     linePath,
     linearScale,
@@ -87,36 +89,26 @@ export const STATUS_CARDS: readonly ICard[] = [
         minimumTop: 1024,
     },
     {
-        title: "Queries",
+        title: "SQL",
         series: [
-            { key: "questions", label: "Questions", color: "orange" },
-            { key: "selects", label: "Selects", color: "green" },
+            { key: "selects", label: "SELECT", color: "green" },
+            { key: "dml", label: "DML", color: "blue" },
+            { key: "questions", label: "Total", color: "orange" },
         ],
         unit: "count",
         perSecond: true,
         minimumTop: 4,
-    },
-    {
-        title: "InnoDB Buffer Pool",
-        series: [{ key: "bufferPool", label: "Usage", color: "orange" }],
-        unit: "percent",
-        yMaximum: 100,
     },
     {
         title: "InnoDB I/O",
         series: [
             { key: "dataReads", label: "Reads", color: "blue" },
             { key: "dataWrites", label: "Writes", color: "red" },
+            { key: "diskReads", label: "Disk", color: "orange" },
         ],
         unit: "count",
         perSecond: true,
         minimumTop: 4,
-    },
-    {
-        title: "Memory",
-        series: [{ key: "memory", label: "Used", color: "purple" }],
-        unit: "bytes",
-        minimumTop: 1024 * 1024,
     },
 ];
 
@@ -341,27 +333,22 @@ const StatusFigures = (props: {
 /**
  * The cards.
  *
- * @param props `points`: the live status, oldest first; `failed`: why the
- *              last read failed, if it did.
+ * @param props `points`: the live status, oldest first; `children`: more
+ *              cards, after these in their grid (the donut tiles).
  *
  * @returns The cards.
  */
 export const StatusCards = (props: {
     points: readonly IStatusPoint[];
-    failed?: string;
+    children?: ComponentChildren;
 }): preact.JSX.Element => {
-    const { points, failed } = props;
+    const { points, children } = props;
     const latest = points.at(-1);
     const end = latest?.at ?? Date.now();
     const gaps = gapsOf(points);
 
     return (
         <div class="status-cards-area">
-            {failed !== undefined && (
-                <p class="status-failed">
-                    The live status could not be read: {failed}
-                </p>
-            )}
             <div class="status-cards">
                 {STATUS_CARDS.map((card) => {
                     return (
@@ -369,7 +356,7 @@ export const StatusCards = (props: {
                             aria-label={card.title}>
                             <div class="status-card-head">
                                 <div class="status-card-title"
-                                    title={card.title}>
+                                    data-tooltip={card.title}>
                                     {card.title}
                                 </div>
                                 <StatusFigures card={card}
@@ -380,6 +367,7 @@ export const StatusCards = (props: {
                         </div>
                     );
                 })}
+                {children}
             </div>
         </div>
     );

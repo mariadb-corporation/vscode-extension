@@ -90,7 +90,10 @@ dba@localhost:3310/world      connection (icon by scheme; "default" if default)
   which is what the context menu switches its entries on. The default
   stays LAST: the `when` clauses anchor on it (`/notDefault$/`,
   `/\.default$/`). The connection's LIST is deliberately not in it. Edit and delete
-  are handed the node itself, which carries `connectionKind`.
+  are handed the node itself, which carries `connectionKind`. The menu's
+  `1_connection` group runs Connect / Disconnect (or Retry) and Instance
+  Overview (its Database Instance page in the Overview tab); `1_open`,
+  after a separator, New SQL Editor, New Notebook, Load SQL Script.
 - A connection in the shared MCP list is described `MCP` in the tree, and
   `MCP, default` when it is both. The view lists **both** lists: the checkbox
   says who else may open a connection, not whether this extension can.

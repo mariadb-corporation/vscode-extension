@@ -547,6 +547,19 @@ describe("ConnectionManager", () => {
                 expect(reported[1]!.error).toBeDefined();
             });
 
+        it("reports nothing of a quiet open, opened or failed", async () => {
+            const { manager, reported } = createManager();
+
+            await manager.connect("dba@localhost:3310", UI_BACKEND_SESSION,
+                { quiet: true });
+            await expect(manager.connect("nope", UI_BACKEND_SESSION,
+                { quiet: true })).rejects.toThrow();
+
+            expect(reported).toEqual([]);
+            // Opened all the same.
+            expect(manager.sessionsOf("dba@localhost:3310")).toHaveLength(1);
+        });
+
         it("reports what is done on an open connection", async () => {
             const { manager, reported, settings } = createManager();
             // Browsing is reported only where every call is asked for.

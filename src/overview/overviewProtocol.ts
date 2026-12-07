@@ -158,6 +158,15 @@ export interface IOverviewShowHomeMessage {
     target: IOverviewHomeTarget;
 }
 
+/**
+ * Show a sub-page, in place of the home page or another sub-page: the
+ * Connections view's Instance Overview.
+ */
+export interface IOverviewShowPageMessage {
+    type: "showPage";
+    page: OverviewPageRef;
+}
+
 /** A sub-page's own message, from its controller. */
 export interface IOverviewPageHostMessage {
     type: "page";
@@ -173,6 +182,7 @@ export type OverviewHostMessage =
     | IOverviewDeploymentsMessage
     | IOverviewCollapsedMessage
     | IOverviewShowHomeMessage
+    | IOverviewShowPageMessage
     | IOverviewPageHostMessage;
 
 /** Open a connection: `script` in a SQL editor, `notebook` in a notebook. */

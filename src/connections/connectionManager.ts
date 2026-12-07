@@ -116,6 +116,8 @@ interface IPendingOpen {
      * rather than kept, and it is no longer shared.
      */
     abandoned: boolean;
+    /** Not reported in the Actions tab, failed or not. */
+    quiet: boolean;
 }
 
 export class ConnectionManager {
@@ -382,10 +384,18 @@ export class ConnectionManager {
      * @param name What to call it. Connections that have a name are one
      *             per name and per URI; unnamed ones are numbered, and
      *             asking for one again reuses the one already open.
+     * @param options `quiet`: the open is not reported in the Actions tab,
+     *                failed or not - what probes a server on its own
+     *                account (the Database Instance page) and would fill
+     *                the tab with failures where it is down.
      *
      * @returns The UUID identifying the open connection.
      */
-    public async connect(uri: string, name?: string): Promise<string> {
+    public async connect(
+        uri: string,
+        name?: string,
+        options?: { quiet?: boolean },
+    ): Promise<string> {
         this.#disconnected.delete(uri);
         const label = this.labelFor(uri, name);
         const existing = this.#find(uri, label);
@@ -401,6 +411,7 @@ export class ConnectionManager {
         }
         const attempt: IPendingOpen = {
             uri, label, opening: Promise.resolve(""), abandoned: false,
+            quiet: options?.quiet === true,
         };
         attempt.opening = this.#openNew(attempt);
         this.#connecting.set(key, attempt);
@@ -446,7 +457,9 @@ export class ConnectionManager {
         const abandoned = new Error(
             `Disconnected from ${uri} while it was being opened.`);
         // Put up as it starts: an unreachable server takes a while.
-        const connectionId = await reportCall(this.#reportTo,
+        // Quiet, not reported at all.
+        const connectionId = await reportCall(
+            attempt.quiet ? () => { /* Not reported. */ } : this.#reportTo,
             { connection: uri, label, call: `db.connect(${uri})`,
                 doing: `Opening Session ${label} for ${uri}` },
             () => { return `Opened Session ${label} for ${uri}`; },

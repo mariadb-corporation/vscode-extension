@@ -346,7 +346,8 @@ body.vscode-light .overview-title-workbench {
 .overview-poll-mark .codicon-debug-stop,
 .overview-poll-mark .codicon-debug-start,
 .overview-poll-mark:hover .codicon-pulse,
-.overview-poll-mark:hover .codicon-debug-pause {
+.overview-poll-mark:hover .codicon-debug-pause,
+.overview-poll-mark:hover .codicon-warning {
     display: none;
 }
 
@@ -363,7 +364,12 @@ body.vscode-light .overview-title-workbench {
     color: var(--vscode-foreground);
 }
 
-.overview-poll-mark.paused:hover {
+.overview-poll-mark.denied {
+    color: var(--vscode-editorWarning-foreground);
+}
+
+.overview-poll-mark.paused:hover,
+.overview-poll-mark.denied:hover {
     color: var(--vscode-charts-green);
 }
 
@@ -371,11 +377,11 @@ body.vscode-light .overview-title-workbench {
 .overview-tile-badge {
     position: absolute;
     top: 14px;
-    left: 41px;
+    left: 36px;
 }
 
 .overview-tile-connection.colored .overview-tile-badge {
-    left: 37px;
+    left: 32px;
 }
 
 .overview-tile:active {

@@ -44,7 +44,11 @@ import { OverviewPanelBase, type IOverviewHost } from "./overviewPanelBase.js";
 import {
     connectionKey,
     type IOverviewHomeTarget,
+    type OverviewPageRef,
 } from "./overviewProtocol.js";
+
+/** Where the overview is to go: a place of its home page, or a sub-page. */
+export type OverviewPlace = IOverviewHomeTarget | OverviewPageRef;
 
 /** The view type the panel is registered under. */
 export const OVERVIEW_VIEW_TYPE = "mariadb.overview";
@@ -172,15 +176,15 @@ export const overviewDeployments = (
 export class OverviewPanel extends OverviewPanelBase {
     static #current: OverviewPanel | undefined;
 
-    /** Where the home page is to go once the webview is up. */
-    #target?: IOverviewHomeTarget;
+    /** Where the overview is to go once the webview is up. */
+    #target?: OverviewPlace;
     /** Whether the webview has said it is up: a message before is lost. */
     #ready = false;
 
     private constructor(
         extensionUri: vscode.Uri,
         host: IOverviewHost,
-        target?: IOverviewHomeTarget,
+        target?: OverviewPlace,
     ) {
         super(OVERVIEW_VIEW_TYPE, TITLE, extensionUri, host);
         this.#target = target;
@@ -197,22 +201,22 @@ export class OverviewPanel extends OverviewPanelBase {
      *
      * @param extensionUri The root of the installed extension.
      * @param host What the overview needs from the extension.
-     * @param target A place of the home page to show; left out, the page
-     *               the tab shows stays.
+     * @param target A place of the home page, or a sub-page, to show; left
+     *               out, the page the tab shows stays.
      *
      * @returns Nothing.
      */
     public static show(
         extensionUri: vscode.Uri,
         host: IOverviewHost,
-        target?: IOverviewHomeTarget,
+        target?: OverviewPlace,
     ): void {
         const current = OverviewPanel.#current;
         if (current) {
             current.panel.reveal(vscode.ViewColumn.Active);
             if (target !== undefined) {
                 if (current.#ready) {
-                    current.post({ type: "showHome", target });
+                    current.#go(target);
                 } else {
                     current.#target = target;
                 }
@@ -243,11 +247,21 @@ export class OverviewPanel extends OverviewPanelBase {
         this.#sendGreeting();
         this.sendCollapsed();
         if (this.#target !== undefined) {
-            this.post({ type: "showHome", target: this.#target });
+            this.#go(this.#target);
             this.#target = undefined;
         }
         // Each as soon as it is listed: neither waits on the other.
         await Promise.all([this.sendConnections(), this.#sendDeployments()]);
+    }
+
+    /**
+     * Sends the webview to a place.
+     *
+     * @param target A place of the home page, or a sub-page.
+     */
+    #go(target: OverviewPlace): void {
+        this.post("kind" in target ? { type: "showPage", page: target }
+            : { type: "showHome", target });
     }
 
     /**

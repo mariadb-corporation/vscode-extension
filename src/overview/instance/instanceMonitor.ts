@@ -22,6 +22,7 @@ import {
 } from "../overviewProtocol.js";
 import type { IInstanceReader } from "./instanceReader.js";
 import {
+    isPrivilegeError,
     pointsWithin,
     STATUS_INTERVAL,
     statusPointOf,
@@ -36,10 +37,18 @@ export type StatusReader = Pick<IInstanceReader, "readStatus">;
 export interface IStatusWatcher {
     /** A new point. */
     point(point: IStatusPoint): void;
-    /** The status could not be read: why. */
+    /**
+     * The status could not be read: why. The poll has stopped: the server
+     * is not reachable, and is not asked again until the page reaches it.
+     */
     failed(message: string): void;
     /** The poll was stopped (the stop on the connection's tile). */
     stopped(): void;
+    /**
+     * The user lacks a privilege the status needs: why. The poll has
+     * stopped, and stays so until the user tries again.
+     */
+    denied(message: string): void;
 }
 
 /** Stops watching. */
@@ -50,7 +59,7 @@ export interface IStatusWatch {
 /**
  * One connection's live status. Polled every `STATUS_INTERVAL` while any
  * holder keeps it - a tab of the overview that opened its page, until the
- * tab closes - whether or not a page shows it; watchers are told of each
+ * tab closes - whether or not a page shows it, until a read fails; watchers are told of each
  * point. Its points of the last `STATUS_WINDOW` are kept, so a page shown
  * again has them at once.
  */
@@ -62,6 +71,7 @@ export class InstanceMonitor {
     #timer?: ReturnType<typeof setTimeout>;
     #reading = false;
     #paused = false;
+    #denied?: string;
 
     /**
      * @param connection The connection.
@@ -96,6 +106,15 @@ export class InstanceMonitor {
     }
 
     /**
+     * Why the user may not read the status, where a poll found so: it is
+     * not polled again, opening its page included, until the user tries
+     * again (`resume`).
+     */
+    public get denied(): string | undefined {
+        return this.#denied;
+    }
+
+    /**
      * Keeps it polled for a holder, polling at once where it was not.
      *
      * @param holder Who keeps it: a tab.
@@ -116,6 +135,7 @@ export class InstanceMonitor {
      */
     public resume(holder: object): void {
         this.#paused = false;
+        this.#denied = undefined;
         this.hold(holder);
     }
 
@@ -195,9 +215,23 @@ export class InstanceMonitor {
             }
         } catch (error) {
             if (this.polling) {
+                // Not reachable: asked again only once the page reached
+                // it, not every interval. Not a pause: the user did not
+                // ask for it.
+                this.#holders.clear();
+                const message = errorText(error);
+                // Reached, but not the user's to read: asked again only
+                // when the user tries, not each time the page opens.
+                this.#denied = isPrivilegeError(message) ? message
+                    : undefined;
                 for (const watcher of this.#watchers) {
-                    watcher.failed(errorText(error));
+                    if (this.#denied === undefined) {
+                        watcher.failed(message);
+                    } else {
+                        watcher.denied(message);
+                    }
                 }
+                this.changed();
             }
         } finally {
             this.#reading = false;

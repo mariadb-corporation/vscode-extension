@@ -665,8 +665,8 @@ describe("Connections", () => {
 
             assert.deepEqual(found.path, ["Overview", "Database Connections",
                 "Sandboxes", `Database Instance (${ADDRESS})`]);
-            assert.deepEqual(found.cards, ["CONNECTIONS", "TRAFFIC", "QUERIES",
-                "INNODB BUFFER POOL", "INNODB I/O", "MEMORY"]);
+            assert.deepEqual(found.cards, ["CONNECTIONS", "TRAFFIC", "SQL",
+                "INNODB I/O"]);
             assert.deepEqual(found.features,
                 ["Server Directories", "Available Server Features"]);
             assert.ok(found.lines >= 6, `${String(found.lines)} lines drawn`);
