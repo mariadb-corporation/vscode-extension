@@ -19,11 +19,21 @@ import { Fragment } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import {
+    DETAILS_ACTIONS,
+    detailsActionsOf,
+    type DetailsAction,
+} from "../../../../src/details/objectDetails.js";
+import {
+    OBJECT_GROUP_LABELS,
     OBJECT_TYPES,
     type ObjectType,
 } from "../../../../src/mcp/types.js";
-import type { ObjectAction }
-    from "../../../../src/overview/instance/instanceCatalog.js";
+import type {
+    IObjectsFailedMessage,
+    IObjectsMessage,
+    ISchemasFailedMessage,
+    ISchemasMessage,
+} from "../../../../src/overview/instance/instanceProtocol.js";
 import type { SubPageWebviewMessage } from "../../../../src/overview/overviewProtocol.js";
 import { CollapsibleSection } from "../CollapsibleSection.js";
 import { useSubPageMessages } from "../pages.js";
@@ -32,26 +42,15 @@ import { ScrollFade } from "../ScrollFade.js";
 /**
  * The Database Instance page's Schemas section, as MySQL Workbench's
  * Physical Schemas showed them: the server's schemas as icons, each with
- * its name beside it, 180px an entry, a page at a time, filtered by the
- * start of their names. A click on one
- * opens it as a tab under its icon's row, the full width, pushing the rows
- * after it down: the Connections view's seven groups of objects, each
- * listed when it is opened (Tables open from the start), filtered by the
- * start of their names where the filter by a group's heading says so, its
- * objects as small icons that show themselves in Object Details on a
- * click. Nothing is listed before it is shown.
+ * its name beside it, 180px an entry, a batch at a time, filtered by the
+ * start of their names. A click on one opens it as a tab under its icon's
+ * row, the full width, pushing the rows after it down: the Connections
+ * view's seven groups of objects, each listed when it is opened (Tables
+ * open from the start), a batch at a time, filtered by the start of their
+ * names where the filter by a group's heading says so, its objects as
+ * small icons that show themselves in Object Details on a click. Nothing
+ * is listed before it is shown.
  */
-
-/** The group each object type is listed under, in the tree's order. */
-const GROUP_LABELS: Record<ObjectType, string> = {
-    table: "Tables",
-    view: "Views",
-    function: "Functions",
-    procedure: "Procedures",
-    sequence: "Sequences",
-    trigger: "Triggers",
-    event: "Events",
-};
 
 /** The icon class of one object of each type, as the tree draws it. */
 const OBJECT_ICONS: Record<ObjectType, string> = {
@@ -64,30 +63,24 @@ const OBJECT_ICONS: Record<ObjectType, string> = {
     event: "overview-icon-schemaEvent",
 };
 
+/**
+ * An object's hover buttons, by its type: what its row in the Connections
+ * view and Object Details' header offer, on a server.
+ */
+const OBJECT_ACTIONS = Object.fromEntries(OBJECT_TYPES.map((type) => {
+    return [type, detailsActionsOf({ connection: "", schema: "" }, type)];
+})) as Record<ObjectType, DetailsAction[]>;
+
 /** The group open when a schema is first opened. */
 const OPEN_FIRST: ObjectType = "table";
 
-/**
- * An object's hover buttons, as its row's in the Connections view: Edit
- * Table on a table, Select Rows on a table or view.
- */
-const OBJECT_ACTIONS: Array<{
-    action: ObjectAction;
-    types: readonly ObjectType[];
-    icon: string;
-    label: string;
-}> = [
-    { action: "editTable", types: ["table"], icon: "codicon-edit",
-        label: "Edit Table..." },
-    { action: "selectRows", types: ["table", "view"], icon: "codicon-play",
-        label: "Select Rows" },
-];
-
-/** How long the filter waits for more typing before it lists. */
+/** How long a filter waits for more typing before it lists. */
 const FILTER_DELAY = 250;
 
 /** One listing as shown: what was listed, and what is under way. */
 interface IListState {
+    /** The start of the names listed; empty, all of them. */
+    filter: string;
     names: string[];
     /** Whether there are more: Load More. */
     more: boolean;
@@ -99,14 +92,43 @@ interface IListState {
     error?: string;
 }
 
-/** Nothing listed yet: the first page is under way. */
-const LOADING: IListState = { names: [], more: false, loading: true };
+/**
+ * @param filter A listing's filter.
+ *
+ * @returns The listing, its first batch under way.
+ */
+const loading = (filter: string): IListState => {
+    return { filter, names: [], more: false, loading: true };
+};
 
-/** A group's listing, and the filter it is listed under. */
-interface IGroupState extends IListState {
-    /** The start of the names listed; empty, all of them. */
-    filter: string;
-}
+/**
+ * @param last A listing as shown.
+ * @param reply A batch of it, or why it could not be listed.
+ *
+ * @returns The listing with the reply: a batch alone at offset 0, else
+ *          after the names shown; the listing as it was where the reply is
+ *          for another filter, or its batch does not follow the names
+ *          shown (stale).
+ */
+const withReply = (last: IListState,
+    reply: ISchemasMessage | ISchemasFailedMessage | IObjectsMessage
+        | IObjectsFailedMessage): IListState => {
+    if (reply.filter !== last.filter) {
+        return last;
+    }
+    if (reply.type === "schemasFailed" || reply.type === "objectsFailed") {
+        return { ...last, loading: false, error: reply.message };
+    }
+    if (reply.offset !== 0 && reply.offset !== last.names.length) {
+        return last;
+    }
+
+    return { ...last,
+        names: reply.offset === 0 ? reply.names
+            : [...last.names, ...reply.names],
+        more: reply.more, pageSize: reply.pageSize, loading: false,
+        error: undefined };
+};
 
 /**
  * @param schema A schema.
@@ -128,31 +150,6 @@ const breakable = (name: string): preact.JSX.Element[] => {
     return name.split(/(?<=[_-])/u).map((part, index) => {
         return <Fragment key={index}>{index > 0 && <wbr />}{part}</Fragment>;
     });
-};
-
-/**
- * @param last A listing as shown.
- * @param batch A batch of it: its names after the first `offset`.
- *
- * @returns The listing with the batch: the batch alone at 0, else after
- *          the names shown; the listing as it was where the batch does not
- *          follow them (stale).
- */
-const withBatch = <T extends IListState>(last: T, batch: {
-    offset: number;
-    names: string[];
-    more: boolean;
-    pageSize: number;
-}): T => {
-    if (batch.offset !== 0 && batch.offset !== last.names.length) {
-        return last;
-    }
-
-    return { ...last,
-        names: batch.offset === 0 ? batch.names
-            : [...last.names, ...batch.names],
-        more: batch.more, pageSize: batch.pageSize, loading: false,
-        error: undefined };
 };
 
 /**
@@ -183,9 +180,7 @@ const LoadMore = (props: {
             onClick={onMore}
         >
             <span class="codicon codicon-ellipsis" />
-            <span class="schema-more-label">
-                {state.loading ? "Loading..." : `Load ${size} more...`}
-            </span>
+            <span>{state.loading ? "Loading..." : `Load ${size} more...`}</span>
         </button>
     );
 };
@@ -223,24 +218,27 @@ const ListingNotes = (props: {
 
 /**
  * A heading's filter: a filter button that opens a text box, the focus in
- * it and the button's icon left of it. Left empty, the text box goes back
- * to the button; Escape clears it.
+ * it and the button's icon left of it. What is typed is listed for after a
+ * pause; left empty, the text box goes back to the button; Escape clears
+ * it at once.
  *
- * @param props `noun`, what it filters; `typed` / `onType`, its text;
- *              `permanent`, whether the button is always shown, not on
- *              hover only; `onOpen`, the button clicked.
+ * @param props `noun`, what it filters; `applied`, the filter listed for;
+ *              `onFilter`, a new one to list for; `permanent`, whether the
+ *              button is always shown, not on hover only; `onOpen`, the
+ *              button clicked.
  *
  * @returns The filter.
  */
 const FilterBox = (props: {
     noun: string;
-    typed: string;
-    onType(typed: string): void;
+    applied: string;
+    onFilter(filter: string): void;
     permanent?: boolean;
     onOpen?(): void;
 }): preact.JSX.Element => {
-    const { noun, typed, onType, permanent, onOpen } = props;
-    const [filtering, setFiltering] = useState(typed !== "");
+    const { noun, applied, onFilter, permanent, onOpen } = props;
+    const [typed, setTyped] = useState(applied);
+    const [filtering, setFiltering] = useState(applied !== "");
     const input = useRef<HTMLInputElement>(null);
 
     // Opened from its button: typed into at once.
@@ -249,6 +247,17 @@ const FilterBox = (props: {
             input.current?.focus();
         }
     }, [filtering]);
+
+    // A pause in typing lists for it.
+    useEffect(() => {
+        const next = typed.trim();
+        if (next === applied) {
+            return undefined;
+        }
+        const timer = setTimeout(() => { onFilter(next); }, FILTER_DELAY);
+
+        return () => { clearTimeout(timer); };
+    }, [typed]);
 
     if (!filtering) {
         return (
@@ -276,7 +285,7 @@ const FilterBox = (props: {
                 placeholder="Filter"
                 aria-label={`Filter the ${noun} by the start of their names`}
                 value={typed}
-                onInput={(event) => { onType(event.currentTarget.value); }}
+                onInput={(event) => { setTyped(event.currentTarget.value); }}
                 // Left empty, it goes back to its button.
                 onBlur={() => {
                     if (typed.trim() === "") {
@@ -285,8 +294,11 @@ const FilterBox = (props: {
                 }}
                 onKeyDown={(event) => {
                     if (event.key === "Escape") {
-                        onType("");
+                        setTyped("");
                         setFiltering(false);
+                        if (applied !== "") {
+                            onFilter("");
+                        }
                     }
                 }}
             />
@@ -295,48 +307,31 @@ const FilterBox = (props: {
 };
 
 /**
- * One group of an opened schema: its heading, with a filter that shows
- * on hover and opens as a text box on a click, and its objects.
+ * One group of an opened schema: its heading, with a filter that shows on
+ * hover, and its objects, each with its hover buttons over its right end.
  *
  * @param props `type`, what it lists; `state`, its listing, if it was
  *              listed; `open` / `onToggle`, whether it is open; `onFilter`,
- *              a new filter typed; `onMore`, its Load More; `onShow`, an
- *              object clicked; `onAction`, an object's hover button.
+ *              a new filter; `onMore`, its Load More; `onShow`, an object
+ *              clicked; `onAction`, an object's hover button.
  *
  * @returns The group.
  */
 const ObjectGroup = (props: {
     type: ObjectType;
-    state: IGroupState | undefined;
+    state: IListState | undefined;
     open: boolean;
     onToggle(open: boolean): void;
     onFilter(filter: string): void;
     onMore(): void;
     onShow(name: string): void;
-    onAction(name: string, action: ObjectAction): void;
+    onAction(name: string, action: DetailsAction): void;
 }): preact.JSX.Element => {
-    const { type, state, open, onToggle, onFilter, onMore, onShow,
-        onAction } = props;
-    const actions = OBJECT_ACTIONS.filter((each) => {
-        return each.types.includes(type);
-    });
-    const label = GROUP_LABELS[type];
+    const { type, open, onToggle, onFilter, onMore, onShow, onAction } = props;
+    const label = OBJECT_GROUP_LABELS[type];
     const noun = label.toLowerCase();
-    const applied = state?.filter ?? "";
-    const [typed, setTyped] = useState(applied);
-
-    // A pause in typing lists for it.
-    useEffect(() => {
-        const next = typed.trim();
-        if (next === applied) {
-            return undefined;
-        }
-        const timer = setTimeout(() => { onFilter(next); }, FILTER_DELAY);
-
-        return () => { clearTimeout(timer); };
-    }, [typed]);
-
-    const shown = state ?? { ...LOADING, filter: "" };
+    const state = props.state ?? loading("");
+    const actions = OBJECT_ACTIONS[type];
 
     return (
         <CollapsibleSection
@@ -345,7 +340,8 @@ const ObjectGroup = (props: {
             collapsed={!open}
             onToggle={(collapsed) => { onToggle(!collapsed); }}
             actions={
-                <FilterBox noun={noun} typed={typed} onType={setTyped}
+                <FilterBox noun={noun} applied={state.filter}
+                    onFilter={onFilter}
                     onOpen={() => {
                         if (!open) {
                             onToggle(true);
@@ -353,9 +349,9 @@ const ObjectGroup = (props: {
                     }} />
             }
         >
-            {shown.names.length > 0 && (
+            {state.names.length > 0 && (
                 <ul class="schema-objects">
-                    {shown.names.map((name) => {
+                    {state.names.map((name) => {
                         return (
                             <li key={name} class="schema-object-row">
                                 <button type="button" class="schema-object"
@@ -367,84 +363,43 @@ const ObjectGroup = (props: {
                                         {name}
                                     </span>
                                 </button>
-                                {actions.map((each) => {
-                                    return (
-                                        <button
-                                            key={each.action}
-                                            type="button"
-                                            class={"schema-object-action "
-                                                + `codicon ${each.icon}`}
-                                            aria-label={`${each.label} ${name}`}
-                                            data-tooltip={each.label}
-                                            onClick={() => {
-                                                onAction(name, each.action);
-                                            }}
-                                        />
-                                    );
-                                })}
+                                {actions.length > 0 && (
+                                    <span class="schema-object-actions">
+                                        {actions.map((action) => {
+                                            const { title, codicon } =
+                                                DETAILS_ACTIONS[action];
+
+                                            return (
+                                                <button
+                                                    key={action}
+                                                    type="button"
+                                                    class={"schema-object-action "
+                                                        + `codicon ${codicon}`}
+                                                    aria-label={`${title} ${name}`}
+                                                    data-tooltip={title}
+                                                    onClick={() => {
+                                                        onAction(name, action);
+                                                    }}
+                                                />
+                                            );
+                                        })}
+                                    </span>
+                                )}
                             </li>
                         );
                     })}
-                    {shown.more && (
+                    {state.more && (
                         <li class="schema-object-row">
-                            <LoadMore state={shown} class="schema-object"
+                            <LoadMore state={state} class="schema-object"
                                 onMore={onMore} />
                         </li>
                     )}
                 </ul>
             )}
-            <ListingNotes state={shown}
-                empty={applied === "" ? `No ${noun}.`
-                    : `No ${noun} whose names start with "${applied}".`} />
+            <ListingNotes state={state}
+                empty={state.filter === "" ? `No ${noun}.`
+                    : `No ${noun} whose names start with "${state.filter}".`} />
         </CollapsibleSection>
-    );
-};
-
-/**
- * An opened schema: its groups, each listed when it is opened.
- *
- * @param props `schema`; `groups`, the listings by `groupKey`; `isOpen`,
- *              whether a group is open; `onToggle`, a group opened or
- *              closed; `onFilter`, a group's filter changed; `onMore`, a
- *              group's Load More; `onShow`, an object clicked; `onAction`,
- *              an object's hover button.
- *
- * @returns The schema's tab.
- */
-const SchemaPanel = (props: {
-    schema: string;
-    groups: Record<string, IGroupState>;
-    isOpen(type: ObjectType): boolean;
-    onToggle(type: ObjectType, open: boolean): void;
-    onFilter(type: ObjectType, filter: string): void;
-    onMore(type: ObjectType): void;
-    onShow(type: ObjectType, name: string): void;
-    onAction(name: string, action: ObjectAction): void;
-}): preact.JSX.Element => {
-    const { schema, groups, isOpen, onToggle, onFilter, onMore,
-        onShow, onAction } = props;
-
-    return (
-        <div class="schema-panel" role="tabpanel" aria-label={schema}>
-            {OBJECT_TYPES.map((type) => {
-                const key = groupKey(schema, type);
-
-                return (
-                    // Its own per schema: the filter typed is that schema's.
-                    <ObjectGroup
-                        key={key}
-                        type={type}
-                        state={groups[key]}
-                        open={isOpen(type)}
-                        onToggle={(open) => { onToggle(type, open); }}
-                        onFilter={(filter) => { onFilter(type, filter); }}
-                        onMore={() => { onMore(type); }}
-                        onShow={(name) => { onShow(type, name); }}
-                        onAction={onAction}
-                    />
-                );
-            })}
-        </div>
     );
 };
 
@@ -464,35 +419,22 @@ export const SchemasSection = (props: {
     send(message: SubPageWebviewMessage): void;
 }): preact.JSX.Element => {
     const { pageKey, reached, collapsed, onToggle, send } = props;
-    // What is typed, and what was listed for after a pause in typing.
-    const [typed, setTyped] = useState("");
-    const [filter, setFilter] = useState("");
-    const [schemas, setSchemas] = useState<IListState>(LOADING);
+    const [schemas, setSchemas] = useState<IListState>(loading(""));
     const [opened, setOpened] = useState<string>();
-    const [groups, setGroups] = useState<Record<string, IGroupState>>({});
+    const [groups, setGroups] = useState<Record<string, IListState>>({});
     // The groups opened or closed by the user, by `groupKey`.
     const [toggled, setToggled] = useState<Record<string, boolean>>({});
     const grid = useRef<HTMLDivElement>(null);
     const [columns, setColumns] = useState(0);
-    // The filter the shown listing is for: the handler below outlives
-    // the render it was made in.
-    const filterOf = useRef(filter);
-    filterOf.current = filter;
+    // The read of the server and the filter last listed for: expanded
+    // again, the section keeps what it listed.
+    const listedFor = useRef<{ reached: unknown; filter: string }>();
 
     useSubPageMessages(pageKey, (message) => {
         switch (message.type) {
             case "schemas":
             case "schemasFailed": {
-                setSchemas((last) => {
-                    // A listing for a filter since changed is stale.
-                    if (message.filter !== filterOf.current) {
-                        return last;
-                    }
-
-                    return message.type === "schemas"
-                        ? withBatch(last, message)
-                        : { ...last, loading: false, error: message.message };
-                });
+                setSchemas((last) => { return withReply(last, message); });
                 break;
             }
 
@@ -501,19 +443,9 @@ export const SchemasSection = (props: {
                 const key = groupKey(message.schema, message.objectType);
                 setGroups((last) => {
                     const group = last[key];
-                    // A listing for a filter since changed is stale.
-                    if (group === undefined
-                        || group.filter !== message.filter) {
-                        return last;
-                    }
 
-                    return {
-                        ...last,
-                        [key]: message.type === "objects"
-                            ? withBatch(group, message)
-                            : { ...group, loading: false,
-                                error: message.message },
-                    };
+                    return group === undefined ? last
+                        : { ...last, [key]: withReply(group, message) };
                 });
                 break;
             }
@@ -524,23 +456,30 @@ export const SchemasSection = (props: {
         }
     });
 
-    // A pause in typing lists for it.
-    useEffect(() => {
-        const timer = setTimeout(() => { setFilter(typed.trim()); },
-            FILTER_DELAY);
+    /**
+     * @param filter The start of the names to list; empty, all of them.
+     * @param offset How many to skip: 0 for the first batch, else as many
+     *               as are shown (Load More).
+     */
+    const listSchemas = (filter: string, offset: number): void => {
+        setSchemas((last) => {
+            return offset === 0 ? loading(filter)
+                : { ...last, loading: true };
+        });
+        send({ type: "listSchemas", filter, offset });
+    };
 
-        return () => { clearTimeout(timer); };
-    }, [typed]);
-
-    // Listed once shown and the server reached; again for a new filter or
-    // a new read of the server.
+    // Listed once shown and the server reached; again for a new read of
+    // the server, not for being expanded again.
     useEffect(() => {
-        if (collapsed || reached === undefined) {
+        if (collapsed || reached === undefined
+            || (listedFor.current?.reached === reached
+                && listedFor.current.filter === schemas.filter)) {
             return;
         }
-        setSchemas({ ...LOADING });
-        send({ type: "listSchemas", filter, offset: 0 });
-    }, [collapsed, reached, filter]);
+        listedFor.current = { reached, filter: schemas.filter };
+        listSchemas(schemas.filter, 0);
+    }, [collapsed, reached]);
 
     // An opened schema the listing no longer shows closes.
     useEffect(() => {
@@ -584,25 +523,22 @@ export const SchemasSection = (props: {
     /**
      * @param schema A schema.
      * @param type One of its groups.
+     * @param filter The start of the names to list; empty, all of them.
      * @param offset How many to skip: 0 for the first batch, else as many
      *               as are shown (Load More).
-     * @param filter The start of the names to list; empty, all of them.
      */
-    const listObjects = (schema: string, type: ObjectType, offset: number,
-        filter: string): void => {
+    const listObjects = (schema: string, type: ObjectType, filter: string,
+        offset: number): void => {
         const key = groupKey(schema, type);
         setGroups((last) => {
             const group = last[key];
 
             return { ...last,
-                // A first batch, or a new filter, starts over.
-                [key]: group === undefined || offset === 0
-                    || group.filter !== filter
-                    ? { ...LOADING, filter }
+                [key]: group === undefined || offset === 0 ? loading(filter)
                     : { ...group, loading: true } };
         });
-        send({ type: "listObjects", schema, objectType: type, offset,
-            filter });
+        send({ type: "listObjects", schema, objectType: type, filter,
+            offset });
     };
 
     // An opened schema's open groups are listed, the first time.
@@ -613,7 +549,7 @@ export const SchemasSection = (props: {
         for (const type of OBJECT_TYPES) {
             if (isOpen(opened, type)
                 && groups[groupKey(opened, type)] === undefined) {
-                listObjects(opened, type, 0, "");
+                listObjects(opened, type, "", 0);
             }
         }
     }, [opened]);
@@ -628,37 +564,46 @@ export const SchemasSection = (props: {
         ? Math.min(entries, (Math.floor(index / columns) + 1) * columns) - 1
         : entries - 1;
 
-    // The opened schema's tab, under its row.
+    // The opened schema's tab, under its row: its groups.
     const panel = opened !== undefined && (
-        <SchemaPanel
-            schema={opened}
-            groups={groups}
-            isOpen={(type) => { return isOpen(opened, type); }}
-            onToggle={(type, open) => {
+        <div class="schema-panel" role="tabpanel" aria-label={opened}>
+            {OBJECT_TYPES.map((type) => {
                 const key = groupKey(opened, type);
-                setToggled({ ...toggled, [key]: open });
-                // Listed the first time it opens.
-                if (open && groups[key] === undefined) {
-                    listObjects(opened, type, 0, "");
-                }
-            }}
-            onFilter={(type, filter) => {
-                listObjects(opened, type, 0, filter);
-            }}
-            onMore={(type) => {
-                const group = groups[groupKey(opened, type)];
-                listObjects(opened, type, group?.names.length ?? 0,
-                    group?.filter ?? "");
-            }}
-            onShow={(type, name) => {
-                send({ type: "showObject", schema: opened,
-                    objectType: type, name });
-            }}
-            onAction={(name, action) => {
-                send({ type: "objectAction", action, schema: opened,
-                    name });
-            }}
-        />
+                const group = groups[key];
+
+                return (
+                    // Its own per schema: the filter typed is that schema's.
+                    <ObjectGroup
+                        key={key}
+                        type={type}
+                        state={group}
+                        open={isOpen(opened, type)}
+                        onToggle={(open) => {
+                            setToggled({ ...toggled, [key]: open });
+                            // Listed the first time it opens.
+                            if (open && group === undefined) {
+                                listObjects(opened, type, "", 0);
+                            }
+                        }}
+                        onFilter={(filter) => {
+                            listObjects(opened, type, filter, 0);
+                        }}
+                        onMore={() => {
+                            listObjects(opened, type, group?.filter ?? "",
+                                group?.names.length ?? 0);
+                        }}
+                        onShow={(name) => {
+                            send({ type: "showObject", schema: opened,
+                                objectType: type, name });
+                        }}
+                        onAction={(name, action) => {
+                            send({ type: "objectAction", action,
+                                schema: opened, name });
+                        }}
+                    />
+                );
+            })}
+        </div>
     );
 
     return (
@@ -667,8 +612,12 @@ export const SchemasSection = (props: {
             collapsed={collapsed}
             onToggle={onToggle}
             actions={
-                <FilterBox noun="schemas" typed={typed} onType={setTyped}
-                    permanent onOpen={() => {
+                <FilterBox noun="schemas" applied={schemas.filter} permanent
+                    onFilter={(filter) => {
+                        listedFor.current = { reached, filter };
+                        listSchemas(filter, 0);
+                    }}
+                    onOpen={() => {
                         if (collapsed) {
                             onToggle(false);
                         }
@@ -711,18 +660,17 @@ export const SchemasSection = (props: {
                             <>
                                 <LoadMore state={schemas} class="schema-icon"
                                     onMore={() => {
-                                        setSchemas({ ...schemas,
-                                            loading: true });
-                                        send({ type: "listSchemas", filter,
-                                            offset: names.length });
+                                        listSchemas(schemas.filter,
+                                            names.length);
                                     }} />
                                 {rowEnd === names.length && panel}
                             </>
                         )}
                     </div>
                     <ListingNotes state={schemas}
-                        empty={filter === "" ? "No schemas."
-                            : `No schema's name starts with "${filter}".`} />
+                        empty={schemas.filter === "" ? "No schemas."
+                            : "No schema's name starts with "
+                                + `"${schemas.filter}".`} />
                 </ScrollFade>
             )}
         </CollapsibleSection>

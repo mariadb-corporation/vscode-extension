@@ -15,10 +15,15 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+import { OBJECT_GROUP_LABELS } from "../../mcp/types.js";
 import { errorText } from "../../text.js";
 import type { IOverviewSubPage } from "../overviewSubPage.js";
 import type { IInstancePageRef } from "../overviewProtocol.js";
-import { listBatch, type IInstanceCatalog } from "./instanceCatalog.js";
+import {
+    listBatch,
+    type IBatch,
+    type IInstanceCatalog,
+} from "./instanceCatalog.js";
 import type { InstanceMonitors, IStatusWatch } from "./instanceMonitor.js";
 import type { InstanceHostMessage, InstanceWebviewMessage }
     from "./instanceProtocol.js";
@@ -47,15 +52,13 @@ export interface IInstancePageServices {
  * lacks the privileges for stops at the first poll and is not polled
  * again until the user tries (the pause button). The page is sent the points
  * while it is shown. Its Schemas section lists what it asks for, when it
- * asks: a listing that a newer one of the same overtook is dropped.
+ * asks, a batch at a time.
  */
 export class InstancePageController implements IOverviewSubPage {
     #disposed = false;
     /** Each read; a newer one makes the one under way stale. */
     #reading = 0;
     #watch?: IStatusWatch;
-    /** Each listing, by what it lists; a newer one makes it stale. */
-    readonly #listing = new Map<string, number>();
 
     /**
      * @param page The page: the connection it is of.
@@ -116,34 +119,35 @@ export class InstancePageController implements IOverviewSubPage {
 
             case "listSchemas": {
                 const { filter, offset } = message;
-                await this.#list("schemas", async () => {
-                    const batch = await listBatch(
-                        catalog.pageSizes.schemas(), (limit) => {
-                            return catalog.listSchemas(connection,
-                                { limit, offset, namePrefix: filter });
-                        });
-
-                    return { type: "schemas", filter, offset, ...batch };
-                }, (error) => {
-                    return { type: "schemasFailed", filter, message: error };
-                });
+                await this.#list("the schemas", catalog.pageSizes.schemas(),
+                    (limit) => {
+                        return catalog.listSchemas(connection,
+                            { limit, offset, namePrefix: filter });
+                    },
+                    (batch) => {
+                        return { type: "schemas", filter, offset, ...batch };
+                    },
+                    (error) => {
+                        return { type: "schemasFailed", filter,
+                            message: error };
+                    });
                 break;
             }
 
             case "listObjects": {
                 const { schema, objectType, filter, offset } = message;
-                await this.#list(`objects:${objectType}:${schema}`,
-                    async () => {
-                        const batch = await listBatch(
-                            catalog.pageSizes.objects(), (limit) => {
-                                return catalog.listObjects(connection,
-                                    schema, objectType,
-                                    { limit, offset, namePrefix: filter });
-                            });
-
-                        return { type: "objects", schema, objectType,
-                            filter, offset, ...batch };
-                    }, (error) => {
+                await this.#list(`the ${OBJECT_GROUP_LABELS[objectType]
+                    .toLowerCase()} in '${schema}'`,
+                    catalog.pageSizes.objects(),
+                    (limit) => {
+                        return catalog.listObjects(connection, schema,
+                            objectType, { limit, offset, namePrefix: filter });
+                    },
+                    (batch) => {
+                        return { type: "objects", schema, objectType, filter,
+                            offset, ...batch };
+                    },
+                    (error) => {
                         return { type: "objectsFailed", schema, objectType,
                             filter, message: error };
                     });
@@ -175,35 +179,35 @@ export class InstancePageController implements IOverviewSubPage {
     }
 
     /**
-     * Lists one thing the Schemas section asked for and sends it, or why
-     * it could not be listed; neither once the page closed or a newer
-     * listing of the same started.
+     * Lists one batch the Schemas section asked for and sends it, or why
+     * it could not be listed; neither once the page closed. A reply the
+     * page has moved on from (another filter, a batch that does not follow
+     * those shown) is the page's to drop: it knows what it shows.
      *
-     * @param key What is listed.
-     * @param list Lists it: the message that sends it.
+     * @param what What is listed, for the log.
+     * @param pageSize How many a batch holds.
+     * @param list Lists at most `limit` names.
+     * @param listed The message that sends the batch.
      * @param failed The message that says why it could not be listed.
      *
      * @returns Nothing.
      */
     async #list(
-        key: string,
-        list: () => Promise<InstanceHostMessage>,
+        what: string,
+        pageSize: number,
+        list: (limit: number) => Promise<string[]>,
+        listed: (batch: IBatch) => InstanceHostMessage,
         failed: (message: string) => InstanceHostMessage,
     ): Promise<void> {
-        const listing = (this.#listing.get(key) ?? 0) + 1;
-        this.#listing.set(key, listing);
-        const current = (): boolean => {
-            return !this.#disposed && this.#listing.get(key) === listing;
-        };
         try {
-            const message = await list();
-            if (current()) {
-                this.post(message);
+            const batch = await listBatch(pageSize, list);
+            if (!this.#disposed) {
+                this.post(listed(batch));
             }
         } catch (error) {
-            if (current()) {
+            if (!this.#disposed) {
                 this.services.log(`The Database Instance page could not list ${
-                    key} of '${this.page.connection.uri}': ${
+                    what} of '${this.page.connection.uri}': ${
                     errorText(error)}`);
                 this.post(failed(errorText(error)));
             }

@@ -27,15 +27,16 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-import type {
-    DetailsHostMessage,
-    DiagramItem,
-    DetailsAction,
-    IDetailsLoading,
-    IDiagramConnectionItem,
-    IDiagramRestObject,
-    IObjectDetailsView,
-    ObjectDetailsBody,
+import {
+    DETAILS_ACTIONS,
+    type DetailsHostMessage,
+    type DiagramItem,
+    type DetailsAction,
+    type IDetailsLoading,
+    type IDiagramConnectionItem,
+    type IDiagramRestObject,
+    type IObjectDetailsView,
+    type ObjectDetailsBody,
 } from "../../../src/details/objectDetails.js";
 import type {
     IOutlineColumn,
@@ -433,12 +434,6 @@ const Body = ({ object }: { object: ObjectDetailsBody }): JSX.Element => {
     }
 };
 
-/** What each header button is called and drawn with. */
-const ACTIONS: Record<DetailsAction, { title: string; codicon: string }> = {
-    editTable: { title: "Edit Table...", codicon: "codicon-edit" },
-    selectRows: { title: "Select Rows", codicon: "codicon-play" },
-};
-
 /**
  * The header's buttons: what the Connections view's row offers, done to
  * the object shown.
@@ -450,10 +445,10 @@ const HeaderActions = ({ actions }: { actions: DetailsAction[] }):
             // The page's tooltip: a title may never come up in a webview.
             return <button key={action} type="button"
                 className="detailsAction"
-                data-tooltip={ACTIONS[action].title}
-                aria-label={ACTIONS[action].title}
+                data-tooltip={DETAILS_ACTIONS[action].title}
+                aria-label={DETAILS_ACTIONS[action].title}
                 onClick={() => { post({ type: "action", action }); }}>
-                <span className={`codicon ${ACTIONS[action].codicon}`}
+                <span className={`codicon ${DETAILS_ACTIONS[action].codicon}`}
                     aria-hidden="true" />
             </button>;
         })}

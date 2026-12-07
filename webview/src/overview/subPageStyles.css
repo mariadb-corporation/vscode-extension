@@ -176,7 +176,7 @@
 }
 
 .instance-name {
-    font-size: 180%;
+    font-size: 160%;
     line-height: 28px;
     overflow: hidden;
     white-space: nowrap;
@@ -561,12 +561,12 @@ body.vscode-light .status-card {
  * with more beyond it. The fades stick to the edges, over the content, and
  * let clicks through.
  */
-.scroll-fade {
+.overview-scroll-fade {
     overflow-y: auto;
 }
 
-.scroll-fade::before,
-.scroll-fade::after {
+.overview-scroll-fade::before,
+.overview-scroll-fade::after {
     content: "";
     display: block;
     position: sticky;
@@ -577,22 +577,22 @@ body.vscode-light .status-card {
     transition: opacity 120ms;
 }
 
-.scroll-fade::before {
+.overview-scroll-fade::before {
     top: 0;
     margin-bottom: -32px;
     background: linear-gradient(to bottom,
         var(--vscode-editor-background), transparent);
 }
 
-.scroll-fade::after {
+.overview-scroll-fade::after {
     bottom: 0;
     margin-top: -32px;
     background: linear-gradient(to top,
         var(--vscode-editor-background), transparent);
 }
 
-.scroll-fade.fade-top::before,
-.scroll-fade.fade-bottom::after {
+.overview-scroll-fade.fade-top::before,
+.overview-scroll-fade.fade-bottom::after {
     opacity: 1;
 }
 
@@ -689,12 +689,38 @@ body.vscode-light .status-card {
     list-style: none;
 }
 
-/* An object, its hover buttons at its right end. */
+/*
+ * An object, its hover buttons over its right end: shown, they cover the
+ * end of its name; hidden, they take no room from it.
+ */
 .schema-object-row {
+    position: relative;
     display: flex;
     align-items: center;
     min-width: 0;
     border-radius: 3px;
+}
+
+.schema-object-actions {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: none;
+    align-items: center;
+    padding-left: 4px;
+    border-radius: 0 3px 3px 0;
+    /* The row's hover color over the panel's: opaque, as the row looks. */
+    background:
+        linear-gradient(var(--vscode-list-hoverBackground),
+            var(--vscode-list-hoverBackground)),
+        var(--vscode-editorWidget-background,
+            var(--vscode-sideBar-background));
+}
+
+.schema-object-row:hover .schema-object-actions,
+.schema-object-row:focus-within .schema-object-actions {
+    display: flex;
 }
 
 .schema-object-row:hover {
@@ -750,8 +776,7 @@ body.vscode-light .status-card {
 .schema-filter-button.permanent,
 .overview-subsection-heading:hover .schema-filter-button,
 .schema-filter-button:focus-visible,
-.schema-object-row:hover .schema-object-action,
-.schema-object-row:focus-within .schema-object-action {
+.schema-object-action {
     visibility: visible;
 }
 

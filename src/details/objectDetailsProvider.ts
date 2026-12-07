@@ -315,15 +315,22 @@ export class ObjectDetailsProvider
     }
 
     /**
-     * @param place Where an object is.
+     * Brings the view that shows objects of a place into sight, unless one
+     * already is: an object shown from outside its side bar.
      *
-     * @returns Whether a view that shows an object of that place is
-     *          visible.
+     * @param place Where an object is.
      */
-    public shownFor(place: SchemaObjectPlace): boolean {
-        return this.#viewsOf(sideOf(place)).some((view) => {
-            return view.visible;
+    public reveal(place: SchemaObjectPlace): void {
+        const side = sideOf(place);
+        if (this.#viewsOf(side).some((view) => { return view.visible; })) {
+            return;
+        }
+        const id = OBJECT_DETAILS_VIEWS.find((view) => {
+            return sideOfView(view) === side;
         });
+        if (id !== undefined) {
+            void vscode.commands.executeCommand(`${id}.focus`);
+        }
     }
 
     /** @returns The views of a side bar. */

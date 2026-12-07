@@ -986,22 +986,6 @@ describe("InstancePageController's Schemas section", () => {
         ]);
     });
 
-    it("drops a schema listing a newer one overtook", async () => {
-        const { catalog, resolve } = catalogOf();
-        const { controller, posted } = controllerWith(catalog);
-
-        const stale = controller.onMessage(
-            { type: "listSchemas", filter: "s", offset: 0 });
-        const fresh = controller.onMessage(
-            { type: "listSchemas", filter: "sa", offset: 0 });
-        resolve(1, ["sakila"]);
-        resolve(0, ["sakila", "sys"]);
-        await Promise.all([stale, fresh]);
-
-        expect(posted).toEqual([{ type: "schemas", filter: "sa", offset: 0,
-            names: ["sakila"], more: false, pageSize: 2 }]);
-    });
-
     it("says why the schemas could not be listed", async () => {
         const { catalog, reject } = catalogOf();
         const { controller, posted, logs } = controllerWith(catalog);

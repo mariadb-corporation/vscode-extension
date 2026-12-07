@@ -184,6 +184,16 @@ export type DiagramItemChange = Partial<
 export type DetailsAction = "editTable" | "selectRows";
 
 /**
+ * What each action's button is called and drawn with, wherever an object
+ * offers it: Object Details' header, the Overview's object lists.
+ */
+export const DETAILS_ACTIONS: Record<DetailsAction,
+    { title: string; codicon: string }> = {
+    editTable: { title: "Edit Table...", codicon: "codicon-edit" },
+    selectRows: { title: "Select Rows", codicon: "codicon-play" },
+};
+
+/**
  * @param place Where the object is.
  * @param type What it is.
  *

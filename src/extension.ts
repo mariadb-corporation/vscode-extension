@@ -239,6 +239,7 @@ import { InstancePageController }
 import type { IInstanceCatalog }
     from "./overview/instance/instanceCatalog.js";
 import { InstanceMonitors } from "./overview/instance/instanceMonitor.js";
+import type { DetailsAction } from "./details/objectDetails.js";
 import { SqlInstanceReader } from "./overview/instance/instanceReader.js";
 import { redrawWhenShown } from "./tree/redrawWhenShown.js";
 import {
@@ -1057,6 +1058,29 @@ export const activate = (
         void msmProjects.collapsed(event.element);
     });
 
+    /**
+     * Does what an object's row button in the Connections view does, from
+     * Object Details' header or the Overview's Database Instance page:
+     * edits a table, or selects a table's or view's rows (on a server).
+     *
+     * @param action What to do.
+     * @param place Where the object is.
+     * @param schema Its schema.
+     * @param name The table or view.
+     */
+    const runObjectAction = (action: DetailsAction, place: SchemaObjectPlace,
+        schema: string, name: string): void => {
+        if (action === "editTable") {
+            editTable({ ...("projectPath" in place
+                ? { kind: "project", projectPath: place.projectPath }
+                : { kind: "connection", connection: place.connection }),
+                schema, table: name });
+        } else if ("connection" in place) {
+            void guard(log, async () => {
+                await editors.selectRows(place.connection, schema, name);
+            });
+        }
+    };
     // The object selected - on a diagram, or in either tree - read only,
     // below MSM Projects and below Connections.
     const objectDetails = new ObjectDetailsProvider({
@@ -1076,17 +1100,7 @@ export const activate = (
         connectionLabel,
         // The header's buttons, as the Connections view's row buttons.
         runAction: (action, place, schema, ref) => {
-            if (action === "editTable") {
-                editTable({ ...("projectPath" in place
-                    ? { kind: "project", projectPath: place.projectPath }
-                    : { kind: "connection", connection: place.connection }),
-                    schema, table: ref.name });
-            } else if ("connection" in place) {
-                void guard(log, async () => {
-                    await editors.selectRows(place.connection, schema,
-                        ref.name);
-                });
-            }
+            runObjectAction(action, place, schema, ref.name);
         },
     });
     /**
@@ -2555,21 +2569,11 @@ export const activate = (
         showObject: (ref, schema, type, name) => {
             const place = { connection: ref.uri, schema };
             objectDetails.show(place, { type, name });
-            if (!objectDetails.shownFor(place)) {
-                void vscode.commands.executeCommand(
-                    `${OBJECT_DETAILS_VIEWS[0]}.focus`);
-            }
+            objectDetails.reveal(place);
         },
-        // As the Connections view's row buttons.
         objectAction: (ref, schema, name, action) => {
-            if (action === "editTable") {
-                editTable({ kind: "connection", connection: ref.uri, schema,
-                    table: name });
-            } else {
-                void guard(log, async () => {
-                    await editors.selectRows(ref.uri, schema, name);
-                });
-            }
+            runObjectAction(action, { connection: ref.uri, schema }, schema,
+                name);
         },
         pageSizes: { schemas: schemaPageSize, objects: objectPageSize },
     };

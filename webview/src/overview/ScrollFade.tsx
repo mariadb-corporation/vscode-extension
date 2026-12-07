@@ -16,13 +16,16 @@
  */
 
 import type { ComponentChildren } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useRef } from "preact/hooks";
+
+import { useScrollFades } from "../dialogParts.js";
 
 /**
  * Content of a sub-page's section that scrolls past a height of its own,
  * faded into the background at an edge where there is more to scroll to:
  * at the bottom until it is scrolled to the end, at the top once it is
- * scrolled down. The fades are drawn over the content and let clicks
+ * scrolled down - measured as the dialogs' scrolling areas are
+ * (`useScrollFades`). The fades are drawn over the content and let clicks
  * through.
  *
  * @param props `class`, the scrolling box's own class, which sets its
@@ -35,48 +38,17 @@ export const ScrollFade = (props: {
     children: ComponentChildren;
 }): preact.JSX.Element => {
     const box = useRef<HTMLDivElement>(null);
-    const content = useRef<HTMLDivElement>(null);
-    const [edges, setEdges] = useState({ top: false, bottom: false });
-
-    useLayoutEffect(() => {
-        const element = box.current;
-        if (element === null) {
-            return undefined;
-        }
-        const measure = (): void => {
-            const { scrollTop, scrollHeight, clientHeight } = element;
-            // A pixel of slack: a zoomed view scrolls in fractions.
-            const top = scrollTop > 1;
-            const bottom = scrollTop + clientHeight < scrollHeight - 1;
-            setEdges((last) => {
-                return last.top === top && last.bottom === bottom
-                    ? last : { top, bottom };
-            });
-        };
-        measure();
-        element.addEventListener("scroll", measure, { passive: true });
-        // The box resized, or what is in it grew or shrank.
-        const observer = typeof ResizeObserver === "undefined"
-            ? undefined : new ResizeObserver(measure);
-        observer?.observe(element);
-        if (content.current !== null) {
-            observer?.observe(content.current);
-        }
-
-        return () => {
-            element.removeEventListener("scroll", measure);
-            observer?.disconnect();
-        };
-    }, []);
+    const { above, below } = useScrollFades(box);
 
     return (
         <div
             ref={box}
-            class={`scroll-fade ${props.class}`
-                + (edges.top ? " fade-top" : "")
-                + (edges.bottom ? " fade-bottom" : "")}
+            class={`overview-scroll-fade ${props.class}`
+                + (above ? " fade-top" : "")
+                + (below ? " fade-bottom" : "")}
         >
-            <div ref={content}>{props.children}</div>
+            {/* One child: the hook watches it grow and shrink. */}
+            <div>{props.children}</div>
         </div>
     );
 };

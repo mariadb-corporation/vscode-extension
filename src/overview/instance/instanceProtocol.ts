@@ -17,7 +17,8 @@
 
 import type { ObjectType } from "../../mcp/types.js";
 import type { IInstanceInfo } from "./instanceModel.js";
-import type { ObjectAction } from "./instanceCatalog.js";
+import type { DetailsAction } from "../../details/objectDetails.js";
+import type { IBatch } from "./instanceCatalog.js";
 import type { IStatusPoint } from "./instanceStatus.js";
 
 /**
@@ -76,50 +77,47 @@ export interface IStatusStoppedMessage {
 }
 
 /**
- * The batch of schemas a `listSchemas` asked for, under its filter: the
- * listing's first at `offset` 0, else one to add after those shown.
+ * What a listing is of: the start of its names (empty, all of them), and,
+ * for a schema's objects, the schema and their type. The page drops a
+ * reply whose filter is no longer its own.
  */
-export interface ISchemasMessage {
-    type: "schemas";
+export interface ISchemasListing {
     filter: string;
-    offset: number;
-    names: string[];
-    /** Whether there are more: Load More. */
-    more: boolean;
-    /** How many the next Load More lists. */
-    pageSize: number;
 }
 
-/** The schemas could not be listed: why. */
-export interface ISchemasFailedMessage {
-    type: "schemasFailed";
+export interface IObjectsListing {
+    schema: string;
+    objectType: ObjectType;
     filter: string;
-    message: string;
 }
 
 /**
- * The batch of a schema's objects of one type a `listObjects` asked for:
- * the listing's first at `offset` 0, else one to add after those shown.
+ * A batch of a listing: its first at `offset` 0, else one to add after
+ * those shown.
  */
-export interface IObjectsMessage {
-    type: "objects";
-    schema: string;
-    objectType: ObjectType;
-    filter: string;
+interface IBatchMessage extends IBatch {
     offset: number;
-    names: string[];
-    /** Whether there are more: Load More. */
-    more: boolean;
-    /** How many the next Load More lists. */
-    pageSize: number;
+}
+
+/** The batch of schemas a `listSchemas` asked for. */
+export interface ISchemasMessage extends ISchemasListing, IBatchMessage {
+    type: "schemas";
+}
+
+/** The schemas could not be listed: why. */
+export interface ISchemasFailedMessage extends ISchemasListing {
+    type: "schemasFailed";
+    message: string;
+}
+
+/** The batch of a schema's objects of one type a `listObjects` asked for. */
+export interface IObjectsMessage extends IObjectsListing, IBatchMessage {
+    type: "objects";
 }
 
 /** The objects could not be listed: why. */
-export interface IObjectsFailedMessage {
+export interface IObjectsFailedMessage extends IObjectsListing {
     type: "objectsFailed";
-    schema: string;
-    objectType: ObjectType;
-    filter: string;
     message: string;
 }
 
@@ -160,9 +158,8 @@ export interface IPauseStatusMessage {
  * changed (0), or its Load More (as many as are shown). A newer one makes
  * the one under way stale.
  */
-export interface IListSchemasMessage {
+export interface IListSchemasMessage extends ISchemasListing {
     type: "listSchemas";
-    filter: string;
     offset: number;
 }
 
@@ -171,11 +168,8 @@ export interface IListSchemasMessage {
  * `filter` (empty: all), after the first `offset`: its group opened or its
  * filter changed (0), or its Load More (as many as are shown).
  */
-export interface IListObjectsMessage {
+export interface IListObjectsMessage extends IObjectsListing {
     type: "listObjects";
-    schema: string;
-    objectType: ObjectType;
-    filter: string;
     offset: number;
 }
 
@@ -193,7 +187,7 @@ export interface IShowObjectMessage {
  */
 export interface IObjectActionMessage {
     type: "objectAction";
-    action: ObjectAction;
+    action: DetailsAction;
     schema: string;
     name: string;
 }

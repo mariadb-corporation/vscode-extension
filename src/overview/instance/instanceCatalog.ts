@@ -15,14 +15,9 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+import type { DetailsAction } from "../../details/objectDetails.js";
 import type { ObjectType } from "../../mcp/types.js";
 import type { IOverviewConnectionRef } from "../overviewProtocol.js";
-
-/**
- * What an object's hover buttons do, as its row's in the Connections view:
- * open a table in the table editor, or select a table's or view's rows.
- */
-export type ObjectAction = "editTable" | "selectRows";
 
 /** One batch of a listing, as `db.list_schemas` and `db.list_objects` page. */
 export interface IBatchRequest {
@@ -71,7 +66,7 @@ export interface IInstanceCatalog {
 
     /**
      * Shows an object in Object Details, as selecting it in the
-     * Connections view does.
+     * Connections view does, revealing the view where it is hidden.
      *
      * @param connection The connection.
      * @param schema Its schema.
@@ -86,7 +81,9 @@ export interface IInstanceCatalog {
     ): void;
 
     /**
-     * Does what an object's hover button says.
+     * Does what an object's hover button says, as its row's button in the
+     * Connections view and Object Details' header do: edit a table, or
+     * select a table's or view's rows.
      *
      * @param connection The connection.
      * @param schema The object's schema.
@@ -97,7 +94,7 @@ export interface IInstanceCatalog {
         connection: IOverviewConnectionRef,
         schema: string,
         name: string,
-        action: ObjectAction,
+        action: DetailsAction,
     ): void;
 
     /** How many schemas, and objects, a page holds: the view's settings. */

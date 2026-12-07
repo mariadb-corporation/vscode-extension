@@ -29,7 +29,11 @@
 
 import * as vscode from "vscode";
 
-import type { IObjectInfo, ObjectType } from "../mcp/types.js";
+import {
+    OBJECT_GROUP_LABELS,
+    type IObjectInfo,
+    type ObjectType,
+} from "../mcp/types.js";
 import type { ISchemaDefinition } from "../modeler/modelFormat.js";
 import { counted } from "../text.js";
 import {
@@ -64,16 +68,7 @@ export const createIconResolver = (
     };
 };
 
-/** The caption each object group is shown under. */
-export const OBJECT_GROUP_LABELS: Record<ObjectType, string> = {
-    table: "Tables",
-    view: "Views",
-    function: "Functions",
-    procedure: "Procedures",
-    sequence: "Sequences",
-    trigger: "Triggers",
-    event: "Events",
-};
+export { OBJECT_GROUP_LABELS };
 
 /** What one object of each type is called, as a title has it. */
 export const OBJECT_TYPE_LABELS: Record<ObjectType, string> = {

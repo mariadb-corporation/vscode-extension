@@ -666,6 +666,22 @@ describe("The Database Instance page's Schemas section", () => {
                 "No schema's name starts with \"wor\".");
         });
 
+    it("keeps what it listed when collapsed and expanded again", async () => {
+        await reach();
+        await send({ type: "page", key, message: { type: "schemas", offset: 0,
+            pageSize: 2, filter: "", names: ["sakila", "world"],
+            more: false } });
+        posted.length = 0;
+        const toggle = section()!.querySelector(".overview-subsection-toggle");
+
+        await click(toggle);
+        await click(toggle);
+
+        expect(sent()).not.toContainEqual(expect.objectContaining(
+            { type: "listSchemas" }));
+        expect(icons()).toEqual(["sakila", "world"]);
+    });
+
     it("says why the schemas could not be listed", async () => {
         await reach();
         await send({ type: "page", key, message: { type: "schemasFailed",
