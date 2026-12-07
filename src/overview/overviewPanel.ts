@@ -44,11 +44,13 @@ import { OverviewPanelBase, type IOverviewHost } from "./overviewPanelBase.js";
 import {
     connectionKey,
     type IOverviewHomeTarget,
+    type IOverviewShowHomeMessage,
+    type IOverviewShowPageMessage,
     type OverviewPageRef,
 } from "./overviewProtocol.js";
 
-/** Where the overview is to go: a place of its home page, or a sub-page. */
-export type OverviewPlace = IOverviewHomeTarget | OverviewPageRef;
+/** What sends the overview somewhere: a place of its home page, or a sub-page. */
+type GoMessage = IOverviewShowHomeMessage | IOverviewShowPageMessage;
 
 /** The view type the panel is registered under. */
 export const OVERVIEW_VIEW_TYPE = "mariadb.overview";
@@ -177,17 +179,17 @@ export class OverviewPanel extends OverviewPanelBase {
     static #current: OverviewPanel | undefined;
 
     /** Where the overview is to go once the webview is up. */
-    #target?: OverviewPlace;
+    #pending?: GoMessage;
     /** Whether the webview has said it is up: a message before is lost. */
     #ready = false;
 
     private constructor(
         extensionUri: vscode.Uri,
         host: IOverviewHost,
-        target?: OverviewPlace,
+        go?: GoMessage,
     ) {
         super(OVERVIEW_VIEW_TYPE, TITLE, extensionUri, host);
-        this.#target = target;
+        this.#pending = go;
         this.listening.push(
             host.onDidChangeGreeting(() => { this.#sendGreeting(); }),
             host.onDidChangeDeployments(() => {
@@ -201,31 +203,66 @@ export class OverviewPanel extends OverviewPanelBase {
      *
      * @param extensionUri The root of the installed extension.
      * @param host What the overview needs from the extension.
-     * @param target A place of the home page, or a sub-page, to show; left
-     *               out, the page the tab shows stays.
+     * @param target A place of the home page to show; left out, the page
+     *               the tab shows stays.
      *
      * @returns Nothing.
      */
     public static show(
         extensionUri: vscode.Uri,
         host: IOverviewHost,
-        target?: OverviewPlace,
+        target?: IOverviewHomeTarget,
+    ): void {
+        OverviewPanel.#show(extensionUri, host,
+            target === undefined ? undefined : { type: "showHome", target });
+    }
+
+    /**
+     * Shows the overview at a sub-page: the Connections view's Instance
+     * Overview.
+     *
+     * @param extensionUri The root of the installed extension.
+     * @param host What the overview needs from the extension.
+     * @param page The sub-page.
+     *
+     * @returns Nothing.
+     */
+    public static showPage(
+        extensionUri: vscode.Uri,
+        host: IOverviewHost,
+        page: OverviewPageRef,
+    ): void {
+        OverviewPanel.#show(extensionUri, host, { type: "showPage", page });
+    }
+
+    /**
+     * Shows the overview, sent where a message says once its webview is
+     * up.
+     *
+     * @param extensionUri The root of the installed extension.
+     * @param host What the overview needs from the extension.
+     * @param go Where to; left out, the page the tab shows stays.
+     */
+    static #show(
+        extensionUri: vscode.Uri,
+        host: IOverviewHost,
+        go?: GoMessage,
     ): void {
         const current = OverviewPanel.#current;
         if (current) {
             current.panel.reveal(vscode.ViewColumn.Active);
-            if (target !== undefined) {
+            if (go !== undefined) {
                 if (current.#ready) {
-                    current.#go(target);
+                    current.post(go);
                 } else {
-                    current.#target = target;
+                    current.#pending = go;
                 }
             }
 
             return;
         }
 
-        OverviewPanel.#current = new OverviewPanel(extensionUri, host, target);
+        OverviewPanel.#current = new OverviewPanel(extensionUri, host, go);
     }
 
     /**
@@ -246,22 +283,12 @@ export class OverviewPanel extends OverviewPanelBase {
         this.#ready = true;
         this.#sendGreeting();
         this.sendCollapsed();
-        if (this.#target !== undefined) {
-            this.#go(this.#target);
-            this.#target = undefined;
+        if (this.#pending !== undefined) {
+            this.post(this.#pending);
+            this.#pending = undefined;
         }
         // Each as soon as it is listed: neither waits on the other.
         await Promise.all([this.sendConnections(), this.#sendDeployments()]);
-    }
-
-    /**
-     * Sends the webview to a place.
-     *
-     * @param target A place of the home page, or a sub-page.
-     */
-    #go(target: OverviewPlace): void {
-        this.post("kind" in target ? { type: "showPage", page: target }
-            : { type: "showHome", target });
     }
 
     /**

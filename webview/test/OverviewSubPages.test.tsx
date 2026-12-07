@@ -480,9 +480,7 @@ describe("The Database Instance page", () => {
             expect(formatFigure(0.333, "count")).toBe("0.3");
             expect(formatFigure(1500, "count")).toBe("1.5K");
             expect(formatFigure(1024 * 1024 * 47, "bytes")).toBe("47 MB");
-            expect(formatFigure(75, "percent")).toBe("75%");
             expect(ticksOf(8, "count")).toEqual([0, 5]);
-            expect(ticksOf(100, "percent")).toEqual([0, 50, 100]);
             expect(ticksOf(381 * 1024 * 1024, "bytes")).toEqual(
                 [0, 200 * 1024 * 1024]);
             expect(gapsOf([{ at: 0 }, { at: 3000 }, { at: 60000 },

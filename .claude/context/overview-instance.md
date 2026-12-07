@@ -12,11 +12,11 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 | `src/overview/instance/instanceModel.ts` | `IInstanceInfo`, the variables and plugins read (`INFO_VARIABLES`, `INFO_STATUS`, `INFO_PLUGINS`), turning name / value rows into it (`variablesOf`, `instanceInfoOf`, `featuresOf`, `directoriesOf`), `formatDuration`, `runningSince`. Pure; shared by the webview and the host. |
 | `src/overview/instance/instanceStatus.ts` | The live status: `STATUS_INTERVAL`, `STATUS_WINDOW`, `STATUS_GAP`, `STATUS_VARIABLES`, a sample (`statusSampleOf`) and the cards' figures from two samples (`statusPointOf`), `pointsWithin`. Pure; shared. |
 | `src/overview/instance/instanceReader.ts` | `IInstanceReader`, the one place with the page's SQL (`INFO_SQL`, `STATUS_SQL`), and `SqlInstanceReader` over a `RowsQuery` (in `extension.ts`: `connect` on the UI Backend, `executeSql`, `rowsOf`). |
-| `src/overview/instance/instanceMonitor.ts` | `InstanceMonitors` / `InstanceMonitor`: per connection, the poll while any tab holds it, the watchers told of each point, the points of the window; `release` (a tab closed), `stop` (the tile's mark or the page's pause: sets `paused`), `resume` (clears `paused` and `denied`, and holds), `retain` (deleted connections); a failed read drops every holder, and keeps `denied` where it was a privilege error. |
+| `src/overview/instance/instanceMonitor.ts` | `InstanceMonitors` / `InstanceMonitor`: per connection, its holders (the tabs) and one `PollState` - `polling`, `paused`, `denied`, `unreachable` - polled only with a holder and `polling`, so `hold` itself respects a stop; the watchers told of each point, the points of the window; `release` (a tab closed), `stop` (the tile's mark or the page's pause: `paused`), `resume` (back to `polling`), `reached` (the page read the server: `unreachable` back to `polling`), `retain` (deleted connections); a failed read turns it `denied` (a privilege error) or `unreachable`, its holders kept. |
 | `src/overview/instance/instancePageController.ts` | The page's controller: reads once it starts and on `retry`, drops a read the page closed on or a newer one overtook; starts the live status for its tab (`hold`) only once a read succeeded, and not where the monitor is `paused` or `denied` (it posts `statusStopped` / `statusDenied` instead); watches it while the page is shown, `pauseStatus` stops it, `resumeStatus` resumes it. |
 | `src/overview/instance/instanceProtocol.ts` | `instanceInfo`, `instanceFailed`, `statusHistory`, `statusPoint`, `statusFailed`, `statusDenied`, `statusStopped` to the page; `retry` (Connect), `pauseStatus`, `resumeStatus` from it - inside the overview's `page` messages. |
 | `webview/src/overview/instance/InstancePage.tsx` | The page: the Server Status section - the header, the cards, the features and directories. |
-| `webview/src/overview/instance/StatusDonuts.tsx` | The two donut tiles: `mysqlDonuts` / `innodbDonuts` (a point to slices, hints and a center figure), `formatShare`; rings drawn as dashed `circle` strokes, passed into `StatusCards`' grid as its children. |
+| `webview/src/overview/instance/StatusDonuts.tsx` | The two donut tiles: `mysqlDonuts` / `innodbDonuts` (a point to slices, hints and a center figure), `formatShare` (the page's one percentage writer); rings drawn with `graphMath`'s `pieAngles` / `arcPath` (even-odd fill), passed into `StatusCards`' grid as its children. |
 | `webview/src/overview/instance/StatusCards.tsx` | The live cards (`STATUS_CARDS`) as hand-made SVG on `graphMath.ts`'s `linePath` and `linearTicks`; `StatusFigures` (a card's legend); `formatFigure`, `ticksOf`, `gapsOf`. |
 
 ## What it does now
@@ -106,12 +106,12 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   the variables used) on the UI Backend session, **from when the page's
   info read (`INFO_SQL`) succeeds until the tab that opened it closes or
   a poll fails** - **a server not reached is never polled** (the user's
-  call): the first failed poll stops it (not a pause: `paused` stays
-  false) and the page turns Not Reachable (`statusFailed`); only Connect
-  reading the server again starts it. **A poll the user lacks a
+  call): the first failed poll makes it `unreachable` (not a pause) and
+  the page turns Not Reachable (`statusFailed`); only Connect reading the
+  server again (`reached`) starts it, for every tab still holding it. **A poll the user lacks a
   privilege for** (`isPrivilegeError`: errors 1044, 1142, 1143, 1227 as
   `(NNNN)` in the shell's text) stops it too, but the server was reached:
-  the monitor keeps `denied` (sticky like `paused`, opening the page does
+  the monitor turns `denied` (sticky like `paused`: opening the page does
   not poll), the page gets `statusDenied` and shows "Missing privileges
   to read the server's status" (the error as its tooltip) left of the
   pause button, which turns into a warning sign that tries again

@@ -343,16 +343,13 @@ body.vscode-light .overview-title-workbench {
     font-size: 12px;
 }
 
-.overview-poll-mark .codicon-debug-stop,
-.overview-poll-mark .codicon-debug-start,
-.overview-poll-mark:hover .codicon-pulse,
-.overview-poll-mark:hover .codicon-debug-pause,
-.overview-poll-mark:hover .codicon-warning {
+/* Its state's sign, and under the pointer what a click does. */
+.overview-poll-mark .codicon:last-child,
+.overview-poll-mark:hover .codicon:first-child {
     display: none;
 }
 
-.overview-poll-mark:hover .codicon-debug-stop,
-.overview-poll-mark:hover .codicon-debug-start {
+.overview-poll-mark:hover .codicon:last-child {
     display: block;
 }
 

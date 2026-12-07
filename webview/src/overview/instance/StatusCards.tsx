@@ -38,7 +38,7 @@ import {
  */
 
 /** How a card's numbers are written. */
-type Unit = "count" | "bytes" | "percent";
+type Unit = "count" | "bytes";
 
 /** The colors the lines are drawn in, as VS Code's chart colors. */
 type SeriesColor = "blue" | "green" | "orange" | "purple" | "red" | "yellow";
@@ -57,8 +57,6 @@ interface ICard {
     unit: Unit;
     /** A rate: its figures are per second. */
     perSecond?: boolean;
-    /** The y axis's top, fixed. */
-    yMaximum?: number;
     /** The smallest top of the y axis, so an idle card has labels. */
     minimumTop?: number;
 }
@@ -120,12 +118,9 @@ const PLOT_HEIGHT = 100;
  * @param value A number.
  * @param unit How it is written.
  *
- * @returns It, short: `12`, `1.5K`, `3.2 MB`, `45%`.
+ * @returns It, short: `12`, `1.5K`, `3.2 MB`.
  */
 export const formatFigure = (value: number, unit: Unit): string => {
-    if (unit === "percent") {
-        return `${value.toFixed(value < 10 && value > 0 ? 1 : 0)}%`;
-    }
     const base = unit === "bytes" ? 1024 : 1000;
     const prefixes = unit === "bytes" ? ["B", "KB", "MB", "GB", "TB"]
         : ["", "K", "M", "G", "T"];
@@ -147,12 +142,9 @@ export const formatFigure = (value: number, unit: Unit): string => {
  * @param points The points, oldest first.
  * @param card The card.
  *
- * @returns The y axis's top: fixed, or 15% over the peak.
+ * @returns The y axis's top: 15% over the peak.
  */
 const topOf = (points: readonly IStatusPoint[], card: ICard): number => {
-    if (card.yMaximum !== undefined) {
-        return card.yMaximum;
-    }
     const peak = Math.max(0, ...points.flatMap((point) => {
         return card.series.map((series) => { return point[series.key] ?? 0; });
     }));

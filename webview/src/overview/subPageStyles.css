@@ -125,11 +125,15 @@
     padding: 2px 0;
 }
 
-/* At the heading's right end, as tall as its line. */
+/*
+ * At the heading's right end, as tall as its line; text in it shrinks
+ * before the title does, its buttons keep their size.
+ */
 .overview-subsection-actions {
     display: flex;
-    flex: none;
+    flex: 0 1 auto;
     align-items: center;
+    min-width: 0;
     gap: 4px;
 }
 
@@ -253,11 +257,6 @@
     color: var(--vscode-editorWarning-foreground);
     font-size: 80%;
     cursor: help;
-}
-
-.overview-subsection-actions:has(.instance-denied) {
-    flex: 0 1 auto;
-    min-width: 0;
 }
 
 /* Not reached: the button that connects, under the title. */
@@ -466,22 +465,23 @@ body.vscode-light .status-card {
     aspect-ratio: 1;
 }
 
+/* A ring is its outer and inner circle: even-odd leaves the hole. */
 .status-donut-empty,
 .status-donut-slice {
-    fill: none;
+    fill-rule: evenodd;
 }
 
 .status-donut-empty {
-    stroke: var(--vscode-foreground);
-    stroke-opacity: 0.12;
+    fill: var(--vscode-foreground);
+    fill-opacity: 0.12;
 }
 
 .status-donut-slice {
-    stroke: var(--series);
+    fill: var(--series);
 }
 
 .status-donut-slice:hover {
-    stroke-width: 24px;
+    opacity: 0.8;
 }
 
 .status-donut-center {

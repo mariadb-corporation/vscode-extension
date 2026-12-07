@@ -173,7 +173,10 @@ export const InstancePage = (
                 break;
             }
 
-            case "instanceFailed": {
+            // The server could not be read, or a failed poll stopped the
+            // live status: Not Reachable, until Connect.
+            case "instanceFailed":
+            case "statusFailed": {
                 // What was read before stays, beside why it is stale.
                 setState((last) => {
                     return { ...last, failed: message.message };
@@ -191,14 +194,6 @@ export const InstancePage = (
                 setStatus((last) => {
                     return { points: pointsWithin([...last.points, point],
                         point.at) };
-                });
-                break;
-            }
-
-            case "statusFailed": {
-                // The poll stopped: Not Reachable, until Connect.
-                setState((last) => {
-                    return { ...last, failed: message.message };
                 });
                 break;
             }
@@ -240,6 +235,9 @@ export const InstancePage = (
         };
     };
 
+    // Not polled, for the user's stop or a privilege lacking: the pause
+    // button starts it again.
+    const halted = status.stopped === true || status.denied !== undefined;
     const reachable = state.failed !== undefined ? "failed"
         : state.info === undefined ? "connecting" : "running";
 
@@ -263,8 +261,7 @@ export const InstancePage = (
                             denied={status.denied !== undefined}
                             label={statusLabel(status)}
                             onClick={() => {
-                                if (status.stopped === true
-                                    || status.denied !== undefined) {
+                                if (halted) {
                                     setStatus((last) => {
                                         return { points: last.points };
                                     });

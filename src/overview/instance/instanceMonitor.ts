@@ -57,11 +57,20 @@ export interface IStatusWatch {
 }
 
 /**
+ * Whether a connection's status is polled while tabs hold it: `polling`;
+ * `paused` by the user (its tile or page); `denied`, the user lacking a
+ * privilege it needs; `unreachable`, a read having failed. Only `resume`
+ * leaves `paused` and `denied`, and only `reached` (its page read the
+ * server) leaves `unreachable`.
+ */
+type PollState = "polling" | "paused" | "denied" | "unreachable";
+
+/**
  * One connection's live status. Polled every `STATUS_INTERVAL` while any
  * holder keeps it - a tab of the overview that opened its page, until the
- * tab closes - whether or not a page shows it, until a read fails; watchers are told of each
- * point. Its points of the last `STATUS_WINDOW` are kept, so a page shown
- * again has them at once.
+ * tab closes - whether or not a page shows it, and its state is
+ * `polling`; watchers are told of each point. Its points of the last
+ * `STATUS_WINDOW` are kept, so a page shown again has them at once.
  */
 export class InstanceMonitor {
     #points: IStatusPoint[] = [];
@@ -70,8 +79,9 @@ export class InstanceMonitor {
     readonly #watchers = new Set<IStatusWatcher>();
     #timer?: ReturnType<typeof setTimeout>;
     #reading = false;
-    #paused = false;
-    #denied?: string;
+    #state: PollState = "polling";
+    /** Why it is `denied`. */
+    #reason?: string;
 
     /**
      * @param connection The connection.
@@ -94,7 +104,7 @@ export class InstanceMonitor {
 
     /** Whether it is polled. */
     public get polling(): boolean {
-        return this.#holders.size > 0;
+        return this.#holders.size > 0 && this.#state === "polling";
     }
 
     /**
@@ -102,7 +112,7 @@ export class InstanceMonitor {
      * page again does not poll it, until the user resumes it there.
      */
     public get paused(): boolean {
-        return this.#paused;
+        return this.#state === "paused";
     }
 
     /**
@@ -111,32 +121,37 @@ export class InstanceMonitor {
      * again (`resume`).
      */
     public get denied(): string | undefined {
-        return this.#denied;
+        return this.#state === "denied" ? this.#reason : undefined;
     }
 
     /**
-     * Keeps it polled for a holder, polling at once where it was not.
+     * Keeps it for a holder, polling at once where it was not polled and
+     * its state lets it.
      *
      * @param holder Who keeps it: a tab.
      */
     public hold(holder: object): void {
-        const was = this.polling;
-        this.#holders.add(holder);
-        if (!was) {
-            void this.#poll();
-            this.changed();
+        this.#change(() => { this.#holders.add(holder); });
+    }
+
+    /** Its page read the server: polled again where a read had failed. */
+    public reached(): void {
+        if (this.#state === "unreachable") {
+            this.#change(() => { this.#state = "polling"; });
         }
     }
 
     /**
-     * Polls it again for a holder after the user stopped it.
+     * Polls it again for a holder after the user stopped it, or after it
+     * was denied.
      *
      * @param holder Who keeps it: a tab.
      */
     public resume(holder: object): void {
-        this.#paused = false;
-        this.#denied = undefined;
-        this.hold(holder);
+        this.#change(() => {
+            this.#state = "polling";
+            this.#holders.add(holder);
+        });
     }
 
     /**
@@ -145,10 +160,7 @@ export class InstanceMonitor {
      * @param holder The holder.
      */
     public release(holder: object): void {
-        if (this.#holders.delete(holder) && !this.polling) {
-            this.#halt();
-            this.changed();
-        }
+        this.#change(() => { this.#holders.delete(holder); });
     }
 
     /**
@@ -156,16 +168,13 @@ export class InstanceMonitor {
      * paused until it is resumed.
      */
     public stop(): void {
-        this.#paused = true;
-        if (!this.polling) {
-            return;
+        const was = this.polling;
+        this.#change(() => { this.#state = "paused"; });
+        if (was) {
+            for (const watcher of this.#watchers) {
+                watcher.stopped();
+            }
         }
-        this.#holders.clear();
-        this.#halt();
-        for (const watcher of this.#watchers) {
-            watcher.stopped();
-        }
-        this.changed();
     }
 
     /**
@@ -181,6 +190,26 @@ export class InstanceMonitor {
         return { dispose: () => { this.#watchers.delete(watcher); } };
     }
 
+    /**
+     * Makes a change to its holders or state, then starts or stops the
+     * poll where whether it is polled changed, telling the listeners.
+     *
+     * @param change The change.
+     */
+    #change(change: () => void): void {
+        const was = this.polling;
+        change();
+        if (this.polling === was) {
+            return;
+        }
+        if (this.polling) {
+            void this.#poll();
+        } else {
+            this.#halt();
+        }
+        this.changed();
+    }
+
     /** Stops the timer; a read under way ends without polling again. */
     #halt(): void {
         clearTimeout(this.#timer);
@@ -189,7 +218,7 @@ export class InstanceMonitor {
 
     /**
      * Reads the status once, tells the watchers, and polls again an
-     * interval after this read started, while it is held.
+     * interval after this read started, while it is polled.
      *
      * @returns Nothing.
      */
@@ -215,23 +244,22 @@ export class InstanceMonitor {
             }
         } catch (error) {
             if (this.polling) {
-                // Not reachable: asked again only once the page reached
-                // it, not every interval. Not a pause: the user did not
-                // ask for it.
-                this.#holders.clear();
+                // Not asked again every interval: a server not reachable
+                // until its page reaches it, a privilege lacking until the
+                // user tries again. Neither is a pause.
                 const message = errorText(error);
-                // Reached, but not the user's to read: asked again only
-                // when the user tries, not each time the page opens.
-                this.#denied = isPrivilegeError(message) ? message
-                    : undefined;
+                const denied = isPrivilegeError(message);
+                this.#reason = message;
+                this.#change(() => {
+                    this.#state = denied ? "denied" : "unreachable";
+                });
                 for (const watcher of this.#watchers) {
-                    if (this.#denied === undefined) {
-                        watcher.failed(message);
-                    } else {
+                    if (denied) {
                         watcher.denied(message);
+                    } else {
+                        watcher.failed(message);
                     }
                 }
-                this.changed();
             }
         } finally {
             this.#reading = false;

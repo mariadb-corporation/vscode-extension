@@ -2948,7 +2948,7 @@ export const activate = (
                     return;
                 }
 
-                OverviewPanel.show(context.extensionUri, overviewHost, {
+                OverviewPanel.showPage(context.extensionUri, overviewHost, {
                     kind: "instance",
                     connection: { uri: node.uri, kind: node.connectionKind },
                 });

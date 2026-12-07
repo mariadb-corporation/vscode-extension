@@ -111,9 +111,9 @@ its `send` prop: the `page` envelope is the router's, not the page's.
 - **Instance Overview**, in the Connections view's context menu of a
   connection (`mariadb.instanceOverview`, right below Connect /
   Disconnect, a separator under it): the connection's Database Instance page in the overview's
-  tab. `OverviewPanel.show` takes an `OverviewPlace`, a home-page target
-  or an `OverviewPageRef`, and sends `showHome` or `showPage` (kept until
-  the webview is `ready`); the webview's `showPage` is what a tile's
+  tab. `OverviewPanel.showPage` sends `showPage`, as `show` sends
+  `showHome` for a home-page target (either kept until the webview is
+  `ready`); the webview's `showPage` is what a tile's
   click does, the home page's scroll position kept.
 - **The host runs a controller per page shown** (`IOverviewSubPage`): the
   webview sends `openPage` whenever the page shown becomes a sub-page - a

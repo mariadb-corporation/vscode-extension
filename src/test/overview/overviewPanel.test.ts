@@ -659,7 +659,7 @@ describe("OverviewPanel", () => {
     });
 
     it("shows a connection's sub-page, once up or at once", async () => {
-        OverviewPanel.show(extensionUri as never, host, PAGE);
+        OverviewPanel.showPage(extensionUri as never, host, PAGE);
         expect(currentPanel().webview.posted).toEqual([]);
 
         await receive({ type: "ready" });
@@ -667,7 +667,7 @@ describe("OverviewPanel", () => {
             { type: "showPage", page: PAGE });
 
         // Up: the Instance Overview reveals the tab and shows the page.
-        OverviewPanel.show(extensionUri as never, host, PAGE);
+        OverviewPanel.showPage(extensionUri as never, host, PAGE);
         expect(currentPanel().revealed).toBe(1);
         expect(currentPanel().webview.posted.at(-1))
             .toEqual({ type: "showPage", page: PAGE });

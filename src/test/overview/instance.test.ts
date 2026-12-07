@@ -474,6 +474,43 @@ describe("InstanceMonitors", () => {
         monitors.dispose();
     });
 
+    it("keeps every tab through a failed read, polled again once reached",
+        async () => {
+            let up = false;
+            let reads = 0;
+            const monitors = new InstanceMonitors(readerOf(
+                () => { return Promise.resolve(bareInfo(0)); },
+                () => {
+                    reads += 1;
+
+                    return up ? Promise.resolve({ at: Date.now(), values: {} })
+                        : Promise.reject(new Error("gone"));
+                },
+            ));
+            const monitor = monitors.of(CONNECTION);
+            const overview = {};
+            const movedOut = {};
+
+            monitor.hold(overview);
+            monitor.hold(movedOut);
+            await settle();
+            expect(monitors.polling).toEqual([]);
+            expect(reads).toBe(1);
+
+            // Connect in the moved out tab reached the server.
+            up = true;
+            monitor.reached();
+            await settle();
+            expect(reads).toBe(2);
+            // The overview's tab still holds it: closing the other one
+            // does not stop the poll.
+            monitors.release(movedOut);
+            await vi.advanceTimersByTimeAsync(STATUS_INTERVAL);
+            expect(reads).toBe(3);
+            expect(monitors.polling).toEqual([CONNECTION]);
+            monitors.dispose();
+        });
+
     it("tells the watchers why a read failed", async () => {
         const monitors = new InstanceMonitors(readerOf(
             () => { return Promise.resolve(bareInfo(0)); },

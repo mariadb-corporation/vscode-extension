@@ -37,6 +37,10 @@ export const PollMark = (props: {
     class?: string;
 }): preact.JSX.Element => {
     const { paused, denied, label, onClick } = props;
+    const halted = paused === true || denied === true;
+    const shown = denied === true ? "warning"
+        : paused === true ? "debug-pause" : "pulse";
+    const action = halted ? "debug-start" : "debug-stop";
 
     return (
         <button
@@ -53,22 +57,9 @@ export const PollMark = (props: {
             }}
             onKeyDown={(event) => { event.stopPropagation(); }}
         >
-            {denied === true ? (
-                <>
-                    <span class="codicon codicon-warning" />
-                    <span class="codicon codicon-debug-start" />
-                </>
-            ) : paused === true ? (
-                <>
-                    <span class="codicon codicon-debug-pause" />
-                    <span class="codicon codicon-debug-start" />
-                </>
-            ) : (
-                <>
-                    <span class="codicon codicon-pulse" />
-                    <span class="codicon codicon-debug-stop" />
-                </>
-            )}
+            {/* What it is, and under the pointer what a click does. */}
+            <span class={`codicon codicon-${shown}`} />
+            <span class={`codicon codicon-${action}`} />
         </button>
     );
 };

@@ -18,6 +18,7 @@
 import type {
     IStatusPoint,
 } from "../../../../src/overview/instance/instanceStatus.js";
+import { arcPath, pieAngles } from "../../graphs/graphMath.js";
 import { formatFigure } from "./StatusCards.js";
 
 /**
@@ -34,7 +35,7 @@ import { formatFigure } from "./StatusCards.js";
 type SliceColor = "blue" | "green" | "orange" | "purple" | "yellow" | "rest";
 
 /** One slice of a donut. */
-export interface ISlice {
+interface ISlice {
     label: string;
     value: number;
     color: SliceColor;
@@ -45,7 +46,7 @@ export interface ISlice {
 }
 
 /** One donut, worked out of a point. */
-export interface IDonut {
+interface IDonut {
     label: string;
     /** What the donut is: its label's tooltip. */
     hint: string;
@@ -66,6 +67,16 @@ export const formatShare = (part: number, whole: number): string => {
     const digits = share === 0 || share >= 10 ? 0 : share >= 1 ? 1 : 2;
 
     return `${share.toFixed(digits)}%`;
+};
+
+/**
+ * @param part A count.
+ * @param whole Its whole.
+ *
+ * @returns The count, and its share of the whole: `940 (94%)`.
+ */
+const countShare = (part: number, whole: number): string => {
+    return `${part.toLocaleString("en")} (${formatShare(part, whole)})`;
 };
 
 /**
@@ -95,13 +106,11 @@ export const mysqlDonuts = (point: IStatusPoint | undefined): IDonut[] => {
         const total = cacheHits + cacheMisses;
         cache.slices = [{
             label: "Hits", value: cacheHits, color: "green",
-            figure: `${cacheHits.toLocaleString("en")} (${
-                formatShare(cacheHits, total)})`,
+            figure: countShare(cacheHits, total),
             hint: "the table was in the cache.",
         }, {
             label: "Misses", value: cacheMisses, color: "rest",
-            figure: `${cacheMisses.toLocaleString("en")} (${
-                formatShare(cacheMisses, total)})`,
+            figure: countShare(cacheMisses, total),
             hint: "the table had to be opened anew. Many mean "
                 + "table_open_cache is too small.",
         }];
@@ -211,13 +220,11 @@ export const innodbDonuts = (point: IStatusPoint | undefined): IDonut[] => {
         const memory = Math.max(0, readRequests - poolReads);
         reads.slices = [{
             label: "Disk Reads", value: poolReads, color: "orange",
-            figure: `${poolReads.toLocaleString("en")} (${
-                formatShare(poolReads, readRequests)})`,
+            figure: countShare(poolReads, readRequests),
             hint: "the page was not in the buffer pool.",
         }, {
             label: "Memory Reads", value: memory, color: "rest",
-            figure: `${memory.toLocaleString("en")} (${
-                formatShare(memory, readRequests)})`,
+            figure: countShare(memory, readRequests),
             hint: "the page was in the buffer pool.",
         }];
         reads.center = formatShare(poolReads, readRequests);
@@ -226,9 +233,12 @@ export const innodbDonuts = (point: IStatusPoint | undefined): IDonut[] => {
     return donuts;
 };
 
-/** The ring's radius, in a 100 x 100 box: the stroke is the ring. */
-const RADIUS = 38;
-const RING = 20;
+/** The ring's radii, in a 100 x 100 box. */
+const INNER = 28;
+const OUTER = 48;
+
+/** The whole ring, drawn under the slices. */
+const [RING] = pieAngles([1]);
 
 /**
  * One donut: its label, the ring of its slices, and its figure inside.
@@ -240,10 +250,12 @@ const RING = 20;
 const Donut = (props: { donut: IDonut }): preact.JSX.Element => {
     const { donut } = props;
     const slices = donut.slices ?? [];
-    const total = slices.reduce((sum, slice) => {
-        return sum + Math.max(0, slice.value);
-    }, 0);
-    let start = 0;
+    const angles = pieAngles(slices.map((slice) => {
+        return Math.max(0, slice.value);
+    }));
+    const empty = angles.every((angle) => {
+        return angle.endAngle <= angle.startAngle;
+    });
 
     return (
         <div class="status-donut" aria-label={donut.label}>
@@ -251,31 +263,29 @@ const Donut = (props: { donut: IDonut }): preact.JSX.Element => {
                 {donut.label}
             </div>
             <svg class="status-donut-ring" viewBox="0 0 100 100">
-                <circle class="status-donut-empty" cx={50} cy={50}
-                    r={RADIUS} stroke-width={RING}
-                    data-tooltip={total > 0 ? undefined
-                        : `${donut.label}: not reported by the server.`} />
-                {total > 0 && slices.map((slice) => {
-                    const share = Math.max(0, slice.value) / total * 100;
-                    const offset = start;
-                    start += share;
+                <g transform="translate(50 50)">
+                    <path class="status-donut-empty"
+                        d={arcPath(RING, INNER, OUTER)}
+                        data-tooltip={empty
+                            ? `${donut.label}: not reported by the server.`
+                            : undefined} />
+                    {slices.map((slice, index) => {
+                        const d = arcPath(angles[index], INNER, OUTER);
 
-                    return share <= 0 ? null : (
-                        <circle
-                            key={slice.label}
-                            class={`status-donut-slice status-${slice.color}`}
-                            cx={50} cy={50} r={RADIUS} stroke-width={RING}
-                            pathLength={100}
-                            stroke-dasharray={`${String(share)} ${
-                                String(100 - share)}`}
-                            stroke-dashoffset={-offset}
-                            transform="rotate(-90 50 50)"
-                            data-tooltip={`${slice.label}: ${
-                                slice.figure ?? slice.value.toLocaleString("en")
-                            } - ${slice.hint}`}
-                        />
-                    );
-                })}
+                        return d === "" ? null : (
+                            <path
+                                key={slice.label}
+                                class={"status-donut-slice "
+                                    + `status-${slice.color}`}
+                                d={d}
+                                data-tooltip={`${slice.label}: ${
+                                    slice.figure
+                                        ?? slice.value.toLocaleString("en")
+                                } - ${slice.hint}`}
+                            />
+                        );
+                    })}
+                </g>
                 <text class="status-donut-center" x={50} y={50}>
                     {donut.center ?? "-"}
                 </text>

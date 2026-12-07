@@ -120,12 +120,11 @@ export class InstancePageController implements IOverviewSubPage {
             if (current()) {
                 this.post({ type: "instanceInfo", info });
                 // Reached: polled, unless the user stopped it or may not
-                // read it.
+                // read it - the monitor's to say.
                 const monitor = this.services.monitors.of(
                     this.page.connection);
-                if (!monitor.paused && monitor.denied === undefined) {
-                    monitor.hold(this.holder);
-                }
+                monitor.hold(this.holder);
+                monitor.reached();
             }
         } catch (error) {
             if (current()) {
