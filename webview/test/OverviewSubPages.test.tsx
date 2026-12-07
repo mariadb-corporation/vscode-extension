@@ -414,6 +414,8 @@ describe("The Database Instance page", () => {
     it("says a missing privilege by its pause button, which tries again",
         async () => {
             await mount(PAGE);
+            await send({ type: "page", key,
+                message: { type: "instanceInfo", info: INFO } });
             const denied = "MySQL Error (1227): Access denied; you need the "
                 + "PROCESS privilege(s) for this operation.";
             await send({ type: "page", key, message: { type: "statusDenied",
@@ -443,6 +445,8 @@ describe("The Database Instance page", () => {
 
     it("pauses the poll on its button, and resumes it", async () => {
         await mount(PAGE);
+        await send({ type: "page", key,
+            message: { type: "instanceInfo", info: INFO } });
         await send({ type: "page", key, message: { type: "statusPoint",
             point: { at: 3000, connected: 4 } } });
         const mark = (): Element | null => {
@@ -501,6 +505,12 @@ describe("The Database Instance page", () => {
         expect(host.textContent).not.toContain("Access denied");
         expect(host.querySelector(".instance-status")
             ?.getAttribute("data-tooltip")).toBe("Access denied");
+        // Nothing to poll: the pause button is disabled, and says why.
+        const mark = host.querySelector<HTMLButtonElement>(
+            ".instance-poll-mark");
+        expect(mark?.disabled).toBe(true);
+        expect(mark?.getAttribute("data-tooltip")).toBe("The server's "
+            + "status is polled once the server is reached.");
         const connect = host.querySelector(".instance-connect");
         expect(connect?.textContent?.trim()).toBe("Connect");
         posted.length = 0;

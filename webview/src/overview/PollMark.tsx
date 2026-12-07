@@ -22,21 +22,23 @@
  * the user lacks the privileges for it, a warning sign, and the start
  * sign under the pointer that tries again. On a connection's tile, over
  * its icon's corner, and on its Database Instance page at the right end
- * of the Server Status heading.
+ * of the Server Status heading, disabled - dimmed, no click - while the
+ * server is not reached.
  *
- * @param props `paused`; `denied`; `label`, its tooltip; `onClick`;
- *              `class`, where it goes.
+ * @param props `paused`; `denied`; `disabled`; `label`, its tooltip;
+ *              `onClick`; `class`, where it goes.
  *
  * @returns The mark.
  */
 export const PollMark = (props: {
     paused?: boolean;
     denied?: boolean;
+    disabled?: boolean;
     label: string;
     onClick(): void;
     class?: string;
 }): preact.JSX.Element => {
-    const { paused, denied, label, onClick } = props;
+    const { paused, denied, disabled, label, onClick } = props;
     const halted = paused === true || denied === true;
     const shown = denied === true ? "warning"
         : paused === true ? "debug-pause" : "pulse";
@@ -45,6 +47,7 @@ export const PollMark = (props: {
     return (
         <button
             type="button"
+            disabled={disabled === true}
             class={"overview-poll-mark" + (paused === true ? " paused" : "")
                 + (denied === true ? " denied" : "")
                 + (props.class === undefined ? "" : ` ${props.class}`)}

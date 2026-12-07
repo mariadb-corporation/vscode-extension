@@ -345,15 +345,15 @@ body.vscode-light .overview-title-workbench {
 
 /* Its state's sign, and under the pointer what a click does. */
 .overview-poll-mark .codicon:last-child,
-.overview-poll-mark:hover .codicon:first-child {
+.overview-poll-mark:hover:enabled .codicon:first-child {
     display: none;
 }
 
-.overview-poll-mark:hover .codicon:last-child {
+.overview-poll-mark:hover:enabled .codicon:last-child {
     display: block;
 }
 
-.overview-poll-mark:hover {
+.overview-poll-mark:hover:enabled {
     color: var(--vscode-charts-red);
 }
 
@@ -365,9 +365,16 @@ body.vscode-light .overview-title-workbench {
     color: var(--vscode-editorWarning-foreground);
 }
 
-.overview-poll-mark.paused:hover,
-.overview-poll-mark.denied:hover {
+.overview-poll-mark.paused:hover:enabled,
+.overview-poll-mark.denied:hover:enabled {
     color: var(--vscode-charts-green);
+}
+
+/* Nothing to poll: the server is not reached. */
+.overview-poll-mark:disabled {
+    color: var(--vscode-foreground);
+    opacity: 0.4;
+    cursor: default;
 }
 
 /* On a tile: over its icon's top right corner. */

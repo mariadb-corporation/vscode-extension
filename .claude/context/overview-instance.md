@@ -43,7 +43,8 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   nudged 2px up and left to sit centered under the toolbar's move-out
   button (`CollapsibleSection`'s `actions`; `PollMark`, the tile's mark: a pulse, a
   stop sign under the pointer; paused, a pause sign, a start sign under
-  the pointer - no "Paused" text). Pausing (`pauseStatus`) stops the poll
+  the pointer - no "Paused" text; disabled and dimmed while the page is
+  Connecting... or Not Reachable, as nothing polls then). Pausing (`pauseStatus`) stops the poll
   for every tab, as the tile's mark does; a click again resumes it
   (`resumeStatus`).
 - **Read once, as the page opens**, in one statement (`INFO_SQL`): the

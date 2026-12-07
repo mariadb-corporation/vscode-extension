@@ -73,6 +73,10 @@ const statusLabel = (status: IStatusState): string => {
         : POLLING_LABEL;
 };
 
+/** What the pause button says while the server is not reached. */
+const UNREACHED_LABEL = "The server's status is polled once the server "
+    + "is reached.";
+
 /** The ids of the page's sections, as their collapsed state is kept. */
 const STATUS_SECTION = "instance.status";
 const DIRECTORIES_SECTION = "instance.directories";
@@ -259,7 +263,10 @@ export const InstancePage = (
                             class="instance-poll-mark"
                             paused={status.stopped === true}
                             denied={status.denied !== undefined}
-                            label={statusLabel(status)}
+                            disabled={reachable !== "running"}
+                            label={reachable === "running"
+                                ? statusLabel(status)
+                                : UNREACHED_LABEL}
                             onClick={() => {
                                 if (halted) {
                                     setStatus((last) => {
