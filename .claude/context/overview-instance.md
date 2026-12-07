@@ -20,12 +20,17 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 
 ## What it does now
 
-- **The header**, in the Server Status section: the connection's icon, its
-  caption (or address), and Host, Socket, Port, Version (`version` and
+- **The title**, in the Server Status section: the connection's icon, as
+  tall as the Connection Name label and its caption (or address) beside
+  it, and on the right the state: Connecting..., Running, or Not
+  Reachable with the error and a Retry button. Under it, from the left
+  edge as the lists below: Host, Socket, Port, Version (`version` and
   `version_comment`), Compiled For and Running Since (from `Uptime`, as a
-  date and a duration) - `n/a` where the server says nothing. On the right
-  the state: Connecting..., Running, or Not Reachable with the error and
-  a Retry button.
+  date and a duration) - `n/a` where the server says nothing.
+- **Server Directories and Available Server Features** are sections of
+  their own inside Server Status (`CollapsibleSection` with `minor`:
+  `instance.directories`, `instance.features`), collapsed per workspace
+  as the rest.
 - **Read once, as the page opens**, in one statement (`INFO_SQL`): the
   names shown from `information_schema.GLOBAL_VARIABLES` `UNION ALL`
   `GLOBAL_STATUS` `UNION ALL` `PLUGINS` (a plugin as `plugin:<name>`, its
@@ -35,8 +40,11 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   never waits behind an editor's run nor touches its session. The reads
   go through `executeSql`, which the Actions tab does not report. Opening
   the page connects a connection that was not open.
-- **Live cards**, as slipstream-menubar-item's stats panel draws them
-  (uppercase caption, figures with color dots, a line chart with a light
+- **Two columns** (the user's layout): the title and info, Server
+  Directories and Available Server Features on the left, the live cards on the right,
+  two to a row; one column under 900 px.
+- **Live cards**, as slipstream-menubar-item's stats panel draws them at
+  half its size (uppercase caption, figures with color dots, a line chart with a light
   grid, one line a minute, and the y labels on the right, 0 to peak x
   1.15, the ticks round in the unit shown): Connections
   (`Threads_connected`, `Threads_running`), Traffic (`Bytes_sent`,

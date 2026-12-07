@@ -247,14 +247,36 @@ describe("A sub-page of the overview", () => {
 
         expect(posted).toContainEqual({ type: "setCollapsed",
             section: "instance.status", collapsed: true });
-        expect(host.querySelector(".instance-header")).toBeNull();
+        expect(host.querySelector(".instance-title")).toBeNull();
         expect(toggle?.getAttribute("aria-expanded")).toBe("false");
 
         // As another tab of the workspace changed it.
         await send({ type: "collapsed",
             sections: { "instance.status": false } });
-        expect(host.querySelector(".instance-header")).not.toBeNull();
+        expect(host.querySelector(".instance-title")).not.toBeNull();
     });
+
+    it("collapses the server's directories and features apart",
+        async () => {
+            await mount();
+            await openSandboxPage();
+            await send({ type: "page", key: pageKey(PAGE),
+                message: { type: "instanceInfo", info: INFO } });
+            const features = host.querySelector(
+                ".overview-subsection.minor[aria-label="
+                + "'Available Server Features'] .overview-subsection-toggle");
+
+            await click(features);
+
+            expect(posted).toContainEqual({ type: "setCollapsed",
+                section: "instance.features", collapsed: true });
+            const bodies = [...host.querySelectorAll(
+                ".overview-subsection.minor")].map((section) => {
+                return section.querySelector(".overview-subsection-body")
+                    !== null;
+            });
+            expect(bodies).toEqual([true, false]);
+        });
 });
 
 describe("A moved out sub-page", () => {
@@ -308,15 +330,21 @@ describe("The Database Instance page", () => {
         expect(host.querySelector(".instance-status")?.textContent)
             .toContain("Running");
         const labels = [...host.querySelectorAll(
-            ".instance-identity .instance-info dt")]
+            ".instance-title + .instance-info dt")]
             .map((node) => { return node.textContent; });
         expect(labels).toEqual(["Host:", "Socket:", "Port:", "Version:",
             "Compiled For:", "Running Since:"]);
         expect(host.querySelector(".instance-info")?.textContent)
             .toContain("11.8.2-MariaDB (MariaDB Server)");
 
-        const [features, directories] = [...host.querySelectorAll(
-            ".instance-detail")].map((detail) => {
+        // The directories first, then the features, under the header,
+        // each a section of its own.
+        const minor = [...host.querySelectorAll(
+            ".overview-subsection.minor")];
+        expect(minor.map((section) => {
+            return section.getAttribute("aria-label");
+        })).toEqual(["Server Directories", "Available Server Features"]);
+        const [directories, features] = minor.map((detail) => {
             return [...detail.querySelectorAll("dd")].map((value) => {
                 return `${value.previousElementSibling?.textContent ?? ""} ${
                     value.textContent ?? ""}`;

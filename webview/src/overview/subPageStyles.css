@@ -111,33 +111,60 @@
     padding: 16px 0 8px;
 }
 
-/* The Database Instance page's header: who the server is, and its state. */
-.instance-header {
+/* A section inside another: Server Directories, Available Server Features. */
+.overview-subsection.minor {
+    margin-top: 20px;
+}
+
+.overview-subsection.minor .overview-subsection-heading {
+    font-size: 100%;
+    font-weight: 600;
+}
+
+.overview-subsection.minor .overview-subsection-toggle {
+    padding: 2px 0;
+    border-bottom: none;
+}
+
+.overview-subsection.minor .overview-subsection-body {
+    padding: 6px 0 0;
+}
+
+/*
+ * The Database Instance page's title: the connection's icon as tall as
+ * its label and name beside it, and the server's state on the right.
+ */
+.instance-title {
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 24px;
+    align-items: center;
+    gap: 12px;
 }
 
 .instance-icon {
     flex: none;
-    width: 72px;
-    height: 72px;
+    width: 44px;
+    height: 44px;
 }
 
 .instance-identity {
     flex: 1;
-    min-width: 260px;
+    min-width: 0;
 }
 
 .instance-label {
     opacity: 0.8;
+    line-height: 16px;
 }
 
 .instance-name {
-    margin: 2px 0 12px;
     font-size: 180%;
+    line-height: 28px;
     overflow-wrap: anywhere;
+}
+
+/* What was read of the server, from the left edge as the lists below. */
+.instance-title + .instance-info {
+    margin-top: 16px;
 }
 
 .instance-info {
@@ -159,7 +186,7 @@
 }
 
 .instance-status {
-    min-width: 160px;
+    align-self: flex-start;
 }
 
 .instance-status-line {
@@ -206,10 +233,28 @@
     background: var(--vscode-button-hoverBackground);
 }
 
-/* The live cards, as slipstream-menubar-item's stats panel draws them. */
-.status-cards-area {
-    margin-top: 24px;
+/*
+ * The Server Status section in two columns: the server's identity, its
+ * directories and features on the left, the live cards on the right; one
+ * above the other where the tab is narrow.
+ */
+.instance-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
 }
+
+@media (max-width: 900px) {
+    .instance-columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/*
+ * The live cards, as slipstream-menubar-item's stats panel draws them, at
+ * half its size, two to a row.
+ */
 
 .status-failed {
     margin: 0 0 8px;
@@ -226,22 +271,23 @@
 
 .status-cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
 }
 
 .status-card {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 12px;
-    border-radius: 10px;
+    gap: 4px;
+    min-width: 0;
+    padding: 6px 8px;
+    border-radius: 6px;
     background: var(--vscode-editorWidget-background,
         var(--vscode-sideBar-background));
 }
 
 .status-card-title {
-    font-size: 85%;
+    font-size: 75%;
     font-weight: 600;
     text-transform: uppercase;
     opacity: 0.7;
@@ -249,25 +295,25 @@
 
 .status-figures {
     display: flex;
-    gap: 16px;
+    gap: 10px;
 }
 
 .status-figure-label {
     display: flex;
     align-items: center;
-    gap: 4px;
-    font-size: 80%;
+    gap: 3px;
+    font-size: 70%;
     opacity: 0.7;
 }
 
 .status-figure-value {
-    font-size: 110%;
+    font-size: 90%;
     font-variant-numeric: tabular-nums;
 }
 
 .status-dot {
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
     border-radius: 50%;
     background: var(--series);
 }
@@ -275,9 +321,9 @@
 /* The plot, and the y labels on its right in a column of their own. */
 .status-chart {
     display: grid;
-    grid-template-columns: 1fr 44px;
-    gap: 4px;
-    height: 72px;
+    grid-template-columns: 1fr 38px;
+    gap: 3px;
+    height: 36px;
 }
 
 .status-plot {
@@ -308,7 +354,7 @@
 
 .status-axis {
     position: relative;
-    font-size: 75%;
+    font-size: 65%;
     font-variant-numeric: tabular-nums;
     opacity: 0.7;
 }
@@ -326,20 +372,6 @@
 .status-purple { --series: var(--vscode-charts-purple); }
 .status-red { --series: var(--vscode-charts-red); }
 .status-yellow { --series: var(--vscode-charts-yellow); }
-
-/* Available Server Features and Server Directories, side by side. */
-.instance-details {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 24px;
-    margin-top: 24px;
-}
-
-.instance-detail h3 {
-    margin: 0 0 8px;
-    font-size: 100%;
-    font-weight: 600;
-}
 
 .instance-state {
     display: inline-flex;

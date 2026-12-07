@@ -637,7 +637,7 @@ describe("Connections", () => {
                 const page = {
                     path: await text(".overview-page-path .overview-crumb"),
                     cards: await text(".status-card-title"),
-                    features: await text(".instance-detail h3"),
+                    features: await text(".overview-subsection.minor h3"),
                     lines: (await view.findWebElements(By.css(
                         ".status-line[d^='M']"))).length,
                 };
@@ -668,7 +668,7 @@ describe("Connections", () => {
             assert.deepEqual(found.cards, ["CONNECTIONS", "TRAFFIC", "QUERIES",
                 "INNODB BUFFER POOL", "INNODB I/O", "MEMORY"]);
             assert.deepEqual(found.features,
-                ["Available Server Features", "Server Directories"]);
+                ["Server Directories", "Available Server Features"]);
             assert.ok(found.lines >= 6, `${String(found.lines)} lines drawn`);
         });
 

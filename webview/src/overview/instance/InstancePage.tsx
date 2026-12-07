@@ -51,8 +51,10 @@ interface IInstanceState {
     failed?: string;
 }
 
-/** The Server Status section's id, as its collapsed state is kept. */
+/** The ids of the page's sections, as their collapsed state is kept. */
 const STATUS_SECTION = "instance.status";
+const DIRECTORIES_SECTION = "instance.directories";
+const FEATURES_SECTION = "instance.features";
 
 /**
  * The live status: what the host kept and sent, why it last failed, and
@@ -187,6 +189,21 @@ export const InstancePage = (
         }
     });
 
+    /**
+     * @param section A section's id.
+     *
+     * @returns Whether it is collapsed, and what collapses it.
+     */
+    const toggle = (section: string): {
+        collapsed: boolean;
+        onToggle(isCollapsed: boolean): void;
+    } => {
+        return {
+            collapsed: collapsed[section] ?? false,
+            onToggle: (isCollapsed) => { setCollapsed(section, isCollapsed); },
+        };
+    };
+
     const reachable = state.failed !== undefined ? "failed"
         : state.info === undefined ? "connecting" : "running";
 
@@ -194,103 +211,109 @@ export const InstancePage = (
         <div class="overview-instance">
             <CollapsibleSection
                 title="Server Status"
-                collapsed={collapsed[STATUS_SECTION] ?? false}
-                onToggle={(isCollapsed) => {
-                    setCollapsed(STATUS_SECTION, isCollapsed);
-                }}
+                {...toggle(STATUS_SECTION)}
             >
-                <div class="instance-header">
-                    <span class={"instance-icon overview-icon-"
-                        + (connection?.icon ?? "connectionMariaDB")} />
-                    <div class="instance-identity">
-                        <div class="instance-label">Connection Name</div>
-                        <div class="instance-name">
-                            {connection?.caption ?? connection?.address
-                                ?? page.connection.uri}
+                {/* What the server is on the left, how it does on the right. */}
+                <div class="instance-columns">
+                    <div class="instance-column">
+                        <div class="instance-title">
+                            <span class={"instance-icon overview-icon-"
+                                + (connection?.icon ?? "connectionMariaDB")} />
+                            <div class="instance-identity">
+                                <div class="instance-label">Connection Name</div>
+                                <div class="instance-name">
+                                    {connection?.caption ?? connection?.address
+                                        ?? page.connection.uri}
+                                </div>
+                            </div>
+                            <div class={`instance-status ${reachable}`}>
+                                <div class="instance-status-line">
+                                    <span class="instance-dot" />
+                                    <span class="instance-status-text">
+                                        {{
+                                            running: "Running",
+                                            connecting: "Connecting...",
+                                            failed: "Not Reachable",
+                                        }[reachable]}
+                                    </span>
+                                </div>
+                                {state.failed !== undefined && (
+                                    <>
+                                        <p class="instance-failed">{state.failed}</p>
+                                        <button
+                                            type="button"
+                                            class="instance-retry"
+                                            onClick={() => {
+                                                setState({});
+                                                send({ type: "retry" });
+                                            }}
+                                        >
+                                            Retry
+                                        </button>
+                                    </>
+                                )}
+                            </div>
                         </div>
                         {state.info !== undefined && (
-                            <dl class="instance-info">
-                                {infoRows(state.info).map(([label, value]) => {
-                                    return [
-                                        <dt key={`${label}:label`}>
-                                            {label}:
-                                        </dt>,
-                                        <dd key={`${label}:value`}>{value}</dd>,
-                                    ];
-                                })}
-                            </dl>
-                        )}
-                    </div>
-                    <div class={`instance-status ${reachable}`}>
-                        <div class="instance-status-line">
-                            <span class="instance-dot" />
-                            <span class="instance-status-text">
-                                {{
-                                    running: "Running",
-                                    connecting: "Connecting...",
-                                    failed: "Not Reachable",
-                                }[reachable]}
-                            </span>
-                        </div>
-                        {state.failed !== undefined && (
                             <>
-                                <p class="instance-failed">{state.failed}</p>
-                                <button
-                                    type="button"
-                                    class="instance-retry"
-                                    onClick={() => {
-                                        setState({});
-                                        send({ type: "retry" });
-                                    }}
+                                <dl class="instance-info">
+                                    {infoRows(state.info).map(([label, value]) => {
+                                        return (
+                                            <StateRow key={label} label={label}
+                                                value={value} />
+                                        );
+                                    })}
+                                </dl>
+                                <CollapsibleSection
+                                    title="Server Directories"
+                                    minor
+                                    {...toggle(DIRECTORIES_SECTION)}
                                 >
-                                    Retry
-                                </button>
+                                    <dl class="instance-info">
+                                        {state.info.directories.map((directory) => {
+                                            return (
+                                                <StateRow
+                                                    key={directory.name}
+                                                    label={directory.name}
+                                                    state={directory.state}
+                                                    value={directory.path ?? "n/a"}
+                                                />
+                                            );
+                                        })}
+                                    </dl>
+                                </CollapsibleSection>
+                                <CollapsibleSection
+                                    title="Available Server Features"
+                                    minor
+                                    {...toggle(FEATURES_SECTION)}
+                                >
+                                    <dl class="instance-info">
+                                        {state.info.features.map((feature) => {
+                                            return (
+                                                <StateRow
+                                                    key={feature.name}
+                                                    label={feature.name}
+                                                    state={feature.state}
+                                                    value={feature.detail}
+                                                />
+                                            );
+                                        })}
+                                    </dl>
+                                </CollapsibleSection>
                             </>
                         )}
                     </div>
-                </div>
-                <StatusCards
-                    points={status.points}
-                    failed={status.failed}
-                    onResume={status.stopped === true ? () => {
-                        setStatus((last) => { return { points: last.points }; });
-                        send({ type: "resumeStatus" });
-                    } : undefined}
-                />
-                {state.info !== undefined && (
-                    <div class="instance-details">
-                        <div class="instance-detail">
-                            <h3>Available Server Features</h3>
-                            <dl class="instance-info">
-                                {state.info.features.map((feature) => {
-                                    return (
-                                        <StateRow
-                                            key={feature.name}
-                                            label={feature.name}
-                                            state={feature.state}
-                                            value={feature.detail}
-                                        />
-                                    );
-                                })}
-                            </dl>
-                        </div>
-                        <div class="instance-detail">
-                            <h3>Server Directories</h3>
-                            <dl class="instance-info">
-                                {state.info.directories.map((directory) => {
-                                    return (
-                                        <StateRow
-                                            key={directory.name}
-                                            label={directory.name}
-                                            state={directory.state}
-                                            value={directory.path ?? "n/a"}
-                                        />
-                                    );
-                                })}
-                            </dl>
-                        </div>
+                    <div class="instance-column">
+                        <StatusCards
+                            points={status.points}
+                            failed={status.failed}
+                            onResume={status.stopped === true ? () => {
+                                setStatus((last) => { return { points: last.points }; });
+                                send({ type: "resumeStatus" });
+                            } : undefined}
+                        />
                     </div>
-                )}
+                </div>
             </CollapsibleSection>
         </div>
     );
