@@ -24,6 +24,7 @@ import {
     type IOverviewSnapshot,
 } from "../../../src/overview/overviewModel.js";
 import {
+    connectionKey,
     pageKey,
     type IOverviewHomeTarget,
     type OverviewHostMessage,
@@ -125,6 +126,8 @@ export const OverviewApp = (props: {
         useState(kept?.deploymentFolder);
     const [page, setPage] = useState(fixedPage ?? kept?.page);
     const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+    // The connections whose live status is polled, by `connectionKey`.
+    const [polling, setPolling] = useState<ReadonlySet<string>>(new Set());
     const [homeScroll, setHomeScroll] = useState<HomeScroll>();
     // Where the home page was scrolled to when a sub-page replaced it.
     const homeTop = useRef(0);
@@ -179,6 +182,11 @@ export const OverviewApp = (props: {
 
                 case "collapsed": {
                     setCollapsed(message.sections);
+                    break;
+                }
+
+                case "polling": {
+                    setPolling(new Set(message.connections.map(connectionKey)));
                     break;
                 }
 
@@ -321,6 +329,7 @@ export const OverviewApp = (props: {
             shownDeployments={shownDeployments}
             setFolder={setFolder}
             setDeploymentFolder={setDeploymentFolder}
+            polling={polling}
             openPage={(next) => {
                 homeTop.current = scroller().scrollTop;
                 setPage(next);

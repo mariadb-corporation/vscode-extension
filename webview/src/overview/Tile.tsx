@@ -40,6 +40,14 @@ export interface ITileProps {
     title?: string;
     /** What a click does; handed the tile, for a menu to open below it. */
     onOpen(tile: HTMLElement): void;
+    /**
+     * A mark over its icon's corner, which does something of its own on a
+     * click: a connection's live status being polled, and stopping it.
+     */
+    badge?: {
+        label: string;
+        onClick(): void;
+    };
     /** The actions shown on hover; a connection's tile only. */
     actions?: {
         onMenu(anchor: HTMLElement): void;
@@ -57,8 +65,8 @@ export interface ITileProps {
  * @returns The tile.
  */
 export const Tile = (props: ITileProps): preact.JSX.Element => {
-    const { variant, caption, description, icon, color, iconColor, actions } =
-        props;
+    const { variant, caption, description, icon, color, iconColor, badge,
+        actions } = props;
     const guard = useRef(0);
     const actionsRef = useRef<HTMLDivElement>(null);
 
@@ -104,6 +112,23 @@ export const Tile = (props: ITileProps): preact.JSX.Element => {
                     color: `var(--vscode-${iconColor.replaceAll(".", "-")})`,
                 }}
             />
+            {badge && (
+                <button
+                    type="button"
+                    class="overview-tile-badge"
+                    data-tooltip={badge.label}
+                    aria-label={badge.label}
+                    onClick={(event) => {
+                        event.stopPropagation();
+                        badge.onClick();
+                    }}
+                    onKeyDown={(event) => { event.stopPropagation(); }}
+                >
+                    {/* The pulse while it polls; a stop under the pointer. */}
+                    <span class="codicon codicon-pulse" />
+                    <span class="codicon codicon-debug-stop" />
+                </button>
+            )}
             <span class="overview-tile-text">
                 <span class="overview-tile-caption">{caption}</span>
                 <span class="overview-tile-description">{description}</span>

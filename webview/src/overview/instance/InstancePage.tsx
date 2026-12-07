@@ -20,8 +20,15 @@ import { useState } from "preact/hooks";
 import {
     formatDuration,
     runningSince,
+    type FeatureState,
     type IInstanceInfo,
 } from "../../../../src/overview/instance/instanceModel.js";
+import { INSTANCE_STATUS_SECTION }
+    from "../../../../src/overview/instance/instanceProtocol.js";
+import {
+    pointsWithin,
+    type IStatusPoint,
+} from "../../../../src/overview/instance/instanceStatus.js";
 import type { IInstancePageRef }
     from "../../../../src/overview/overviewProtocol.js";
 import { CollapsibleSection } from "../CollapsibleSection.js";
@@ -30,11 +37,13 @@ import {
     useSubPageMessages,
     type ISubPageProps,
 } from "../pages.js";
+import { StatusCards } from "./StatusCards.js";
 
 /**
  * The Database Instance page of a connection: what MySQL Workbench's
- * Server Status page showed of a server, in collapsible sections. So far
- * the server's identity, read once as the page opens.
+ * Server Status page showed of a server, in collapsible sections: its
+ * identity, features and directories, read once as the page opens, and its
+ * live status, polled by the host while the section is expanded.
  */
 
 /** What the page knows of the server: nothing yet, what was read, or why not. */
@@ -43,8 +52,47 @@ interface IInstanceState {
     failed?: string;
 }
 
-/** The ids of the page's sections, kept collapsed per workspace. */
-const STATUS_SECTION = "instance.status";
+/**
+ * The live status: what the host kept and sent, why it last failed, and
+ * whether its poll was stopped (on the connection's tile).
+ */
+interface IStatusState {
+    points: IStatusPoint[];
+    failed?: string;
+    stopped?: boolean;
+}
+
+/**
+ * A row with a dot: green on, gray off, none where the server did not say.
+ *
+ * @param props `state`; `label`; `value`, what it says beside.
+ *
+ * @returns The row.
+ */
+const StateRow = (props: {
+    state?: FeatureState;
+    label: string;
+    value?: string;
+}): preact.JSX.Element => {
+    const { state, label, value } = props;
+
+    return (
+        <>
+            <dt>{label}:</dt>
+            <dd>
+                {state !== undefined && (
+                    <span class={`instance-state ${state.replace("/", "")}`}>
+                        {state !== "n/a" && <span class="instance-state-dot" />}
+                        {{ on: "On", off: "Off", "n/a": "n/a" }[state]}
+                    </span>
+                )}
+                {value !== undefined && (
+                    <span class="instance-state-value">{value}</span>
+                )}
+            </dd>
+        </>
+    );
+};
 
 /**
  * @param info What was read.
@@ -85,27 +133,68 @@ export const InstancePage = (
 ): preact.JSX.Element => {
     const { page, pageKey, snapshot, collapsed, setCollapsed, send } = props;
     const [state, setState] = useState<IInstanceState>({});
+    const [status, setStatus] = useState<IStatusState>({ points: [] });
     const connection = pageConnection(page, snapshot);
 
     useSubPageMessages(pageKey, (message) => {
-        if (message.type === "instanceInfo") {
-            setState({ info: message.info });
-        } else {
-            // What was read before stays, beside why it is stale.
-            setState((last) => { return { ...last, failed: message.message }; });
+        switch (message.type) {
+            case "instanceInfo": {
+                setState({ info: message.info });
+                break;
+            }
+
+            case "instanceFailed": {
+                // What was read before stays, beside why it is stale.
+                setState((last) => {
+                    return { ...last, failed: message.message };
+                });
+                break;
+            }
+
+            case "statusHistory": {
+                setStatus({ points: message.points });
+                break;
+            }
+
+            case "statusPoint": {
+                const { point } = message;
+                setStatus((last) => {
+                    return { points: pointsWithin([...last.points, point],
+                        point.at) };
+                });
+                break;
+            }
+
+            case "statusFailed": {
+                setStatus((last) => {
+                    return { ...last, failed: message.message };
+                });
+                break;
+            }
+
+            case "statusStopped": {
+                setStatus((last) => {
+                    return { points: last.points, stopped: true };
+                });
+                break;
+            }
+
+            default: {
+                break;
+            }
         }
     });
 
-    const status = state.failed !== undefined ? "failed"
+    const reachable = state.failed !== undefined ? "failed"
         : state.info === undefined ? "connecting" : "running";
 
     return (
         <div class="overview-instance">
             <CollapsibleSection
                 title="Server Status"
-                collapsed={collapsed[STATUS_SECTION] ?? false}
+                collapsed={collapsed[INSTANCE_STATUS_SECTION] ?? false}
                 onToggle={(isCollapsed) => {
-                    setCollapsed(STATUS_SECTION, isCollapsed);
+                    setCollapsed(INSTANCE_STATUS_SECTION, isCollapsed);
                 }}
             >
                 <div class="instance-header">
@@ -130,7 +219,7 @@ export const InstancePage = (
                             </dl>
                         )}
                     </div>
-                    <div class={`instance-status ${status}`}>
+                    <div class={`instance-status ${reachable}`}>
                         <div class="instance-status-line">
                             <span class="instance-dot" />
                             <span class="instance-status-text">
@@ -138,7 +227,7 @@ export const InstancePage = (
                                     running: "Running",
                                     connecting: "Connecting...",
                                     failed: "Not Reachable",
-                                }[status]}
+                                }[reachable]}
                             </span>
                         </div>
                         {state.failed !== undefined && (
@@ -158,6 +247,48 @@ export const InstancePage = (
                         )}
                     </div>
                 </div>
+                <StatusCards
+                    points={status.points}
+                    failed={status.failed}
+                    onResume={status.stopped === true ? () => {
+                        setStatus((last) => { return { points: last.points }; });
+                        send({ type: "resumeStatus" });
+                    } : undefined}
+                />
+                {state.info !== undefined && (
+                    <div class="instance-details">
+                        <div class="instance-detail">
+                            <h3>Available Server Features</h3>
+                            <dl class="instance-info">
+                                {state.info.features.map((feature) => {
+                                    return (
+                                        <StateRow
+                                            key={feature.name}
+                                            label={feature.name}
+                                            state={feature.state}
+                                            value={feature.detail}
+                                        />
+                                    );
+                                })}
+                            </dl>
+                        </div>
+                        <div class="instance-detail">
+                            <h3>Server Directories</h3>
+                            <dl class="instance-info">
+                                {state.info.directories.map((directory) => {
+                                    return (
+                                        <StateRow
+                                            key={directory.name}
+                                            label={directory.name}
+                                            state={directory.state}
+                                            value={directory.path ?? "n/a"}
+                                        />
+                                    );
+                                })}
+                            </dl>
+                        </div>
+                    </div>
+                )}
             </CollapsibleSection>
         </div>
     );

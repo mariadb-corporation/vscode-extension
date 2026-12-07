@@ -30,6 +30,7 @@ import type {
 export interface IOverviewSubPage {
     /** Starts reading, once the page is shown. */
     start(): void;
+
     /** One of the page's own messages. */
     onMessage(message: SubPageWebviewMessage): Promise<void>;
     /** Stops: nothing is sent from here on. */
@@ -41,10 +42,14 @@ export interface IOverviewSubPage {
  *
  * @param page The page.
  * @param post Sends one of its messages to the tab that shows it.
+ * @param holder The tab: what a page keeps going after it closes (a
+ *               connection's live status) is the tab's, until the tab
+ *               closes (`IOverviewHost.releasePages`).
  *
  * @returns The controller.
  */
 export type SubPageFactory = (
     page: OverviewPageRef,
     post: (message: SubPageHostMessage) => void,
+    holder: object,
 ) => IOverviewSubPage;

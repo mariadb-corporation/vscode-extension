@@ -30,6 +30,8 @@ import {
     type OverviewHostMessage,
 } from "../../src/overview/overviewProtocol.js";
 import { infoRows } from "../src/overview/instance/InstancePage.js";
+import { formatFigure, gapsOf, ticksOf }
+    from "../src/overview/instance/StatusCards.js";
 import { OverviewApp } from "../src/overview/OverviewApp.js";
 import { saveState } from "../src/vscodeApi.js";
 
@@ -68,6 +70,15 @@ const INFO: IInstanceInfo = {
     compileMachine: "arm64",
     uptime: 3720,
     readAt: Date.UTC(2026, 11, 7, 12, 0, 0),
+    features: [
+        { name: "Performance Schema", state: "on" },
+        { name: "Galera Cluster", state: "n/a" },
+        { name: "Storage Engines", state: "on", detail: "SPIDER, S3" },
+    ],
+    directories: [
+        { name: "Data Directory", path: "/var/lib/mysql/" },
+        { name: "General Log", state: "off", path: "/var/lib/mysql/db1.log" },
+    ],
 };
 
 const send = async (message: OverviewHostMessage): Promise<void> => {
@@ -296,13 +307,94 @@ describe("The Database Instance page", () => {
             message: { type: "instanceInfo", info: INFO } });
         expect(host.querySelector(".instance-status")?.textContent)
             .toContain("Running");
-        const labels = [...host.querySelectorAll(".instance-info dt")]
+        const labels = [...host.querySelectorAll(
+            ".instance-identity .instance-info dt")]
             .map((node) => { return node.textContent; });
         expect(labels).toEqual(["Host:", "Socket:", "Port:", "Version:",
             "Compiled For:", "Running Since:"]);
         expect(host.querySelector(".instance-info")?.textContent)
             .toContain("11.8.2-MariaDB (MariaDB Server)");
+
+        const [features, directories] = [...host.querySelectorAll(
+            ".instance-detail")].map((detail) => {
+            return [...detail.querySelectorAll("dd")].map((value) => {
+                return `${value.previousElementSibling?.textContent ?? ""} ${
+                    value.textContent ?? ""}`;
+            });
+        });
+        expect(features).toEqual(["Performance Schema: On",
+            "Galera Cluster: n/a", "Storage Engines: OnSPIDER, S3"]);
+        expect(directories).toEqual(["Data Directory: /var/lib/mysql/",
+            "General Log: Off/var/lib/mysql/db1.log"]);
     });
+
+    it("draws the live status as it comes", async () => {
+        await mount(PAGE);
+        const figures = (title: string): string[] => {
+            return [...host.querySelectorAll(
+                `.status-card[aria-label="${title}"] .status-figure-value`)]
+                .map((node) => { return node.textContent ?? ""; });
+        };
+
+        expect(figures("Connections")).toEqual(["-", "-"]);
+
+        await send({ type: "page", key, message: { type: "statusHistory",
+            points: [{ at: 0, connected: 3, running: 1 }] } });
+        await send({ type: "page", key, message: { type: "statusPoint",
+            point: { at: 3000, connected: 4, running: 0, sent: 2048,
+                received: 512, memory: 3 * 1024 * 1024 } } });
+
+        expect(figures("Connections")).toEqual(["4", "0"]);
+        expect(figures("Traffic")).toEqual(["2 KB/s", "512 B/s"]);
+        expect(figures("Memory")).toEqual(["3 MB"]);
+        const line = host.querySelector(
+            ".status-card[aria-label=\"Connections\"] .status-line");
+        expect(line?.getAttribute("d")).toMatch(/^M.*L/u);
+
+        await send({ type: "page", key, message: { type: "statusFailed",
+            message: "Lost connection" } });
+        expect(host.querySelector(".status-failed")?.textContent)
+            .toContain("Lost connection");
+        await send({ type: "page", key, message: { type: "statusPoint",
+            point: { at: 6000 } } });
+        expect(host.querySelector(".status-failed")).toBeNull();
+    });
+
+    it("says the poll was stopped, and resumes it", async () => {
+        await mount(PAGE);
+        await send({ type: "page", key, message: { type: "statusPoint",
+            point: { at: 3000, connected: 4 } } });
+
+        await send({ type: "page", key,
+            message: { type: "statusStopped" } });
+        expect(host.querySelector(".status-stopped")?.textContent)
+            .toContain("no longer polled");
+        posted.length = 0;
+
+        await click(host.querySelector(".status-stopped button"));
+
+        expect(posted).toEqual([{ type: "page", key,
+            message: { type: "resumeStatus" } }]);
+        expect(host.querySelector(".status-stopped")).toBeNull();
+        // What was drawn stays.
+        expect(host.querySelector(".status-figure-value")?.textContent)
+            .toBe("4");
+    });
+
+    it("writes figures short, and finds the stretches without samples",
+        () => {
+            expect(formatFigure(0, "count")).toBe("0");
+            expect(formatFigure(0.333, "count")).toBe("0.3");
+            expect(formatFigure(1500, "count")).toBe("1.5K");
+            expect(formatFigure(1024 * 1024 * 47, "bytes")).toBe("47 MB");
+            expect(formatFigure(75, "percent")).toBe("75%");
+            expect(ticksOf(8, "count")).toEqual([0, 5]);
+            expect(ticksOf(100, "percent")).toEqual([0, 50, 100]);
+            expect(ticksOf(381 * 1024 * 1024, "bytes")).toEqual(
+                [0, 200 * 1024 * 1024]);
+            expect(gapsOf([{ at: 0 }, { at: 3000 }, { at: 60000 },
+                { at: 63000 }])).toEqual([[3000, 60000]]);
+        });
 
     it("says why it could not read the server, and tries again", async () => {
         await mount(PAGE);
@@ -324,7 +416,8 @@ describe("The Database Instance page", () => {
     });
 
     it("says n/a for what the server did not say", () => {
-        const rows = infoRows({ version: "11.8.2-MariaDB", readAt: 0 });
+        const rows = infoRows({ version: "11.8.2-MariaDB", readAt: 0,
+            features: [], directories: [] });
 
         expect(rows).toEqual([
             ["Host", "n/a"],

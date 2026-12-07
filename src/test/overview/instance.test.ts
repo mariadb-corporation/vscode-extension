@@ -14,22 +14,36 @@
  * along with this program; if not, write to the Free Software Foundation, Inc.,
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { InstancePageController }
-    from "../../overview/instance/instancePageController.js";
+import { InstanceMonitors } from "../../overview/instance/instanceMonitor.js";
 import {
+    InstancePageController,
+    type IInstancePageServices,
+} from "../../overview/instance/instancePageController.js";
+import {
+    directoriesOf,
+    featuresOf,
     formatDuration,
     instanceInfoOf,
     runningSince,
     variablesOf,
     type IInstanceInfo,
 } from "../../overview/instance/instanceModel.js";
+import {
+    pointsWithin,
+    STATUS_INTERVAL,
+    STATUS_WINDOW,
+    statusPointOf,
+    statusSampleOf,
+    type IStatusSample,
+} from "../../overview/instance/instanceStatus.js";
 import type { InstanceHostMessage }
     from "../../overview/instance/instanceProtocol.js";
 import {
     INFO_SQL,
     SqlInstanceReader,
+    STATUS_SQL,
     type IInstanceReader,
 } from "../../overview/instance/instanceReader.js";
 import type {
@@ -45,7 +59,18 @@ const CONNECTION: IOverviewConnectionRef = {
 const PAGE: IInstancePageRef = { kind: "instance", connection: CONNECTION };
 
 const settle = async (): Promise<void> => {
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    for (let turn = 0; turn < 5; turn += 1) {
+        await Promise.resolve();
+    }
+};
+
+/**
+ * @param readAt When it was read.
+ *
+ * @returns What a server that says nothing gives.
+ */
+const bareInfo = (readAt: number): IInstanceInfo => {
+    return instanceInfoOf({}, readAt);
 };
 
 describe("The Database Instance page's model", () => {
@@ -63,21 +88,115 @@ describe("The Database Instance page's model", () => {
             { hostname: "db1", socket: "", version: "11.8.2-MariaDB",
                 version_comment: "MariaDB Server", uptime: "3720" },
             1000,
-        )).toEqual({
+        )).toMatchObject({
             hostname: "db1",
+            socket: undefined,
             version: "11.8.2-MariaDB",
             versionComment: "MariaDB Server",
             uptime: 3720,
             readAt: 1000,
         });
-        expect(instanceInfoOf({ uptime: "soon" }, 5)).toEqual({ readAt: 5 });
+        expect(instanceInfoOf({ uptime: "soon" }, 5).uptime).toBeUndefined();
     });
 
     it("works out when the server started", () => {
-        const info: IInstanceInfo = { uptime: 60, readAt: 120000 };
+        const info: IInstanceInfo = { ...bareInfo(120000), uptime: 60 };
 
         expect(runningSince(info)?.getTime()).toBe(60000);
-        expect(runningSince({ readAt: 1 })).toBeUndefined();
+        expect(runningSince(bareInfo(1))).toBeUndefined();
+    });
+
+    it("maps the server's features to MariaDB's", () => {
+        const states = (variables: Record<string, string>): string[] => {
+            return featuresOf(variables).map((feature) => {
+                return `${feature.name}: ${feature.state}${
+                    feature.detail === undefined ? "" : ` ${feature.detail}`}`;
+            });
+        };
+
+        expect(states({
+            performance_schema: "ON",
+            thread_handling: "pool-of-threads",
+            rpl_semi_sync_master_enabled: "OFF",
+            rpl_semi_sync_slave_enabled: "ON",
+            have_ssl: "DISABLED",
+            "plugin:pam": "ACTIVE",
+            "plugin:simple_password_check": "ACTIVE",
+            "plugin:cracklib_password_check": "INACTIVE",
+            "plugin:server_audit": "ACTIVE",
+            server_audit_logging: "ON",
+            log_bin: "ON",
+            innodb_encrypt_tables: "FORCE",
+            query_cache_type: "ON",
+            query_cache_size: "0",
+            event_scheduler: "DISABLED",
+            "plugin:spider": "ACTIVE",
+            "plugin:s3": "ACTIVE",
+        })).toEqual([
+            "Performance Schema: on",
+            "Thread Pool: on",
+            "Semisync Replication: on",
+            "SSL Availability: off",
+            "PAM Authentication: on",
+            "Password Validation: on simple_password_check",
+            "Audit Log: on",
+            "Galera Cluster: n/a",
+            "Binary Log: on",
+            "Data-at-Rest Encryption: on (Tables: FORCE)",
+            "Query Cache: off",
+            "Event Scheduler: off",
+            "Storage Engines: on SPIDER, S3",
+        ]);
+        expect(states({ wsrep_on: "OFF", "plugin:server_audit": "ACTIVE",
+            server_audit_logging: "OFF" })).toEqual([
+            "Performance Schema: n/a",
+            "Thread Pool: n/a",
+            "Semisync Replication: n/a",
+            "SSL Availability: n/a",
+            "PAM Authentication: off",
+            "Password Validation: off",
+            "Audit Log: off",
+            "Galera Cluster: off",
+            "Binary Log: n/a",
+            "Data-at-Rest Encryption: n/a",
+            "Query Cache: n/a",
+            "Event Scheduler: n/a",
+            "Storage Engines: off (ColumnStore, Spider, S3, CONNECT)",
+        ]);
+    });
+
+    it("lists the directories, log files under the data directory", () => {
+        expect(directoriesOf({
+            basedir: "/opt/mariadb",
+            datadir: "/var/lib/mysql/",
+            plugin_dir: "/opt/mariadb/lib/plugin/",
+            tmpdir: "/tmp",
+            log_error: "error.log",
+            log_output: "FILE,TABLE",
+            general_log: "OFF",
+            general_log_file: "host.log",
+            slow_query_log: "ON",
+            slow_query_log_file: "/var/log/slow.log",
+        })).toEqual([
+            { name: "Base Directory", path: "/opt/mariadb" },
+            { name: "Data Directory", path: "/var/lib/mysql/" },
+            { name: "Plugins Directory", path: "/opt/mariadb/lib/plugin/" },
+            { name: "Tmp Directory", path: "/tmp" },
+            { name: "Error Log", state: "on",
+                path: "/var/lib/mysql/error.log" },
+            { name: "General Log", state: "off",
+                path: "/var/lib/mysql/host.log" },
+            { name: "Slow Query Log", state: "on",
+                path: "/var/log/slow.log" },
+        ]);
+        expect(directoriesOf({ log_error: "", log_output: "TABLE",
+            general_log: "ON" }).slice(4)).toEqual([
+            { name: "Error Log", state: "on", path: "[Standard error]" },
+            { name: "General Log", state: "on",
+                path: "[Stored in database]" },
+            { name: "Slow Query Log", state: "n/a",
+                path: "[Stored in database]" },
+        ]);
     });
 
     it("says a duration in its two largest units", () => {
@@ -104,67 +223,292 @@ describe("SqlInstanceReader", () => {
                 ]);
             }, () => { return 42; });
 
-            expect(await reader.readInfo(CONNECTION)).toEqual({
+            expect(await reader.readInfo(CONNECTION)).toMatchObject({
                 version: "11.8.2-MariaDB",
                 uptime: 10,
                 readAt: 42,
             });
             expect(statements).toEqual([INFO_SQL]);
-            expect(INFO_SQL).toBe("SELECT VARIABLE_NAME AS Variable_name, "
-                + "VARIABLE_VALUE AS Value FROM "
-                + "information_schema.GLOBAL_VARIABLES WHERE VARIABLE_NAME "
-                + "IN ('hostname', 'socket', 'port', 'version', "
-                + "'version_comment', 'version_compile_os', "
-                + "'version_compile_machine') UNION ALL SELECT VARIABLE_NAME, "
-                + "VARIABLE_VALUE FROM information_schema.GLOBAL_STATUS "
-                + "WHERE VARIABLE_NAME IN ('Uptime')");
+            expect(INFO_SQL).toMatch(/^SELECT VARIABLE_NAME AS Variable_name, VARIABLE_VALUE AS Value FROM information_schema\.GLOBAL_VARIABLES WHERE VARIABLE_NAME IN \('hostname', .*\) UNION ALL SELECT VARIABLE_NAME, VARIABLE_VALUE FROM information_schema\.GLOBAL_STATUS WHERE VARIABLE_NAME IN \('Uptime'\) UNION ALL SELECT CONCAT\('plugin:', PLUGIN_NAME\), PLUGIN_STATUS FROM information_schema\.PLUGINS WHERE PLUGIN_NAME IN \('pam', .*'CONNECT'\)$/u);
         });
+
+    it("reads the live status in one statement", async () => {
+        const reader = new SqlInstanceReader((_connection, sql) => {
+            expect(sql).toBe(STATUS_SQL);
+
+            return Promise.resolve([
+                { Variable_name: "THREADS_CONNECTED", Value: "3" },
+                { Variable_name: "MEMORY_USED", Value: "" },
+            ]);
+        }, () => { return 7; });
+
+        expect(await reader.readStatus(CONNECTION)).toEqual({ at: 7,
+            values: { threads_connected: 3 } });
+        expect(STATUS_SQL).toMatch(/FROM information_schema\.GLOBAL_STATUS WHERE VARIABLE_NAME IN \('Uptime', 'Threads_connected', .*'Memory_used'\)$/u);
+    });
+});
+
+describe("The live status", () => {
+    const sample = (at: number, values: Record<string, number>,
+    ): IStatusSample => {
+        return { at, values };
+    };
+
+    it("keeps only the numbers a sample has", () => {
+        expect(statusSampleOf({ uptime: "5", version: "x", empty: " " }, 1))
+            .toEqual({ at: 1, values: { uptime: 5 } });
+    });
+
+    it("turns counters into rates, the poll's own left out", () => {
+        const first = sample(0, { uptime: 100, bytes_sent: 1000,
+            com_select: 10, questions: 20, threads_running: 3,
+            threads_connected: 4, innodb_buffer_pool_pages_free: 25,
+            innodb_buffer_pool_pages_total: 100, memory_used: 512 });
+        const second = sample(2000, { uptime: 102, bytes_sent: 3000,
+            com_select: 15, questions: 21, threads_running: 1 });
+
+        expect(statusPointOf(first)).toEqual({
+            at: 0,
+            connected: 4,
+            running: 2,
+            bufferPool: 75,
+            memory: 512,
+        });
+        expect(statusPointOf(second, first)).toEqual({
+            at: 2000,
+            running: 0,
+            sent: 1000,
+            selects: 2,
+            questions: 0,
+        });
+    });
+
+    it("makes no rate across a gap or a restart", () => {
+        const first = sample(0, { uptime: 100, bytes_sent: 1000 });
+
+        expect(statusPointOf(sample(60000, { uptime: 160, bytes_sent: 2000 }),
+            first).sent).toBeUndefined();
+        expect(statusPointOf(sample(3000, { uptime: 2, bytes_sent: 2000 }),
+            first).sent).toBeUndefined();
+    });
+
+    it("keeps the window and the point just before it", () => {
+        const points = [{ at: 0 }, { at: 1000 }, { at: STATUS_WINDOW + 500 },
+            { at: STATUS_WINDOW + 2000 }];
+
+        expect(pointsWithin(points, STATUS_WINDOW + 2000)).toEqual(
+            points.slice(1));
+        expect(pointsWithin(points.slice(0, 2), 10 * STATUS_WINDOW)).toEqual(
+            [{ at: 1000 }]);
+    });
+});
+
+/**
+ * @param readInfo How the header is read.
+ * @param readStatus How the live status is read.
+ *
+ * @returns A reader over them.
+ */
+const readerOf = (
+    readInfo: IInstanceReader["readInfo"],
+    readStatus: IInstanceReader["readStatus"] = () => {
+        return Promise.resolve({ at: Date.now(), values: {} });
+    },
+): IInstanceReader => {
+    return { readInfo, readStatus };
+};
+
+describe("InstanceMonitors", () => {
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    /**
+     * @returns Monitors over a server whose connections count up, each
+     *          read, and how many reads there were.
+     */
+    const counting = (): { monitors: InstanceMonitors; reads(): number } => {
+        let reads = 0;
+        const monitors = new InstanceMonitors(readerOf(
+            () => { return Promise.resolve(bareInfo(0)); },
+            () => {
+                reads += 1;
+
+                return Promise.resolve({ at: Date.now(),
+                    values: { threads_connected: reads } });
+            },
+        ));
+
+        return { monitors, reads: () => { return reads; } };
+    };
+
+    it("polls while any tab holds it, watched or not", async () => {
+        const { monitors, reads } = counting();
+        const monitor = monitors.of(CONNECTION);
+        const changes: string[][] = [];
+        monitors.onDidChange(() => {
+            changes.push(monitors.polling.map((ref) => { return ref.uri; }));
+        });
+        const overview = {};
+        const movedOut = {};
+        const seen: number[] = [];
+        const watch = monitor.watch({
+            point: (point) => { seen.push(point.connected ?? -1); },
+            failed: () => { /* none */ },
+            stopped: () => { /* none */ },
+        });
+
+        monitor.hold(overview);
+        monitor.hold(movedOut);
+        await settle();
+        await vi.advanceTimersByTimeAsync(STATUS_INTERVAL);
+        watch.dispose();
+        // Not watched: still polled, for the tabs.
+        await vi.advanceTimersByTimeAsync(STATUS_INTERVAL);
+        expect(seen).toEqual([1, 2]);
+        expect(reads()).toBe(3);
+
+        monitors.release(overview);
+        await vi.advanceTimersByTimeAsync(STATUS_INTERVAL);
+        expect(reads()).toBe(4);
+        monitors.release(movedOut);
+        await vi.advanceTimersByTimeAsync(5 * STATUS_INTERVAL);
+        expect(reads()).toBe(4);
+        expect(changes).toEqual([[CONNECTION.uri], []]);
+        // Its points are kept for the page shown again.
+        expect(monitor.points.map((point) => {
+            return point.connected;
+        })).toEqual([1, 2, 3, 4]);
+        monitors.dispose();
+    });
+
+    it("stops for every tab, telling the watchers", async () => {
+        const { monitors, reads } = counting();
+        const monitor = monitors.of(CONNECTION);
+        const told: string[] = [];
+        monitor.watch({
+            point: () => { told.push("point"); },
+            failed: () => { /* none */ },
+            stopped: () => { told.push("stopped"); },
+        });
+
+        monitor.hold({});
+        monitor.hold({});
+        await settle();
+        monitor.stop();
+        await vi.advanceTimersByTimeAsync(5 * STATUS_INTERVAL);
+
+        expect(told).toEqual(["point", "stopped"]);
+        expect(reads()).toBe(1);
+        expect(monitors.polling).toEqual([]);
+        monitors.dispose();
+    });
+
+    it("stops a connection no longer listed", async () => {
+        const { monitors, reads } = counting();
+        monitors.of(CONNECTION).hold({});
+        await settle();
+
+        monitors.retain(new Set([`${CONNECTION.kind}:${CONNECTION.uri}`]));
+        await vi.advanceTimersByTimeAsync(STATUS_INTERVAL);
+        expect(reads()).toBe(2);
+        monitors.retain(new Set());
+        await vi.advanceTimersByTimeAsync(5 * STATUS_INTERVAL);
+
+        expect(reads()).toBe(2);
+        expect(monitors.polling).toEqual([]);
+        monitors.dispose();
+    });
+
+    it("tells the watchers why a read failed", async () => {
+        const monitors = new InstanceMonitors(readerOf(
+            () => { return Promise.resolve(bareInfo(0)); },
+            () => { return Promise.reject(new Error("gone")); },
+        ));
+        const monitor = monitors.of(CONNECTION);
+        const failures: string[] = [];
+        monitor.watch({
+            point: () => { /* none */ },
+            failed: (message) => { failures.push(message); },
+            stopped: () => { /* none */ },
+        });
+
+        monitor.hold({});
+        await settle();
+        monitors.dispose();
+
+        expect(failures).toEqual(["gone"]);
+    });
 });
 
 describe("InstancePageController", () => {
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    const HOLDER = {};
+
     const controllerOver = (reader: IInstanceReader): {
         controller: InstancePageController;
+        monitors: InstanceMonitors;
         posted: InstanceHostMessage[];
+        info(): InstanceHostMessage[];
         logs: string[];
     } => {
         const posted: InstanceHostMessage[] = [];
         const logs: string[] = [];
-        const controller = new InstancePageController(PAGE, reader,
-            (message) => { posted.push(message); },
-            (message) => { logs.push(message); });
+        const monitors = new InstanceMonitors(reader);
+        const services: IInstancePageServices = {
+            reader,
+            monitors,
+            log: (message) => { logs.push(message); },
+        };
+        const controller = new InstancePageController(PAGE, services,
+            (message) => { posted.push(message); }, HOLDER);
 
-        return { controller, posted, logs };
+        return {
+            controller,
+            monitors,
+            posted,
+            // The header's messages only.
+            info: () => {
+                return posted.filter((message) => {
+                    return message.type.startsWith("instance");
+                });
+            },
+            logs,
+        };
     };
 
+    afterEach(() => {
+        // Nothing polls on past a test.
+        vi.clearAllTimers();
+    });
+
     it("reads the server once started", async () => {
-        const { controller, posted } = controllerOver({
-            readInfo: () => { return Promise.resolve({ readAt: 1 }); },
-        });
+        const { controller, info } = controllerOver(readerOf(
+            () => { return Promise.resolve(bareInfo(1)); }));
 
         controller.start();
         await settle();
 
-        expect(posted).toEqual([{ type: "instanceInfo",
-            info: { readAt: 1 } }]);
+        expect(info()).toEqual([{ type: "instanceInfo",
+            info: bareInfo(1) }]);
     });
 
     it("says why it could not, and reads again on a retry", async () => {
         let fail = true;
-        const { controller, posted, logs } = controllerOver({
-            readInfo: () => {
-                return fail ? Promise.reject(new Error("Access denied"))
-                    : Promise.resolve({ readAt: 2 });
-            },
-        });
+        const { controller, info, logs } = controllerOver(readerOf(() => {
+            return fail ? Promise.reject(new Error("Access denied"))
+                : Promise.resolve(bareInfo(2));
+        }));
 
         controller.start();
         await settle();
         fail = false;
         await controller.onMessage({ type: "retry" });
 
-        expect(posted).toEqual([
+        expect(info()).toEqual([
             { type: "instanceFailed", message: "Access denied" },
-            { type: "instanceInfo", info: { readAt: 2 } },
+            { type: "instanceInfo", info: bareInfo(2) },
         ]);
         expect(logs).toEqual(["The Database Instance page could not read "
             + "'mariadb://dba@localhost:3311': Access denied"]);
@@ -172,24 +516,83 @@ describe("InstancePageController", () => {
 
     it("sends nothing once disposed, nor for a read overtaken", async () => {
         const reads: Array<(info: IInstanceInfo) => void> = [];
-        const { controller, posted } = controllerOver({
-            readInfo: () => {
-                return new Promise((resolve) => { reads.push(resolve); });
-            },
-        });
+        const { controller, posted, info } = controllerOver(readerOf(() => {
+            return new Promise((resolve) => { reads.push(resolve); });
+        }));
 
         controller.start();
         void controller.onMessage({ type: "retry" });
-        reads[0]!({ readAt: 1 });
-        reads[1]!({ readAt: 2 });
+        reads[0]!(bareInfo(1));
+        reads[1]!(bareInfo(2));
         await settle();
-        expect(posted).toEqual([{ type: "instanceInfo",
-            info: { readAt: 2 } }]);
+        expect(info()).toEqual([{ type: "instanceInfo",
+            info: bareInfo(2) }]);
 
         void controller.onMessage({ type: "retry" });
         controller.dispose();
-        reads[2]!({ readAt: 3 });
+        const sent = posted.length;
+        reads[2]!(bareInfo(3));
+        await vi.advanceTimersByTimeAsync(2 * STATUS_INTERVAL);
+        expect(posted).toHaveLength(sent);
+    });
+
+    it("starts the live status for its tab, which outlives the page",
+        async () => {
+            let reads = 0;
+            const { controller, monitors, posted } = controllerOver(readerOf(
+                () => { return Promise.resolve(bareInfo(1)); },
+                () => {
+                    reads += 1;
+
+                    return Promise.resolve({ at: reads * 1000,
+                        values: { threads_connected: reads } });
+                },
+            ));
+            const status = (): InstanceHostMessage[] => {
+                return posted.filter((message) => {
+                    return message.type.startsWith("status");
+                });
+            };
+
+            controller.start();
+            await settle();
+            expect(status()).toEqual([
+                { type: "statusHistory", points: [] },
+                { type: "statusPoint", point: { at: 1000, connected: 1 } },
+            ]);
+
+            // The page closed: the tab still keeps it polled.
+            controller.dispose();
+            await vi.advanceTimersByTimeAsync(STATUS_INTERVAL);
+            expect(reads).toBe(2);
+            expect(status()).toHaveLength(2);
+
+            monitors.release(HOLDER);
+            await vi.advanceTimersByTimeAsync(5 * STATUS_INTERVAL);
+            expect(reads).toBe(2);
+        });
+
+    it("says the poll stopped, and resumes it on asking", async () => {
+        let reads = 0;
+        const { controller, monitors, posted } = controllerOver(readerOf(
+            () => { return Promise.resolve(bareInfo(1)); },
+            () => {
+                reads += 1;
+
+                return Promise.resolve({ at: reads * 1000, values: {} });
+            },
+        ));
+
+        controller.start();
         await settle();
-        expect(posted).toHaveLength(1);
+        monitors.of(CONNECTION).stop();
+        expect(posted.at(-1)).toEqual({ type: "statusStopped" });
+
+        await controller.onMessage({ type: "resumeStatus" });
+        await settle();
+        expect(reads).toBe(2);
+        expect(monitors.polling).toEqual([CONNECTION]);
+        controller.dispose();
+        monitors.dispose();
     });
 });

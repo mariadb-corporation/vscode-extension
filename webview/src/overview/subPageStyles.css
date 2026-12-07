@@ -205,3 +205,164 @@
 .instance-retry:hover {
     background: var(--vscode-button-hoverBackground);
 }
+
+/* The live cards, as slipstream-menubar-item's stats panel draws them. */
+.status-cards-area {
+    margin-top: 24px;
+}
+
+.status-failed {
+    margin: 0 0 8px;
+    color: var(--vscode-errorForeground);
+    overflow-wrap: anywhere;
+}
+
+.status-stopped {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 8px;
+}
+
+.status-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+}
+
+.status-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 10px;
+    background: var(--vscode-editorWidget-background,
+        var(--vscode-sideBar-background));
+}
+
+.status-card-title {
+    font-size: 85%;
+    font-weight: 600;
+    text-transform: uppercase;
+    opacity: 0.7;
+}
+
+.status-figures {
+    display: flex;
+    gap: 16px;
+}
+
+.status-figure-label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 80%;
+    opacity: 0.7;
+}
+
+.status-figure-value {
+    font-size: 110%;
+    font-variant-numeric: tabular-nums;
+}
+
+.status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--series);
+}
+
+/* The plot, and the y labels on its right in a column of their own. */
+.status-chart {
+    display: grid;
+    grid-template-columns: 1fr 44px;
+    gap: 4px;
+    height: 72px;
+}
+
+.status-plot {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+.status-grid {
+    stroke: var(--vscode-foreground);
+    stroke-opacity: 0.12;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+
+.status-gap {
+    fill: var(--vscode-foreground);
+    fill-opacity: 0.08;
+}
+
+.status-line {
+    fill: none;
+    stroke: var(--series);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.status-axis {
+    position: relative;
+    font-size: 75%;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.7;
+}
+
+.status-axis span {
+    position: absolute;
+    left: 0;
+    transform: translateY(-50%);
+    white-space: nowrap;
+}
+
+.status-blue { --series: var(--vscode-charts-blue); }
+.status-green { --series: var(--vscode-charts-green); }
+.status-orange { --series: var(--vscode-charts-orange); }
+.status-purple { --series: var(--vscode-charts-purple); }
+.status-red { --series: var(--vscode-charts-red); }
+.status-yellow { --series: var(--vscode-charts-yellow); }
+
+/* Available Server Features and Server Directories, side by side. */
+.instance-details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 24px;
+    margin-top: 24px;
+}
+
+.instance-detail h3 {
+    margin: 0 0 8px;
+    font-size: 100%;
+    font-weight: 600;
+}
+
+.instance-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: 8px;
+}
+
+.instance-state-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--vscode-disabledForeground);
+}
+
+.instance-state.on .instance-state-dot {
+    background: var(--vscode-testing-iconPassed);
+}
+
+.instance-state.na {
+    opacity: 0.7;
+}
+
+.instance-state-value {
+    font-weight: normal;
+}

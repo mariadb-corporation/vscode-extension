@@ -18,12 +18,19 @@
 import { escapeString } from "../../sql/queryBuilder.js";
 import type { IOverviewConnectionRef } from "../overviewProtocol.js";
 import {
+    INFO_PLUGINS,
     INFO_STATUS,
     INFO_VARIABLES,
     instanceInfoOf,
+    PLUGIN_PREFIX,
     variablesOf,
     type IInstanceInfo,
 } from "./instanceModel.js";
+import {
+    STATUS_VARIABLES,
+    statusSampleOf,
+    type IStatusSample,
+} from "./instanceStatus.js";
 
 /**
  * Where the Database Instance page reads the server: the one place its
@@ -38,6 +45,14 @@ export interface IInstanceReader {
      *          read.
      */
     readInfo(connection: IOverviewConnectionRef): Promise<IInstanceInfo>;
+
+    /**
+     * @param connection The connection.
+     *
+     * @returns The status variables the live cards draw; rejects where
+     *          they cannot be read.
+     */
+    readStatus(connection: IOverviewConnectionRef): Promise<IStatusSample>;
 }
 
 /**
@@ -64,15 +79,24 @@ const nameList = (names: readonly string[]): string => {
 };
 
 /**
- * The header's variables and status in one round trip, named as `SHOW
- * VARIABLES` names its columns.
+ * The header's variables, status and plugins in one round trip, named as
+ * `SHOW VARIABLES` names its columns; a plugin's name carries
+ * `PLUGIN_PREFIX`, its value is its status.
  */
 export const INFO_SQL = "SELECT VARIABLE_NAME AS Variable_name, "
     + "VARIABLE_VALUE AS Value FROM information_schema.GLOBAL_VARIABLES "
     + `WHERE VARIABLE_NAME IN (${nameList(INFO_VARIABLES)}) UNION ALL `
     + "SELECT VARIABLE_NAME, VARIABLE_VALUE FROM "
     + "information_schema.GLOBAL_STATUS "
-    + `WHERE VARIABLE_NAME IN (${nameList(INFO_STATUS)})`;
+    + `WHERE VARIABLE_NAME IN (${nameList(INFO_STATUS)}) UNION ALL `
+    + `SELECT CONCAT('${PLUGIN_PREFIX}', PLUGIN_NAME), PLUGIN_STATUS FROM `
+    + "information_schema.PLUGINS "
+    + `WHERE PLUGIN_NAME IN (${nameList(INFO_PLUGINS)})`;
+
+/** The live cards' status variables, named as `INFO_SQL` names them. */
+export const STATUS_SQL = "SELECT VARIABLE_NAME AS Variable_name, "
+    + "VARIABLE_VALUE AS Value FROM information_schema.GLOBAL_STATUS "
+    + `WHERE VARIABLE_NAME IN (${nameList(STATUS_VARIABLES)})`;
 
 /** Reads the server with SQL, on the connection's UI session. */
 export class SqlInstanceReader implements IInstanceReader {
@@ -90,5 +114,12 @@ export class SqlInstanceReader implements IInstanceReader {
     ): Promise<IInstanceInfo> {
         return instanceInfoOf(
             variablesOf(await this.query(connection, INFO_SQL)), this.now());
+    }
+
+    public async readStatus(
+        connection: IOverviewConnectionRef,
+    ): Promise<IStatusSample> {
+        return statusSampleOf(
+            variablesOf(await this.query(connection, STATUS_SQL)), this.now());
     }
 }

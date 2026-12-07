@@ -236,6 +236,7 @@ export class OverviewPanel extends OverviewPanelBase {
         this.#ready = true;
         this.#sendGreeting();
         this.sendCollapsed();
+        this.sendPolling();
         if (this.#target !== undefined) {
             this.post({ type: "showHome", target: this.#target });
             this.#target = undefined;

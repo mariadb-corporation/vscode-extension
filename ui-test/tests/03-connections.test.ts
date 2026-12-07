@@ -49,6 +49,7 @@ import {
     menuAction,
     menuConfirm,
     openDialog,
+    OVERVIEW_TITLE,
     openSection,
     runCommand,
     SANDBOX_PASSWORD,
@@ -590,6 +591,86 @@ describe("Connections", () => {
                 path))).includes("Disconnect");
         }, "the connection to open");
     });
+
+    it("opens the sandbox's Database Instance page from the overview",
+        async () => {
+            await runCommand("MariaDB: Show MariaDB Overview");
+            const found = await inDialog(OVERVIEW_TITLE, async (view) => {
+                const section = "section[aria-label='Database Connections']";
+                const tile = By.css(`${section} `
+                    + `.overview-tile[data-tooltip='mariadb://${ADDRESS}']`);
+                await waitFor(async () => {
+                    return (await view.findWebElements(By.css(
+                        `${section} .overview-tile`))).length > 0;
+                }, "the connection tiles", SERVER_TIMEOUT);
+                // The sandbox's connection is in its folder.
+                if ((await view.findWebElements(tile)).length === 0) {
+                    for (const folder of await view.findWebElements(By.css(
+                        `${section} .overview-tile-folder`))) {
+                        if ((await folder.getText()).includes("Sandboxes")) {
+                            await folder.click();
+                            break;
+                        }
+                    }
+                }
+                await (await waitFor(async () => {
+                    return (await view.findWebElements(tile))[0];
+                }, "the sandbox's tile")).click();
+
+                const text = async (css: string): Promise<string[]> => {
+                    return await Promise.all((await view.findWebElements(
+                        By.css(css))).map(async (element) => {
+                        return await element.getText();
+                    }));
+                };
+                // Read once, then polled: a figure in every card, and the
+                // rates once a second sample came.
+                await waitFor(async () => {
+                    return (await text(".instance-status-text"))
+                        .includes("Running");
+                }, "the server to be read", SERVER_TIMEOUT);
+                await waitFor(async () => {
+                    return !(await text(".status-figure-value"))
+                        .includes("-");
+                }, "every card's figures", SERVER_TIMEOUT);
+
+                const page = {
+                    path: await text(".overview-page-path .overview-crumb"),
+                    cards: await text(".status-card-title"),
+                    features: await text(".instance-detail h3"),
+                    lines: (await view.findWebElements(By.css(
+                        ".status-line[d^='M']"))).length,
+                };
+                await screenshot("03-instance-page");
+
+                // Back home, the tile says its status is polled, and its
+                // mark stops that.
+                await (await view.findWebElement(By.css(
+                    ".overview-page-path .overview-crumb"))).click();
+                const badge = By.css(`${section} .overview-tile`
+                    + `[data-tooltip='mariadb://${ADDRESS}'] `
+                    + ".overview-tile-badge");
+                const mark = await waitFor(async () => {
+                    return (await view.findWebElements(badge))[0];
+                }, "the polling mark on the sandbox's tile");
+                await screenshot("03-instance-polling");
+                await mark.click();
+                await waitFor(async () => {
+                    return (await view.findWebElements(badge)).length === 0;
+                }, "the polling mark to go");
+
+                return page;
+            });
+            await new EditorView().closeEditor(OVERVIEW_TITLE);
+
+            assert.deepEqual(found.path, ["Overview", "Database Connections",
+                "Sandboxes", `Database Instance (${ADDRESS})`]);
+            assert.deepEqual(found.cards, ["CONNECTIONS", "TRAFFIC", "QUERIES",
+                "INNODB BUFFER POOL", "INNODB I/O", "MEMORY"]);
+            assert.deepEqual(found.features,
+                ["Available Server Features", "Server Directories"]);
+            assert.ok(found.lines >= 6, `${String(found.lines)} lines drawn`);
+        });
 
     it("deletes the connection, then the empty folder", async () => {
         assert.match(await menuConfirm(connections, ["Crew", `${CAPTION} 2`],

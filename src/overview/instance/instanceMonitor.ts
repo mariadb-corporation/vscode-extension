@@ -1,0 +1,264 @@
+/*
+ * Copyright (c) 2026, MariaDB plc.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License, version 2.0,
+ * as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See
+ * the GNU General Public License, version 2.0, for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software Foundation, Inc.,
+ * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
+ */
+
+import { errorText } from "../../text.js";
+import {
+    connectionKey,
+    type IOverviewConnectionRef,
+} from "../overviewProtocol.js";
+import type { IInstanceReader } from "./instanceReader.js";
+import {
+    pointsWithin,
+    STATUS_INTERVAL,
+    statusPointOf,
+    type IStatusPoint,
+    type IStatusSample,
+} from "./instanceStatus.js";
+
+/** What a page showing a connection's status is told. */
+export interface IStatusWatcher {
+    /** A new point. */
+    point(point: IStatusPoint): void;
+    /** The status could not be read: why. */
+    failed(message: string): void;
+    /** The poll was stopped (the stop on the connection's tile). */
+    stopped(): void;
+}
+
+/** Stops watching. */
+export interface IStatusWatch {
+    dispose(): void;
+}
+
+/**
+ * One connection's live status. Polled every `STATUS_INTERVAL` while any
+ * holder keeps it - a tab of the overview that opened its page, until the
+ * tab closes - whether or not a page shows it; watchers are told of each
+ * point. Its points of the last `STATUS_WINDOW` are kept, so a page shown
+ * again has them at once.
+ */
+export class InstanceMonitor {
+    #points: IStatusPoint[] = [];
+    #last?: IStatusSample;
+    readonly #holders = new Set<object>();
+    readonly #watchers = new Set<IStatusWatcher>();
+    #timer?: ReturnType<typeof setTimeout>;
+    #reading = false;
+
+    /**
+     * @param connection The connection.
+     * @param reader Where the status is read.
+     * @param changed Called when it starts or stops polling.
+     */
+    public constructor(
+        public readonly connection: IOverviewConnectionRef,
+        private readonly reader: IInstanceReader,
+        private readonly changed: () => void,
+    ) { }
+
+    /** The points within the window, oldest first. */
+    public get points(): IStatusPoint[] {
+        const newest = this.#points.at(-1);
+
+        return newest === undefined ? []
+            : pointsWithin(this.#points, newest.at);
+    }
+
+    /** Whether it is polled. */
+    public get polling(): boolean {
+        return this.#holders.size > 0;
+    }
+
+    /**
+     * Keeps it polled for a holder, polling at once where it was not.
+     *
+     * @param holder Who keeps it: a tab.
+     */
+    public hold(holder: object): void {
+        const was = this.polling;
+        this.#holders.add(holder);
+        if (!was) {
+            void this.#poll();
+            this.changed();
+        }
+    }
+
+    /**
+     * Lets a holder go; the poll stops with the last one.
+     *
+     * @param holder The holder.
+     */
+    public release(holder: object): void {
+        if (this.#holders.delete(holder) && !this.polling) {
+            this.#halt();
+            this.changed();
+        }
+    }
+
+    /** Stops polling for every holder, telling the watchers. */
+    public stop(): void {
+        if (!this.polling) {
+            return;
+        }
+        this.#holders.clear();
+        this.#halt();
+        for (const watcher of this.#watchers) {
+            watcher.stopped();
+        }
+        this.changed();
+    }
+
+    /**
+     * Tells a watcher of each point from now on.
+     *
+     * @param watcher The watcher.
+     *
+     * @returns What stops telling it.
+     */
+    public watch(watcher: IStatusWatcher): IStatusWatch {
+        this.#watchers.add(watcher);
+
+        return { dispose: () => { this.#watchers.delete(watcher); } };
+    }
+
+    /** Stops the timer; a read under way ends without polling again. */
+    #halt(): void {
+        clearTimeout(this.#timer);
+        this.#timer = undefined;
+    }
+
+    /**
+     * Reads the status once, tells the watchers, and polls again an
+     * interval after this read started, while it is held.
+     *
+     * @returns Nothing.
+     */
+    async #poll(): Promise<void> {
+        this.#halt();
+        if (this.#reading) {
+            // The read under way polls again once it is done.
+            return;
+        }
+        this.#reading = true;
+        const started = Date.now();
+        try {
+            const sample = await this.reader.readStatus(this.connection);
+            const point = statusPointOf(sample, this.#last);
+            this.#last = sample;
+            this.#points = pointsWithin([...this.#points, point], point.at);
+            for (const watcher of this.#watchers) {
+                watcher.point(point);
+            }
+        } catch (error) {
+            for (const watcher of this.#watchers) {
+                watcher.failed(errorText(error));
+            }
+        } finally {
+            this.#reading = false;
+        }
+        if (this.polling) {
+            this.#timer = setTimeout(() => { void this.#poll(); },
+                Math.max(0, STATUS_INTERVAL - (Date.now() - started)));
+        }
+    }
+}
+
+/** The live status of each connection whose page was opened. */
+export class InstanceMonitors {
+    readonly #monitors = new Map<string, InstanceMonitor>();
+    readonly #listeners = new Set<() => void>();
+
+    /**
+     * @param reader Where the status is read.
+     */
+    public constructor(private readonly reader: IInstanceReader) { }
+
+    /**
+     * @param connection A connection.
+     *
+     * @returns Its monitor, made where there was none.
+     */
+    public of(connection: IOverviewConnectionRef): InstanceMonitor {
+        const key = connectionKey(connection);
+        let monitor = this.#monitors.get(key);
+        if (monitor === undefined) {
+            monitor = new InstanceMonitor(connection, this.reader, () => {
+                for (const listener of this.#listeners) {
+                    listener();
+                }
+            });
+            this.#monitors.set(key, monitor);
+        }
+
+        return monitor;
+    }
+
+    /** The connections polled. */
+    public get polling(): IOverviewConnectionRef[] {
+        return [...this.#monitors.values()].filter((monitor) => {
+            return monitor.polling;
+        }).map((monitor) => { return monitor.connection; });
+    }
+
+    /**
+     * Tells when a connection starts or stops being polled.
+     *
+     * @param listener What is told.
+     *
+     * @returns What stops telling it.
+     */
+    public onDidChange(listener: () => void): { dispose(): void } {
+        this.#listeners.add(listener);
+
+        return { dispose: () => { this.#listeners.delete(listener); } };
+    }
+
+    /**
+     * Lets a holder go from every connection it kept polled: its tab
+     * closed.
+     *
+     * @param holder The holder.
+     */
+    public release(holder: object): void {
+        for (const monitor of this.#monitors.values()) {
+            monitor.release(holder);
+        }
+    }
+
+    /**
+     * Stops polling the connections no longer listed, and forgets them.
+     *
+     * @param listed The keys (`connectionKey`) of the connections there are.
+     */
+    public retain(listed: ReadonlySet<string>): void {
+        for (const [key, monitor] of this.#monitors) {
+            if (!listed.has(key)) {
+                monitor.stop();
+                this.#monitors.delete(key);
+            }
+        }
+    }
+
+    /** Stops every poll. Used when the extension shuts down. */
+    public dispose(): void {
+        for (const monitor of this.#monitors.values()) {
+            monitor.stop();
+        }
+        this.#monitors.clear();
+        this.#listeners.clear();
+    }
+}

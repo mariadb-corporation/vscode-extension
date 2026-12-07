@@ -265,6 +265,31 @@ describe("OverviewApp", () => {
             expect(host.querySelector(".overview-page-toolbar")).not.toBeNull();
         });
 
+    it("marks a polled connection's tile, and stops it on the mark",
+        async () => {
+            await mount();
+            const badge = (): HTMLElement | null => {
+                return tile("root@localhost:3306")
+                    .querySelector(".overview-tile-badge");
+            };
+            expect(badge()).toBeNull();
+
+            await send({ type: "polling",
+                connections: [{ uri: LOCAL.uri, kind: "gui" }] });
+            expect(badge()?.getAttribute("aria-label"))
+                .toBe("Polling the server's status every 3 seconds. "
+                    + "Click to stop.");
+            posted.length = 0;
+
+            await click(badge()!);
+
+            // The mark's own: the tile does not open.
+            expect(posted).toEqual([{ type: "stopPolling",
+                connection: { uri: LOCAL.uri, kind: "gui" } }]);
+            await send({ type: "polling", connections: [] });
+            expect(badge()).toBeNull();
+        });
+
     it("adds a new connection in the folder shown", async () => {
         await mount();
         await click(tile("Production"));

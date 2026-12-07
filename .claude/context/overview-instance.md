@@ -9,11 +9,14 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 
 | File | Purpose |
 | --- | --- |
-| `src/overview/instance/instanceModel.ts` | `IInstanceInfo`, the variables read (`INFO_VARIABLES`, `INFO_STATUS`), turning name / value rows into it (`variablesOf`, `instanceInfoOf`), `formatDuration`, `runningSince`. Pure; shared by the webview and the host. |
-| `src/overview/instance/instanceReader.ts` | `IInstanceReader`, the one place with the page's SQL (`INFO_SQL`), and `SqlInstanceReader` over a `RowsQuery` (in `extension.ts`: `connect` on the UI Backend, `executeSql`, `rowsOf`). |
-| `src/overview/instance/instancePageController.ts` | The page's controller: reads once it starts and on `retry`, drops a read the page closed on or a newer one overtook. |
-| `src/overview/instance/instanceProtocol.ts` | `instanceInfo`, `instanceFailed` to the page; `retry` from it - inside the overview's `page` messages. |
-| `webview/src/overview/instance/InstancePage.tsx` | The page: the Server Status section with the header. |
+| `src/overview/instance/instanceModel.ts` | `IInstanceInfo`, the variables and plugins read (`INFO_VARIABLES`, `INFO_STATUS`, `INFO_PLUGINS`), turning name / value rows into it (`variablesOf`, `instanceInfoOf`, `featuresOf`, `directoriesOf`), `formatDuration`, `runningSince`. Pure; shared by the webview and the host. |
+| `src/overview/instance/instanceStatus.ts` | The live status: `STATUS_INTERVAL`, `STATUS_WINDOW`, `STATUS_GAP`, `STATUS_VARIABLES`, a sample (`statusSampleOf`) and the cards' figures from two samples (`statusPointOf`), `pointsWithin`. Pure; shared. |
+| `src/overview/instance/instanceReader.ts` | `IInstanceReader`, the one place with the page's SQL (`INFO_SQL`, `STATUS_SQL`), and `SqlInstanceReader` over a `RowsQuery` (in `extension.ts`: `connect` on the UI Backend, `executeSql`, `rowsOf`). |
+| `src/overview/instance/instanceMonitor.ts` | `InstanceMonitors` / `InstanceMonitor`: per connection, the poll while any tab holds it, the watchers told of each point, the points of the window; `release` (a tab closed), `stop` (the tile's mark), `retain` (deleted connections). |
+| `src/overview/instance/instancePageController.ts` | The page's controller: reads once it starts and on `retry`, drops a read the page closed on or a newer one overtook; starts the live status for its tab (`hold`), watches it while the page is shown, `resumeStatus` holds it again. |
+| `src/overview/instance/instanceProtocol.ts` | `instanceInfo`, `instanceFailed`, `statusHistory`, `statusPoint`, `statusFailed`, `statusStopped` to the page; `retry`, `resumeStatus` from it - inside the overview's `page` messages. `INSTANCE_STATUS_SECTION`. |
+| `webview/src/overview/instance/InstancePage.tsx` | The page: the Server Status section - the header, the cards, the features and directories. |
+| `webview/src/overview/instance/StatusCards.tsx` | The live cards (`STATUS_CARDS`) as hand-made SVG on `graphMath.ts`'s `linePath` and `linearTicks`; `formatFigure`, `ticksOf`, `gapsOf`. |
 
 ## What it does now
 
@@ -25,42 +28,65 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   a Retry button.
 - **Read once, as the page opens**, in one statement (`INFO_SQL`): the
   names shown from `information_schema.GLOBAL_VARIABLES` `UNION ALL`
-  `GLOBAL_STATUS`, aliased to `SHOW VARIABLES`' column names - the server
-  answers the names in upper case, matched case-insensitively. It runs on
-  the connection's **`UI Backend` session** (the tree's),
-  so it never waits behind an editor's run nor touches its session. The
-  reads go through `executeSql`, which the Actions tab does not report.
-  Opening the page connects a connection that was not open.
+  `GLOBAL_STATUS` `UNION ALL` `PLUGINS` (a plugin as `plugin:<name>`, its
+  status as the value), aliased to `SHOW VARIABLES`' column names - the
+  server answers the names in upper case, matched case-insensitively. It
+  runs on the connection's **`UI Backend` session** (the tree's), so it
+  never waits behind an editor's run nor touches its session. The reads
+  go through `executeSql`, which the Actions tab does not report. Opening
+  the page connects a connection that was not open.
+- **Live cards**, as slipstream-menubar-item's stats panel draws them
+  (uppercase caption, figures with color dots, a line chart with a light
+  grid, one line a minute, and the y labels on the right, 0 to peak x
+  1.15, the ticks round in the unit shown): Connections
+  (`Threads_connected`, `Threads_running`), Traffic (`Bytes_sent`,
+  `Bytes_received` per second), Queries (`Questions`, `Com_select` per
+  second), InnoDB Buffer Pool (usage from `Innodb_buffer_pool_pages_free`
+  / `_total`, 0 to 100%), InnoDB I/O (`Innodb_data_reads`, `_writes` per
+  second), Memory (`Memory_used`). Workbench's CPU/Load (it ran `uptime`
+  on the host) is replaced by Running threads and Memory; Key Efficiency
+  (the MyISAM key cache) is dropped (the user's calls).
+- **Polled every 3 seconds** (Workbench's interval, `STATUS_SQL`, only
+  the variables used) on the UI Backend session, **from when the page
+  opens until the tab that opened it closes** - the overview's or a moved
+  out page's - whether the tab is in front, the page still shown or the
+  section collapsed (the user's call). Each tab is a holder of the
+  connection's monitor; the poll stops with the last one. **The mark on a
+  polled connection's tile** (a pulse over the icon's corner, a stop sign
+  under the pointer) stops it for every tab (`stopPolling`); a page then
+  showing says so, with Resume. Deleting the connection stops it too
+  (`retain` on the overview's change event). A rate is the counter's
+  delta over the real time between two samples, none across a gap longer
+  than `STATUS_GAP` (2.5 intervals) or a restart (`Uptime` going down).
+  The poll's own statement is left out: one running thread, one
+  `Com_select` and one `Questions` a sample.
+- **The history is the host's**, per connection: a page shown starts
+  with `statusHistory` (the window's points), then a `statusPoint` a
+  sample, so a page moved out or opened again has the last 5 minutes at
+  once. A stretch without samples is shaded and breaks the lines. A
+  failed poll says so above the cards until the next point.
+- **Available Server Features** mapped to MariaDB (`featuresOf`), with
+  On / Off dots or `n/a` where the server has no such variable:
+  Performance Schema, Thread Pool (`thread_handling`), Semisync
+  Replication (built in, `rpl_semi_sync_*_enabled`), SSL (`have_ssl`),
+  PAM, Password Validation (`simple_password_check`,
+  `cracklib_password_check`, `password_reuse_check`), Audit Log
+  (`server_audit` and `server_audit_logging`), Galera (`wsrep_on`),
+  Binary Log, Data-at-Rest Encryption (`innodb_encrypt_tables`), Query
+  Cache, Event Scheduler, and the storage engines ColumnStore / Spider /
+  S3 / CONNECT.
+- **Server Directories** (`directoriesOf`): Base, Data, Plugins, Tmp, and
+  the Error / General / Slow Query Log with their dots; a log file's
+  relative path is under the data directory, `[Stored in database]`
+  where `log_output` has no `FILE`, the error log `[Standard error]` where
+  `log_error` is empty. Configuration File and Disk Space are left out:
+  SQL cannot reach the host.
 
 ## Still to build, as the user decided
 
 In this order:
 
-1. **Live status** (Server Status section): poll every 3 seconds
-   (Workbench's interval), only the status variables used, on the UI
-   Backend session, and only while a tab shows the page and the section is
-   expanded. Rates from counter deltas over the real elapsed time. A
-   5-minute history kept in the host per connection, so a moved out or
-   reopened page has it at once; stretches without samples shaded. Cards
-   drawn as slipstream-menubar-item's stats panel (uppercase caption,
-   figures with color dots, a line chart with a light grid and the y
-   labels on the right, 0 to peak x 1.15), hand-made SVG on
-   `webview/src/graphs/graphMath.ts`:
-   Connections (`Threads_connected`, `Threads_running`), Traffic
-   (`Bytes_sent`, `Bytes_received` per second), Queries (`Com_select`,
-   `Questions` per second), InnoDB Buffer Pool (usage from
-   `Innodb_buffer_pool_pages_free` / `_total`), InnoDB I/O
-   (`Innodb_data_reads`, `Innodb_data_writes` per second), Memory
-   (`Memory_used`). Workbench's CPU/Load (it ran `uptime` on the host) is
-   replaced by Running Threads and Memory; Key Efficiency (the MyISAM key
-   cache) is dropped; Configuration File and Disk Space are left out -
-   SQL cannot reach the host. Then **Available Server Features** mapped to
-   MariaDB (Performance Schema, Thread Pool, Semisync Replication, SSL,
-   PAM, Password Validation, Audit Log, Galera, Binary Log, Data-at-Rest
-   Encryption, Query Cache, Event Scheduler, ColumnStore / Spider / S3 /
-   CONNECT) with On / Off / n/a dots, and **Server Directories** (Base,
-   Data, Plugins, Tmp, Error / General / Slow Query Log with their dots).
-2. **Schemas**: the first `mariadb.connections.schemaPageSize` schemas
+1. **Schemas**: the first `mariadb.connections.schemaPageSize` schemas
    (`db.list_schemas`, the connection's system schemas hidden as in the
    Connections view), Load More past them, as large icons - the schema
    icon above, the name below in two lines at most, broken after `_`, `-`
@@ -71,5 +97,5 @@ In this order:
    (n items), Views, Routines and so on as small icons, listed on demand,
    `objectPageSize` at a time. Another schema's click moves the tab; the
    open one's closes it.
-3. **User Accounts**: large icons, `user@host`, roles told apart; not
+2. **User Accounts**: large icons, `user@host`, roles told apart; not
    expandable yet. Where `mysql.user` cannot be read, the section says so.

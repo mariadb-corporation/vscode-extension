@@ -87,6 +87,15 @@ export type OverviewPageRef = IInstancePageRef;
  * others of its kind, and its title - the tab's of a moved out page, the
  * last step of its path.
  */
+/**
+ * @param connection A connection.
+ *
+ * @returns Its key: its kind and URI.
+ */
+export const connectionKey = (connection: IOverviewConnectionRef): string => {
+    return `${connection.kind}:${connection.uri}`;
+};
+
 const PAGE_KINDS: {
     [K in OverviewPageRef["kind"]]: {
         key(page: Extract<OverviewPageRef, { kind: K }>): string;
@@ -94,9 +103,7 @@ const PAGE_KINDS: {
     };
 } = {
     instance: {
-        key: (page) => {
-            return `${page.connection.kind}:${page.connection.uri}`;
-        },
+        key: (page) => { return connectionKey(page.connection); },
         title: (page) => {
             return `Database Instance (${
                 connectionLabel(page.connection.uri)})`;
@@ -159,6 +166,15 @@ export interface IOverviewPageHostMessage {
     message: SubPageHostMessage;
 }
 
+/**
+ * The connections whose live status is polled - a page of theirs opened
+ * in a tab still open - for the mark on their tiles.
+ */
+export interface IOverviewPollingMessage {
+    type: "polling";
+    connections: IOverviewConnectionRef[];
+}
+
 export type OverviewHostMessage =
     | IOverviewGreetingMessage
     | IOverviewConnectionsMessage
@@ -166,7 +182,8 @@ export type OverviewHostMessage =
     | IOverviewDeploymentsMessage
     | IOverviewCollapsedMessage
     | IOverviewShowHomeMessage
-    | IOverviewPageHostMessage;
+    | IOverviewPageHostMessage
+    | IOverviewPollingMessage;
 
 /** Open a connection: `script` in a SQL editor, `notebook` in a notebook. */
 export interface IOverviewOpenMessage {
@@ -257,6 +274,12 @@ export interface IOverviewPageWebviewMessage {
     message: SubPageWebviewMessage;
 }
 
+/** Stop polling a connection's live status: its tile's mark clicked. */
+export interface IOverviewStopPollingMessage {
+    type: "stopPolling";
+    connection: IOverviewConnectionRef;
+}
+
 export type OverviewWebviewMessage =
     | IReadyMessage
     | IOverviewOpenPageMessage
@@ -265,6 +288,7 @@ export type OverviewWebviewMessage =
     | IOverviewShowOverviewMessage
     | IOverviewSetCollapsedMessage
     | IOverviewPageWebviewMessage
+    | IOverviewStopPollingMessage
     | IOverviewOpenMessage
     | IOverviewNewConnectionMessage
     | IOverviewConnectionActionMessage

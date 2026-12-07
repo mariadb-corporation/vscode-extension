@@ -303,9 +303,13 @@ describe("OverviewPanel", () => {
         pages: Array<{
             page: IInstancePageRef;
             post(message: SubPageHostMessage): void;
+            /** The tab it was made for. */
+            holder: object;
         }>;
         calls: unknown[][];
         logs: string[];
+        pollingChanged: EventEmitter<void>;
+        polling: IOverviewConnectionRef[];
     };
 
     beforeEach(() => {
@@ -316,6 +320,7 @@ describe("OverviewPanel", () => {
         const greetingChanged = new EventEmitter<void>();
         const deploymentsChanged = new EventEmitter<void>();
         const collapsedChanged = new EventEmitter<void>();
+        const pollingChanged = new EventEmitter<void>();
         host = {
             changed,
             greetingChanged,
@@ -333,8 +338,8 @@ describe("OverviewPanel", () => {
                 return Promise.resolve();
             },
             onDidChangeCollapsed: collapsedChanged.event as never,
-            createSubPage: (page, post) => {
-                host.pages.push({ page, post });
+            createSubPage: (page, post, holder) => {
+                host.pages.push({ page, post, holder });
                 host.calls.push(["createSubPage", pageKey(page)]);
 
                 return {
@@ -354,6 +359,18 @@ describe("OverviewPanel", () => {
                 host.calls.push(["showOverview", target]);
             },
             showPage: (page) => { host.calls.push(["showPage", page]); },
+            pollingChanged,
+            polling: [],
+            pollingConnections: () => { return host.polling; },
+            onDidChangePolling: pollingChanged.event as never,
+            stopPolling: (connection) => {
+                host.calls.push(["stopPolling", connection]);
+            },
+            releasePages: (holder) => {
+                host.calls.push(["releasePages", host.pages.some((page) => {
+                    return page.holder === holder;
+                })]);
+            },
             list: () => {
                 return host.failure === undefined
                     ? Promise.resolve(SNAPSHOT)
@@ -422,6 +439,7 @@ describe("OverviewPanel", () => {
         expect(currentPanel().webview.posted).toEqual([
             { type: "greeting", showGreeting: true },
             { type: "collapsed", sections: { "instance.status": true } },
+            { type: "polling", connections: [] },
             { type: "connections", ...SNAPSHOT },
             { type: "deployments", deployments: DEPLOYMENTS },
         ]);
@@ -429,25 +447,32 @@ describe("OverviewPanel", () => {
         // Each on its own change, without listing the other.
         host.changed.fire();
         await settle();
-        expect(currentPanel().webview.posted.slice(4))
+        expect(currentPanel().webview.posted.slice(5))
             .toEqual([{ type: "connections", ...SNAPSHOT }]);
         host.deploymentsChanged.fire();
         await settle();
-        expect(currentPanel().webview.posted.slice(5))
+        expect(currentPanel().webview.posted.slice(6))
             .toEqual([{ type: "deployments", deployments: DEPLOYMENTS }]);
 
         // The greeting on its own, without listing again.
         host.greeting = false;
         host.greetingChanged.fire();
         await settle();
-        expect(currentPanel().webview.posted.slice(6))
+        expect(currentPanel().webview.posted.slice(7))
             .toEqual([{ type: "greeting", showGreeting: false }]);
 
         // And the collapsed sections, as another tab changed them.
         host.collapsedChanged.fire();
         await settle();
-        expect(currentPanel().webview.posted.slice(7)).toEqual([
+        expect(currentPanel().webview.posted.slice(8)).toEqual([
             { type: "collapsed", sections: { "instance.status": true } },
+        ]);
+
+        // And the connections polled.
+        host.polling = [PAGE.connection];
+        host.pollingChanged.fire();
+        expect(currentPanel().webview.posted.slice(9)).toEqual([
+            { type: "polling", connections: [PAGE.connection] },
         ]);
     });
 
@@ -460,6 +485,7 @@ describe("OverviewPanel", () => {
         expect(currentPanel().webview.posted).toEqual([
             { type: "greeting", showGreeting: true },
             { type: "collapsed", sections: { "instance.status": true } },
+            { type: "polling", connections: [] },
             { type: "failed", section: "connections", message: "no server" },
             { type: "deployments", deployments: DEPLOYMENTS },
         ]);
@@ -577,13 +603,31 @@ describe("OverviewPanel", () => {
         }]);
     });
 
+    it("stops a connection's poll from its tile, and lets go once closed",
+        async () => {
+            OverviewPanel.show(extensionUri as never, host);
+            await receive({ type: "openPage", page: PAGE });
+
+            await receive({ type: "stopPolling",
+                connection: PAGE.connection });
+            OverviewPanel.disposeCurrent();
+
+            // `true`: the tab let go is the one its controller was made for.
+            expect(host.calls.slice(-3)).toEqual([
+                ["stopPolling", PAGE.connection],
+                ["dispose", pageKey(PAGE)],
+                ["releasePages", true],
+            ]);
+        });
+
     it("stops the controller once closed", async () => {
         OverviewPanel.show(extensionUri as never, host);
         await receive({ type: "openPage", page: PAGE });
 
         OverviewPanel.disposeCurrent();
 
-        expect(host.calls.at(-1)).toEqual(["dispose", pageKey(PAGE)]);
+        expect(host.calls.slice(-2)).toEqual([["dispose", pageKey(PAGE)],
+            ["releasePages", true]]);
     });
 
     it("hands moving out, the path and collapsing on to the host",
@@ -609,9 +653,10 @@ describe("OverviewPanel", () => {
         OverviewPanel.show(extensionUri as never, host, target);
 
         await receive({ type: "ready" });
-        expect(currentPanel().webview.posted.slice(0, 3)).toEqual([
+        expect(currentPanel().webview.posted.slice(0, 4)).toEqual([
             { type: "greeting", showGreeting: true },
             { type: "collapsed", sections: { "instance.status": true } },
+            { type: "polling", connections: [] },
             { type: "showHome", target },
         ]);
 
@@ -684,7 +729,8 @@ describe("OverviewPanel", () => {
                 await receive({ type: "closePage" });
 
                 expect(currentPanel().disposed).toBe(true);
-                expect(host.calls.at(-1)).toEqual(["dispose", pageKey(PAGE)]);
+                expect(host.calls.slice(-2)).toEqual([["dispose", pageKey(PAGE)],
+            ["releasePages", true]]);
 
                 // Closed, it can be opened again.
                 OverviewPagePanel.show(extensionUri as never, host, PAGE);

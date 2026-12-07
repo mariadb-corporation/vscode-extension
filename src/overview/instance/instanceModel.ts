@@ -20,6 +20,26 @@
  * server answers into it. Pure; shared by the webview and the host.
  */
 
+/** Whether a feature is on, off, or not told by the server. */
+export type FeatureState = "on" | "off" | "n/a";
+
+/** One of the server's features, as Workbench's Available Server Features. */
+export interface IInstanceFeature {
+    name: string;
+    state: FeatureState;
+    /** What else to say of it: a policy, the plugins that provide it. */
+    detail?: string;
+}
+
+/** One of the server's directories or log files. */
+export interface IInstanceDirectory {
+    name: string;
+    /** Where it is; none where the server does not say. */
+    path?: string;
+    /** For a log: whether it is written. */
+    state?: FeatureState;
+}
+
 /** What the page's header says of the server, as read once on open. */
 export interface IInstanceInfo {
     hostname?: string;
@@ -36,6 +56,10 @@ export interface IInstanceInfo {
     uptime?: number;
     /** When it was read, in milliseconds since the epoch. */
     readAt: number;
+    /** Available Server Features. */
+    features: IInstanceFeature[];
+    /** Server Directories. */
+    directories: IInstanceDirectory[];
 }
 
 /** The global variables the header is read from. */
@@ -47,7 +71,51 @@ export const INFO_VARIABLES = [
     "version_comment",
     "version_compile_os",
     "version_compile_machine",
+    // Available Server Features.
+    "performance_schema",
+    "thread_handling",
+    "have_ssl",
+    "rpl_semi_sync_master_enabled",
+    "rpl_semi_sync_slave_enabled",
+    "server_audit_logging",
+    "wsrep_on",
+    "log_bin",
+    "innodb_encrypt_tables",
+    "query_cache_type",
+    "query_cache_size",
+    "event_scheduler",
+    // Server Directories.
+    "basedir",
+    "datadir",
+    "plugin_dir",
+    "tmpdir",
+    "log_error",
+    "log_output",
+    "general_log",
+    "general_log_file",
+    "slow_query_log",
+    "slow_query_log_file",
 ] as const;
+
+/**
+ * The plugins whose state the features are read from, as
+ * `information_schema.PLUGINS` names them; `variablesOf` gives each as
+ * `plugin:<name in lower case>`, its value the plugin's status.
+ */
+export const INFO_PLUGINS = [
+    "pam",
+    "server_audit",
+    "simple_password_check",
+    "cracklib_password_check",
+    "password_reuse_check",
+    "Columnstore",
+    "SPIDER",
+    "S3",
+    "CONNECT",
+] as const;
+
+/** The prefix `INFO_SQL` puts on a plugin's name. */
+export const PLUGIN_PREFIX = "plugin:";
 
 /** The global status variables the header is read from. */
 export const INFO_STATUS = ["Uptime"] as const;
@@ -82,6 +150,161 @@ const given = (value: string | undefined): string | undefined => {
 };
 
 /**
+ * @param variables The global variables, by `variablesOf`.
+ * @param name A plugin's name.
+ *
+ * @returns Whether it is loaded and active.
+ */
+const pluginActive = (
+    variables: Readonly<Record<string, string>>,
+    name: string,
+): boolean => {
+    return variables[PLUGIN_PREFIX + name.toLowerCase()] === "ACTIVE";
+};
+
+/**
+ * @param value A variable's value; none where the server has no such
+ *              variable.
+ * @param on Whether that value means on.
+ *
+ * @returns The state: `n/a` where the server has no such variable.
+ */
+const stateOf = (
+    value: string | undefined,
+    on: (value: string) => boolean = (text) => { return text === "ON"; },
+): FeatureState => {
+    return value === undefined ? "n/a" : on(value.toUpperCase()) ? "on" : "off";
+};
+
+/**
+ * @param on Whether it is on.
+ *
+ * @returns The state.
+ */
+const onOff = (on: boolean): FeatureState => {
+    return on ? "on" : "off";
+};
+
+/**
+ * Workbench's Available Server Features, as MariaDB has them: its own
+ * plugins and variables in place of MySQL's (no memcached, firewall or
+ * validate_password; Galera, encryption, the query cache and the storage
+ * engines of its own instead).
+ *
+ * @param variables The global variables and plugins, by `variablesOf`.
+ *
+ * @returns The features, in Workbench's order.
+ */
+export const featuresOf = (
+    variables: Readonly<Record<string, string>>,
+): IInstanceFeature[] => {
+    const semisync = [variables.rpl_semi_sync_master_enabled,
+        variables.rpl_semi_sync_slave_enabled];
+    const passwordPlugins = ["simple_password_check", "cracklib_password_check",
+        "password_reuse_check"].filter((name) => {
+        return pluginActive(variables, name);
+    });
+    const encryption = variables.innodb_encrypt_tables;
+    const engines = ["Columnstore", "SPIDER", "S3", "CONNECT"]
+        .filter((name) => { return pluginActive(variables, name); });
+
+    return [
+        { name: "Performance Schema",
+            state: stateOf(variables.performance_schema) },
+        { name: "Thread Pool", state: stateOf(variables.thread_handling,
+            (value) => { return value === "POOL-OF-THREADS"; }) },
+        { name: "Semisync Replication",
+            state: semisync.every((value) => { return value === undefined; })
+                ? "n/a"
+                : onOff(semisync.some((value) => { return value === "ON"; })) },
+        { name: "SSL Availability", state: stateOf(variables.have_ssl,
+            (value) => { return value === "YES"; }) },
+        { name: "PAM Authentication", state: onOff(pluginActive(variables,
+            "pam")) },
+        { name: "Password Validation", state: onOff(passwordPlugins.length > 0),
+            detail: passwordPlugins.length > 0
+                ? passwordPlugins.join(", ") : undefined },
+        { name: "Audit Log", state: onOff(pluginActive(variables,
+            "server_audit") && variables.server_audit_logging === "ON") },
+        { name: "Galera Cluster", state: stateOf(variables.wsrep_on) },
+        { name: "Binary Log", state: stateOf(variables.log_bin) },
+        { name: "Data-at-Rest Encryption", state: stateOf(encryption,
+            (value) => { return value !== "OFF"; }),
+        detail: encryption !== undefined && encryption !== "OFF"
+            ? `(Tables: ${encryption})` : undefined },
+        { name: "Query Cache", state: variables.query_cache_type === undefined
+            ? "n/a"
+            : onOff(variables.query_cache_type !== "OFF"
+                && Number(variables.query_cache_size ?? 0) > 0) },
+        { name: "Event Scheduler", state: stateOf(variables.event_scheduler) },
+        { name: "Storage Engines", state: onOff(engines.length > 0),
+            detail: engines.length > 0 ? engines.join(", ")
+                : "(ColumnStore, Spider, S3, CONNECT)" },
+    ];
+};
+
+/**
+ * @param path A path the server names.
+ * @param datadir The data directory, which a relative log file's path is
+ *                relative to.
+ *
+ * @returns The path, made whole.
+ */
+const underDatadir = (path: string, datadir: string | undefined): string => {
+    return datadir === undefined || /^([/\\]|[A-Za-z]:)/.test(path)
+        ? path : `${datadir.replace(/[/\\]$/, "")}/${path}`;
+};
+
+/**
+ * @param variables The global variables, by `variablesOf`.
+ * @param log A query log's variable: `general_log` or `slow_query_log`.
+ *
+ * @returns The log as a directory row: whether it is written, and where.
+ */
+const queryLog = (
+    variables: Readonly<Record<string, string>>,
+    log: "general_log" | "slow_query_log",
+): Omit<IInstanceDirectory, "name"> => {
+    const output = (variables.log_output ?? "FILE").toUpperCase();
+    const file = given(variables[`${log}_file`]);
+
+    return {
+        state: variables[log] === undefined ? "n/a"
+            : onOff(variables[log] === "ON" && !output.includes("NONE")),
+        path: output.includes("FILE")
+            ? file === undefined ? undefined
+                : underDatadir(file, given(variables.datadir))
+            : "[Stored in database]",
+    };
+};
+
+/**
+ * @param variables The global variables, by `variablesOf`.
+ *
+ * @returns Workbench's Server Directories.
+ */
+export const directoriesOf = (
+    variables: Readonly<Record<string, string>>,
+): IInstanceDirectory[] => {
+    const datadir = given(variables.datadir);
+    const errorLog = given(variables.log_error);
+
+    return [
+        { name: "Base Directory", path: given(variables.basedir) },
+        { name: "Data Directory", path: datadir },
+        { name: "Plugins Directory", path: given(variables.plugin_dir) },
+        { name: "Tmp Directory", path: given(variables.tmpdir) },
+        // Empty: the server writes its errors to standard error.
+        { name: "Error Log", state: variables.log_error === undefined
+            ? "n/a" : "on",
+        path: errorLog === undefined ? "[Standard error]"
+            : underDatadir(errorLog, datadir) },
+        { name: "General Log", ...queryLog(variables, "general_log") },
+        { name: "Slow Query Log", ...queryLog(variables, "slow_query_log") },
+    ];
+};
+
+/**
  * @param variables The global variables and status, by `variablesOf`.
  * @param readAt When they were read.
  *
@@ -103,6 +326,8 @@ export const instanceInfoOf = (
         compileMachine: given(variables.version_compile_machine),
         uptime: Number.isFinite(uptime) ? uptime : undefined,
         readAt,
+        features: featuresOf(variables),
+        directories: directoriesOf(variables),
     };
 };
 

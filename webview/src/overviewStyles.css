@@ -321,6 +321,48 @@ body.vscode-light .overview-title-workbench {
     background-color: var(--tile-hover-background);
 }
 
+/*
+ * The mark over a connection icon's lower right corner while its live
+ * status is polled: a pulse, a stop sign under the pointer.
+ */
+.overview-tile-badge {
+    position: absolute;
+    top: 44px;
+    left: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 1px solid var(--tile-border);
+    border-radius: 50%;
+    color: var(--vscode-charts-green);
+    background-color: var(--tile-background);
+    cursor: pointer;
+}
+
+.overview-tile-connection.colored .overview-tile-badge {
+    left: 34px;
+}
+
+.overview-tile-badge .codicon {
+    font-size: 12px;
+}
+
+.overview-tile-badge .codicon-debug-stop,
+.overview-tile-badge:hover .codicon-pulse {
+    display: none;
+}
+
+.overview-tile-badge:hover .codicon-debug-stop {
+    display: block;
+}
+
+.overview-tile-badge:hover {
+    color: var(--vscode-charts-red);
+}
+
 .overview-tile:active {
     border-color: var(--tile-active-border);
     background-color: var(--tile-active-background);

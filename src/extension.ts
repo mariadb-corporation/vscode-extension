@@ -225,7 +225,10 @@ import {
     overviewDeployments,
     overviewSnapshot,
 } from "./overview/overviewPanel.js";
-import type { IOverviewConnectionRef } from "./overview/overviewProtocol.js";
+import {
+    connectionKey,
+    type IOverviewConnectionRef,
+} from "./overview/overviewProtocol.js";
 import { OverviewPagePanel } from "./overview/overviewPagePanel.js";
 import {
     OVERVIEW_COLLAPSED_KEY,
@@ -233,6 +236,7 @@ import {
 } from "./overview/overviewPanelBase.js";
 import { InstancePageController }
     from "./overview/instance/instancePageController.js";
+import { InstanceMonitors } from "./overview/instance/instanceMonitor.js";
 import { SqlInstanceReader } from "./overview/instance/instanceReader.js";
 import { redrawWhenShown } from "./tree/redrawWhenShown.js";
 import {
@@ -2525,6 +2529,13 @@ export const activate = (
         return rowsOf(await (await connections.api()).executeSql(
             connectionId, sql));
     });
+    // A connection's live status is polled from when its page opens until
+    // the tabs that opened it close, or the stop on its tile.
+    const instanceMonitors = new InstanceMonitors(instanceReader);
+    const pollingChanged = new vscode.EventEmitter<void>();
+    context.subscriptions.push(pollingChanged,
+        instanceMonitors.onDidChange(() => { pollingChanged.fire(); }),
+        { dispose: () => { instanceMonitors.dispose(); } });
 
     const overviewHost: IOverviewHost = {
         list: async () => {
@@ -2619,10 +2630,17 @@ export const activate = (
             collapsedChanged.fire();
         },
         onDidChangeCollapsed: collapsedChanged.event,
-        createSubPage: (page, post) => {
-            return new InstancePageController(page, instanceReader, post,
-                log);
+        createSubPage: (page, post, holder) => {
+            return new InstancePageController(page, {
+                reader: instanceReader,
+                monitors: instanceMonitors,
+                log,
+            }, post, holder);
         },
+        releasePages: (holder) => { instanceMonitors.release(holder); },
+        pollingConnections: () => { return instanceMonitors.polling; },
+        onDidChangePolling: pollingChanged.event,
+        stopPolling: (ref) => { instanceMonitors.of(ref).stop(); },
         showOverview: (target) => {
             OverviewPanel.show(context.extensionUri, overviewHost, target);
         },
@@ -2631,6 +2649,22 @@ export const activate = (
         },
         log,
     };
+    // A deleted connection's poll stops with it.
+    context.subscriptions.push(overviewChanged.event(async () => {
+        if (instanceMonitors.polling.length === 0) {
+            return;
+        }
+        try {
+            instanceMonitors.retain(new Set((await overviewHost.list())
+                .connections.map((connection) => {
+                    return connectionKey(connection);
+                })));
+        } catch (error) {
+            // The overview says so itself: it lists them on the same event.
+            log(`The live status could not check the connections: ${
+                errorText(error)}`);
+        }
+    }));
     const showOverview = (): void => {
         OverviewPanel.show(context.extensionUri, overviewHost);
     };
