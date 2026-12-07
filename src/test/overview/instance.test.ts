@@ -511,6 +511,31 @@ describe("InstanceMonitors", () => {
             monitors.dispose();
         });
 
+    it("tells the watchers of a pause while it was not polled",
+        async () => {
+            const { monitors, reads } = counting();
+            const monitor = monitors.of(CONNECTION);
+            const told: string[] = [];
+            monitor.watch({
+                point: () => { told.push("point"); },
+                failed: () => { told.push("failed"); },
+                stopped: () => { told.push("stopped"); },
+                denied: () => { told.push("denied"); },
+            });
+
+            // Paused before the page reached the server: the page shows
+            // the pause, and reaching it does not poll.
+            monitor.stop();
+            monitor.stop();
+            monitor.hold({});
+            monitor.reached();
+            await vi.advanceTimersByTimeAsync(3 * STATUS_INTERVAL);
+
+            expect(told).toEqual(["stopped"]);
+            expect(reads()).toBe(0);
+            monitors.dispose();
+        });
+
     it("tells the watchers why a read failed", async () => {
         const monitors = new InstanceMonitors(readerOf(
             () => { return Promise.resolve(bareInfo(0)); },

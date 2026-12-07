@@ -479,6 +479,9 @@ describe("The Database Instance page", () => {
             expect(formatFigure(0, "count")).toBe("0");
             expect(formatFigure(0.333, "count")).toBe("0.3");
             expect(formatFigure(1500, "count")).toBe("1.5K");
+            // Rounded as written before the prefix is picked.
+            expect(formatFigure(999.6, "count")).toBe("1.0K");
+            expect(formatFigure(1023.7, "bytes")).toBe("1.0 KB");
             expect(formatFigure(1024 * 1024 * 47, "bytes")).toBe("47 MB");
             expect(ticksOf(8, "count")).toEqual([0, 5]);
             expect(ticksOf(381 * 1024 * 1024, "bytes")).toEqual(

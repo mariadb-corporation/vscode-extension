@@ -65,6 +65,8 @@ const TITLE = "Overview";
  * @param customFolders The folders the user made and has not filled.
  * @param defaultConnection The default connection's URI, if there is one.
  * @param folderColors The colors the user gave folders, by path.
+ * @param polled The keys (`connectionKey`) of the connections whose live
+ *               status is polled: their tiles carry the mark.
  *
  * @returns The snapshot.
  */

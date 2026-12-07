@@ -165,12 +165,14 @@ export class InstanceMonitor {
 
     /**
      * Stops polling for every holder, telling the watchers; it stays
-     * paused until it is resumed.
+     * paused until it is resumed. They are told whether or not it was
+     * polled: a page whose server was not reached yet, or not reached
+     * again, shows the pause all the same.
      */
     public stop(): void {
-        const was = this.polling;
+        const was = this.#state;
         this.#change(() => { this.#state = "paused"; });
-        if (was) {
+        if (was !== "paused") {
             for (const watcher of this.#watchers) {
                 watcher.stopped();
             }

@@ -126,7 +126,9 @@ export const formatFigure = (value: number, unit: Unit): string => {
         : ["", "K", "M", "G", "T"];
     let scaled = value;
     let index = 0;
-    while (Math.abs(scaled) >= base && index < prefixes.length - 1) {
+    // Rounded as written: 999.6 is `1.0K`, not `1000`.
+    while (Math.round(Math.abs(scaled)) >= base
+        && index < prefixes.length - 1) {
         scaled /= base;
         index += 1;
     }
