@@ -215,7 +215,7 @@ export class OverviewPanel extends OverviewPanelBase {
         host: IOverviewHost,
         target?: IOverviewHomeTarget,
     ): void {
-        OverviewPanel.#show(extensionUri, host,
+        OverviewPanel.open(extensionUri, host,
             target === undefined ? undefined : { type: "showHome", target });
     }
 
@@ -234,18 +234,23 @@ export class OverviewPanel extends OverviewPanelBase {
         host: IOverviewHost,
         page: OverviewPageRef,
     ): void {
-        OverviewPanel.#show(extensionUri, host, { type: "showPage", page });
+        OverviewPanel.open(extensionUri, host, { type: "showPage", page });
     }
 
     /**
      * Shows the overview, sent where a message says once its webview is
      * up.
      *
+     * Not `static #open`: as a private static `#show`, Rollup's
+     * tree-shaking dropped both calls to it, which left `show` and
+     * `showPage` empty in the built extension (the unit tests run the
+     * source, so only the UI tests saw it).
+     *
      * @param extensionUri The root of the installed extension.
      * @param host What the overview needs from the extension.
      * @param go Where to; left out, the page the tab shows stays.
      */
-    static #show(
+    private static open(
         extensionUri: vscode.Uri,
         host: IOverviewHost,
         go?: GoMessage,
