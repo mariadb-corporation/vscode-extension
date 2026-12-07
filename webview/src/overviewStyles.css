@@ -73,6 +73,7 @@ body.vscode-light .overview {
 /* The pictures: black shapes, drawn as masks in the text color. */
 .overview-logo,
 .overview-tile-icon,
+.instance-icon,
 .overview-tile-action span,
 .overview-close span {
     display: block;

@@ -24,7 +24,6 @@ import {
     isDefaultConnection,
 } from "../connections/connectionUri.js";
 import type { ConnectionColor } from "../mcp/types.js";
-import { errorText } from "../text.js";
 import type { IDeploymentFolderNode } from "../tree/deploymentsTreeProvider.js";
 import {
     restdCommandIds,
@@ -37,59 +36,12 @@ import {
     sandboxIcon,
 } from "../tree/sandboxesTreeProvider.js";
 import { connectionIconFor } from "../tree/treeItems.js";
-import { DialogPanel } from "../webview/dialogPanel.js";
-import { buildWebviewHtml } from "../webview/html.js";
 import type {
     IOverviewDeployment,
     IOverviewSnapshot,
 } from "./overviewModel.js";
-import type {
-    IOverviewConnectionRef,
-    OverviewConnectionAction,
-    OverviewHostMessage,
-    OverviewWebviewMessage,
-} from "./overviewProtocol.js";
-
-/** What the overview needs from the extension, so a test can supply it. */
-export interface IOverviewHost {
-    /** Everything to show; rejects where the connections cannot be listed. */
-    list(): Promise<IOverviewSnapshot>;
-    /** Fires whenever what `list` answers may have changed. */
-    readonly onDidChange: vscode.Event<unknown>;
-    /** Fires whenever what `showGreeting` answers may have changed. */
-    readonly onDidChangeGreeting: vscode.Event<unknown>;
-    /** Whether the welcome text is shown. */
-    showGreeting(): boolean;
-    /** Keeps the welcome text closed from now on. */
-    closeGreeting(): Promise<void>;
-    /** Opens a new SQL editor on the connection. */
-    openSqlEditor(connection: IOverviewConnectionRef): Promise<void>;
-    /** Opens a new MariaDB Notebook on the connection. */
-    openNotebook(connection: IOverviewConnectionRef): Promise<void>;
-    /** Opens the connection editor for a new one, filed in the folder. */
-    newConnection(folder: string): void;
-    /** Does what a tile's More Actions menu asked for. */
-    connectionAction(
-        action: OverviewConnectionAction,
-        connection: IOverviewConnectionRef,
-    ): Promise<void>;
-    /** The deployments; rejects where they cannot be listed. */
-    listDeployments(): Promise<IOverviewDeployment[]>;
-    /** Fires whenever what `listDeployments` answers may have changed. */
-    readonly onDidChangeDeployments: vscode.Event<unknown>;
-    /** Opens the New Deployment wizard. */
-    newDeployment(): void;
-    /**
-     * Runs a deployment tile's menu entry: one of the Deployments view's
-     * commands on the sandbox, or on one of its REST Daemons.
-     */
-    deploymentCommand(
-        command: string,
-        port: number,
-        directory?: string,
-    ): Promise<void>;
-    log(message: string): void;
-}
+import { OverviewPanelBase, type IOverviewHost } from "./overviewPanelBase.js";
+import type { IOverviewHomeTarget } from "./overviewProtocol.js";
 
 /** The view type the panel is registered under. */
 export const OVERVIEW_VIEW_TYPE = "mariadb.overview";
@@ -206,39 +158,32 @@ export const overviewDeployments = (
  * The MariaDB Workbench overview: a welcome text and a tile per
  * connection and folder, in an editor tab, and below them the deployments
  * as the Deployments view lists them. A click on a connection's tile
- * opens a SQL editor on it, one on a deployment's its menu, one on a
- * folder's goes into it.
+ * opens its Database Instance page in the same tab, one on a
+ * deployment's its menu, one on a folder's goes into it.
  *
  * One at a time: asking again reveals the one that is up.
  */
-export class OverviewPanel
-    extends DialogPanel<OverviewHostMessage, OverviewWebviewMessage> {
+export class OverviewPanel extends OverviewPanelBase {
     static #current: OverviewPanel | undefined;
 
-    readonly #listening: vscode.Disposable[];
-    /** Each section's listing being sent; a newer one makes it stale. */
-    readonly #sending = { connections: 0, deployments: 0 };
+    /** Where the home page is to go once the webview is up. */
+    #target?: IOverviewHomeTarget;
+    /** Whether the webview has said it is up: a message before is lost. */
+    #ready = false;
 
     private constructor(
         extensionUri: vscode.Uri,
-        private readonly host: IOverviewHost,
+        host: IOverviewHost,
+        target?: IOverviewHomeTarget,
     ) {
-        super(OVERVIEW_VIEW_TYPE, TITLE, extensionUri);
-        this.panel.iconPath = {
-            light: vscode.Uri.joinPath(extensionUri, "images", "light",
-                "connectionMariaDB.svg"),
-            dark: vscode.Uri.joinPath(extensionUri, "images", "dark",
-                "connectionMariaDB.svg"),
-        };
-        this.#listening = [
-            host.onDidChange(() => { void this.#send(); }),
+        super(OVERVIEW_VIEW_TYPE, TITLE, extensionUri, host);
+        this.#target = target;
+        this.listening.push(
             host.onDidChangeGreeting(() => { this.#sendGreeting(); }),
             host.onDidChangeDeployments(() => {
                 void this.#sendDeployments();
             }),
-        ];
-        this.panel.webview.html = buildWebviewHtml(this.panel.webview,
-            extensionUri, "overview", TITLE);
+        );
     }
 
     /**
@@ -246,17 +191,31 @@ export class OverviewPanel
      *
      * @param extensionUri The root of the installed extension.
      * @param host What the overview needs from the extension.
+     * @param target A place of the home page to show; left out, the page
+     *               the tab shows stays.
      *
      * @returns Nothing.
      */
-    public static show(extensionUri: vscode.Uri, host: IOverviewHost): void {
-        if (OverviewPanel.#current) {
-            OverviewPanel.#current.panel.reveal(vscode.ViewColumn.Active);
+    public static show(
+        extensionUri: vscode.Uri,
+        host: IOverviewHost,
+        target?: IOverviewHomeTarget,
+    ): void {
+        const current = OverviewPanel.#current;
+        if (current) {
+            current.panel.reveal(vscode.ViewColumn.Active);
+            if (target !== undefined) {
+                if (current.#ready) {
+                    current.post({ type: "showHome", target });
+                } else {
+                    current.#target = target;
+                }
+            }
 
             return;
         }
 
-        OverviewPanel.#current = new OverviewPanel(extensionUri, host);
+        OverviewPanel.#current = new OverviewPanel(extensionUri, host, target);
     }
 
     /**
@@ -269,11 +228,20 @@ export class OverviewPanel
         OverviewPanel.#current?.close();
     }
 
-    protected onDisposed(): void {
-        for (const listening of this.#listening) {
-            listening.dispose();
-        }
+    protected onClosed(): void {
         OverviewPanel.#current = undefined;
+    }
+
+    protected async onReady(): Promise<void> {
+        this.#ready = true;
+        this.#sendGreeting();
+        this.sendCollapsed();
+        if (this.#target !== undefined) {
+            this.post({ type: "showHome", target: this.#target });
+            this.#target = undefined;
+        }
+        // Each as soon as it is listed: neither waits on the other.
+        await Promise.all([this.sendConnections(), this.#sendDeployments()]);
     }
 
     /**
@@ -286,114 +254,16 @@ export class OverviewPanel
     }
 
     /**
-     * Lists one section and sends it, unless a newer listing of it has
-     * started meanwhile; says why where it could not.
-     *
-     * @param section Which.
-     * @param list How it is listed, into the message that carries it.
-     *
-     * @returns Nothing.
-     */
-    async #sendListing(
-        section: "connections" | "deployments",
-        list: () => Promise<OverviewHostMessage>,
-    ): Promise<void> {
-        const sending = ++this.#sending[section];
-        try {
-            const message = await list();
-            if (sending === this.#sending[section]) {
-                this.post(message);
-            }
-        } catch (error) {
-            this.host.log(`The overview could not list the ${section}: ${
-                errorText(error)}`);
-            if (sending === this.#sending[section]) {
-                this.post({ type: "failed", section,
-                    message: errorText(error) });
-            }
-        }
-    }
-
-    /**
-     * Lists the connections and sends them.
-     *
-     * @returns Nothing.
-     */
-    async #send(): Promise<void> {
-        await this.#sendListing("connections", async () => {
-            return { type: "connections", ...await this.host.list() };
-        });
-    }
-
-    /**
      * Lists the deployments and sends them.
      *
      * @returns Nothing.
      */
     async #sendDeployments(): Promise<void> {
-        await this.#sendListing("deployments", async () => {
+        await this.sendListing("deployments", async () => {
             return {
                 type: "deployments",
                 deployments: await this.host.listDeployments(),
             };
         });
-    }
-
-    /**
-     * Handles one message from the webview.
-     *
-     * @param message The message that arrived.
-     *
-     * @returns Nothing.
-     */
-    protected async onMessage(message: OverviewWebviewMessage): Promise<void> {
-        switch (message.type) {
-            case "ready": {
-                this.#sendGreeting();
-                // Each as soon as it is listed: neither waits on the other.
-                await Promise.all([this.#send(), this.#sendDeployments()]);
-                break;
-            }
-
-            case "open": {
-                if (message.editor === "notebook") {
-                    await this.host.openNotebook(message.connection);
-                } else {
-                    await this.host.openSqlEditor(message.connection);
-                }
-                break;
-            }
-
-            case "newConnection": {
-                this.host.newConnection(message.folder);
-                break;
-            }
-
-            case "connectionAction": {
-                await this.host.connectionAction(message.action,
-                    message.connection);
-                break;
-            }
-
-            case "newDeployment": {
-                this.host.newDeployment();
-                break;
-            }
-
-            case "deploymentCommand": {
-                await this.host.deploymentCommand(message.command,
-                    message.port, message.directory);
-                break;
-            }
-
-            case "closeGreeting": {
-                await this.host.closeGreeting();
-                break;
-            }
-
-            default: {
-                break;
-            }
-        }
     }
 }

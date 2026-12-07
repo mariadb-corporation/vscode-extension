@@ -78,6 +78,9 @@ const createNonce = (): string => {
  * @param bundle The view's build: `<bundle>.js` and `<bundle>.css` under
  *               `dist/webview`.
  * @param title The document title.
+ * @param rootData What the view is to start with, as `data-*` attributes
+ *                 of its root element: the overview's moved out page
+ *                 reads the page it shows from `data-page`.
  *
  * @returns The HTML document.
  */
@@ -86,6 +89,7 @@ export const buildWebviewHtml = (
     extensionUri: vscode.Uri,
     bundle: string,
     title: string,
+    rootData: Readonly<Record<string, string>> = {},
 ): string => {
     const asset = (...parts: string[]): string => {
         return webview.asWebviewUri(
@@ -113,7 +117,9 @@ export const buildWebviewHtml = (
 </head>
 
 <body>
-    <div id="root"></div>
+    <div id="root"${Object.entries(rootData).map(([name, value]) => {
+        return ` data-${name}="${escapeHtml(value)}"`;
+    }).join("")}></div>
     <script type="module" nonce="${nonce}" src="${script}"></script>
 </body>
 

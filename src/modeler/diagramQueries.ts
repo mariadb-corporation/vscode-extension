@@ -15,7 +15,7 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import type { IStatementResult } from "../mcp/types.js";
+import { rowsOf, type IStatementResult } from "../mcp/types.js";
 import { escapeString, quoteIdentifier } from "../sql/queryBuilder.js";
 import { DIAGRAMS_VIEW, type IDiagramRow } from "./modelFormat.js";
 
@@ -64,20 +64,6 @@ export const listDiagramsSql = (schema: string): string => {
 export const readDiagramsSql = (schema: string): string => {
     return `SELECT \`name\`, \`format\`, \`document\` FROM `
         + `${quoteIdentifier(schema)}.${quoteIdentifier(DIAGRAMS_VIEW)}`;
-};
-
-/**
- * @param result A statement's result.
- *
- * @returns Its first result set's rows.
- * @throws If the statement failed.
- */
-const rowsOf = (result: IStatementResult): Array<Record<string, unknown>> => {
-    if (result.error !== undefined) {
-        throw new Error(result.error);
-    }
-
-    return result.result_sets?.[0]?.rows ?? [];
 };
 
 /**

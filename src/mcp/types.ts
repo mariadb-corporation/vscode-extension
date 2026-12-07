@@ -308,6 +308,20 @@ export const firstCell = (result: IStatementResult | undefined): unknown => {
     return row === undefined ? undefined : Object.values(row)[0];
 };
 
+/**
+ * @param result A statement's result.
+ *
+ * @returns Its first result set's rows.
+ * @throws If the statement failed.
+ */
+export const rowsOf = (result: IStatementResult): Array<Record<string, unknown>> => {
+    if (result.error !== undefined) {
+        throw new Error(result.error);
+    }
+
+    return result.result_sets?.[0]?.rows ?? [];
+};
+
 /** How `db.execute_sql_script` is to treat a script, beyond running it. */
 export interface IScriptOptions {
     /** Split it with `"..."` as an identifier, as under ANSI_QUOTES. */

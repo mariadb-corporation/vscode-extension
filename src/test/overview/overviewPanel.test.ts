@@ -33,11 +33,18 @@ import {
     OverviewPanel,
     overviewDeployments,
     overviewSnapshot,
-    type IOverviewHost,
 } from "../../overview/overviewPanel.js";
-import type {
-    IOverviewConnectionRef,
-    OverviewWebviewMessage,
+import type { IOverviewHost } from "../../overview/overviewPanelBase.js";
+import {
+    OVERVIEW_PAGE_VIEW_TYPE,
+    OverviewPagePanel,
+} from "../../overview/overviewPagePanel.js";
+import {
+    pageKey,
+    type IInstancePageRef,
+    type IOverviewConnectionRef,
+    type OverviewWebviewMessage,
+    type SubPageHostMessage,
 } from "../../overview/overviewProtocol.js";
 import { connectionIconFor } from "../../tree/treeItems.js";
 import {
@@ -290,23 +297,63 @@ describe("OverviewPanel", () => {
         greeting: boolean;
         failure?: Error;
         deploymentsFailure?: Error;
+        collapsedChanged: EventEmitter<void>;
+        collapsed: Record<string, boolean>;
+        /** Each sub-page controller made: its page, and how to post. */
+        pages: Array<{
+            page: IInstancePageRef;
+            post(message: SubPageHostMessage): void;
+        }>;
         calls: unknown[][];
         logs: string[];
     };
 
     beforeEach(() => {
         OverviewPanel.disposeCurrent();
+        OverviewPagePanel.disposeAll();
         resetVscodeMock();
         const changed = new EventEmitter<void>();
         const greetingChanged = new EventEmitter<void>();
         const deploymentsChanged = new EventEmitter<void>();
+        const collapsedChanged = new EventEmitter<void>();
         host = {
             changed,
             greetingChanged,
             deploymentsChanged,
+            collapsedChanged,
             greeting: true,
+            collapsed: { "instance.status": true },
+            pages: [],
             calls: [],
             logs: [],
+            collapsedSections: () => { return host.collapsed; },
+            setCollapsed: (section, collapsed) => {
+                host.calls.push(["setCollapsed", section, collapsed]);
+
+                return Promise.resolve();
+            },
+            onDidChangeCollapsed: collapsedChanged.event as never,
+            createSubPage: (page, post) => {
+                host.pages.push({ page, post });
+                host.calls.push(["createSubPage", pageKey(page)]);
+
+                return {
+                    start: () => { host.calls.push(["start", pageKey(page)]); },
+                    onMessage: (message) => {
+                        host.calls.push(["pageMessage", pageKey(page),
+                            message]);
+
+                        return Promise.resolve();
+                    },
+                    dispose: () => {
+                        host.calls.push(["dispose", pageKey(page)]);
+                    },
+                };
+            },
+            showOverview: (target) => {
+                host.calls.push(["showOverview", target]);
+            },
+            showPage: (page) => { host.calls.push(["showPage", page]); },
             list: () => {
                 return host.failure === undefined
                     ? Promise.resolve(SNAPSHOT)
@@ -371,9 +418,10 @@ describe("OverviewPanel", () => {
         OverviewPanel.show(extensionUri as never, host);
 
         await receive({ type: "ready" });
-        // The greeting first, which needs no listing; then each listing.
+        // What needs no listing first; then each listing.
         expect(currentPanel().webview.posted).toEqual([
             { type: "greeting", showGreeting: true },
+            { type: "collapsed", sections: { "instance.status": true } },
             { type: "connections", ...SNAPSHOT },
             { type: "deployments", deployments: DEPLOYMENTS },
         ]);
@@ -381,19 +429,26 @@ describe("OverviewPanel", () => {
         // Each on its own change, without listing the other.
         host.changed.fire();
         await settle();
-        expect(currentPanel().webview.posted.slice(3))
+        expect(currentPanel().webview.posted.slice(4))
             .toEqual([{ type: "connections", ...SNAPSHOT }]);
         host.deploymentsChanged.fire();
         await settle();
-        expect(currentPanel().webview.posted.slice(4))
+        expect(currentPanel().webview.posted.slice(5))
             .toEqual([{ type: "deployments", deployments: DEPLOYMENTS }]);
 
         // The greeting on its own, without listing again.
         host.greeting = false;
         host.greetingChanged.fire();
         await settle();
-        expect(currentPanel().webview.posted.slice(5))
+        expect(currentPanel().webview.posted.slice(6))
             .toEqual([{ type: "greeting", showGreeting: false }]);
+
+        // And the collapsed sections, as another tab changed them.
+        host.collapsedChanged.fire();
+        await settle();
+        expect(currentPanel().webview.posted.slice(7)).toEqual([
+            { type: "collapsed", sections: { "instance.status": true } },
+        ]);
     });
 
     it("says why the connections could not be listed", async () => {
@@ -404,6 +459,7 @@ describe("OverviewPanel", () => {
 
         expect(currentPanel().webview.posted).toEqual([
             { type: "greeting", showGreeting: true },
+            { type: "collapsed", sections: { "instance.status": true } },
             { type: "failed", section: "connections", message: "no server" },
             { type: "deployments", deployments: DEPLOYMENTS },
         ]);
@@ -469,5 +525,181 @@ describe("OverviewPanel", () => {
         await receive({ type: "open", connection, editor: "notebook" });
 
         expect(host.calls).toEqual([["openNotebook", connection]]);
+    });
+
+    const PAGE: IInstancePageRef = {
+        kind: "instance",
+        connection: { uri: "mariadb://dba@localhost:3311", kind: "gui" },
+    };
+    const OTHER: IInstancePageRef = {
+        kind: "instance",
+        connection: { uri: "mariadb://root@localhost:3306", kind: "gui" },
+    };
+
+    it("runs the controller of the sub-page shown, one at a time",
+        async () => {
+            OverviewPanel.show(extensionUri as never, host);
+
+            await receive({ type: "openPage", page: PAGE });
+            // The page shown already keeps its controller.
+            await receive({ type: "openPage", page: PAGE });
+            await receive({ type: "page", key: pageKey(PAGE),
+                message: { type: "retry" } });
+            // A message for a page no longer shown is dropped.
+            await receive({ type: "page", key: pageKey(OTHER),
+                message: { type: "retry" } });
+            await receive({ type: "openPage", page: OTHER });
+            await receive({ type: "closePage" });
+
+            expect(host.calls).toEqual([
+                ["createSubPage", pageKey(PAGE)],
+                ["start", pageKey(PAGE)],
+                ["pageMessage", pageKey(PAGE), { type: "retry" }],
+                ["dispose", pageKey(PAGE)],
+                ["createSubPage", pageKey(OTHER)],
+                ["start", pageKey(OTHER)],
+                ["dispose", pageKey(OTHER)],
+            ]);
+            // The overview's tab stays, showing its home page.
+            expect(currentPanel().disposed).toBe(false);
+        });
+
+    it("posts a controller's messages under its page's key", async () => {
+        OverviewPanel.show(extensionUri as never, host);
+        await receive({ type: "openPage", page: PAGE });
+
+        host.pages[0]!.post({ type: "instanceFailed", message: "down" });
+
+        expect(currentPanel().webview.posted).toEqual([{
+            type: "page",
+            key: pageKey(PAGE),
+            message: { type: "instanceFailed", message: "down" },
+        }]);
+    });
+
+    it("stops the controller once closed", async () => {
+        OverviewPanel.show(extensionUri as never, host);
+        await receive({ type: "openPage", page: PAGE });
+
+        OverviewPanel.disposeCurrent();
+
+        expect(host.calls.at(-1)).toEqual(["dispose", pageKey(PAGE)]);
+    });
+
+    it("hands moving out, the path and collapsing on to the host",
+        async () => {
+            OverviewPanel.show(extensionUri as never, host);
+
+            await receive({ type: "movePageOut", page: PAGE });
+            await receive({ type: "showOverview",
+                target: { section: "connections", folder: "/Sandboxes" } });
+            await receive({ type: "setCollapsed", section: "instance.status",
+                collapsed: false });
+
+            expect(host.calls).toEqual([
+                ["showPage", PAGE],
+                ["showOverview", { section: "connections",
+                    folder: "/Sandboxes" }],
+                ["setCollapsed", "instance.status", false],
+            ]);
+        });
+
+    it("goes to a place of its home page, once up or at once", async () => {
+        const target = { section: "connections", folder: "/" } as const;
+        OverviewPanel.show(extensionUri as never, host, target);
+
+        await receive({ type: "ready" });
+        expect(currentPanel().webview.posted.slice(0, 3)).toEqual([
+            { type: "greeting", showGreeting: true },
+            { type: "collapsed", sections: { "instance.status": true } },
+            { type: "showHome", target },
+        ]);
+
+        OverviewPanel.show(extensionUri as never, host, {});
+        expect(currentPanel().revealed).toBe(1);
+        expect(currentPanel().webview.posted.at(-1))
+            .toEqual({ type: "showHome", target: {} });
+    });
+
+    it("reads a restored page again after its webview reloads", async () => {
+        OverviewPanel.show(extensionUri as never, host);
+        await receive({ type: "openPage", page: PAGE });
+
+        // As a tab moved to another window: ready again, the same page.
+        await receive({ type: "ready" });
+        await receive({ type: "openPage", page: PAGE });
+
+        expect(host.calls).toEqual([
+            ["createSubPage", pageKey(PAGE)],
+            ["start", pageKey(PAGE)],
+            ["dispose", pageKey(PAGE)],
+            ["createSubPage", pageKey(PAGE)],
+            ["start", pageKey(PAGE)],
+        ]);
+    });
+
+    it("keeps a place asked for before its webview is up", async () => {
+        OverviewPanel.show(extensionUri as never, host);
+        const target = { section: "connections", folder: "/" } as const;
+
+        OverviewPanel.show(extensionUri as never, host, target);
+        expect(currentPanel().webview.posted).toEqual([]);
+
+        await receive({ type: "ready" });
+        expect(currentPanel().webview.posted).toContainEqual(
+            { type: "showHome", target });
+    });
+
+    describe("moved out", () => {
+        it("has a tab per page, titled by its connection, started on it",
+            () => {
+                OverviewPagePanel.show(extensionUri as never, host, PAGE);
+                OverviewPagePanel.show(extensionUri as never, host, PAGE);
+                OverviewPagePanel.show(extensionUri as never, host, OTHER);
+
+                expect(webviewPanels).toHaveLength(2);
+                const [first] = webviewPanels;
+                expect(first!.viewType).toBe(OVERVIEW_PAGE_VIEW_TYPE);
+                expect(first!.title)
+                    .toBe("Database Instance (dba@localhost:3311)");
+                expect(first!.revealed).toBe(1);
+                expect(first!.webview.html)
+                    .toContain("/ext/dist/webview/overview.js");
+                expect(first!.webview.html).toContain(
+                    "data-page=\"{&quot;kind&quot;:&quot;instance&quot;");
+            });
+
+        it("sends what its page needs, and closes where it goes home",
+            async () => {
+                OverviewPagePanel.show(extensionUri as never, host, PAGE);
+
+                await receive({ type: "ready" });
+                expect(currentPanel().webview.posted).toEqual([
+                    { type: "collapsed",
+                        sections: { "instance.status": true } },
+                    { type: "connections", ...SNAPSHOT },
+                ]);
+                await receive({ type: "openPage", page: PAGE });
+
+                await receive({ type: "closePage" });
+
+                expect(currentPanel().disposed).toBe(true);
+                expect(host.calls.at(-1)).toEqual(["dispose", pageKey(PAGE)]);
+
+                // Closed, it can be opened again.
+                OverviewPagePanel.show(extensionUri as never, host, PAGE);
+                expect(webviewPanels).toHaveLength(2);
+            });
+
+        it("closes every tab as the extension shuts down", () => {
+            OverviewPagePanel.show(extensionUri as never, host, PAGE);
+            OverviewPagePanel.show(extensionUri as never, host, OTHER);
+
+            OverviewPagePanel.disposeAll();
+
+            expect(webviewPanels.every((panel) => {
+                return panel.disposed;
+            })).toBe(true);
+        });
     });
 });
