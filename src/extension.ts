@@ -2531,20 +2531,26 @@ export const activate = (
     });
     // A connection's live status is polled from when its page opens until
     // the tabs that opened it close, or the stop on its tile.
+    // The tiles mark the connections polled: a change relists them.
     const instanceMonitors = new InstanceMonitors(instanceReader);
-    const pollingChanged = new vscode.EventEmitter<void>();
-    context.subscriptions.push(pollingChanged,
-        instanceMonitors.onDidChange(() => { pollingChanged.fire(); }),
+    context.subscriptions.push(
+        instanceMonitors.onDidChange(() => { overviewChanged.fire(); }),
         { dispose: () => { instanceMonitors.dispose(); } });
 
     const overviewHost: IOverviewHost = {
         list: async () => {
-            return overviewSnapshot(
+            const snapshot = overviewSnapshot(
                 await connections.listStoredConnections(),
                 customFolders.list(),
                 connections.defaultConnection,
                 folderColors.all(),
+                new Set(instanceMonitors.polling.map(connectionKey)),
             );
+            // A deleted connection's poll stops with it.
+            instanceMonitors.retain(
+                new Set(snapshot.connections.map(connectionKey)));
+
+            return snapshot;
         },
         onDidChange: overviewChanged.event,
         onDidChangeGreeting: greetingChanged.event,
@@ -2607,6 +2613,11 @@ export const activate = (
             });
         },
         connectionAction: async (action, ref) => {
+            if (action === "stopPolling") {
+                instanceMonitors.of(ref).stop();
+
+                return;
+            }
             await guard(log, async () => {
                 const command = {
                     edit: "mariadb.editConnection",
@@ -2638,9 +2649,6 @@ export const activate = (
             }, post, holder);
         },
         releasePages: (holder) => { instanceMonitors.release(holder); },
-        pollingConnections: () => { return instanceMonitors.polling; },
-        onDidChangePolling: pollingChanged.event,
-        stopPolling: (ref) => { instanceMonitors.of(ref).stop(); },
         showOverview: (target) => {
             OverviewPanel.show(context.extensionUri, overviewHost, target);
         },
@@ -2649,22 +2657,6 @@ export const activate = (
         },
         log,
     };
-    // A deleted connection's poll stops with it.
-    context.subscriptions.push(overviewChanged.event(async () => {
-        if (instanceMonitors.polling.length === 0) {
-            return;
-        }
-        try {
-            instanceMonitors.retain(new Set((await overviewHost.list())
-                .connections.map((connection) => {
-                    return connectionKey(connection);
-                })));
-        } catch (error) {
-            // The overview says so itself: it lists them on the same event.
-            log(`The live status could not check the connections: ${
-                errorText(error)}`);
-        }
-    }));
     const showOverview = (): void => {
         OverviewPanel.show(context.extensionUri, overviewHost);
     };

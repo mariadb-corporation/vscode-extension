@@ -20,7 +20,11 @@ import {
     STATUS_WINDOW,
     type IStatusPoint,
 } from "../../../../src/overview/instance/instanceStatus.js";
-import { linePath, linearTicks } from "../../graphs/graphMath.js";
+import {
+    linePath,
+    linearScale,
+    linearTicks,
+} from "../../graphs/graphMath.js";
 
 /**
  * The Server Status section's live cards: each an uppercase caption, its
@@ -204,25 +208,24 @@ export const gapsOf = (
 /**
  * One card's chart.
  *
- * @param props `card`; `points`, oldest first; `end`, the window's end.
+ * @param props `card`; `points`, oldest first; `gaps`, the stretches
+ *              without samples, by `gapsOf`; `end`, the window's end.
  *
  * @returns The chart.
  */
 const StatusChart = (props: {
     card: ICard;
     points: readonly IStatusPoint[];
+    gaps: ReadonlyArray<[number, number]>;
     end: number;
 }): preact.JSX.Element => {
-    const { card, points, end } = props;
+    const { card, points, gaps, end } = props;
     const start = end - STATUS_WINDOW;
     const top = topOf(points, card);
-    const x = (at: number): number => {
-        return (at - start) / STATUS_WINDOW * PLOT_WIDTH;
-    };
-    const y = (value: number): number => {
-        return PLOT_HEIGHT - value / top * PLOT_HEIGHT;
-    };
-    const gaps = gapsOf(points);
+    const x = linearScale([start, end], [0, PLOT_WIDTH]);
+    const y = linearScale([0, top], [PLOT_HEIGHT, 0]);
+    // The points after a gap: each starts a new run of the lines.
+    const afterGap = new Set(gaps.map(([, to]) => { return to; }));
     const ticks = ticksOf(top, card.unit);
     const minutes: number[] = [];
     for (let at = Math.ceil(start / 60000) * 60000; at <= end; at += 60000) {
@@ -264,9 +267,8 @@ const StatusChart = (props: {
                 {card.series.map((series) => {
                     // A gap breaks the line, as a point without a figure.
                     const line: Array<[number, number | undefined]> = [];
-                    points.forEach((point, index) => {
-                        if (index > 0
-                            && point.at - points[index - 1].at > STATUS_GAP) {
+                    points.forEach((point) => {
+                        if (afterGap.has(point.at)) {
                             line.push([x(point.at), undefined]);
                         }
                         const value = point[series.key];
@@ -316,6 +318,7 @@ export const StatusCards = (props: {
     const { points, failed, onResume } = props;
     const latest = points.at(-1);
     const end = latest?.at ?? Date.now();
+    const gaps = gapsOf(points);
 
     return (
         <div class="status-cards-area">
@@ -364,7 +367,7 @@ export const StatusCards = (props: {
                                 })}
                             </div>
                             <StatusChart card={card} points={points}
-                                end={end} />
+                                gaps={gaps} end={end} />
                         </div>
                     );
                 })}

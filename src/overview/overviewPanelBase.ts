@@ -89,12 +89,6 @@ export interface IOverviewHost {
     createSubPage: SubPageFactory;
     /** Ends what a tab's sub-pages kept going: the tab closed. */
     releasePages(holder: object): void;
-    /** The connections whose live status is polled. */
-    pollingConnections(): IOverviewConnectionRef[];
-    /** Fires whenever what `pollingConnections` answers may have changed. */
-    readonly onDidChangePolling: vscode.Event<unknown>;
-    /** Stops polling a connection's live status, for every tab. */
-    stopPolling(connection: IOverviewConnectionRef): void;
     /** Shows the overview's tab, at a place of its home page if one is named. */
     showOverview(target?: IOverviewHomeTarget): void;
     /** Shows a sub-page in an editor tab of its own. */
@@ -140,7 +134,6 @@ export abstract class OverviewPanelBase
         this.listening = [
             host.onDidChange(() => { void this.sendConnections(); }),
             host.onDidChangeCollapsed(() => { this.sendCollapsed(); }),
-            host.onDidChangePolling(() => { this.sendPolling(); }),
         ];
         this.panel.webview.html = buildWebviewHtml(this.panel.webview,
             extensionUri, "overview", title,
@@ -175,16 +168,6 @@ export abstract class OverviewPanelBase
     protected sendCollapsed(): void {
         this.post({ type: "collapsed",
             sections: this.host.collapsedSections() });
-    }
-
-    /**
-     * Sends which connections' live status is polled.
-     *
-     * @returns Nothing.
-     */
-    protected sendPolling(): void {
-        this.post({ type: "polling",
-            connections: this.host.pollingConnections() });
     }
 
     /**
@@ -284,11 +267,6 @@ export abstract class OverviewPanelBase
                 if (this.#page?.key === message.key) {
                     await this.#page.controller.onMessage(message.message);
                 }
-                break;
-            }
-
-            case "stopPolling": {
-                this.host.stopPolling(message.connection);
                 break;
             }
 

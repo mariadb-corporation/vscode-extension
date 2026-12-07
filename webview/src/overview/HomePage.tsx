@@ -21,12 +21,13 @@ import {
     type IOverviewDeployment,
     type IOverviewSnapshot,
 } from "../../../src/overview/overviewModel.js";
-import {
-    connectionKey,
-    type IOverviewConnectionRef,
-    type OverviewConnectionAction,
-    type OverviewPageRef,
-    type OverviewWebviewMessage,
+import { STATUS_INTERVAL }
+    from "../../../src/overview/instance/instanceStatus.js";
+import type {
+    IOverviewConnectionRef,
+    OverviewConnectionAction,
+    OverviewPageRef,
+    OverviewWebviewMessage,
 } from "../../../src/overview/overviewProtocol.js";
 import { openMenuBelow, type IContextMenuItem } from "../contextMenu.js";
 import { post } from "../vscodeApi.js";
@@ -132,6 +133,10 @@ export const sectionId = (section: "connections" | "deployments"): string => {
     return `overview-${section}`;
 };
 
+/** What the mark on a polled connection's tile says. */
+const POLLING_LABEL = "Polling the server's status every "
+    + `${String(STATUS_INTERVAL / 1000)} seconds. Click to stop.`;
+
 /** What the home page shows, and what it does, from the overview's state. */
 export interface IHomePageProps {
     showGreeting: boolean;
@@ -146,11 +151,6 @@ export interface IHomePageProps {
     setDeploymentFolder(folder: string): void;
     /** Opens a sub-page: a connection tile's click. */
     openPage(page: OverviewPageRef): void;
-    /**
-     * The connections whose live status is polled, by `connectionKey`: their
-     * tiles carry a mark that stops it.
-     */
-    polling: ReadonlySet<string>;
 }
 
 /**
@@ -253,18 +253,16 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                                     connection: refOf(connection),
                                 });
                             }}
-                            badge={props.polling.has(connectionKey(connection))
-                                ? {
-                                    label: "Polling the server's status "
-                                        + "every 3 seconds. Click to stop.",
-                                    onClick: () => {
-                                        post<OverviewWebviewMessage>({
-                                            type: "stopPolling",
-                                            connection: refOf(connection),
-                                        });
-                                    },
-                                }
-                                : undefined}
+                            badge={connection.polled === true ? {
+                                label: POLLING_LABEL,
+                                onClick: () => {
+                                    post<OverviewWebviewMessage>({
+                                        type: "connectionAction",
+                                        action: "stopPolling",
+                                        connection: refOf(connection),
+                                    });
+                                },
+                            } : undefined}
                             actions={{
                                 onMenu: (anchor) => {
                                     openMenu(connection, anchor);

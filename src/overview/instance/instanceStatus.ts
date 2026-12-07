@@ -21,7 +21,7 @@
  * by the webview and the host.
  */
 
-/** How often the status is read while shown: Workbench's interval. */
+/** How often the status is read while polled: Workbench's interval. */
 export const STATUS_INTERVAL = 3000;
 
 /** How far back the cards reach. */
@@ -138,12 +138,12 @@ export const statusPointOf = (
     previous?: IStatusSample,
 ): IStatusPoint => {
     const { values } = sample;
-    const seconds = previous === undefined ? 0
-        : (sample.at - previous.at) / 1000;
-    const sameRun = previous !== undefined && seconds > 0
-        && sample.at - previous.at <= STATUS_GAP
+    const step = previous === undefined ? 0 : sample.at - previous.at;
+    // The sample before, where a rate can be taken from it.
+    const before = previous !== undefined && step > 0 && step <= STATUS_GAP
         && (valueOf(values, "uptime") ?? 0)
-            >= (valueOf(previous.values, "uptime") ?? 0);
+            >= (valueOf(previous.values, "uptime") ?? 0)
+        ? previous.values : undefined;
 
     /**
      * @param name A counter's name, lower case.
@@ -153,14 +153,12 @@ export const statusPointOf = (
      */
     const rate = (name: string, own = 0): number | undefined => {
         const now = valueOf(values, name);
-        const before = previous === undefined ? undefined
-            : valueOf(previous.values, name);
-        if (!sameRun || now === undefined || before === undefined
-            || now < before) {
+        const then = before === undefined ? undefined : valueOf(before, name);
+        if (now === undefined || then === undefined || now < then) {
             return undefined;
         }
 
-        return Math.max(0, now - before - own) / seconds;
+        return Math.max(0, now - then - own) / (step / 1000);
     };
 
     const running = valueOf(values, "threads_running");

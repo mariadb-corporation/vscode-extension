@@ -83,11 +83,6 @@ export interface IInstancePageRef {
 export type OverviewPageRef = IInstancePageRef;
 
 /**
- * What each kind of sub-page is, beside its page: what tells one from the
- * others of its kind, and its title - the tab's of a moved out page, the
- * last step of its path.
- */
-/**
  * @param connection A connection.
  *
  * @returns Its key: its kind and URI.
@@ -96,6 +91,11 @@ export const connectionKey = (connection: IOverviewConnectionRef): string => {
     return `${connection.kind}:${connection.uri}`;
 };
 
+/**
+ * What each kind of sub-page is, beside its page: what tells one from the
+ * others of its kind, and its title - the tab's of a moved out page, the
+ * last step of its path.
+ */
 const PAGE_KINDS: {
     [K in OverviewPageRef["kind"]]: {
         key(page: Extract<OverviewPageRef, { kind: K }>): string;
@@ -166,15 +166,6 @@ export interface IOverviewPageHostMessage {
     message: SubPageHostMessage;
 }
 
-/**
- * The connections whose live status is polled - a page of theirs opened
- * in a tab still open - for the mark on their tiles.
- */
-export interface IOverviewPollingMessage {
-    type: "polling";
-    connections: IOverviewConnectionRef[];
-}
-
 export type OverviewHostMessage =
     | IOverviewGreetingMessage
     | IOverviewConnectionsMessage
@@ -182,8 +173,7 @@ export type OverviewHostMessage =
     | IOverviewDeploymentsMessage
     | IOverviewCollapsedMessage
     | IOverviewShowHomeMessage
-    | IOverviewPageHostMessage
-    | IOverviewPollingMessage;
+    | IOverviewPageHostMessage;
 
 /** Open a connection: `script` in a SQL editor, `notebook` in a notebook. */
 export interface IOverviewOpenMessage {
@@ -199,7 +189,12 @@ export interface IOverviewNewConnectionMessage {
 }
 
 /** What a connection tile's More Actions menu offers. */
-export type OverviewConnectionAction = "edit" | "copyUri" | "delete";
+export type OverviewConnectionAction =
+    | "edit"
+    | "copyUri"
+    | "delete"
+    /** Stop polling its live status: the mark on its tile. */
+    | "stopPolling";
 
 /** Act on one connection, from its tile's menu. */
 export interface IOverviewConnectionActionMessage {
@@ -274,12 +269,6 @@ export interface IOverviewPageWebviewMessage {
     message: SubPageWebviewMessage;
 }
 
-/** Stop polling a connection's live status: its tile's mark clicked. */
-export interface IOverviewStopPollingMessage {
-    type: "stopPolling";
-    connection: IOverviewConnectionRef;
-}
-
 export type OverviewWebviewMessage =
     | IReadyMessage
     | IOverviewOpenPageMessage
@@ -288,7 +277,6 @@ export type OverviewWebviewMessage =
     | IOverviewShowOverviewMessage
     | IOverviewSetCollapsedMessage
     | IOverviewPageWebviewMessage
-    | IOverviewStopPollingMessage
     | IOverviewOpenMessage
     | IOverviewNewConnectionMessage
     | IOverviewConnectionActionMessage

@@ -30,7 +30,6 @@ import type {
 export interface IOverviewSubPage {
     /** Starts reading, once the page is shown. */
     start(): void;
-
     /** One of the page's own messages. */
     onMessage(message: SubPageWebviewMessage): Promise<void>;
     /** Stops: nothing is sent from here on. */

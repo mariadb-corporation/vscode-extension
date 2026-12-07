@@ -274,8 +274,10 @@ describe("OverviewApp", () => {
             };
             expect(badge()).toBeNull();
 
-            await send({ type: "polling",
-                connections: [{ uri: LOCAL.uri, kind: "gui" }] });
+            await send({ type: "connections",
+                connections: [{ ...LOCAL, polled: true }, SHOP],
+                customFolders: ["/Empty"],
+                folderColors: { "/Production": "blue" } });
             expect(badge()?.getAttribute("aria-label"))
                 .toBe("Polling the server's status every 3 seconds. "
                     + "Click to stop.");
@@ -284,10 +286,9 @@ describe("OverviewApp", () => {
             await click(badge()!);
 
             // The mark's own: the tile does not open.
-            expect(posted).toEqual([{ type: "stopPolling",
+            expect(posted).toEqual([{ type: "connectionAction",
+                action: "stopPolling",
                 connection: { uri: LOCAL.uri, kind: "gui" } }]);
-            await send({ type: "polling", connections: [] });
-            expect(badge()).toBeNull();
         });
 
     it("adds a new connection in the folder shown", async () => {

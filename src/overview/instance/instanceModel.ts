@@ -97,6 +97,13 @@ export const INFO_VARIABLES = [
     "slow_query_log_file",
 ] as const;
 
+/** The plugins that check passwords: Password Validation. */
+const PASSWORD_PLUGINS = ["simple_password_check", "cracklib_password_check",
+    "password_reuse_check"] as const;
+
+/** MariaDB's storage engines of its own that come as plugins. */
+const ENGINE_PLUGINS = ["Columnstore", "SPIDER", "S3", "CONNECT"] as const;
+
 /**
  * The plugins whose state the features are read from, as
  * `information_schema.PLUGINS` names them; `variablesOf` gives each as
@@ -105,13 +112,8 @@ export const INFO_VARIABLES = [
 export const INFO_PLUGINS = [
     "pam",
     "server_audit",
-    "simple_password_check",
-    "cracklib_password_check",
-    "password_reuse_check",
-    "Columnstore",
-    "SPIDER",
-    "S3",
-    "CONNECT",
+    ...PASSWORD_PLUGINS,
+    ...ENGINE_PLUGINS,
 ] as const;
 
 /** The prefix `INFO_SQL` puts on a plugin's name. */
@@ -200,12 +202,11 @@ export const featuresOf = (
 ): IInstanceFeature[] => {
     const semisync = [variables.rpl_semi_sync_master_enabled,
         variables.rpl_semi_sync_slave_enabled];
-    const passwordPlugins = ["simple_password_check", "cracklib_password_check",
-        "password_reuse_check"].filter((name) => {
+    const passwordPlugins = PASSWORD_PLUGINS.filter((name) => {
         return pluginActive(variables, name);
     });
     const encryption = variables.innodb_encrypt_tables;
-    const engines = ["Columnstore", "SPIDER", "S3", "CONNECT"]
+    const engines = ENGINE_PLUGINS
         .filter((name) => { return pluginActive(variables, name); });
 
     return [
@@ -239,6 +240,7 @@ export const featuresOf = (
         { name: "Event Scheduler", state: stateOf(variables.event_scheduler) },
         { name: "Storage Engines", state: onOff(engines.length > 0),
             detail: engines.length > 0 ? engines.join(", ")
+                // The engines by their product names.
                 : "(ColumnStore, Spider, S3, CONNECT)" },
     ];
 };

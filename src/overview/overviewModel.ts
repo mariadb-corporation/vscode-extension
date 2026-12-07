@@ -50,6 +50,11 @@ export interface IOverviewConnection {
      * under `images/light` without the extension, `connectionMariaDBSSH`.
      */
     icon: string;
+    /**
+     * Its live status is polled (its Database Instance page was opened in
+     * a tab still open): the tile carries a mark that stops it.
+     */
+    polled?: boolean;
 }
 
 /** Everything the page shows. */

@@ -116,9 +116,10 @@ its `send` prop: the `page` envelope is the router's, not the page's.
   A controller is made with its tab as `holder`: what its page keeps
   going past the page itself (a connection's live status) is the tab's,
   until the tab closes (`releasePages`, from `onDisposed`).
-- **Polled connections are marked on their tiles**: the host sends
-  `polling` (the connections, on `ready` and on each change); the mark's
-  click sends `stopPolling`.
+- **Polled connections are marked on their tiles**: `polled` on the
+  listed connection (`overviewSnapshot`'s last argument), relisted as a
+  poll starts or stops; the mark's click is the `stopPolling` connection
+  action.
 - **A sub-page whose connection is gone** (deleted, or its kind changed)
   goes home; a moved out tab closes.
 - **The home page, back,** is where it was left (its scroll position kept

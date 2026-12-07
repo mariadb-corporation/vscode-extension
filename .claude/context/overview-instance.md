@@ -14,7 +14,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 | `src/overview/instance/instanceReader.ts` | `IInstanceReader`, the one place with the page's SQL (`INFO_SQL`, `STATUS_SQL`), and `SqlInstanceReader` over a `RowsQuery` (in `extension.ts`: `connect` on the UI Backend, `executeSql`, `rowsOf`). |
 | `src/overview/instance/instanceMonitor.ts` | `InstanceMonitors` / `InstanceMonitor`: per connection, the poll while any tab holds it, the watchers told of each point, the points of the window; `release` (a tab closed), `stop` (the tile's mark), `retain` (deleted connections). |
 | `src/overview/instance/instancePageController.ts` | The page's controller: reads once it starts and on `retry`, drops a read the page closed on or a newer one overtook; starts the live status for its tab (`hold`), watches it while the page is shown, `resumeStatus` holds it again. |
-| `src/overview/instance/instanceProtocol.ts` | `instanceInfo`, `instanceFailed`, `statusHistory`, `statusPoint`, `statusFailed`, `statusStopped` to the page; `retry`, `resumeStatus` from it - inside the overview's `page` messages. `INSTANCE_STATUS_SECTION`. |
+| `src/overview/instance/instanceProtocol.ts` | `instanceInfo`, `instanceFailed`, `statusHistory`, `statusPoint`, `statusFailed`, `statusStopped` to the page; `retry`, `resumeStatus` from it - inside the overview's `page` messages. |
 | `webview/src/overview/instance/InstancePage.tsx` | The page: the Server Status section - the header, the cards, the features and directories. |
 | `webview/src/overview/instance/StatusCards.tsx` | The live cards (`STATUS_CARDS`) as hand-made SVG on `graphMath.ts`'s `linePath` and `linearTicks`; `formatFigure`, `ticksOf`, `gapsOf`. |
 
@@ -53,9 +53,12 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   section collapsed (the user's call). Each tab is a holder of the
   connection's monitor; the poll stops with the last one. **The mark on a
   polled connection's tile** (a pulse over the icon's corner, a stop sign
-  under the pointer) stops it for every tab (`stopPolling`); a page then
-  showing says so, with Resume. Deleting the connection stops it too
-  (`retain` on the overview's change event). A rate is the counter's
+  under the pointer) stops it for every tab (the `stopPolling` connection action); a page
+  then showing says so, with Resume. The tiles learn which are polled
+  from the listing (`polled`): a poll starting or stopping fires the
+  overview's change event. Deleting the connection stops it too: the
+  host's `list` drops the monitors of connections no longer listed
+  (`retain`), with no listing of its own. A rate is the counter's
   delta over the real time between two samples, none across a gap longer
   than `STATUS_GAP` (2.5 intervals) or a restart (`Uptime` going down).
   The poll's own statement is left out: one running thread, one

@@ -35,9 +35,6 @@ export interface IInstanceFailedMessage {
     message: string;
 }
 
-/** The Server Status section's id, as its collapsed state is kept. */
-export const INSTANCE_STATUS_SECTION = "instance.status";
-
 /**
  * The live status the host keeps of the connection, as the page starts
  * watching it: every point within the window, oldest first.

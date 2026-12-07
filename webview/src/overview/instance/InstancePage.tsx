@@ -23,8 +23,6 @@ import {
     type FeatureState,
     type IInstanceInfo,
 } from "../../../../src/overview/instance/instanceModel.js";
-import { INSTANCE_STATUS_SECTION }
-    from "../../../../src/overview/instance/instanceProtocol.js";
 import {
     pointsWithin,
     type IStatusPoint,
@@ -43,7 +41,8 @@ import { StatusCards } from "./StatusCards.js";
  * The Database Instance page of a connection: what MySQL Workbench's
  * Server Status page showed of a server, in collapsible sections: its
  * identity, features and directories, read once as the page opens, and its
- * live status, polled by the host while the section is expanded.
+ * live status, polled by the host from when the page opens until the tab
+ * that opened it closes.
  */
 
 /** What the page knows of the server: nothing yet, what was read, or why not. */
@@ -51,6 +50,9 @@ interface IInstanceState {
     info?: IInstanceInfo;
     failed?: string;
 }
+
+/** The Server Status section's id, as its collapsed state is kept. */
+const STATUS_SECTION = "instance.status";
 
 /**
  * The live status: what the host kept and sent, why it last failed, and
@@ -192,9 +194,9 @@ export const InstancePage = (
         <div class="overview-instance">
             <CollapsibleSection
                 title="Server Status"
-                collapsed={collapsed[INSTANCE_STATUS_SECTION] ?? false}
+                collapsed={collapsed[STATUS_SECTION] ?? false}
                 onToggle={(isCollapsed) => {
-                    setCollapsed(INSTANCE_STATUS_SECTION, isCollapsed);
+                    setCollapsed(STATUS_SECTION, isCollapsed);
                 }}
             >
                 <div class="instance-header">

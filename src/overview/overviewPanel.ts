@@ -41,7 +41,10 @@ import type {
     IOverviewSnapshot,
 } from "./overviewModel.js";
 import { OverviewPanelBase, type IOverviewHost } from "./overviewPanelBase.js";
-import type { IOverviewHomeTarget } from "./overviewProtocol.js";
+import {
+    connectionKey,
+    type IOverviewHomeTarget,
+} from "./overviewProtocol.js";
 
 /** The view type the panel is registered under. */
 export const OVERVIEW_VIEW_TYPE = "mariadb.overview";
@@ -64,6 +67,7 @@ export const overviewSnapshot = (
     customFolders: string[],
     defaultConnection: string | undefined,
     folderColors: Record<string, ConnectionColor> = {},
+    polled: ReadonlySet<string> = new Set(),
 ): IOverviewSnapshot => {
     return {
         connections: stored.map((connection) => {
@@ -82,6 +86,8 @@ export const overviewSnapshot = (
                 isDefault,
                 icon: connectionIconFor(connection.uri, isDefault)
                     .replace(/\.svg$/u, ""),
+                ...(polled.has(connectionKey(connection))
+                    ? { polled: true } : {}),
             };
         }),
         customFolders,
@@ -236,7 +242,6 @@ export class OverviewPanel extends OverviewPanelBase {
         this.#ready = true;
         this.#sendGreeting();
         this.sendCollapsed();
-        this.sendPolling();
         if (this.#target !== undefined) {
             this.post({ type: "showHome", target: this.#target });
             this.#target = undefined;
