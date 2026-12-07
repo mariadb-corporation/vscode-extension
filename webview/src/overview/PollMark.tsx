@@ -18,8 +18,9 @@
 /**
  * The mark of a connection's live status being polled: a pulse, a stop
  * sign under the pointer, which stops it on a click; where it is paused, a
- * start sign that resumes it. On a connection's tile, over its icon's
- * corner, and on its Database Instance page beside the server's state.
+ * pause sign, and a start sign under the pointer that resumes it. On a
+ * connection's tile, over its icon's corner, and on its Database Instance
+ * page at the top right of the live cards.
  *
  * @param props `paused`; `label`, its tooltip; `onClick`; `class`, where
  *              it goes.
@@ -49,7 +50,10 @@ export const PollMark = (props: {
             onKeyDown={(event) => { event.stopPropagation(); }}
         >
             {paused === true ? (
-                <span class="codicon codicon-debug-start" />
+                <>
+                    <span class="codicon codicon-debug-pause" />
+                    <span class="codicon codicon-debug-start" />
+                </>
             ) : (
                 <>
                     <span class="codicon codicon-pulse" />

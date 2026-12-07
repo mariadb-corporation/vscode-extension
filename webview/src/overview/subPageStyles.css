@@ -198,9 +198,9 @@
     font-size: 14px;
 }
 
-.instance-paused {
-    font-size: 70%;
-    opacity: 0.7;
+/* At the top right, over the live cards. */
+.instance-poll-mark {
+    margin-left: auto;
 }
 
 .instance-status-line {
@@ -293,6 +293,16 @@
         var(--vscode-sideBar-background));
 }
 
+/*
+ * The light theme's widget background is all but white: a thin border of
+ * it a touch darker, drawn inside so the card keeps its size.
+ */
+body.vscode-light .status-card {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb,
+        var(--vscode-editorWidget-background,
+            var(--vscode-sideBar-background)) 97%, black);
+}
+
 /* The caption on the left, the figures on the right, both from the top. */
 .status-card-head {
     display: flex;
@@ -352,6 +362,7 @@
     grid-template-columns: 1fr 38px;
     gap: 3px;
     height: calc(40px + 0.9em);
+    margin-top: 2px;
 }
 
 .status-plot {

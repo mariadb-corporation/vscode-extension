@@ -61,6 +61,7 @@ export class InstanceMonitor {
     readonly #watchers = new Set<IStatusWatcher>();
     #timer?: ReturnType<typeof setTimeout>;
     #reading = false;
+    #paused = false;
 
     /**
      * @param connection The connection.
@@ -87,6 +88,14 @@ export class InstanceMonitor {
     }
 
     /**
+     * Whether the user stopped it, on its tile or its page: opening its
+     * page again does not poll it, until the user resumes it there.
+     */
+    public get paused(): boolean {
+        return this.#paused;
+    }
+
+    /**
      * Keeps it polled for a holder, polling at once where it was not.
      *
      * @param holder Who keeps it: a tab.
@@ -101,6 +110,16 @@ export class InstanceMonitor {
     }
 
     /**
+     * Polls it again for a holder after the user stopped it.
+     *
+     * @param holder Who keeps it: a tab.
+     */
+    public resume(holder: object): void {
+        this.#paused = false;
+        this.hold(holder);
+    }
+
+    /**
      * Lets a holder go; the poll stops with the last one.
      *
      * @param holder The holder.
@@ -112,8 +131,12 @@ export class InstanceMonitor {
         }
     }
 
-    /** Stops polling for every holder, telling the watchers. */
+    /**
+     * Stops polling for every holder, telling the watchers; it stays
+     * paused until it is resumed.
+     */
     public stop(): void {
+        this.#paused = true;
         if (!this.polling) {
             return;
         }

@@ -626,4 +626,43 @@ describe("InstancePageController", () => {
         controller.dispose();
         monitors.dispose();
     });
+
+    it("stays paused when the page opens after a stop on the tile",
+        async () => {
+            let reads = 0;
+            const reader = readerOf(
+                () => { return Promise.resolve(bareInfo(1)); },
+                () => {
+                    reads += 1;
+
+                    return Promise.resolve({ at: reads * 1000, values: {} });
+                },
+            );
+            const { controller, monitors, posted } = controllerOver(reader);
+            controller.start();
+            await settle();
+            controller.dispose();
+
+            // The stop on the connection's tile, the page closed.
+            monitors.of(CONNECTION).stop();
+            const services: IInstancePageServices = {
+                reader, monitors, log: () => { /* Not looked at. */ },
+            };
+            const reopened = new InstancePageController(PAGE, services,
+                (message) => { posted.push(message); }, HOLDER);
+            posted.length = 0;
+            reopened.start();
+            await vi.advanceTimersByTimeAsync(3 * STATUS_INTERVAL);
+
+            expect(reads).toBe(1);
+            expect(monitors.polling).toEqual([]);
+            expect(posted).toContainEqual({ type: "statusStopped" });
+
+            await reopened.onMessage({ type: "resumeStatus" });
+            await settle();
+            expect(reads).toBe(2);
+            expect(monitors.polling).toEqual([CONNECTION]);
+            reopened.dispose();
+            monitors.dispose();
+        });
 });

@@ -408,8 +408,7 @@ describe("The Database Instance page", () => {
         await send({ type: "page", key,
             message: { type: "statusStopped" } });
         expect(mark()?.classList.contains("paused")).toBe(true);
-        expect(host.querySelector(".instance-paused")?.textContent)
-            .toBe("Paused");
+        expect(mark()?.querySelector(".codicon-debug-pause")).not.toBeNull();
         posted.length = 0;
 
         await click(mark());
@@ -417,7 +416,7 @@ describe("The Database Instance page", () => {
         expect(posted).toEqual([{ type: "page", key,
             message: { type: "resumeStatus" } }]);
         expect(mark()?.classList.contains("paused")).toBe(false);
-        expect(host.querySelector(".instance-paused")).toBeNull();
+        expect(mark()?.querySelector(".codicon-debug-pause")).toBeNull();
         // What was drawn stays.
         expect(host.querySelector(".status-figure-value")?.textContent)
             .toBe("4");

@@ -298,6 +298,7 @@ export const InstancePage = (
                                 </span>
                                 {/* The live status: polled, or paused. */}
                                 <PollMark
+                                    class="instance-poll-mark"
                                     paused={status.stopped === true}
                                     label={status.stopped === true
                                         ? "Resume polling the server's status"
@@ -313,9 +314,6 @@ export const InstancePage = (
                                         }
                                     }}
                                 />
-                                {status.stopped === true && (
-                                    <span class="instance-paused">Paused</span>
-                                )}
                             </div>
                             {state.failed !== undefined && (
                                 <>

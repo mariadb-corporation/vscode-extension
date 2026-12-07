@@ -37,7 +37,8 @@ export interface IInstancePageServices {
  * The host's half of the Database Instance page: reads the server once
  * the page opens, and again when it asks after a failure. Opening the
  * page starts its connection's live status, kept polled for the tab that
- * opened it until that tab closes or the user stops it on the tile; the
+ * opened it until that tab closes or the user stops it, on the tile or the
+ * page; stopped, it stays so until the user resumes it on the page. The
  * page is sent the points while it is shown.
  */
 export class InstancePageController implements IOverviewSubPage {
@@ -70,7 +71,12 @@ export class InstancePageController implements IOverviewSubPage {
             },
             stopped: () => { this.post({ type: "statusStopped" }); },
         });
-        monitor.hold(this.holder);
+        if (monitor.paused) {
+            // The user stopped it, here or on the tile: it stays stopped.
+            this.post({ type: "statusStopped" });
+        } else {
+            monitor.hold(this.holder);
+        }
     }
 
     public async onMessage(message: InstanceWebviewMessage): Promise<void> {
@@ -80,7 +86,7 @@ export class InstancePageController implements IOverviewSubPage {
         } else if (message.type === "pauseStatus") {
             monitor.stop();
         } else if (!this.#disposed) {
-            monitor.hold(this.holder);
+            monitor.resume(this.holder);
         }
     }
 

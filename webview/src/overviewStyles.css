@@ -344,11 +344,14 @@ body.vscode-light .overview-title-workbench {
 }
 
 .overview-poll-mark .codicon-debug-stop,
-.overview-poll-mark:hover .codicon-pulse {
+.overview-poll-mark .codicon-debug-start,
+.overview-poll-mark:hover .codicon-pulse,
+.overview-poll-mark:hover .codicon-debug-pause {
     display: none;
 }
 
-.overview-poll-mark:hover .codicon-debug-stop {
+.overview-poll-mark:hover .codicon-debug-stop,
+.overview-poll-mark:hover .codicon-debug-start {
     display: block;
 }
 
