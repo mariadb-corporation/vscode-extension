@@ -30,6 +30,8 @@ import {
     type OverviewHostMessage,
 } from "../../src/overview/overviewProtocol.js";
 import { infoRows } from "../src/overview/instance/InstancePage.js";
+import { formatFigure, gapsOf, ticksOf }
+    from "../src/overview/instance/StatusCards.js";
 import { OverviewApp } from "../src/overview/OverviewApp.js";
 import { saveState } from "../src/vscodeApi.js";
 
@@ -68,6 +70,15 @@ const INFO: IInstanceInfo = {
     compileMachine: "arm64",
     uptime: 3720,
     readAt: Date.UTC(2026, 11, 7, 12, 0, 0),
+    features: [
+        { name: "Performance Schema", state: "on" },
+        { name: "Galera Cluster", state: "n/a" },
+        { name: "Storage Engines", state: "on", detail: "SPIDER, S3" },
+    ],
+    directories: [
+        { name: "Data Directory", path: "/var/lib/mysql/" },
+        { name: "General Log", state: "off", path: "/var/lib/mysql/db1.log" },
+    ],
 };
 
 const send = async (message: OverviewHostMessage): Promise<void> => {
@@ -227,6 +238,21 @@ describe("A sub-page of the overview", () => {
             expect(host.querySelector(".overview-page-toolbar")).toBeNull();
         });
 
+    it("shows the sub-page the host asks for, from home or another page",
+        async () => {
+            await mount();
+            posted.length = 0;
+
+            await send({ type: "showPage", page: PAGE });
+            expect(posted).toEqual([{ type: "openPage", page: PAGE }]);
+            expect(host.querySelector(".overview-page-toolbar")).not.toBeNull();
+
+            // Asked again for the page shown: nothing new to start.
+            posted.length = 0;
+            await send({ type: "showPage", page: PAGE });
+            expect(posted).toEqual([]);
+        });
+
     it("collapses a section, kept by the host", async () => {
         await mount();
         await openSandboxPage();
@@ -236,13 +262,36 @@ describe("A sub-page of the overview", () => {
 
         expect(posted).toContainEqual({ type: "setCollapsed",
             section: "instance.status", collapsed: true });
-        expect(host.querySelector(".instance-header")).toBeNull();
+        expect(host.querySelector(".instance-title")).toBeNull();
         expect(toggle?.getAttribute("aria-expanded")).toBe("false");
 
         // As another tab of the workspace changed it.
         await send({ type: "collapsed",
             sections: { "instance.status": false } });
-        expect(host.querySelector(".instance-header")).not.toBeNull();
+        expect(host.querySelector(".instance-title")).not.toBeNull();
+    });
+
+    it("starts the server's directories and features collapsed, and "
+        + "expands them apart", async () => {
+        await mount();
+        await openSandboxPage();
+        await send({ type: "page", key: pageKey(PAGE),
+            message: { type: "instanceInfo", info: INFO } });
+        const bodies = (): boolean[] => {
+            return [...host.querySelectorAll(
+                ".overview-subsection.minor")].map((section) => {
+                return section.querySelector(".overview-subsection-body")
+                    !== null;
+            });
+        };
+        expect(bodies()).toEqual([false, false]);
+
+        await click(host.querySelector(".overview-subsection.minor[aria-label="
+            + "'Available Server Features'] .overview-subsection-toggle"));
+
+        expect(posted).toContainEqual({ type: "setCollapsed",
+            section: "instance.features", collapsed: false });
+        expect(bodies()).toEqual([false, true]);
     });
 });
 
@@ -286,6 +335,11 @@ describe("The Database Instance page", () => {
             .toContain("Connecting...");
         expect(host.querySelector(".instance-name")?.textContent)
             .toBe("dba@localhost:3311");
+        // The state at the right of the label: its text, then its dot.
+        expect(host.querySelector(".instance-label-line")?.textContent)
+            .toBe("ConnectionConnecting...");
+        expect(host.querySelector(".instance-status")?.lastElementChild
+            ?.classList.contains("instance-dot")).toBe(true);
 
         // Another page's message is not this one's.
         await send({ type: "page", key: "instance:gui:other",
@@ -296,26 +350,172 @@ describe("The Database Instance page", () => {
             message: { type: "instanceInfo", info: INFO } });
         expect(host.querySelector(".instance-status")?.textContent)
             .toContain("Running");
-        const labels = [...host.querySelectorAll(".instance-info dt")]
+        const labels = [...host.querySelectorAll(
+            ".instance-title + .instance-info dt")]
             .map((node) => { return node.textContent; });
         expect(labels).toEqual(["Host:", "Socket:", "Port:", "Version:",
             "Compiled For:", "Running Since:"]);
         expect(host.querySelector(".instance-info")?.textContent)
             .toContain("11.8.2-MariaDB (MariaDB Server)");
+
+        // The directories first, then the features, under the header,
+        // each a section of its own, here expanded.
+        await send({ type: "collapsed", sections: {
+            "instance.directories": false, "instance.features": false } });
+        const minor = [...host.querySelectorAll(
+            ".overview-subsection.minor")];
+        expect(minor.map((section) => {
+            return section.getAttribute("aria-label");
+        })).toEqual(["Server Directories", "Available Server Features"]);
+        const [directories, features] = minor.map((detail) => {
+            return [...detail.querySelectorAll("dd")].map((value) => {
+                return `${value.previousElementSibling?.textContent ?? ""} ${
+                    value.textContent ?? ""}`;
+            });
+        });
+        expect(features).toEqual(["Performance Schema: On",
+            "Galera Cluster: n/a", "Storage Engines: OnSPIDER, S3"]);
+        expect(directories).toEqual(["Data Directory: /var/lib/mysql/",
+            "General Log: Off/var/lib/mysql/db1.log"]);
     });
 
-    it("says why it could not read the server, and tries again", async () => {
+    it("draws the live status as it comes", async () => {
+        await mount(PAGE);
+        const figures = (title: string): string[] => {
+            return [...host.querySelectorAll(
+                `.status-card[aria-label="${title}"] .status-figure-value`)]
+                .map((node) => { return node.textContent ?? ""; });
+        };
+
+        expect(figures("Connections")).toEqual(["-", "-"]);
+
+        await send({ type: "page", key, message: { type: "statusHistory",
+            points: [{ at: 0, connected: 3, running: 1 }] } });
+        await send({ type: "page", key, message: { type: "statusPoint",
+            point: { at: 3000, connected: 4, running: 0, sent: 2048,
+                received: 512 } } });
+
+        expect(figures("Connections")).toEqual(["4", "0"]);
+        expect(figures("Traffic")).toEqual(["2 KB/s", "512 B/s"]);
+        const line = host.querySelector(
+            ".status-card[aria-label=\"Connections\"] .status-line");
+        expect(line?.getAttribute("d")).toMatch(/^M.*L/u);
+
+        // A failed read stops the poll: Not Reachable, with Connect, and
+        // no red text over the cards.
+        await send({ type: "page", key, message: { type: "statusFailed",
+            message: "Lost connection" } });
+        expect(host.textContent).not.toContain("Lost connection");
+        expect(host.querySelector(".instance-status")?.textContent)
+            .toContain("Not Reachable");
+        expect(host.querySelector(".instance-connect")).not.toBeNull();
+    });
+
+    it("says a missing privilege by its pause button, which tries again",
+        async () => {
+            await mount(PAGE);
+            await send({ type: "page", key,
+                message: { type: "instanceInfo", info: INFO } });
+            const denied = "MySQL Error (1227): Access denied; you need the "
+                + "PROCESS privilege(s) for this operation.";
+            await send({ type: "page", key, message: { type: "statusDenied",
+                message: denied } });
+
+            const mark = host.querySelector(".instance-poll-mark");
+            expect(mark?.classList.contains("denied")).toBe(true);
+            expect(mark?.querySelector(".codicon-warning")).not.toBeNull();
+            expect(mark?.getAttribute("data-tooltip")).toBe("You lack the "
+                + `privileges to read the server's status: ${denied.slice(0,
+                    -1)}. Click to try again.`);
+            const note = host.querySelector(
+                ".overview-subsection-actions .instance-denied");
+            expect(note?.textContent)
+                .toBe("Missing privileges to read the server's status");
+            expect(note?.getAttribute("data-tooltip")).toBe(denied);
+            // Reached: no Not Reachable, no Connect.
+            expect(host.querySelector(".instance-connect")).toBeNull();
+            posted.length = 0;
+
+            await click(mark);
+
+            expect(posted).toEqual([{ type: "page", key,
+                message: { type: "resumeStatus" } }]);
+            expect(host.querySelector(".instance-denied")).toBeNull();
+        });
+
+    it("pauses the poll on its button, and resumes it", async () => {
+        await mount(PAGE);
+        await send({ type: "page", key,
+            message: { type: "instanceInfo", info: INFO } });
+        await send({ type: "page", key, message: { type: "statusPoint",
+            point: { at: 3000, connected: 4 } } });
+        const mark = (): Element | null => {
+            // At the Server Status heading's right end.
+            return host.querySelector(".overview-subsection-heading "
+                + ".overview-subsection-actions .instance-poll-mark");
+        };
+        posted.length = 0;
+
+        await click(mark());
+        expect(posted).toEqual([{ type: "page", key,
+            message: { type: "pauseStatus" } }]);
+
+        // Paused, here or by the mark on the connection's tile.
+        await send({ type: "page", key,
+            message: { type: "statusStopped" } });
+        expect(mark()?.classList.contains("paused")).toBe(true);
+        expect(mark()?.querySelector(".codicon-debug-pause")).not.toBeNull();
+        posted.length = 0;
+
+        await click(mark());
+
+        expect(posted).toEqual([{ type: "page", key,
+            message: { type: "resumeStatus" } }]);
+        expect(mark()?.classList.contains("paused")).toBe(false);
+        expect(mark()?.querySelector(".codicon-debug-pause")).toBeNull();
+        // What was drawn stays.
+        expect(host.querySelector(".status-figure-value")?.textContent)
+            .toBe("4");
+    });
+
+    it("writes figures short, and finds the stretches without samples",
+        () => {
+            expect(formatFigure(0, "count")).toBe("0");
+            expect(formatFigure(0.333, "count")).toBe("0.3");
+            expect(formatFigure(1500, "count")).toBe("1.5K");
+            // Rounded as written before the prefix is picked.
+            expect(formatFigure(999.6, "count")).toBe("1.0K");
+            expect(formatFigure(1023.7, "bytes")).toBe("1.0 KB");
+            expect(formatFigure(1024 * 1024 * 47, "bytes")).toBe("47 MB");
+            expect(ticksOf(8, "count")).toEqual([0, 5]);
+            expect(ticksOf(381 * 1024 * 1024, "bytes")).toEqual(
+                [0, 200 * 1024 * 1024]);
+            expect(gapsOf([{ at: 0 }, { at: 3000 }, { at: 60000 },
+                { at: 63000 }])).toEqual([[3000, 60000]]);
+        });
+
+    it("says the server is not reachable, and connects again", async () => {
         await mount(PAGE);
 
         await send({ type: "page", key,
             message: { type: "instanceFailed", message: "Access denied" } });
         expect(host.querySelector(".instance-status")?.textContent)
             .toContain("Not Reachable");
-        expect(host.querySelector(".instance-failed")?.textContent)
-            .toBe("Access denied");
+        // Why, only as the state's tooltip: nothing in red on the page.
+        expect(host.textContent).not.toContain("Access denied");
+        expect(host.querySelector(".instance-status")
+            ?.getAttribute("data-tooltip")).toBe("Access denied");
+        // Nothing to poll: the pause button is disabled, and says why.
+        const mark = host.querySelector<HTMLButtonElement>(
+            ".instance-poll-mark");
+        expect(mark?.disabled).toBe(true);
+        expect(mark?.getAttribute("data-tooltip")).toBe("The server's "
+            + "status is polled once the server is reached.");
+        const connect = host.querySelector(".instance-connect");
+        expect(connect?.textContent?.trim()).toBe("Connect");
         posted.length = 0;
 
-        await click(host.querySelector(".instance-retry"));
+        await click(connect);
 
         expect(posted).toEqual([{ type: "page", key,
             message: { type: "retry" } }]);
@@ -324,7 +524,8 @@ describe("The Database Instance page", () => {
     });
 
     it("says n/a for what the server did not say", () => {
-        const rows = infoRows({ version: "11.8.2-MariaDB", readAt: 0 });
+        const rows = infoRows({ version: "11.8.2-MariaDB", readAt: 0,
+            features: [], directories: [] });
 
         expect(rows).toEqual([
             ["Host", "n/a"],

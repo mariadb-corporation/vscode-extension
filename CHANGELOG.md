@@ -16,6 +16,18 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   an editor tab of its own, so it can stay open. Its sections can be
   collapsed, which is remembered for the workspace. New SQL Editor and New
   Notebook stay on the tile's hover buttons.
+- **Live server status on the Database Instance page.** Cards show the
+  server's connections and running threads, network traffic, queries per
+  second, InnoDB buffer pool usage and I/O, and memory used over the last
+  five minutes, updated every 3 seconds from when the page is opened
+  until the Overview tab, or the page's own tab, is closed - also while
+  another editor is in front. A mark on the connection's tile shows
+  that its status is polled; a click on it stops that, as does the pause
+  button beside the server's state on the page. Beside the cards,
+  under the server's details, its directories and log files and its
+  features (Performance Schema, thread pool, replication, SSL, PAM,
+  password validation, audit log, Galera, binary log, encryption, query
+  cache, event scheduler, storage engines).
 
 ## [26.12.0] - 2026-12-03
 

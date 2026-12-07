@@ -83,6 +83,15 @@ export interface IInstancePageRef {
 export type OverviewPageRef = IInstancePageRef;
 
 /**
+ * @param connection A connection.
+ *
+ * @returns Its key: its kind and URI.
+ */
+export const connectionKey = (connection: IOverviewConnectionRef): string => {
+    return `${connection.kind}:${connection.uri}`;
+};
+
+/**
  * What each kind of sub-page is, beside its page: what tells one from the
  * others of its kind, and its title - the tab's of a moved out page, the
  * last step of its path.
@@ -94,9 +103,7 @@ const PAGE_KINDS: {
     };
 } = {
     instance: {
-        key: (page) => {
-            return `${page.connection.kind}:${page.connection.uri}`;
-        },
+        key: (page) => { return connectionKey(page.connection); },
         title: (page) => {
             return `Database Instance (${
                 connectionLabel(page.connection.uri)})`;
@@ -151,6 +158,15 @@ export interface IOverviewShowHomeMessage {
     target: IOverviewHomeTarget;
 }
 
+/**
+ * Show a sub-page, in place of the home page or another sub-page: the
+ * Connections view's Instance Overview.
+ */
+export interface IOverviewShowPageMessage {
+    type: "showPage";
+    page: OverviewPageRef;
+}
+
 /** A sub-page's own message, from its controller. */
 export interface IOverviewPageHostMessage {
     type: "page";
@@ -166,6 +182,7 @@ export type OverviewHostMessage =
     | IOverviewDeploymentsMessage
     | IOverviewCollapsedMessage
     | IOverviewShowHomeMessage
+    | IOverviewShowPageMessage
     | IOverviewPageHostMessage;
 
 /** Open a connection: `script` in a SQL editor, `notebook` in a notebook. */
@@ -182,7 +199,12 @@ export interface IOverviewNewConnectionMessage {
 }
 
 /** What a connection tile's More Actions menu offers. */
-export type OverviewConnectionAction = "edit" | "copyUri" | "delete";
+export type OverviewConnectionAction =
+    | "edit"
+    | "copyUri"
+    | "delete"
+    /** Stop polling its live status: the mark on its tile. */
+    | "stopPolling";
 
 /** Act on one connection, from its tile's menu. */
 export interface IOverviewConnectionActionMessage {

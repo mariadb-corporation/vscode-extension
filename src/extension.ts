@@ -225,7 +225,10 @@ import {
     overviewDeployments,
     overviewSnapshot,
 } from "./overview/overviewPanel.js";
-import type { IOverviewConnectionRef } from "./overview/overviewProtocol.js";
+import {
+    connectionKey,
+    type IOverviewConnectionRef,
+} from "./overview/overviewProtocol.js";
 import { OverviewPagePanel } from "./overview/overviewPagePanel.js";
 import {
     OVERVIEW_COLLAPSED_KEY,
@@ -233,6 +236,7 @@ import {
 } from "./overview/overviewPanelBase.js";
 import { InstancePageController }
     from "./overview/instance/instancePageController.js";
+import { InstanceMonitors } from "./overview/instance/instanceMonitor.js";
 import { SqlInstanceReader } from "./overview/instance/instanceReader.js";
 import { redrawWhenShown } from "./tree/redrawWhenShown.js";
 import {
@@ -2520,20 +2524,44 @@ export const activate = (
     // The Database Instance page reads the server on the UI session, so
     // it neither waits behind an editor's run nor shows in its actions.
     const instanceReader = new SqlInstanceReader(async (ref, sql) => {
+        // Quiet: a server that is down fills no Actions tab with failures.
         const connectionId = await connections.connect(ref.uri,
-            UI_BACKEND_SESSION);
+            UI_BACKEND_SESSION, { quiet: true });
         return rowsOf(await (await connections.api()).executeSql(
             connectionId, sql));
     });
+    // A connection's live status is polled from when its page opens until
+    // the tabs that opened it close, or the stop on its tile.
+    // The tiles mark the connections polled: a change relists them.
+    // The poll reads on its own account: it leaves a connection that was
+    // disconnected alone rather than open it again every interval.
+    const instanceMonitors = new InstanceMonitors({
+        readStatus: async (ref) => {
+            if (connections.wasDisconnected(ref.uri)) {
+                throw new Error(`${ref.uri} was disconnected`);
+            }
+
+            return await instanceReader.readStatus(ref);
+        },
+    });
+    context.subscriptions.push(
+        instanceMonitors.onDidChange(() => { overviewChanged.fire(); }),
+        { dispose: () => { instanceMonitors.dispose(); } });
 
     const overviewHost: IOverviewHost = {
         list: async () => {
-            return overviewSnapshot(
+            const snapshot = overviewSnapshot(
                 await connections.listStoredConnections(),
                 customFolders.list(),
                 connections.defaultConnection,
                 folderColors.all(),
+                new Set(instanceMonitors.polling.map(connectionKey)),
             );
+            // A deleted connection's poll stops with it.
+            instanceMonitors.retain(
+                new Set(snapshot.connections.map(connectionKey)));
+
+            return snapshot;
         },
         onDidChange: overviewChanged.event,
         onDidChangeGreeting: greetingChanged.event,
@@ -2596,6 +2624,11 @@ export const activate = (
             });
         },
         connectionAction: async (action, ref) => {
+            if (action === "stopPolling") {
+                instanceMonitors.of(ref).stop();
+
+                return;
+            }
             await guard(log, async () => {
                 const command = {
                     edit: "mariadb.editConnection",
@@ -2619,10 +2652,14 @@ export const activate = (
             collapsedChanged.fire();
         },
         onDidChangeCollapsed: collapsedChanged.event,
-        createSubPage: (page, post) => {
-            return new InstancePageController(page, instanceReader, post,
-                log);
+        createSubPage: (page, post, holder) => {
+            return new InstancePageController(page, {
+                reader: instanceReader,
+                monitors: instanceMonitors,
+                log,
+            }, post, holder);
         },
+        releasePages: (holder) => { instanceMonitors.release(holder); },
         showOverview: (target) => {
             OverviewPanel.show(context.extensionUri, overviewHost, target);
         },
@@ -2901,6 +2938,22 @@ export const activate = (
         vscode.commands.registerCommand("mariadb.showOverview", () => {
             showOverview();
         }),
+
+        // The Connections view's Instance Overview: the connection's
+        // Database Instance page, in the overview's tab.
+        vscode.commands.registerCommand(
+            "mariadb.instanceOverview",
+            (node?: IConnectionNode) => {
+                if (node === undefined) {
+                    return;
+                }
+
+                OverviewPanel.showPage(context.extensionUri, overviewHost, {
+                    kind: "instance",
+                    connection: { uri: node.uri, kind: node.connectionKind },
+                });
+            },
+        ),
 
         vscode.commands.registerCommand("mariadb.newDeployment", () => {
             DeploymentWizardPanel.show(context.extensionUri, {

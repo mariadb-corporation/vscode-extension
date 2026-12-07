@@ -142,6 +142,23 @@ export const OverviewApp = (props: {
         setHomeScroll(target ?? "restore");
     };
 
+    /**
+     * Shows a sub-page, the home page's scroll position kept for its way
+     * back.
+     *
+     * @param next The sub-page.
+     */
+    const showPage = (next: OverviewPageRef): void => {
+        setPage((shownPage) => {
+            if (shownPage === undefined) {
+                homeTop.current = scroller().scrollTop;
+            }
+
+            return next;
+        });
+        scroller().scrollTop = 0;
+    };
+
     useEffect(() => {
         const onMessage = (event: MessageEvent<OverviewHostMessage>): void => {
             const message = event.data;
@@ -184,6 +201,11 @@ export const OverviewApp = (props: {
 
                 case "showHome": {
                     goHome(message.target);
+                    break;
+                }
+
+                case "showPage": {
+                    showPage(message.page);
                     break;
                 }
 
@@ -321,11 +343,7 @@ export const OverviewApp = (props: {
             shownDeployments={shownDeployments}
             setFolder={setFolder}
             setDeploymentFolder={setDeploymentFolder}
-            openPage={(next) => {
-                homeTop.current = scroller().scrollTop;
-                setPage(next);
-                scroller().scrollTop = 0;
-            }}
+            openPage={showPage}
         />
     );
 };

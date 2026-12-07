@@ -21,6 +21,8 @@ import {
     type IOverviewDeployment,
     type IOverviewSnapshot,
 } from "../../../src/overview/overviewModel.js";
+import { STATUS_INTERVAL }
+    from "../../../src/overview/instance/instanceStatus.js";
 import type {
     IOverviewConnectionRef,
     OverviewConnectionAction,
@@ -130,6 +132,10 @@ const deploymentIcon = (deployment: IOverviewDeployment): string => {
 export const sectionId = (section: "connections" | "deployments"): string => {
     return `overview-${section}`;
 };
+
+/** What the mark on a polled connection's tile says. */
+const POLLING_LABEL = "Polling the server's status every "
+    + `${String(STATUS_INTERVAL / 1000)} seconds. Click to stop.`;
 
 /** What the home page shows, and what it does, from the overview's state. */
 export interface IHomePageProps {
@@ -247,6 +253,16 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                                     connection: refOf(connection),
                                 });
                             }}
+                            badge={connection.polled === true ? {
+                                label: POLLING_LABEL,
+                                onClick: () => {
+                                    post<OverviewWebviewMessage>({
+                                        type: "connectionAction",
+                                        action: "stopPolling",
+                                        connection: refOf(connection),
+                                    });
+                                },
+                            } : undefined}
                             actions={{
                                 onMenu: (anchor) => {
                                     openMenu(connection, anchor);

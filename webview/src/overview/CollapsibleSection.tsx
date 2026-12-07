@@ -23,7 +23,9 @@ import type { ComponentChildren } from "preact";
  * section's id.
  *
  * @param props `title`; `collapsed`; `onToggle`, handed whether it is to
- *              be collapsed; `children`, what it holds.
+ *              be collapsed; `minor`, a section inside another, headed
+ *              smaller; `actions`, buttons at the heading's right end,
+ *              outside its toggle; `children`, what it holds.
  *
  * @returns The section.
  */
@@ -31,13 +33,19 @@ export const CollapsibleSection = (props: {
     title: string;
     collapsed: boolean;
     onToggle(collapsed: boolean): void;
+    minor?: boolean;
+    actions?: ComponentChildren;
     children: ComponentChildren;
 }): preact.JSX.Element => {
-    const { title, collapsed, onToggle } = props;
+    const { title, collapsed, onToggle, minor, actions } = props;
+    const Heading = minor === true ? "h3" : "h2";
 
     return (
-        <section class="overview-subsection" aria-label={title}>
-            <h2 class="overview-subsection-heading">
+        <section
+            class={"overview-subsection" + (minor === true ? " minor" : "")}
+            aria-label={title}
+        >
+            <Heading class="overview-subsection-heading">
                 <button
                     type="button"
                     class="overview-subsection-toggle"
@@ -48,7 +56,10 @@ export const CollapsibleSection = (props: {
                         + (collapsed ? "right" : "down")} />
                     {title}
                 </button>
-            </h2>
+                {actions !== undefined && (
+                    <span class="overview-subsection-actions">{actions}</span>
+                )}
+            </Heading>
             {!collapsed && (
                 <div class="overview-subsection-body">{props.children}</div>
             )}

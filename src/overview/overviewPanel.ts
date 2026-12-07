@@ -41,7 +41,16 @@ import type {
     IOverviewSnapshot,
 } from "./overviewModel.js";
 import { OverviewPanelBase, type IOverviewHost } from "./overviewPanelBase.js";
-import type { IOverviewHomeTarget } from "./overviewProtocol.js";
+import {
+    connectionKey,
+    type IOverviewHomeTarget,
+    type IOverviewShowHomeMessage,
+    type IOverviewShowPageMessage,
+    type OverviewPageRef,
+} from "./overviewProtocol.js";
+
+/** What sends the overview somewhere: a place of its home page, or a sub-page. */
+type GoMessage = IOverviewShowHomeMessage | IOverviewShowPageMessage;
 
 /** The view type the panel is registered under. */
 export const OVERVIEW_VIEW_TYPE = "mariadb.overview";
@@ -56,6 +65,8 @@ const TITLE = "Overview";
  * @param customFolders The folders the user made and has not filled.
  * @param defaultConnection The default connection's URI, if there is one.
  * @param folderColors The colors the user gave folders, by path.
+ * @param polled The keys (`connectionKey`) of the connections whose live
+ *               status is polled: their tiles carry the mark.
  *
  * @returns The snapshot.
  */
@@ -64,6 +75,7 @@ export const overviewSnapshot = (
     customFolders: string[],
     defaultConnection: string | undefined,
     folderColors: Record<string, ConnectionColor> = {},
+    polled: ReadonlySet<string> = new Set(),
 ): IOverviewSnapshot => {
     return {
         connections: stored.map((connection) => {
@@ -82,6 +94,8 @@ export const overviewSnapshot = (
                 isDefault,
                 icon: connectionIconFor(connection.uri, isDefault)
                     .replace(/\.svg$/u, ""),
+                ...(polled.has(connectionKey(connection))
+                    ? { polled: true } : {}),
             };
         }),
         customFolders,
@@ -166,18 +180,18 @@ export const overviewDeployments = (
 export class OverviewPanel extends OverviewPanelBase {
     static #current: OverviewPanel | undefined;
 
-    /** Where the home page is to go once the webview is up. */
-    #target?: IOverviewHomeTarget;
+    /** Where the overview is to go once the webview is up. */
+    #pending?: GoMessage;
     /** Whether the webview has said it is up: a message before is lost. */
     #ready = false;
 
     private constructor(
         extensionUri: vscode.Uri,
         host: IOverviewHost,
-        target?: IOverviewHomeTarget,
+        go?: GoMessage,
     ) {
         super(OVERVIEW_VIEW_TYPE, TITLE, extensionUri, host);
-        this.#target = target;
+        this.#pending = go;
         this.listening.push(
             host.onDidChangeGreeting(() => { this.#sendGreeting(); }),
             host.onDidChangeDeployments(() => {
@@ -201,21 +215,56 @@ export class OverviewPanel extends OverviewPanelBase {
         host: IOverviewHost,
         target?: IOverviewHomeTarget,
     ): void {
+        OverviewPanel.#show(extensionUri, host,
+            target === undefined ? undefined : { type: "showHome", target });
+    }
+
+    /**
+     * Shows the overview at a sub-page: the Connections view's Instance
+     * Overview.
+     *
+     * @param extensionUri The root of the installed extension.
+     * @param host What the overview needs from the extension.
+     * @param page The sub-page.
+     *
+     * @returns Nothing.
+     */
+    public static showPage(
+        extensionUri: vscode.Uri,
+        host: IOverviewHost,
+        page: OverviewPageRef,
+    ): void {
+        OverviewPanel.#show(extensionUri, host, { type: "showPage", page });
+    }
+
+    /**
+     * Shows the overview, sent where a message says once its webview is
+     * up.
+     *
+     * @param extensionUri The root of the installed extension.
+     * @param host What the overview needs from the extension.
+     * @param go Where to; left out, the page the tab shows stays.
+     */
+    static #show(
+        extensionUri: vscode.Uri,
+        host: IOverviewHost,
+        go?: GoMessage,
+    ): void {
         const current = OverviewPanel.#current;
         if (current) {
             current.panel.reveal(vscode.ViewColumn.Active);
-            if (target !== undefined) {
+            if (go !== undefined) {
                 if (current.#ready) {
-                    current.post({ type: "showHome", target });
+                    current.post(go);
                 } else {
-                    current.#target = target;
+                    current.#pending = go;
                 }
             }
 
             return;
         }
 
-        OverviewPanel.#current = new OverviewPanel(extensionUri, host, target);
+        OverviewPanel.#current = new OverviewPanel(extensionUri, host, go);
     }
 
     /**
@@ -236,9 +285,9 @@ export class OverviewPanel extends OverviewPanelBase {
         this.#ready = true;
         this.#sendGreeting();
         this.sendCollapsed();
-        if (this.#target !== undefined) {
-            this.post({ type: "showHome", target: this.#target });
-            this.#target = undefined;
+        if (this.#pending !== undefined) {
+            this.post(this.#pending);
+            this.#pending = undefined;
         }
         // Each as soon as it is listed: neither waits on the other.
         await Promise.all([this.sendConnections(), this.#sendDeployments()]);

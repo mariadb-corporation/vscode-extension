@@ -20,8 +20,14 @@ import { useState } from "preact/hooks";
 import {
     formatDuration,
     runningSince,
+    type FeatureState,
     type IInstanceInfo,
 } from "../../../../src/overview/instance/instanceModel.js";
+import {
+    pointsWithin,
+    STATUS_INTERVAL,
+    type IStatusPoint,
+} from "../../../../src/overview/instance/instanceStatus.js";
 import type { IInstancePageRef }
     from "../../../../src/overview/overviewProtocol.js";
 import { CollapsibleSection } from "../CollapsibleSection.js";
@@ -30,11 +36,16 @@ import {
     useSubPageMessages,
     type ISubPageProps,
 } from "../pages.js";
+import { PollMark } from "../PollMark.js";
+import { StatusCards } from "./StatusCards.js";
+import { StatusDonuts } from "./StatusDonuts.js";
 
 /**
  * The Database Instance page of a connection: what MySQL Workbench's
- * Server Status page showed of a server, in collapsible sections. So far
- * the server's identity, read once as the page opens.
+ * Server Status page showed of a server, in collapsible sections: its
+ * identity, features and directories, read once as the page opens, and its
+ * live status, polled by the host from when the page opens until the tab
+ * that opened it closes.
  */
 
 /** What the page knows of the server: nothing yet, what was read, or why not. */
@@ -43,8 +54,77 @@ interface IInstanceState {
     failed?: string;
 }
 
-/** The ids of the page's sections, kept collapsed per workspace. */
+/** What the pause button says while the status is polled. */
+const POLLING_LABEL = "Polling the server's status every "
+    + `${String(STATUS_INTERVAL / 1000)} seconds. Click to pause.`;
+
+/**
+ * @param status The live status.
+ *
+ * @returns What its pause button says.
+ */
+const statusLabel = (status: IStatusState): string => {
+    if (status.denied !== undefined) {
+        return "You lack the privileges to read the server's status: "
+            + `${status.denied.replace(/\.$/u, "")}. Click to try again.`;
+    }
+
+    return status.stopped === true ? "Resume polling the server's status"
+        : POLLING_LABEL;
+};
+
+/** What the pause button says while the server is not reached. */
+const UNREACHED_LABEL = "The server's status is polled once the server "
+    + "is reached.";
+
+/** The ids of the page's sections, as their collapsed state is kept. */
 const STATUS_SECTION = "instance.status";
+const DIRECTORIES_SECTION = "instance.directories";
+const FEATURES_SECTION = "instance.features";
+
+/**
+ * The live status: what the host kept and sent, and whether its poll was
+ * stopped (on the connection's tile). A failed read makes the server Not
+ * Reachable, why only as its state's tooltip.
+ */
+interface IStatusState {
+    points: IStatusPoint[];
+    stopped?: boolean;
+    /** Why the user may not read it: the poll stopped. */
+    denied?: string;
+}
+
+/**
+ * A row with a dot: green on, gray off, none where the server did not say.
+ *
+ * @param props `state`; `label`; `value`, what it says beside.
+ *
+ * @returns The row.
+ */
+const StateRow = (props: {
+    state?: FeatureState;
+    label: string;
+    value?: string;
+}): preact.JSX.Element => {
+    const { state, label, value } = props;
+
+    return (
+        <>
+            <dt>{label}:</dt>
+            <dd>
+                {state !== undefined && (
+                    <span class={`instance-state ${state.replace("/", "")}`}>
+                        {state !== "n/a" && <span class="instance-state-dot" />}
+                        {{ on: "On", off: "Off", "n/a": "n/a" }[state]}
+                    </span>
+                )}
+                {value !== undefined && (
+                    <span class="instance-state-value">{value}</span>
+                )}
+            </dd>
+        </>
+    );
+};
 
 /**
  * @param info What was read.
@@ -85,77 +165,221 @@ export const InstancePage = (
 ): preact.JSX.Element => {
     const { page, pageKey, snapshot, collapsed, setCollapsed, send } = props;
     const [state, setState] = useState<IInstanceState>({});
+    const [status, setStatus] = useState<IStatusState>({ points: [] });
     const connection = pageConnection(page, snapshot);
+    const name = connection?.caption ?? connection?.address
+        ?? page.connection.uri;
 
     useSubPageMessages(pageKey, (message) => {
-        if (message.type === "instanceInfo") {
-            setState({ info: message.info });
-        } else {
-            // What was read before stays, beside why it is stale.
-            setState((last) => { return { ...last, failed: message.message }; });
+        switch (message.type) {
+            case "instanceInfo": {
+                setState({ info: message.info });
+                break;
+            }
+
+            // The server could not be read, or a failed poll stopped the
+            // live status: Not Reachable, until Connect.
+            case "instanceFailed":
+            case "statusFailed": {
+                // What was read before stays, beside why it is stale.
+                setState((last) => {
+                    return { ...last, failed: message.message };
+                });
+                break;
+            }
+
+            case "statusHistory": {
+                setStatus({ points: message.points });
+                break;
+            }
+
+            case "statusPoint": {
+                const { point } = message;
+                setStatus((last) => {
+                    return { points: pointsWithin([...last.points, point],
+                        point.at) };
+                });
+                break;
+            }
+
+            case "statusDenied": {
+                setStatus((last) => {
+                    return { points: last.points, denied: message.message };
+                });
+                break;
+            }
+
+            case "statusStopped": {
+                setStatus((last) => {
+                    return { points: last.points, stopped: true };
+                });
+                break;
+            }
+
+            default: {
+                break;
+            }
         }
     });
 
-    const status = state.failed !== undefined ? "failed"
+    /**
+     * @param section A section's id.
+     * @param startCollapsed Whether it starts collapsed, until the user
+     *        expands it.
+     *
+     * @returns Whether it is collapsed, and what collapses it.
+     */
+    const toggle = (section: string, startCollapsed = false): {
+        collapsed: boolean;
+        onToggle(isCollapsed: boolean): void;
+    } => {
+        return {
+            collapsed: collapsed[section] ?? startCollapsed,
+            onToggle: (isCollapsed) => { setCollapsed(section, isCollapsed); },
+        };
+    };
+
+    // Not polled, for the user's stop or a privilege lacking: the pause
+    // button starts it again.
+    const halted = status.stopped === true || status.denied !== undefined;
+    const reachable = state.failed !== undefined ? "failed"
         : state.info === undefined ? "connecting" : "running";
 
     return (
         <div class="overview-instance">
             <CollapsibleSection
                 title="Server Status"
-                collapsed={collapsed[STATUS_SECTION] ?? false}
-                onToggle={(isCollapsed) => {
-                    setCollapsed(STATUS_SECTION, isCollapsed);
-                }}
-            >
-                <div class="instance-header">
-                    <span class={"instance-icon overview-icon-"
-                        + (connection?.icon ?? "connectionMariaDB")} />
-                    <div class="instance-identity">
-                        <div class="instance-label">Connection Name</div>
-                        <div class="instance-name">
-                            {connection?.caption ?? connection?.address
-                                ?? page.connection.uri}
-                        </div>
-                        {state.info !== undefined && (
-                            <dl class="instance-info">
-                                {infoRows(state.info).map(([label, value]) => {
-                                    return [
-                                        <dt key={`${label}:label`}>
-                                            {label}:
-                                        </dt>,
-                                        <dd key={`${label}:value`}>{value}</dd>,
-                                    ];
-                                })}
-                            </dl>
-                        )}
-                    </div>
-                    <div class={`instance-status ${status}`}>
-                        <div class="instance-status-line">
-                            <span class="instance-dot" />
-                            <span class="instance-status-text">
-                                {{
-                                    running: "Running",
-                                    connecting: "Connecting...",
-                                    failed: "Not Reachable",
-                                }[status]}
+                {...toggle(STATUS_SECTION)}
+                actions={
+                    <>
+                        {status.denied !== undefined && (
+                            <span class="instance-denied"
+                                data-tooltip={status.denied}>
+                                Missing privileges to read the server's status
                             </span>
+                        )}
+                        {/* The live status: polled, paused or denied. */}
+                        <PollMark
+                            class="instance-poll-mark"
+                            paused={status.stopped === true}
+                            denied={status.denied !== undefined}
+                            disabled={reachable !== "running"}
+                            label={reachable === "running"
+                                ? statusLabel(status)
+                                : UNREACHED_LABEL}
+                            onClick={() => {
+                                if (halted) {
+                                    setStatus((last) => {
+                                        return { points: last.points };
+                                    });
+                                    send({ type: "resumeStatus" });
+                                } else {
+                                    send({ type: "pauseStatus" });
+                                }
+                            }}
+                        />
+                    </>
+                }
+            >
+                {/* What the server is on the left, how it does on the right. */}
+                <div class="instance-columns">
+                    <div class="instance-column">
+                        <div class="instance-title">
+                            <span class={"instance-icon overview-icon-"
+                                + (connection?.icon ?? "connectionMariaDB")} />
+                            <div class="instance-identity">
+                                <div class="instance-label-line">
+                                    <span class="instance-label">
+                                        Connection
+                                    </span>
+                                    <span
+                                        class={`instance-status ${reachable}`}
+                                        data-tooltip={state.failed}
+                                    >
+                                        <span class="instance-status-text">
+                                            {{
+                                                running: "Running",
+                                                connecting: "Connecting...",
+                                                failed: "Not Reachable",
+                                            }[reachable]}
+                                        </span>
+                                        <span class="instance-dot" />
+                                    </span>
+                                </div>
+                                <div class="instance-name" data-tooltip={name}>
+                                    {name}
+                                </div>
+                            </div>
                         </div>
                         {state.failed !== undefined && (
-                            <>
-                                <p class="instance-failed">{state.failed}</p>
+                            <div class="instance-unreachable">
                                 <button
                                     type="button"
-                                    class="instance-retry"
+                                    class="instance-connect"
                                     onClick={() => {
                                         setState({});
                                         send({ type: "retry" });
                                     }}
                                 >
-                                    Retry
+                                    Connect
                                 </button>
+                            </div>
+                        )}
+                        {state.info !== undefined && (
+                            <>
+                                <dl class="instance-info">
+                                    {infoRows(state.info).map(([label, value]) => {
+                                        return (
+                                            <StateRow key={label} label={label}
+                                                value={value} />
+                                        );
+                                    })}
+                                </dl>
+                                <CollapsibleSection
+                                    title="Server Directories"
+                                    minor
+                                    {...toggle(DIRECTORIES_SECTION, true)}
+                                >
+                                    <dl class="instance-info">
+                                        {state.info.directories.map((directory) => {
+                                            return (
+                                                <StateRow
+                                                    key={directory.name}
+                                                    label={directory.name}
+                                                    state={directory.state}
+                                                    value={directory.path ?? "n/a"}
+                                                />
+                                            );
+                                        })}
+                                    </dl>
+                                </CollapsibleSection>
+                                <CollapsibleSection
+                                    title="Available Server Features"
+                                    minor
+                                    {...toggle(FEATURES_SECTION, true)}
+                                >
+                                    <dl class="instance-info">
+                                        {state.info.features.map((feature) => {
+                                            return (
+                                                <StateRow
+                                                    key={feature.name}
+                                                    label={feature.name}
+                                                    state={feature.state}
+                                                    value={feature.detail}
+                                                />
+                                            );
+                                        })}
+                                    </dl>
+                                </CollapsibleSection>
                             </>
                         )}
+                    </div>
+                    <div class="instance-column">
+                        <StatusCards
+                            points={status.points}
+                        >
+                            <StatusDonuts latest={status.points.at(-1)} />
+                        </StatusCards>
                     </div>
                 </div>
             </CollapsibleSection>

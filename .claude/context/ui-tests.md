@@ -133,7 +133,12 @@ runner end anyway. A spawn that fails is reported with its error.
     `🔍` description, the No Matches row cleared and clicked; the
     connections above collapsed first, as VS Code draws only the rows in
     view), and the duplicate deleted. Then the default, the URI copy,
-    folders, Disconnect and Delete on the original.
+    folders, Disconnect, the sandbox's Database Instance page opened
+    from its Overview tile (its folder tile clicked first where the
+    section shows it; Running, a figure in every card once the second
+    sample came, the path, the cards' captions, the features and
+    directories; back home, the polling mark on its tile, clicked to stop
+    it), and Delete on the original.
   - `04-sql-results`
   - `05-lifecycle`: sandbox stop/start, MCP restart and log
   - `10-msm-projects`: the MSM Projects view, before `09-msm` in the

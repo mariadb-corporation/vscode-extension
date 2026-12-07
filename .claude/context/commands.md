@@ -97,7 +97,7 @@ The four Explorer operations (information, release, deployment script, deploy) a
 | `mariadb.mrs.configure` | Configure MariaDB REST Service... | REST Service rows (see [mrs.md](mrs.md)) |
 | `mariadb.mrs.showPrivateItems` | Show Private Items | REST Service rows (see [mrs.md](mrs.md)) |
 | `mariadb.mrs.hidePrivateItems` | Hide Private Items | REST Service rows (see [mrs.md](mrs.md)) |
-| `mariadb.mrs.docs` | Browse the MariaDB REST Service Documentation | REST Service rows (see [mrs.md](mrs.md)) |
+| `mariadb.mrs.docs` | Browse the MariaDB REST Service Docs | REST Service rows (see [mrs.md](mrs.md)) |
 | `mariadb.mrs.addService` | Add REST Service... | REST Service rows; an MSM project's MariaDB REST Service row (`$(add)` and menu) (see [mrs.md](mrs.md)) |
 | `mariadb.mrs.editService` | Edit REST Service... | REST Service rows (see [mrs.md](mrs.md)); a project's REST service rows of the MSM Projects view (see [mrs-msm.md](mrs-msm.md)) |
 | `mariadb.mrs.deleteService` | Delete REST Service... | REST Service rows (see [mrs.md](mrs.md)) |

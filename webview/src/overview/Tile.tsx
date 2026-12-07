@@ -17,6 +17,8 @@
 
 import { useRef } from "preact/hooks";
 
+import { PollMark } from "./PollMark.js";
+
 /** How long a tile ignores further clicks once clicked. */
 const CLICK_GUARD_MS = 200;
 
@@ -40,6 +42,14 @@ export interface ITileProps {
     title?: string;
     /** What a click does; handed the tile, for a menu to open below it. */
     onOpen(tile: HTMLElement): void;
+    /**
+     * A mark over its icon's corner, which does something of its own on a
+     * click: a connection's live status being polled, and stopping it.
+     */
+    badge?: {
+        label: string;
+        onClick(): void;
+    };
     /** The actions shown on hover; a connection's tile only. */
     actions?: {
         onMenu(anchor: HTMLElement): void;
@@ -57,8 +67,8 @@ export interface ITileProps {
  * @returns The tile.
  */
 export const Tile = (props: ITileProps): preact.JSX.Element => {
-    const { variant, caption, description, icon, color, iconColor, actions } =
-        props;
+    const { variant, caption, description, icon, color, iconColor, badge,
+        actions } = props;
     const guard = useRef(0);
     const actionsRef = useRef<HTMLDivElement>(null);
 
@@ -104,6 +114,13 @@ export const Tile = (props: ITileProps): preact.JSX.Element => {
                     color: `var(--vscode-${iconColor.replaceAll(".", "-")})`,
                 }}
             />
+            {badge && (
+                <PollMark
+                    class="overview-tile-badge"
+                    label={badge.label}
+                    onClick={badge.onClick}
+                />
+            )}
             <span class="overview-tile-text">
                 <span class="overview-tile-caption">{caption}</span>
                 <span class="overview-tile-description">{description}</span>

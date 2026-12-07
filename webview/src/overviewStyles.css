@@ -321,6 +321,73 @@ body.vscode-light .overview-title-workbench {
     background-color: var(--tile-hover-background);
 }
 
+/*
+ * The mark of a connection's live status polled (`PollMark`): a pulse, a
+ * stop sign under the pointer; paused, a start sign.
+ */
+.overview-poll-mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 1px solid var(--tile-border);
+    border-radius: 50%;
+    color: var(--vscode-charts-green);
+    background-color: var(--tile-background);
+    cursor: pointer;
+}
+
+.overview-poll-mark .codicon {
+    font-size: 12px;
+}
+
+/* Its state's sign, and under the pointer what a click does. */
+.overview-poll-mark .codicon:last-child,
+.overview-poll-mark:hover:enabled .codicon:first-child {
+    display: none;
+}
+
+.overview-poll-mark:hover:enabled .codicon:last-child {
+    display: block;
+}
+
+.overview-poll-mark:hover:enabled {
+    color: var(--vscode-charts-red);
+}
+
+.overview-poll-mark.paused {
+    color: var(--vscode-foreground);
+}
+
+.overview-poll-mark.denied {
+    color: var(--vscode-editorWarning-foreground);
+}
+
+.overview-poll-mark.paused:hover:enabled,
+.overview-poll-mark.denied:hover:enabled {
+    color: var(--vscode-charts-green);
+}
+
+/* Nothing to poll: the server is not reached. */
+.overview-poll-mark:disabled {
+    color: var(--vscode-foreground);
+    opacity: 0.4;
+    cursor: default;
+}
+
+/* On a tile: over its icon's top right corner. */
+.overview-tile-badge {
+    position: absolute;
+    top: 14px;
+    left: 36px;
+}
+
+.overview-tile-connection.colored .overview-tile-badge {
+    left: 32px;
+}
+
 .overview-tile:active {
     border-color: var(--tile-active-border);
     background-color: var(--tile-active-background);

@@ -218,6 +218,17 @@ describe("overviewSnapshot", () => {
 });
 
 describe("the connection icons", () => {
+    it("marks the connections whose live status is polled", () => {
+        const snapshot = overviewSnapshot([
+            { uri: "mariadb://root@localhost:3306", kind: "gui" },
+            { uri: "mariadb://root@localhost:3306", kind: "mcp" },
+        ], [], undefined, {}, new Set(["gui:mariadb://root@localhost:3306"]));
+
+        expect(snapshot.connections.map((connection) => {
+            return connection.polled;
+        })).toEqual([true, undefined]);
+    });
+
     it("has a picture for every icon the Connections view can show", () => {
         // A tile's icon is a class of the overview's stylesheet, one per
         // file; one missing would leave the tile without a picture.
@@ -303,6 +314,8 @@ describe("OverviewPanel", () => {
         pages: Array<{
             page: IInstancePageRef;
             post(message: SubPageHostMessage): void;
+            /** The tab it was made for. */
+            holder: object;
         }>;
         calls: unknown[][];
         logs: string[];
@@ -333,8 +346,8 @@ describe("OverviewPanel", () => {
                 return Promise.resolve();
             },
             onDidChangeCollapsed: collapsedChanged.event as never,
-            createSubPage: (page, post) => {
-                host.pages.push({ page, post });
+            createSubPage: (page, post, holder) => {
+                host.pages.push({ page, post, holder });
                 host.calls.push(["createSubPage", pageKey(page)]);
 
                 return {
@@ -354,6 +367,11 @@ describe("OverviewPanel", () => {
                 host.calls.push(["showOverview", target]);
             },
             showPage: (page) => { host.calls.push(["showPage", page]); },
+            releasePages: (holder) => {
+                host.calls.push(["releasePages", host.pages.some((page) => {
+                    return page.holder === holder;
+                })]);
+            },
             list: () => {
                 return host.failure === undefined
                     ? Promise.resolve(SNAPSHOT)
@@ -583,7 +601,9 @@ describe("OverviewPanel", () => {
 
         OverviewPanel.disposeCurrent();
 
-        expect(host.calls.at(-1)).toEqual(["dispose", pageKey(PAGE)]);
+        // `true`: the tab let go is the one its controller was made for.
+        expect(host.calls.slice(-2)).toEqual([["dispose", pageKey(PAGE)],
+            ["releasePages", true]]);
     });
 
     it("hands moving out, the path and collapsing on to the host",
@@ -638,6 +658,21 @@ describe("OverviewPanel", () => {
         ]);
     });
 
+    it("shows a connection's sub-page, once up or at once", async () => {
+        OverviewPanel.showPage(extensionUri as never, host, PAGE);
+        expect(currentPanel().webview.posted).toEqual([]);
+
+        await receive({ type: "ready" });
+        expect(currentPanel().webview.posted).toContainEqual(
+            { type: "showPage", page: PAGE });
+
+        // Up: the Instance Overview reveals the tab and shows the page.
+        OverviewPanel.showPage(extensionUri as never, host, PAGE);
+        expect(currentPanel().revealed).toBe(1);
+        expect(currentPanel().webview.posted.at(-1))
+            .toEqual({ type: "showPage", page: PAGE });
+    });
+
     it("keeps a place asked for before its webview is up", async () => {
         OverviewPanel.show(extensionUri as never, host);
         const target = { section: "connections", folder: "/" } as const;
@@ -684,7 +719,9 @@ describe("OverviewPanel", () => {
                 await receive({ type: "closePage" });
 
                 expect(currentPanel().disposed).toBe(true);
-                expect(host.calls.at(-1)).toEqual(["dispose", pageKey(PAGE)]);
+                // `true`: the tab let go is the one its controller was made for.
+        expect(host.calls.slice(-2)).toEqual([["dispose", pageKey(PAGE)],
+            ["releasePages", true]]);
 
                 // Closed, it can be opened again.
                 OverviewPagePanel.show(extensionUri as never, host, PAGE);

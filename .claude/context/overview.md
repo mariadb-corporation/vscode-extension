@@ -10,7 +10,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 | File | Purpose |
 | --- | --- |
 | `src/overview/overviewModel.ts` | The snapshot the page shows (every connection, the folders made with New Folder) and the deployments, and walking either: `folderContents`, `existingFolder` (generic over anything with a `path`), `folderTrail`. Pure; shared by the webview and the host. |
-| `src/overview/overviewProtocol.ts` | The messages: `greeting`, `connections`, `deployments`, `failed` (with its `section`), `collapsed`, `showHome`, `page` to the page; `ready`, `open`, `newConnection`, `connectionAction`, `newDeployment`, `deploymentCommand`, `closeGreeting`, `openPage`, `closePage`, `movePageOut`, `showOverview`, `setCollapsed`, `page` from it. `OverviewPageRef` and `pageKey` name a sub-page. |
+| `src/overview/overviewProtocol.ts` | The messages: `greeting`, `connections`, `deployments`, `failed` (with its `section`), `collapsed`, `showHome`, `showPage`, `page` to the page; `ready`, `open`, `newConnection`, `connectionAction`, `newDeployment`, `deploymentCommand`, `closeGreeting`, `openPage`, `closePage`, `movePageOut`, `showOverview`, `setCollapsed`, `page` from it. `OverviewPageRef` and `pageKey` name a sub-page. |
 | `src/overview/overviewPanelBase.ts` | `IOverviewHost`, and `OverviewPanelBase` (on `DialogPanel`): what the overview's tab and a moved out page's tab share - the bundle, the connections, the collapsed sections, the sub-page's controller and every click. |
 | `src/overview/overviewPanel.ts` | `OverviewPanel` (one at a time), and `overviewSnapshot`, which turns the stored connections into the snapshot. |
 | `src/overview/overviewPagePanel.ts` | `OverviewPagePanel`: a sub-page moved out into a tab of its own, one per `pageKey`. |
@@ -108,11 +108,25 @@ its `send` prop: the `page` envelope is the router's, not the page's.
   the overview's tab at that place (`showOverview`, which the overview
   gets as `showHome`). Not restored after a window reload (the user's
   call).
+- **Instance Overview**, in the Connections view's context menu of a
+  connection (`mariadb.instanceOverview`, right below Connect /
+  Disconnect, a separator under it): the connection's Database Instance page in the overview's
+  tab. `OverviewPanel.showPage` sends `showPage`, as `show` sends
+  `showHome` for a home-page target (either kept until the webview is
+  `ready`); the webview's `showPage` is what a tile's
+  click does, the home page's scroll position kept.
 - **The host runs a controller per page shown** (`IOverviewSubPage`): the
   webview sends `openPage` whenever the page shown becomes a sub-page - a
   reload's restored one too - and `closePage` when the home page is back,
   which closes a moved out tab. A page's own messages go both ways as
   `page` with the page's `pageKey`; one for another page is dropped.
+  A controller is made with its tab as `holder`: what its page keeps
+  going past the page itself (a connection's live status) is the tab's,
+  until the tab closes (`releasePages`, from `onDisposed`).
+- **Polled connections are marked on their tiles**: `polled` on the
+  listed connection (`overviewSnapshot`'s last argument), relisted as a
+  poll starts or stops; the mark's click is the `stopPolling` connection
+  action.
 - **A sub-page whose connection is gone** (deleted, or its kind changed)
   goes home; a moved out tab closes.
 - **The home page, back,** is where it was left (its scroll position kept
@@ -120,7 +134,9 @@ its `send` prop: the `page` envelope is the router's, not the page's.
   section found by its element's id (`sectionId`).
 - **Collapsed sections** (`CollapsibleSection`) are kept per workspace in
   `workspaceState` (`OVERVIEW_COLLAPSED_KEY`), by section id, shared by
-  every tab: a change is sent to them all as `collapsed`.
+  every tab: a change is sent to them all as `collapsed`. A section's
+  `actions` sit at its heading's right end, outside the toggle button
+  (a button cannot hold another), with the heading's bottom border.
 - **The sub-page shown is kept in the webview state**, so a reload of the
   overview's tab shows it again.
 

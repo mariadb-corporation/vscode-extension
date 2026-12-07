@@ -31,8 +31,6 @@
     margin: 0 -40px;
     padding: 10px 40px;
     background: var(--vscode-editor-background);
-    border-bottom: 1px solid var(--vscode-panel-border,
-        var(--vscode-widget-border, transparent));
 }
 
 .overview-page-path {
@@ -81,25 +79,25 @@
 }
 
 /* A section whose heading collapses it. */
-.overview-subsection {
-    margin-top: 16px;
-}
-
 .overview-subsection-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin: 0;
+    border-bottom: 1px solid var(--vscode-panel-border,
+        var(--vscode-widget-border, transparent));
     font-size: 110%;
     font-weight: normal;
 }
 
 .overview-subsection-toggle {
     display: flex;
+    flex: 1;
     align-items: center;
     gap: 4px;
-    width: 100%;
+    min-width: 0;
     padding: 4px 0;
     border: none;
-    border-bottom: 1px solid var(--vscode-panel-border,
-        var(--vscode-widget-border, transparent));
     color: var(--vscode-foreground);
     background: none;
     font: inherit;
@@ -111,33 +109,84 @@
     padding: 16px 0 8px;
 }
 
-/* The Database Instance page's header: who the server is, and its state. */
-.instance-header {
+/* A section inside another: Server Directories, Available Server Features. */
+.overview-subsection.minor {
+    margin-top: 10px;
+}
+
+.overview-subsection.minor .overview-subsection-heading {
+    border-bottom: none;
+    font-size: 100%;
+    font-weight: 600;
+}
+
+.overview-subsection.minor .overview-subsection-toggle {
+    margin-left: -5px;
+    padding: 2px 0;
+}
+
+/*
+ * At the heading's right end, as tall as its line; text in it shrinks
+ * before the title does, its buttons keep their size.
+ */
+.overview-subsection-actions {
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 24px;
+    flex: 0 1 auto;
+    align-items: center;
+    min-width: 0;
+    gap: 4px;
+}
+
+.overview-subsection.minor .overview-subsection-body {
+    padding: 6px 0 0;
+}
+
+/*
+ * The Database Instance page's title: the connection's icon as tall as
+ * its label and name beside it, the server's state at the label's right.
+ */
+.instance-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
 }
 
 .instance-icon {
     flex: none;
-    width: 72px;
-    height: 72px;
+    width: 44px;
+    height: 44px;
 }
 
 .instance-identity {
     flex: 1;
-    min-width: 260px;
+    min-width: 0;
+}
+
+.instance-label-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    line-height: 16px;
 }
 
 .instance-label {
+    flex: 1;
+    min-width: 0;
     opacity: 0.8;
 }
 
 .instance-name {
-    margin: 2px 0 12px;
     font-size: 180%;
-    overflow-wrap: anywhere;
+    line-height: 28px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* What was read of the server, from the left edge as the lists below. */
+.instance-title + .instance-info,
+.instance-unreachable + .instance-info {
+    margin-top: 16px;
 }
 
 .instance-info {
@@ -158,20 +207,17 @@
     user-select: text;
 }
 
+/* The server's state: its label, then its dot. */
 .instance-status {
-    min-width: 160px;
-}
-
-.instance-status-line {
     display: flex;
+    flex: none;
     align-items: center;
-    gap: 8px;
-    font-size: 150%;
+    gap: 6px;
 }
 
 .instance-dot {
-    width: 12px;
-    height: 12px;
+    width: 10px;
+    height: 10px;
     border-radius: 50%;
     background: var(--vscode-disabledForeground);
 }
@@ -184,15 +230,41 @@
     background: var(--vscode-testing-iconFailed);
 }
 
-.instance-failed {
-    max-width: 320px;
-    margin: 8px 0;
-    color: var(--vscode-errorForeground);
-    overflow-wrap: anywhere;
-    user-select: text;
+/*
+ * The pause button, at the Server Status heading's right end: 2px up and
+ * left, centered under the toolbar's button that moves the page out.
+ */
+.instance-poll-mark.overview-poll-mark {
+    position: relative;
+    top: -2px;
+    left: -2px;
+    width: 22px;
+    height: 22px;
+    border-color: var(--vscode-panel-border,
+        var(--vscode-widget-border, transparent));
+    background: none;
 }
 
-.instance-retry {
+.instance-poll-mark.overview-poll-mark .codicon {
+    font-size: 14px;
+}
+
+/* Left of the pause button: the user may not read the live status. */
+.instance-denied {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--vscode-editorWarning-foreground);
+    font-size: 80%;
+    cursor: help;
+}
+
+/* Not reached: the button that connects, under the title. */
+.instance-unreachable {
+    margin-top: 12px;
+}
+
+.instance-connect {
     padding: 4px 12px;
     border: none;
     border-radius: 2px;
@@ -202,6 +274,257 @@
     cursor: pointer;
 }
 
-.instance-retry:hover {
+.instance-connect:hover {
     background: var(--vscode-button-hoverBackground);
+}
+
+/*
+ * The Server Status section in two columns: the server's identity, its
+ * directories and features on the left, the live cards on the right with
+ * 60% of the width; one above the other where the tab is narrow.
+ */
+.instance-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 32px;
+    align-items: start;
+}
+
+@media (max-width: 750px) {
+    .instance-columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/*
+ * The live cards, as slipstream-menubar-item's stats panel draws them, at
+ * half its size, two to a row.
+ */
+
+.status-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.status-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: var(--vscode-editorWidget-background,
+        var(--vscode-sideBar-background));
+}
+
+/*
+ * The light theme's widget background is all but white: a thin border of
+ * it a touch darker, drawn inside so the card keeps its size.
+ */
+body.vscode-light .status-card {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb,
+        var(--vscode-editorWidget-background,
+            var(--vscode-sideBar-background)) 97%, black);
+}
+
+/* The caption on the left, the figures on the right, both from the top. */
+.status-card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.status-card-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 75%;
+    line-height: 1.2;
+    font-weight: 600;
+    text-transform: uppercase;
+    opacity: 0.7;
+}
+
+.status-figures {
+    display: flex;
+    flex: none;
+    gap: 10px;
+    text-align: right;
+}
+
+.status-figure-label {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 3px;
+    font-size: 70%;
+    opacity: 0.7;
+}
+
+.status-figure-value {
+    font-size: 90%;
+    font-variant-numeric: tabular-nums;
+}
+
+.status-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--series);
+}
+
+/*
+ * The plot, and the y labels on its right in a column of their own. It
+ * takes the height the caption had in a row of its own before the
+ * figures moved beside it: its 36px, the caption's line (75% at a line
+ * height of 1.2) and the card's 4px gap.
+ */
+.status-chart {
+    display: grid;
+    grid-template-columns: 1fr 38px;
+    gap: 3px;
+    height: calc(40px + 0.9em);
+    margin-top: 2px;
+}
+
+.status-plot {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+.status-grid {
+    stroke: var(--vscode-foreground);
+    stroke-opacity: 0.12;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+
+.status-gap {
+    fill: var(--vscode-foreground);
+    fill-opacity: 0.08;
+}
+
+.status-line {
+    fill: none;
+    stroke: var(--series);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.status-axis {
+    position: relative;
+    font-size: 65%;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.7;
+}
+
+.status-axis span {
+    position: absolute;
+    left: 0;
+    transform: translateY(-50%);
+    white-space: nowrap;
+}
+
+/*
+ * The donut tiles: three donuts side by side, each its label above, its
+ * ring and its key figure in the middle. A slice's tooltip explains it.
+ */
+.status-donuts {
+    display: flex;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.status-donut {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+.status-donut-label {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 70%;
+    opacity: 0.7;
+    cursor: help;
+}
+
+.status-donut-ring {
+    width: 100%;
+    max-width: 76px;
+    aspect-ratio: 1;
+}
+
+/* A ring is its outer and inner circle: even-odd leaves the hole. */
+.status-donut-empty,
+.status-donut-slice {
+    fill-rule: evenodd;
+}
+
+.status-donut-empty {
+    fill: var(--vscode-foreground);
+    fill-opacity: 0.12;
+}
+
+.status-donut-slice {
+    fill: var(--series);
+}
+
+.status-donut-slice:hover {
+    opacity: 0.8;
+}
+
+.status-donut-center {
+    fill: var(--vscode-foreground);
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+    text-anchor: middle;
+    dominant-baseline: central;
+}
+
+.status-blue { --series: var(--vscode-charts-blue); }
+.status-green { --series: var(--vscode-charts-green); }
+.status-orange { --series: var(--vscode-charts-orange); }
+.status-purple { --series: var(--vscode-charts-purple); }
+.status-red { --series: var(--vscode-charts-red); }
+.status-yellow { --series: var(--vscode-charts-yellow); }
+.status-rest {
+    --series: color-mix(in srgb, var(--vscode-foreground) 25%,
+        transparent);
+}
+
+.instance-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: 8px;
+}
+
+.instance-state-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--vscode-disabledForeground);
+}
+
+.instance-state.on .instance-state-dot {
+    background: var(--vscode-testing-iconPassed);
+}
+
+.instance-state.na {
+    opacity: 0.7;
+}
+
+.instance-state-value {
+    font-weight: normal;
 }

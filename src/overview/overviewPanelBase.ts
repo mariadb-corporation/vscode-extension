@@ -87,6 +87,8 @@ export interface IOverviewHost {
     readonly onDidChangeCollapsed: vscode.Event<unknown>;
     /** Makes the controller of a sub-page that opens. */
     createSubPage: SubPageFactory;
+    /** Ends what a tab's sub-pages kept going: the tab closed. */
+    releasePages(holder: object): void;
     /** Shows the overview's tab, at a place of its home page if one is named. */
     showOverview(target?: IOverviewHomeTarget): void;
     /** Shows a sub-page in an editor tab of its own. */
@@ -151,6 +153,7 @@ export abstract class OverviewPanelBase
 
     protected onDisposed(): void {
         this.#closePage();
+        this.host.releasePages(this);
         for (const listening of this.listening) {
             listening.dispose();
         }
@@ -221,7 +224,7 @@ export abstract class OverviewPanelBase
         this.#closePage();
         const controller = this.host.createSubPage(page, (message) => {
             this.post({ type: "page", key, message });
-        });
+        }, this);
         this.#page = { key, controller };
         controller.start();
     }
