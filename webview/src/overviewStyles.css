@@ -48,11 +48,13 @@ body {
     --tile-plain-hover-background: #444444;
     --tile-plain-active-background: #2C2C2C;
     --tile-plain-active-border: #3D3D3D;
+    /* The page's side padding; the sub-page toolbar reaches past it. */
+    --overview-padding: 20px;
 
     position: relative;
     box-sizing: border-box;
     min-height: 100vh;
-    padding: 0 40px 40px;
+    padding: 0 var(--overview-padding) var(--overview-padding);
     user-select: none;
 }
 
@@ -74,6 +76,8 @@ body.vscode-light .overview {
 .overview-logo,
 .overview-tile-icon,
 .instance-icon,
+.schema-icon-picture,
+.schema-object-icon,
 .overview-tile-action span,
 .overview-close span {
     display: block;
@@ -118,6 +122,39 @@ body.vscode-light .overview {
 
 .overview-icon-connectionMySQLSSHDefault {
     mask-image: url("../../images/light/connectionMySQLSSHDefault.svg");
+}
+
+/* A schema's and its objects': the Connections view's icons for them. */
+.overview-icon-schema {
+    mask-image: url("../../images/light/schema.svg");
+}
+
+.overview-icon-schemaTable {
+    mask-image: url("../../images/light/schemaTable.svg");
+}
+
+.overview-icon-schemaView {
+    mask-image: url("../../images/light/schemaView.svg");
+}
+
+.overview-icon-schemaFunction {
+    mask-image: url("../../images/light/schemaFunction.svg");
+}
+
+.overview-icon-schemaProcedure {
+    mask-image: url("../../images/light/schemaProcedure.svg");
+}
+
+.overview-icon-schemaSequence {
+    mask-image: url("../../images/light/schemaSequence.svg");
+}
+
+.overview-icon-schemaTableTrigger {
+    mask-image: url("../../images/light/schemaTableTrigger.svg");
+}
+
+.overview-icon-schemaEvent {
+    mask-image: url("../../images/light/schemaEvent.svg");
 }
 
 .overview-icon-folder {

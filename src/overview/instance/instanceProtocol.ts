@@ -15,7 +15,10 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+import type { ObjectType } from "../../mcp/types.js";
 import type { IInstanceInfo } from "./instanceModel.js";
+import type { DetailsAction } from "../../details/objectDetails.js";
+import type { IBatch } from "./instanceCatalog.js";
 import type { IStatusPoint } from "./instanceStatus.js";
 
 /**
@@ -73,6 +76,53 @@ export interface IStatusStoppedMessage {
     type: "statusStopped";
 }
 
+/**
+ * What a listing is of: the start of its names (empty, all of them), and,
+ * for a schema's objects, the schema and their type. The page drops a
+ * reply whose filter is no longer its own.
+ */
+export interface ISchemasListing {
+    filter: string;
+}
+
+export interface IObjectsListing {
+    schema: string;
+    objectType: ObjectType;
+    filter: string;
+}
+
+/**
+ * A batch of a listing: its first at `offset` 0, else one to add after
+ * those shown.
+ */
+interface IBatchMessage extends IBatch {
+    offset: number;
+}
+
+/** The batch of schemas a `listSchemas` asked for. */
+export interface ISchemasMessage extends ISchemasListing, IBatchMessage {
+    type: "schemas";
+}
+
+/** The schemas could not be listed: why, and the batch asked for. */
+export interface ISchemasFailedMessage extends ISchemasListing {
+    type: "schemasFailed";
+    offset: number;
+    message: string;
+}
+
+/** The batch of a schema's objects of one type a `listObjects` asked for. */
+export interface IObjectsMessage extends IObjectsListing, IBatchMessage {
+    type: "objects";
+}
+
+/** The objects could not be listed: why, and the batch asked for. */
+export interface IObjectsFailedMessage extends IObjectsListing {
+    type: "objectsFailed";
+    offset: number;
+    message: string;
+}
+
 export type InstanceHostMessage =
     | IInstanceInfoMessage
     | IInstanceFailedMessage
@@ -80,7 +130,11 @@ export type InstanceHostMessage =
     | IStatusPointMessage
     | IStatusFailedMessage
     | IStatusDeniedMessage
-    | IStatusStoppedMessage;
+    | IStatusStoppedMessage
+    | ISchemasMessage
+    | ISchemasFailedMessage
+    | IObjectsMessage
+    | IObjectsFailedMessage;
 
 /** Read the server again, after it failed: the page's Connect. */
 export interface IInstanceRetryMessage {
@@ -100,7 +154,51 @@ export interface IPauseStatusMessage {
     type: "pauseStatus";
 }
 
+/**
+ * List a batch of the schemas whose names start with `filter` (empty:
+ * all), after the first `offset`: the Schemas section shown or its filter
+ * changed (0), or its Load More (as many as are shown). A newer one makes
+ * the one under way stale.
+ */
+export interface IListSchemasMessage extends ISchemasListing {
+    type: "listSchemas";
+    offset: number;
+}
+
+/**
+ * List a batch of a schema's objects of one type whose names start with
+ * `filter` (empty: all), after the first `offset`: its group opened or its
+ * filter changed (0), or its Load More (as many as are shown).
+ */
+export interface IListObjectsMessage extends IObjectsListing {
+    type: "listObjects";
+    offset: number;
+}
+
+/** Show an object in Object Details: a click on it. */
+export interface IShowObjectMessage {
+    type: "showObject";
+    schema: string;
+    objectType: ObjectType;
+    name: string;
+}
+
+/**
+ * Edit a table, or select a table's or view's rows: an object's hover
+ * buttons, as its row's in the Connections view.
+ */
+export interface IObjectActionMessage {
+    type: "objectAction";
+    action: DetailsAction;
+    schema: string;
+    name: string;
+}
+
 export type InstanceWebviewMessage =
     | IInstanceRetryMessage
     | IResumeStatusMessage
-    | IPauseStatusMessage;
+    | IPauseStatusMessage
+    | IListSchemasMessage
+    | IListObjectsMessage
+    | IShowObjectMessage
+    | IObjectActionMessage;

@@ -31,6 +31,7 @@ import {
 import type { IInstancePageRef }
     from "../../../../src/overview/overviewProtocol.js";
 import { CollapsibleSection } from "../CollapsibleSection.js";
+import { SchemasSection } from "./SchemasSection.js";
 import {
     pageConnection,
     useSubPageMessages,
@@ -81,6 +82,7 @@ const UNREACHED_LABEL = "The server's status is polled once the server "
 const STATUS_SECTION = "instance.status";
 const DIRECTORIES_SECTION = "instance.directories";
 const FEATURES_SECTION = "instance.features";
+const SCHEMAS_SECTION = "instance.schemas";
 
 /**
  * The live status: what the host kept and sent, and whether its poll was
@@ -383,6 +385,12 @@ export const InstancePage = (
                     </div>
                 </div>
             </CollapsibleSection>
+            <SchemasSection
+                pageKey={pageKey}
+                reached={reachable === "running" ? state.info : undefined}
+                {...toggle(SCHEMAS_SECTION)}
+                send={send}
+            />
         </div>
     );
 };

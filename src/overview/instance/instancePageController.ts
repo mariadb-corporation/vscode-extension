@@ -15,9 +15,15 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+import { OBJECT_GROUP_LABELS } from "../../mcp/types.js";
 import { errorText } from "../../text.js";
 import type { IOverviewSubPage } from "../overviewSubPage.js";
 import type { IInstancePageRef } from "../overviewProtocol.js";
+import {
+    listBatch,
+    type IBatch,
+    type IInstanceCatalog,
+} from "./instanceCatalog.js";
 import type { InstanceMonitors, IStatusWatch } from "./instanceMonitor.js";
 import type { InstanceHostMessage, InstanceWebviewMessage }
     from "./instanceProtocol.js";
@@ -29,6 +35,8 @@ export interface IInstancePageServices {
     reader: IInstanceReader;
     /** The live status of each connection. */
     monitors: InstanceMonitors;
+    /** Where the Schemas section lists the schemas and their objects. */
+    catalog: IInstanceCatalog;
     /** Writes to the extension's log. */
     log(message: string): void;
 }
@@ -43,7 +51,8 @@ export interface IInstancePageServices {
  * page. A server not reached is not polled; one whose status the user
  * lacks the privileges for stops at the first poll and is not polled
  * again until the user tries (the pause button). The page is sent the points
- * while it is shown.
+ * while it is shown. Its Schemas section lists what it asks for, when it
+ * asks, a batch at a time.
  */
 export class InstancePageController implements IOverviewSubPage {
     #disposed = false;
@@ -88,13 +97,78 @@ export class InstancePageController implements IOverviewSubPage {
     }
 
     public async onMessage(message: InstanceWebviewMessage): Promise<void> {
-        const monitor = this.services.monitors.of(this.page.connection);
-        if (message.type === "retry") {
-            await this.#read();
-        } else if (message.type === "pauseStatus") {
-            monitor.stop();
-        } else if (!this.#disposed) {
-            monitor.resume(this.holder);
+        const { connection } = this.page;
+        const { catalog, monitors } = this.services;
+        switch (message.type) {
+            case "retry": {
+                await this.#read();
+                break;
+            }
+
+            case "pauseStatus": {
+                monitors.of(connection).stop();
+                break;
+            }
+
+            case "resumeStatus": {
+                if (!this.#disposed) {
+                    monitors.of(connection).resume(this.holder);
+                }
+                break;
+            }
+
+            case "listSchemas": {
+                const { filter, offset } = message;
+                await this.#list("the schemas", catalog.pageSizes.schemas(),
+                    (limit) => {
+                        return catalog.listSchemas(connection,
+                            { limit, offset, namePrefix: filter });
+                    },
+                    (batch) => {
+                        return { type: "schemas", filter, offset, ...batch };
+                    },
+                    (error) => {
+                        return { type: "schemasFailed", filter, offset,
+                            message: error };
+                    });
+                break;
+            }
+
+            case "listObjects": {
+                const { schema, objectType, filter, offset } = message;
+                await this.#list(`the ${OBJECT_GROUP_LABELS[objectType]
+                    .toLowerCase()} in '${schema}'`,
+                    catalog.pageSizes.objects(),
+                    (limit) => {
+                        return catalog.listObjects(connection, schema,
+                            objectType, { limit, offset, namePrefix: filter });
+                    },
+                    (batch) => {
+                        return { type: "objects", schema, objectType, filter,
+                            offset, ...batch };
+                    },
+                    (error) => {
+                        return { type: "objectsFailed", schema, objectType,
+                            filter, offset, message: error };
+                    });
+                break;
+            }
+
+            case "showObject": {
+                catalog.showObject(connection, message.schema,
+                    message.objectType, message.name);
+                break;
+            }
+
+            case "objectAction": {
+                catalog.objectAction(connection, message.schema,
+                    message.name, message.action);
+                break;
+            }
+
+            default: {
+                break;
+            }
         }
     }
 
@@ -102,6 +176,42 @@ export class InstancePageController implements IOverviewSubPage {
         this.#disposed = true;
         // The poll goes on for the tab: the tile shows it, and stops it.
         this.#watch?.dispose();
+    }
+
+    /**
+     * Lists one batch the Schemas section asked for and sends it, or why
+     * it could not be listed; neither once the page closed. A reply the
+     * page has moved on from (another filter, a batch that does not follow
+     * those shown) is the page's to drop: it knows what it shows.
+     *
+     * @param what What is listed, for the log.
+     * @param pageSize How many a batch holds.
+     * @param list Lists at most `limit` names.
+     * @param listed The message that sends the batch.
+     * @param failed The message that says why it could not be listed.
+     *
+     * @returns Nothing.
+     */
+    async #list(
+        what: string,
+        pageSize: number,
+        list: (limit: number) => Promise<string[]>,
+        listed: (batch: IBatch) => InstanceHostMessage,
+        failed: (message: string) => InstanceHostMessage,
+    ): Promise<void> {
+        try {
+            const batch = await listBatch(pageSize, list);
+            if (!this.#disposed) {
+                this.post(listed(batch));
+            }
+        } catch (error) {
+            if (!this.#disposed) {
+                this.services.log(`The Database Instance page could not list ${
+                    what} of '${this.page.connection.uri}': ${
+                    errorText(error)}`);
+                this.post(failed(errorText(error)));
+            }
+        }
     }
 
     /**

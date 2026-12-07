@@ -86,6 +86,20 @@ export const OBJECT_TYPES = [
 export type ObjectType = (typeof OBJECT_TYPES)[number];
 
 /**
+ * The caption each object group is shown under, in the Connections view
+ * and on the Overview's Database Instance page.
+ */
+export const OBJECT_GROUP_LABELS: Record<ObjectType, string> = {
+    table: "Tables",
+    view: "Views",
+    function: "Functions",
+    procedure: "Procedures",
+    sequence: "Sequences",
+    trigger: "Triggers",
+    event: "Events",
+};
+
+/**
  * What `db.list_objects` lists: one type, or - on a server with
  * mariadb-shell-plugins #178; one before it refuses the call - several
  * types or `"all"` of them in one list, each entry then saying its `type`.

@@ -28,6 +28,7 @@ import {
     pageKey,
     type IInstancePageRef,
     type OverviewHostMessage,
+    type OverviewWebviewMessage,
 } from "../../src/overview/overviewProtocol.js";
 import { infoRows } from "../src/overview/instance/InstancePage.js";
 import { formatFigure, gapsOf, ticksOf }
@@ -536,5 +537,380 @@ describe("The Database Instance page", () => {
             ["Running Since", "n/a"],
         ]);
         expect(infoRows(INFO)[5]![1]).toMatch(/\(1h 2m\)$/u);
+    });
+});
+
+describe("The Database Instance page's Schemas section", () => {
+    const key = pageKey(PAGE);
+
+    /** @returns What the page sent its controller, in order. */
+    const sent = (): unknown[] => {
+        return posted.flatMap((message) => {
+            const sentOut = message as unknown as OverviewWebviewMessage;
+
+            return sentOut.type === "page" ? [sentOut.message] : [];
+        });
+    };
+
+    const section = (): Element | null => {
+        return host.querySelector("section[aria-label='Schemas']");
+    };
+
+    const icons = (): string[] => {
+        return [...host.querySelectorAll(".schema-icon:not(.schema-more)")]
+            .map((icon) => {
+            return icon.getAttribute("data-tooltip") ?? "";
+        });
+    };
+
+    const iconOf = (name: string): Element | undefined => {
+        return [...host.querySelectorAll(".schema-icon:not(.schema-more)")]
+            .find((icon) => {
+            return icon.getAttribute("data-tooltip") === name;
+        });
+    };
+
+    /** Mounts the page and reaches the server. */
+    const reach = async (): Promise<void> => {
+        await mount(PAGE);
+        expect(section()?.textContent).toContain(
+            "The schemas are listed once the server is reached.");
+        expect(sent()).not.toContainEqual(expect.objectContaining(
+            { type: "listSchemas" }));
+        await send({ type: "page", key,
+            message: { type: "instanceInfo", info: INFO } });
+    };
+
+    /** Waits out the filter's pause in typing. */
+    const pause = async (): Promise<void> => {
+        await act(async () => {
+            await new Promise((resolve) => { setTimeout(resolve, 300); });
+        });
+    };
+
+    it("lists the schemas once the server is reached, a page at a time",
+        async () => {
+            await reach();
+
+            expect(sent()).toEqual([
+                { type: "listSchemas", filter: "", offset: 0 }]);
+            expect(section()?.textContent).toContain("Loading...");
+
+            await send({ type: "page", key, message: { type: "schemas", offset: 0, pageSize: 2,
+                filter: "", names: ["sakila", "world_x-data"], more: true } });
+            expect(icons()).toEqual(["sakila", "world_x-data"]);
+            // A break is allowed after `_` and `-`.
+            expect(iconOf("world_x-data")?.querySelectorAll("wbr"))
+                .toHaveLength(2);
+            posted.length = 0;
+
+            // The grid's last entry, as the Connections view's row.
+            const more = host.querySelector(".schema-grid > .schema-more");
+            expect(more?.previousElementSibling).toBe(iconOf("world_x-data"));
+            expect(more?.textContent).toBe("Load 2 more...");
+            expect(more?.getAttribute("data-tooltip"))
+                .toBe("2 shown so far. Click to list the next 2.");
+
+            // Only the next batch, after those shown.
+            await click(more);
+            expect(sent()).toEqual([
+                { type: "listSchemas", filter: "", offset: 2 }]);
+            expect(more?.textContent).toBe("Loading...");
+            await send({ type: "page", key, message: { type: "schemas",
+                offset: 2, pageSize: 2, filter: "", names: ["zoo"],
+                more: false } });
+            expect(icons()).toEqual(["sakila", "world_x-data", "zoo"]);
+            expect(host.querySelector(".schema-more")).toBeNull();
+
+            // A batch that does not follow those shown is stale.
+            await send({ type: "page", key, message: { type: "schemas",
+                offset: 7, pageSize: 2, filter: "", names: ["late"],
+                more: false } });
+            expect(icons()).toEqual(["sakila", "world_x-data", "zoo"]);
+        });
+
+    it("filters by the start of the names, after a pause in typing",
+        async () => {
+            await reach();
+            await send({ type: "page", key, message: { type: "schemas", offset: 0, pageSize: 2,
+                filter: "", names: ["sakila", "world"], more: false } });
+            posted.length = 0;
+
+            // A button, until clicked: then the text box, typed into.
+            expect(host.querySelector(".schema-filter")).toBeNull();
+            await click(host.querySelector(
+                ".overview-subsection-actions .schema-filter-button.permanent"));
+            const filter = host.querySelector<HTMLInputElement>(
+                ".overview-subsection-actions .schema-filter-box "
+                + ".schema-filter");
+            expect(document.activeElement).toBe(filter);
+            expect(filter?.previousElementSibling?.classList
+                .contains("codicon-filter")).toBe(true);
+            await act(async () => {
+                filter!.value = "wor";
+                filter!.dispatchEvent(new Event("input", { bubbles: true }));
+                await Promise.resolve();
+            });
+            expect(sent()).toEqual([]);
+            await pause();
+            expect(sent()).toEqual([
+                { type: "listSchemas", filter: "wor", offset: 0 }]);
+
+            // A listing for the filter before is stale.
+            await send({ type: "page", key, message: { type: "schemas", offset: 0, pageSize: 2,
+                filter: "", names: ["sakila", "world"], more: false } });
+            expect(icons()).toEqual([]);
+            await send({ type: "page", key, message: { type: "schemas", offset: 0, pageSize: 2,
+                filter: "wor", names: [], more: false } });
+            expect(section()?.textContent).toContain(
+                "No schema's name starts with \"wor\".");
+        });
+
+    it("keeps what it listed when collapsed and expanded again", async () => {
+        await reach();
+        await send({ type: "page", key, message: { type: "schemas", offset: 0,
+            pageSize: 2, filter: "", names: ["sakila", "world"],
+            more: false } });
+        posted.length = 0;
+        const toggle = section()!.querySelector(".overview-subsection-toggle");
+
+        await click(toggle);
+        await click(toggle);
+
+        expect(sent()).not.toContainEqual(expect.objectContaining(
+            { type: "listSchemas" }));
+        expect(icons()).toEqual(["sakila", "world"]);
+    });
+
+    it("says why the schemas could not be listed", async () => {
+        await reach();
+        await send({ type: "page", key, message: { type: "schemasFailed",
+            filter: "", offset: 0, message: "Lost connection" } });
+
+        expect(host.querySelector(".schema-error")?.textContent)
+            .toBe("Could not be listed: Lost connection");
+    });
+
+    it("opens a schema's tab under its icon's row", async () => {
+        // Two icons a row, as the grid lays them out.
+        const real = window.getComputedStyle;
+        window.getComputedStyle = (element, pseudo) => {
+            const style = real(element, pseudo);
+
+            return element.classList.contains("schema-grid")
+                ? { ...style, gridTemplateColumns: "88px 88px" } : style;
+        };
+        try {
+            await reach();
+            await send({ type: "page", key, message: { type: "schemas", offset: 0, pageSize: 2,
+                filter: "", names: ["a", "b", "c", "d", "e"], more: false } });
+
+            await click(iconOf("a"));
+            expect(host.querySelector(".schema-panel")
+                ?.previousElementSibling).toBe(iconOf("b"));
+            await click(iconOf("d"));
+            expect(host.querySelector(".schema-panel")
+                ?.previousElementSibling).toBe(iconOf("d"));
+            // The last row, not full.
+            await click(iconOf("e"));
+            expect(host.querySelector(".schema-panel")
+                ?.previousElementSibling).toBe(iconOf("e"));
+        } finally {
+            window.getComputedStyle = real;
+        }
+    });
+
+    it("opens a schema as a tab, Tables listed at once, the rest when "
+        + "opened", async () => {
+        await reach();
+        await send({ type: "page", key, message: { type: "schemas", offset: 0, pageSize: 2,
+            filter: "", names: ["sakila", "world"], more: false } });
+        posted.length = 0;
+
+        await click(iconOf("sakila"));
+        expect(iconOf("sakila")?.getAttribute("aria-selected")).toBe("true");
+        // Under the row: without a layout, after the last icon.
+        const panel = host.querySelector(".schema-grid > .schema-panel");
+        expect(panel?.previousElementSibling).toBe(iconOf("world"));
+        const toggles = [...panel!.querySelectorAll<HTMLElement>(
+            ".overview-subsection-toggle")];
+        expect(toggles.map((toggle) => { return toggle.textContent; }))
+            .toEqual(["Tables", "Views", "Functions", "Procedures",
+                "Sequences", "Triggers", "Events"]);
+        expect(toggles.map((toggle) => {
+            return toggle.getAttribute("aria-expanded");
+        })).toEqual(["true", "false", "false", "false", "false", "false",
+            "false"]);
+        expect(sent()).toEqual([{ type: "listObjects", schema: "sakila",
+            objectType: "table", offset: 0, filter: "" }]);
+        await send({ type: "page", key, message: { type: "objects", offset: 0, pageSize: 2,
+            schema: "sakila", objectType: "table", filter: "",
+            names: ["actor", "address"], more: true } });
+        const objects = [...host.querySelectorAll(
+            ".schema-object:not(.schema-more)")];
+        expect(objects.map((object) => { return object.textContent; }))
+            .toEqual(["actor", "address"]);
+        expect(objects[0]!.querySelector(".overview-icon-schemaTable"))
+            .not.toBeNull();
+        posted.length = 0;
+
+        await click(objects[1]);
+        // The list's last entry; only the next batch.
+        await click(host.querySelector(".schema-objects > li:last-child "
+            + ".schema-more"));
+        // Views open when clicked, listed then.
+        await click(toggles[1]);
+        expect(sent()).toEqual([
+            { type: "showObject", schema: "sakila", objectType: "table",
+                name: "address" },
+            { type: "listObjects", schema: "sakila", objectType: "table",
+                offset: 2, filter: "" },
+            { type: "listObjects", schema: "sakila", objectType: "view",
+                offset: 0, filter: "" },
+        ]);
+
+        // Another schema moves the tab; the open one's click closes it.
+        await click(iconOf("world"));
+        expect(iconOf("sakila")?.getAttribute("aria-selected")).toBe("false");
+        expect(host.querySelector(".schema-panel")?.getAttribute(
+            "aria-label")).toBe("world");
+        await click(iconOf("world"));
+        expect(host.querySelector(".schema-panel")).toBeNull();
+    });
+
+    it("lists a group again that failed, once it opens again", async () => {
+        await reach();
+        await send({ type: "page", key, message: { type: "schemas", offset: 0,
+            pageSize: 2, filter: "", names: ["sakila"], more: false } });
+        await click(iconOf("sakila"));
+        await send({ type: "page", key, message: { type: "objectsFailed",
+            schema: "sakila", objectType: "table", filter: "", offset: 0,
+            message: "Lost connection" } });
+        expect(host.querySelector(".schema-panel .schema-error")?.textContent)
+            .toBe("Could not be listed: Lost connection");
+        posted.length = 0;
+        const tables = host.querySelector(".schema-panel "
+            + ".overview-subsection-toggle");
+
+        await click(tables);
+        await click(tables);
+
+        expect(sent()).toEqual([{ type: "listObjects", schema: "sakila",
+            objectType: "table", filter: "", offset: 0 }]);
+    });
+
+    it("lists an opened schema's groups again after a new read",
+        async () => {
+            await reach();
+            await send({ type: "page", key, message: { type: "schemas",
+                offset: 0, pageSize: 2, filter: "", names: ["sakila"],
+                more: false } });
+            await click(iconOf("sakila"));
+            await send({ type: "page", key, message: { type: "objects",
+                schema: "sakila", objectType: "table", filter: "", offset: 0,
+                pageSize: 2, names: ["actor"], more: false } });
+            posted.length = 0;
+
+            // Connect after a failure: the server read again.
+            await send({ type: "page", key,
+                message: { type: "instanceInfo", info: { ...INFO } } });
+
+            expect(sent()).toEqual([
+                { type: "listSchemas", filter: "", offset: 0 },
+                { type: "listObjects", schema: "sakila", objectType: "table",
+                    filter: "", offset: 0 },
+            ]);
+        });
+
+    it("edits a table and selects a table's or view's rows on hover",
+        async () => {
+            await reach();
+            await send({ type: "page", key, message: { type: "schemas", offset: 0, pageSize: 2,
+                filter: "", names: ["sakila"], more: false } });
+            await click(iconOf("sakila"));
+            await click(host.querySelectorAll(".schema-panel "
+                + ".overview-subsection-toggle")[1]);
+            await send({ type: "page", key, message: { type: "objects", offset: 0, pageSize: 2,
+                schema: "sakila", objectType: "table", filter: "",
+                names: ["actor"], more: false } });
+            await send({ type: "page", key, message: { type: "objects", offset: 0, pageSize: 2,
+                schema: "sakila", objectType: "view", filter: "",
+                names: ["actor_info"], more: false } });
+            const actionsOf = (name: string): Element[] => {
+                const row = [...host.querySelectorAll(".schema-object-row")]
+                    .find((each) => { return each.textContent === name; });
+
+                return [...row!.querySelectorAll(".schema-object-action")];
+            };
+            expect(actionsOf("actor").map((action) => {
+                return action.getAttribute("data-tooltip");
+            })).toEqual(["Edit Table...", "Select Rows"]);
+            expect(actionsOf("actor_info").map((action) => {
+                return action.getAttribute("data-tooltip");
+            })).toEqual(["Select Rows"]);
+            posted.length = 0;
+
+            await click(actionsOf("actor")[0]);
+            await click(actionsOf("actor_info")[0]);
+
+            expect(sent()).toEqual([
+                { type: "objectAction", action: "editTable",
+                    schema: "sakila", name: "actor" },
+                { type: "objectAction", action: "selectRows",
+                    schema: "sakila", name: "actor_info" },
+            ]);
+        });
+
+    it("filters a group from the button on its heading", async () => {
+        await reach();
+        await send({ type: "page", key, message: { type: "schemas", offset: 0, pageSize: 2,
+            filter: "", names: ["sakila"], more: false } });
+        await click(iconOf("sakila"));
+        posted.length = 0;
+        const views = host.querySelectorAll(".schema-panel "
+            + "section.overview-subsection.minor")[1]!;
+
+        // Opens its text box, typed into at once, and the group.
+        await click(views.querySelector(".schema-filter-button"));
+        const input = views.querySelector<HTMLInputElement>(
+            ".overview-subsection-actions .schema-filter");
+        expect(document.activeElement).toBe(input);
+        expect(views.querySelector(".overview-subsection-toggle")
+            ?.getAttribute("aria-expanded")).toBe("true");
+        expect(sent()).toEqual([{ type: "listObjects", schema: "sakila",
+            objectType: "view", offset: 0, filter: "" }]);
+        posted.length = 0;
+
+        await act(async () => {
+            input!.value = "act";
+            input!.dispatchEvent(new Event("input", { bubbles: true }));
+            await Promise.resolve();
+        });
+        await pause();
+        expect(sent()).toEqual([{ type: "listObjects", schema: "sakila",
+            objectType: "view", offset: 0, filter: "act" }]);
+
+        // The unfiltered listing is stale.
+        await send({ type: "page", key, message: { type: "objects", offset: 0, pageSize: 2,
+            schema: "sakila", objectType: "view", filter: "",
+            names: ["actor_info", "film_list"], more: false } });
+        expect(views.querySelectorAll(".schema-object")).toHaveLength(0);
+        await send({ type: "page", key, message: { type: "objects", offset: 0, pageSize: 2,
+            schema: "sakila", objectType: "view", filter: "act",
+            names: [], more: false } });
+        expect(views.textContent).toContain(
+            "No views whose names start with \"act\".");
+        posted.length = 0;
+
+        // Escape clears it, and lists them all again.
+        await act(async () => {
+            input!.dispatchEvent(new KeyboardEvent("keydown",
+                { key: "Escape", bubbles: true }));
+            await Promise.resolve();
+        });
+        expect(views.querySelector(".schema-filter")).toBeNull();
+        await pause();
+        expect(sent()).toEqual([{ type: "listObjects", schema: "sakila",
+            objectType: "view", offset: 0, filter: "" }]);
     });
 });

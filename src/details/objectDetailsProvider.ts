@@ -314,6 +314,25 @@ export class ObjectDetailsProvider
         this.#views.clear();
     }
 
+    /**
+     * Brings the view that shows objects of a place into sight, unless one
+     * already is: an object shown from outside its side bar.
+     *
+     * @param place Where an object is.
+     */
+    public reveal(place: SchemaObjectPlace): void {
+        const side = sideOf(place);
+        if (this.#viewsOf(side).some((view) => { return view.visible; })) {
+            return;
+        }
+        const id = OBJECT_DETAILS_VIEWS.find((view) => {
+            return sideOfView(view) === side;
+        });
+        if (id !== undefined) {
+            void vscode.commands.executeCommand(`${id}.focus`);
+        }
+    }
+
     /** @returns The views of a side bar. */
     #viewsOf(side: DetailsSide): vscode.WebviewView[] {
         return [...this.#views].filter((view) => {
