@@ -25,6 +25,7 @@ import {
     DOCUMENT_CONTEXT_NOTIFICATION,
     LanguageServer,
     REFRESH_CATALOG_REQUEST,
+    REFRESH_SQL_MAX_BYTES,
     type ILanguageClientOptions,
 } from "../../lsp/languageServer.js";
 import { createFakeEnvironment } from "../helpers.js";
@@ -62,7 +63,8 @@ interface Fixture {
     lines: string[];
     connections: Map<string, string>;
     changed: () => void;
-    ran: (connection: string, script: string, changedCatalog: boolean) => void;
+    ran: (connection: string, script: string, changedCatalog: boolean,
+        schema?: string) => void;
     /** What each connection's editors' session reported. */
     sessions: Map<string, ISessionState>;
     /** Says a session's report changed. */
@@ -98,7 +100,9 @@ const build = (options: {
     let listener = (): void => { /* set below */ };
     let runListener = (
         connection: string, script: string, changedCatalog: boolean,
+        schema: string | undefined,
     ): void => {
+        void schema;
         void connection;
         void script;
         void changedCatalog;
@@ -183,8 +187,8 @@ const build = (options: {
     return {
         server, clients, lines, connections, changed: () => {
             listener();
-        }, ran: (connection, script, changedCatalog) => {
-            runListener(connection, script, changedCatalog);
+        }, ran: (connection, script, changedCatalog, schema) => {
+            runListener(connection, script, changedCatalog, schema);
         }, sessions, sessionChanged: () => {
             sessionListener();
         },
@@ -457,15 +461,47 @@ describe("LanguageServer", () => {
             // A CREATE that failed changed nothing.
             ran("mariadb://root@h:1", "create table t (id int);", false);
             expect(clients[0].requests).toHaveLength(0);
-            ran("mariadb://root@h:1", "create table t (id int);", true);
+            // The script goes along, with the schema it started in: the
+            // server reads again only the schemas its statements changed.
+            ran("mariadb://root@h:1", "create table t (id int);", true,
+                "shop");
+            ran("mariadb://root@h:1", "CREATE SCHEMA s;", true);
             expect(clients[0].requests).toEqual([{
                 method: REFRESH_CATALOG_REQUEST,
-                params: { textDocument: { uri: document.uri.toString() } },
+                params: { textDocument: { uri: document.uri.toString() },
+                    sql: "create table t (id int);",
+                    currentSchema: "shop" },
+            }, {
+                method: REFRESH_CATALOG_REQUEST,
+                params: { textDocument: { uri: document.uri.toString() },
+                    sql: "CREATE SCHEMA s;" },
             }]);
             // No document of the server's runs on it: nothing was read.
             ran("mariadb://root@other:1", "DROP TABLE t;", true);
-            expect(clients[0].requests).toHaveLength(1);
+            expect(clients[0].requests).toHaveLength(2);
         });
+
+    it("leaves a script too long to send out of the refresh", async () => {
+        const { clients, connections, server, ran } = build();
+        const document = sqlDocument("dump.sql");
+        connections.set(document.uri.toString(), "mariadb://root@h:1");
+        await server.start();
+        clients[0].options.onDidOpen(asDocument(document));
+        // Counted in UTF-8 bytes, not characters: "é" is two.
+        const atMost = "é".repeat(REFRESH_SQL_MAX_BYTES / 2);
+
+        ran("mariadb://root@h:1", atMost, true, "shop");
+        ran("mariadb://root@h:1", `${atMost};`, true, "shop");
+        expect(clients[0].requests).toEqual([{
+            method: REFRESH_CATALOG_REQUEST,
+            params: { textDocument: { uri: document.uri.toString() },
+                sql: atMost, currentSchema: "shop" },
+        }, {
+            // The server reads again what it had read, schema and all.
+            method: REFRESH_CATALOG_REQUEST,
+            params: { textDocument: { uri: document.uri.toString() } },
+        }]);
+    });
 
     it("has catalogs read again when asked", async () => {
         const { clients, connections, server } = build();

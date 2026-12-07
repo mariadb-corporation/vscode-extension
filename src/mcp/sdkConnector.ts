@@ -26,6 +26,7 @@ import { ListToolsResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { version } from "../../package.json";
 import type { McpServerCommand } from "../shell/mcpServer.js";
 import { LineReader } from "../shell/lineReader.js";
+import type { IToolInfo } from "./mariaDbApi.js";
 import type { IToolResult } from "./protocol.js";
 import type { IMcpConnection, IMcpConnector } from "./session.js";
 import { errorText } from "../text.js";
@@ -151,8 +152,8 @@ export const createSdkConnector = (): IMcpConnector => {
                     ) as IToolResult;
                 },
 
-                listToolNames: async (): Promise<string[]> => {
-                    const names: string[] = [];
+                listTools: async (): Promise<IToolInfo[]> => {
+                    const tools: IToolInfo[] = [];
                     let cursor: string | undefined;
                     // Asked with a plain request, not client.listTools():
                     // that caches the tools' output schemas and task
@@ -164,14 +165,15 @@ export const createSdkConnector = (): IMcpConnector => {
                             ...(cursor === undefined
                                 ? {} : { params: { cursor } }),
                         }, ListToolsResultSchema);
-                        names.push(...page.tools.map((tool) => {
-                            return tool.name;
+                        tools.push(...page.tools.map((tool) => {
+                            return { name: tool.name, arguments: Object.keys(
+                                tool.inputSchema.properties ?? {}) };
                         }));
                         // An empty cursor would ask for the same page again.
                         cursor = page.nextCursor || undefined;
                     } while (cursor !== undefined);
 
-                    return names;
+                    return tools;
                 },
 
                 close: async (): Promise<void> => {

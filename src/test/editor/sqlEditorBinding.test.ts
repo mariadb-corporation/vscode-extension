@@ -406,6 +406,23 @@ describe("SqlEditorBinding", () => {
         binding.dispose();
     });
 
+    it("tells a run's listeners the schema its script started in",
+        async () => {
+            const { binding } = createBinding(
+                "dba@localhost:3310", { schema: "shop" });
+            const started: Array<string | undefined> = [];
+            binding.onDidRunScript((_uri, _script, _changed, schema) => {
+                started.push(schema);
+            });
+
+            // Not the one its own USE leads into: the next run's.
+            await binding.run(createEditor("USE shop;") as never);
+            await binding.run(createEditor("SELECT 1;") as never);
+
+            expect(started).toEqual([undefined, "shop"]);
+            binding.dispose();
+        });
+
     it("puts the session into a schema picked in the view before its run",
         async () => {
             const { api, binding, currentSchemas } = createBinding(

@@ -39,12 +39,14 @@ import type {
     ISchemaColumnsOptions,
     ISchemaInfo,
     IListObjectsOptions,
+    IListOptions,
     IListSchemasOptions,
     IPageRequest,
     IResultSetData,
     IScriptOptions,
     IStatementResult,
     ObjectType,
+    ObjectTypes,
 } from "./types.js";
 import { errorText } from "../text.js";
 
@@ -125,30 +127,46 @@ export interface IToolCaller {
         timeoutMs?: number,
     ): Promise<IToolResult>;
     /**
-     * @returns The names of the tools the server has. A caller without
-     *          it - most tests' - is taken to have every tool.
+     * @returns The tools the server has, each with the names of its
+     *          arguments. A caller without it - most tests' - is taken
+     *          to have every tool, each taking every argument.
      */
-    listToolNames?(): Promise<string[]>;
+    listTools?(): Promise<IToolInfo[]>;
+}
+
+/** A tool as the server lists it. */
+export interface IToolInfo {
+    name: string;
+    /** The names of its arguments, from its input schema. */
+    arguments: string[];
 }
 
 /**
  * The `db.*` tools of the MariaDB MCP server, as typed calls.
  */
 export class MariaDbApi implements IMariaDbApi {
-    /** The server's tools, read once: one API is one server's run. */
-    #tools?: Promise<Set<string>>;
+    /**
+     * The server's tools and their arguments, read once: one API is one
+     * server's run.
+     */
+    #tools?: Promise<Map<string, Set<string>>>;
 
     public constructor(private readonly caller: IToolCaller) { }
 
-    public async hasTool(name: string): Promise<boolean> {
-        if (this.caller.listToolNames === undefined) {
+    public async hasTool(name: string, argument?: string): Promise<boolean> {
+        if (this.caller.listTools === undefined) {
             return true;
         }
-        this.#tools ??= this.caller.listToolNames().then((names) => {
-            return new Set(names);
+        this.#tools ??= this.caller.listTools().then((tools) => {
+            return new Map(tools.map((tool) => {
+                return [tool.name, new Set(tool.arguments)];
+            }));
         });
         try {
-            return (await this.#tools).has(name);
+            const args = (await this.#tools).get(name);
+
+            return args !== undefined
+                && (argument === undefined || args.has(argument));
         } catch (error) {
             // Asked again next time rather than taken as "none".
             this.#tools = undefined;
@@ -178,8 +196,7 @@ export class MariaDbApi implements IMariaDbApi {
             name, {
                 connection_id: connectionId,
                 schema_name: schemaName,
-                ...(options.objectNames === undefined
-                    ? {} : { object_names: options.objectNames }),
+                ...namesArgument(options),
                 ...pageArguments(options),
             }));
     }
@@ -448,20 +465,22 @@ export class MariaDbApi implements IMariaDbApi {
     }
 
     /**
-     * Lists the objects of one type in a schema.
+     * Lists the objects of one type in a schema, or of several types at
+     * once.
      *
      * @param connectionId The UUID returned by `connect`.
      * @param schemaName The schema to look in.
-     * @param objectType The type of object to list.
-     * @param options One page of them, and a name filter; left out, all
-     *                of them.
+     * @param objectType The type of object to list; several, or `"all"`,
+     *                   for one list of them, sorted by name.
+     * @param options One page of them, a name filter and given names;
+     *                left out, all of them.
      *
      * @returns One entry per object.
      */
     public async listObjects(
         connectionId: string,
         schemaName: string,
-        objectType: ObjectType,
+        objectType: ObjectTypes,
         options?: IListObjectsOptions,
     ): Promise<IObjectInfo[]> {
         const name = "db.list_objects";
@@ -471,6 +490,7 @@ export class MariaDbApi implements IMariaDbApi {
             schema_name: schemaName,
             object_type: objectType,
             ...listArguments(options),
+            ...namesArgument(options),
         }));
     }
 
@@ -603,12 +623,26 @@ export class MariaDbApi implements IMariaDbApi {
  * @returns The arguments to spread into the call.
  */
 const listArguments = (
-    options: IListObjectsOptions | undefined,
+    options: IListOptions | undefined,
 ): { limit?: number; offset?: number; name_prefix?: string } => {
     return {
         ...pageArguments(options),
         ...(options?.namePrefix ? { name_prefix: options.namePrefix } : {}),
     };
+};
+
+/**
+ * The `object_names` argument, left out where no names are given.
+ *
+ * @param options The call's options; undefined for no such filter.
+ *
+ * @returns The argument to spread into the call.
+ */
+const namesArgument = (
+    options: { objectNames?: readonly string[] } | undefined,
+): { object_names?: readonly string[] } => {
+    return options?.objectNames === undefined
+        ? {} : { object_names: options.objectNames };
 };
 
 /**

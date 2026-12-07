@@ -97,9 +97,11 @@ export const SCHEMA_QUERY = "SELECT DATABASE()";
  * @param script The script.
  * @param changedCatalog Whether a statement of it that changes the
  *        catalog - a CREATE, ALTER, DROP or RENAME - succeeded.
+ * @param schema The schema the session was in as the script started;
+ *        undefined for none, or where the session never opened.
  */
-export type ScriptRunListener =
-    (uri: string, script: string, changedCatalog: boolean) => void;
+export type ScriptRunListener = (uri: string, script: string,
+    changedCatalog: boolean, schema: string | undefined) => void;
 
 /**
  * Builds the header line recording a file's connection.
@@ -386,8 +388,9 @@ export class SqlEditorBinding implements vscode.Disposable {
      * Listens for scripts that have run, failed ones too: a script that
      * failed part way may still have changed the schema.
      *
-     * @param listener Called with the connection, the script and whether
-     *        a statement of it that changes the catalog succeeded.
+     * @param listener Called with the connection, the script, whether
+     *        a statement of it that changes the catalog succeeded, and
+     *        the schema the script started in.
      *
      * @returns A function that stops listening.
      */
@@ -950,6 +953,8 @@ export class SqlEditorBinding implements vscode.Disposable {
     ): Promise<T> {
         let connectionId: string | undefined;
         let changedCatalog = false;
+        // What the script's unqualified names belong to before its USE.
+        let schema: string | undefined;
         try {
             connectionId = await this.connections.connect(uri);
             // Read on the first run, known from the last one after that.
@@ -958,6 +963,7 @@ export class SqlEditorBinding implements vscode.Disposable {
                 this.connections.api(),
             ]);
             await this.#enterCurrentSchema(uri, connectionId, api);
+            schema = this.currentSchemas.of(uri);
 
             return await work({ connectionId, ansiQuotes, api }, () => {
                 changedCatalog = true;
@@ -969,7 +975,7 @@ export class SqlEditorBinding implements vscode.Disposable {
             }
             if (!quiet) {
                 for (const listener of this.#runListeners) {
-                    listener(uri, script, changedCatalog);
+                    listener(uri, script, changedCatalog, schema);
                 }
             }
         }

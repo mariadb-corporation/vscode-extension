@@ -12,7 +12,18 @@ drives a real VS Code through WebDriver. The shell loads `mcp_plugin`,
 `MARIADB_SHELL_PLUGINS`, or by default `../mariadb-shell-plugins` next to
 this repository (so does `mrsShell.e2e.test.ts`). Before the extension
 moved out of that repository the runner took its parent folder, which a
-standalone checkout doesn't have. It uses vscode-extension-tester
+standalone checkout doesn't have. From a git worktree under
+`.claude/worktrees/`, set `MARIADB_SHELL_PLUGINS`: the default then
+points inside `.claude/worktrees/`. A worktree there also cannot run the
+suites at all: the storage under it (`.vscode-test/extest/settings`)
+makes VS Code's IPC socket path longer than macOS allows (103 bytes),
+VS Code does not start, and `run.ts` has no option to move it. Use a
+worktree at a short path (`git worktree move`), with its own `npm ci`
+(packaging runs `npm ls` against the branch's lockfile, which a borrowed
+`node_modules` symlink fails) and a real `.vscode-test` folder (a copy,
+`cp -cR` on APFS costs no space; a symlink is packaged, since
+`.vscodeignore`'s `.vscode-test/**` skips only its contents, and the
+secret scan fails on it). It uses vscode-extension-tester
 8.28.1 and Mocha, on the newest VS Code (`--code_version max`).
 `mariadbd` must be on the PATH.
 

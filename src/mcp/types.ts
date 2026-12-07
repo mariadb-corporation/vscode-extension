@@ -37,11 +37,20 @@ export interface ISchemaInfo {
 }
 
 /**
- * What `db.list_schemas` is asked for, beyond the connection. Without a
+ * What a listing is asked for: a page and a name filter. Without a
  * `limit` the whole listing comes back; a page shorter than `limit` is the
  * last (see `IPageRequest`).
  */
-export interface IListSchemasOptions extends IListObjectsOptions {
+export interface IListOptions extends Partial<IPageRequest> {
+    /**
+     * Only names starting with this, whatever their case. Plain text: the
+     * server escapes `%` and `_`. Empty or left out, no filter.
+     */
+    namePrefix?: string;
+}
+
+/** What `db.list_schemas` is asked for, beyond the connection. */
+export interface IListSchemasOptions extends IListOptions {
     /**
      * False leaves the server's own schemas out, on the server, before the
      * page is cut - so a page of 200 holds 200 user schemas. Default true.
@@ -51,14 +60,16 @@ export interface IListSchemasOptions extends IListObjectsOptions {
 
 /**
  * What `db.list_objects` is asked for, beyond the connection, schema and
- * type: a page (see `IListSchemasOptions`), and a name filter.
+ * type: a page and a name filter (see `IListOptions`), and given names.
  */
-export interface IListObjectsOptions extends Partial<IPageRequest> {
+export interface IListObjectsOptions extends IListOptions {
     /**
-     * Only names starting with this, whatever their case. Plain text: the
-     * server escapes `%` and `_`. Empty or left out, no filter.
+     * Only the objects of these names, whatever their case; one the schema
+     * does not hold is left out of the answer. A server before
+     * `object_type: "all"` (mariadb-shell-plugins #178) refuses the call.
+     * Left out, no such filter.
      */
-    namePrefix?: string;
+    objectNames?: readonly string[];
 }
 
 /** The object types `db.list_objects` understands. */
@@ -74,9 +85,18 @@ export const OBJECT_TYPES = [
 
 export type ObjectType = (typeof OBJECT_TYPES)[number];
 
+/**
+ * What `db.list_objects` lists: one type, or - on a server with
+ * mariadb-shell-plugins #178; one before it refuses the call - several
+ * types or `"all"` of them in one list, each entry then saying its `type`.
+ */
+export type ObjectTypes = ObjectType | "all" | readonly ObjectType[];
+
 /** One entry of `db.list_objects`. */
 export interface IObjectInfo {
     name: string;
+    /** What it is, where several types were listed at once. */
+    type?: ObjectType;
     /** Tables and views carry a comment. */
     comment?: string;
     /** Sequences carry their value data type. */
@@ -386,7 +406,7 @@ export interface IMariaDbApi {
     listObjects(
         connectionId: string,
         schemaName: string,
-        objectType: ObjectType,
+        objectType: ObjectTypes,
         options?: IListObjectsOptions,
     ): Promise<IObjectInfo[]>;
     getObjectDetails(
@@ -402,12 +422,14 @@ export interface IMariaDbApi {
     ): Promise<ISchemaColumns>;
     /**
      * @param name A tool.
+     * @param argument One of its arguments; left out, the tool alone.
      *
-     * @returns Whether the MCP server has it - one that predates it does
-     *          not, whatever its version says. A server whose tools cannot
-     *          be listed is taken to have them all.
+     * @returns Whether the MCP server has it, taking the argument - one
+     *          that predates them does not, whatever its version says. A
+     *          server whose tools cannot be listed is taken to have them
+     *          all.
      */
-    hasTool(name: string): Promise<boolean>;
+    hasTool(name: string, argument?: string): Promise<boolean>;
     executeScript(
         connectionId: string,
         sqlScript: string,

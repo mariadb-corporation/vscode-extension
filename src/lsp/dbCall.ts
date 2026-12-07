@@ -25,9 +25,11 @@
 import { withDefaultScheme } from "../connections/connectionUri.js";
 import {
     OBJECT_TYPES,
+    type IListOptions,
     type IMariaDbApi,
     type ISchemaColumnsOptions,
     type ObjectType,
+    type ObjectTypes,
 } from "../mcp/types.js";
 
 /** The request, server to client. */
@@ -126,6 +128,23 @@ const count = (args: Record<string, unknown>, name: string,
 };
 
 /**
+ * @param args A call's arguments.
+ * @param name One that may be left out.
+ *
+ * @returns It, where it is given: a list of strings.
+ */
+const names = (args: Record<string, unknown>,
+    name: string): string[] | undefined => {
+    const value = args[name];
+    if (value !== undefined && (!Array.isArray(value)
+        || !value.every((each) => { return typeof each === "string"; }))) {
+        throw new DbCallError(`${name} has to be a list of names`, true);
+    }
+
+    return value as string[] | undefined;
+};
+
+/**
  * @param args `db.get_schema_columns`'s arguments, less the schema.
  *
  * @returns Them, as the API takes them: only those given.
@@ -133,25 +152,75 @@ const count = (args: Record<string, unknown>, name: string,
 const schemaColumnsOptions = (
     args: Record<string, unknown>,
 ): ISchemaColumnsOptions => {
-    const names = args.object_names;
-    if (names !== undefined && (!Array.isArray(names)
-        || !names.every((name) => { return typeof name === "string"; }))) {
-        throw new DbCallError("object_names has to be a list of names", true);
-    }
     return {
-        objectNames: names as string[] | undefined,
+        objectNames: names(args, "object_names"),
         limit: count(args, "limit", 1),
         offset: count(args, "offset", 0),
     };
 };
 
-const objectType = (args: Record<string, unknown>): ObjectType => {
-    const value = text(args, "object_type");
-    if (!(OBJECT_TYPES as readonly string[]).includes(value)) {
-        throw new DbCallError(`${value} is not an object type`, true);
+/**
+ * @param args A call's arguments.
+ * @param name One that may be left out.
+ *
+ * @returns It, where it is given: a string.
+ */
+const optionalText = (args: Record<string, unknown>,
+    name: string): string | undefined => {
+    return args[name] === undefined ? undefined : text(args, name);
+};
+
+/**
+ * A listing's page and name filter, which bound what the server is asked
+ * for: dropped, a listing meant to be one page would read every schema
+ * or object.
+ *
+ * @param args A listing tool's arguments.
+ *
+ * @returns Them, as the API takes them: only those given.
+ */
+const listOptions = (args: Record<string, unknown>): IListOptions => {
+    return {
+        limit: count(args, "limit", 1),
+        offset: count(args, "offset", 0),
+        namePrefix: optionalText(args, "name_prefix"),
+    };
+};
+
+/**
+ * @param value One object type, as the server sent it.
+ *
+ * @returns It, if it is one `db.list_objects` understands; refused for
+ *          good otherwise.
+ */
+const checkedType = (value: unknown): ObjectType => {
+    if (!(OBJECT_TYPES as readonly unknown[]).includes(value)) {
+        throw new DbCallError(`${String(value)} is not an object type`, true);
     }
 
     return value as ObjectType;
+};
+
+const objectType = (args: Record<string, unknown>): ObjectType => {
+    return checkedType(text(args, "object_type"));
+};
+
+/**
+ * @param args `db.list_objects`'s arguments.
+ *
+ * @returns What to list: a type, or `"all"` or a list of types for one
+ *          list of them (mariadb-shell-plugins #178; see
+ *          `newerArgument` for a plugin before it).
+ */
+const objectTypes = (args: Record<string, unknown>): ObjectTypes => {
+    const value = args.object_type;
+    if (value === "all") {
+        return value;
+    }
+    if (!Array.isArray(value)) {
+        return objectType(args);
+    }
+    return value.map(checkedType);
 };
 
 /** A tool's call, its arguments checked: made once a connection is open. */
@@ -164,14 +233,26 @@ type DbCall = (api: IMariaDbApi, connectionId: string) => Promise<unknown>;
  */
 const TOOLS: Record<string, (args: Record<string, unknown>,
     host: IDbCallHost) => DbCall> = {
-    "db.list_schemas": () => {
-        return (api, id) => { return api.listSchemas(id); };
+    "db.list_schemas": (args) => {
+        const system = args.include_system_schemas;
+        if (system !== undefined && typeof system !== "boolean") {
+            throw new DbCallError(
+                "include_system_schemas has to be true or false", true);
+        }
+        const options = { ...listOptions(args),
+            includeSystemSchemas: system };
+
+        return (api, id) => { return api.listSchemas(id, options); };
     },
     "db.list_objects": (args) => {
         const schema = text(args, "schema_name");
-        const type = objectType(args);
+        const type = objectTypes(args);
+        const options = { ...listOptions(args),
+            objectNames: names(args, "object_names") };
 
-        return (api, id) => { return api.listObjects(id, schema, type); };
+        return (api, id) => {
+            return api.listObjects(id, schema, type, options);
+        };
     },
     "db.get_object_details": (args) => {
         const schema = text(args, "schema_name");
@@ -208,6 +289,26 @@ const TOOLS: Record<string, (args: Record<string, unknown>,
 };
 
 /**
+ * @param tool The tool the server asked for.
+ * @param args Its arguments.
+ *
+ * @returns The argument of the plugin's tool the call needs beyond the
+ *          tool itself: `object_names`, for given names and for all types
+ *          or a list of them - all three came with mariadb-shell-plugins
+ *          #178. A plugin before it would ignore the names and list
+ *          everything, and fails `"all"` as it would a typo, which the
+ *          server could not tell from a lost connection.
+ */
+const newerArgument = (tool: string,
+    args: Record<string, unknown>): string | undefined => {
+    const type = args.object_type;
+
+    return tool === "db.list_objects" && (Array.isArray(type)
+        || type === "all" || args.object_names !== undefined)
+        ? "object_names" : undefined;
+};
+
+/**
  * Makes the call the server asked for.
  *
  * @param host The connections and the API.
@@ -228,12 +329,20 @@ export const answerDbCall = async (
     const call = tool(params.arguments, host);
     // By what the MCP server has, not by its version - a build from
     // between releases has a new tool under the older number - and refused
-    // for good where it lacks it: the server falls back (from
-    // db.get_schema_columns to db.get_object_details per table).
+    // for good where it lacks it: asking again would not help.
     const api = await host.api();
     if (!await api.hasTool(params.tool)) {
         throw new DbCallError(
             `the MCP server does not have ${params.tool}`, true);
+    }
+    // Refused for good, saying why: mariadb-lsp has no fallback for a
+    // plugin this old (lsp-server #75). A tool error stays one it may retry.
+    const argument = newerArgument(params.tool, params.arguments);
+    if (argument !== undefined
+        && !await api.hasTool(params.tool, argument)) {
+        throw new DbCallError(`the MCP server's ${params.tool} does not `
+            + `take ${argument}: its plugins are older than the SQL `
+            + "language server needs (mariadb-shell-plugins #178)", true);
     }
     // Only a configured connection is opened: the URI came out of a file's
     // header, and the server would retry one that is not there yet - it
