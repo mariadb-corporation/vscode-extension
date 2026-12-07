@@ -602,7 +602,6 @@ body.vscode-light .status-card {
     display: grid;
     grid-template-columns: repeat(auto-fill, 180px);
     gap: 0 8px;
-    padding-top: 8px;
 }
 
 .schema-icon {

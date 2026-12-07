@@ -14,8 +14,11 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 | `src/overview/instance/instanceReader.ts` | `IInstanceReader`, the one place with the page's SQL (`INFO_SQL`, `STATUS_SQL`), and `SqlInstanceReader` over a `RowsQuery` (in `extension.ts`: `connect` on the UI Backend, `executeSql`, `rowsOf`). |
 | `src/overview/instance/instanceMonitor.ts` | `InstanceMonitors` / `InstanceMonitor`: per connection, its holders (the tabs) and one `PollState` - `polling`, `paused`, `denied`, `unreachable` - polled only with a holder and `polling`, so `hold` itself respects a stop; the watchers told of each point, the points of the window; `release` (a tab closed), `stop` (the tile's mark or the page's pause: `paused`), `resume` (back to `polling`), `reached` (the page read the server: `unreachable` back to `polling`), `retain` (deleted connections); a failed read turns it `denied` (a privilege error) or `unreachable`, its holders kept. |
 | `src/overview/instance/instancePageController.ts` | The page's controller: reads once it starts and on `retry`, drops a read the page closed on or a newer one overtook; holds the live status for its tab and calls `reached` only once a read succeeded - the monitor itself keeps a `paused` or `denied` one stopped, and the controller posts `statusStopped` / `statusDenied` for it as the page opens; watches it while the page is shown, `pauseStatus` stops it, `resumeStatus` resumes it. |
-| `src/overview/instance/instanceProtocol.ts` | `instanceInfo`, `instanceFailed`, `statusHistory`, `statusPoint`, `statusFailed`, `statusDenied`, `statusStopped` to the page; `retry` (Connect), `pauseStatus`, `resumeStatus` from it - inside the overview's `page` messages. |
-| `webview/src/overview/instance/InstancePage.tsx` | The page: the Server Status section - the header, the cards, the features and directories. |
+| `src/overview/instance/instanceProtocol.ts` | `instanceInfo`, `instanceFailed`, `statusHistory`, `statusPoint`, `statusFailed`, `statusDenied`, `statusStopped`, `schemas` / `schemasFailed`, `objects` / `objectsFailed` (a batch and its `offset`) to the page; `retry` (Connect), `pauseStatus`, `resumeStatus`, `listSchemas`, `listObjects`, `showObject`, `objectAction` from it - inside the overview's `page` messages. |
+| `src/overview/instance/instanceCatalog.ts` | `IInstanceCatalog`, what the Schemas section lists and does (built in `extension.ts`: `db.list_schemas` / `db.list_objects` on the UI Backend session, Object Details' `show` and `reveal`, `runObjectAction`, the view's page sizes); `listBatch`, a batch and whether more come (asks for one more than the page size). |
+| `webview/src/overview/instance/InstancePage.tsx` | The page: the Server Status section - the header, the cards, the features and directories - and the Schemas section. |
+| `webview/src/overview/instance/SchemasSection.tsx` | The Schemas section: the schema grid, the opened schema's panel placed after its row (columns measured from `gridTemplateColumns`), the groups (`ObjectGroup`), `FilterBox`, `LoadMore`, and `withReply`, which merges a batch and drops stale ones. |
+| `webview/src/overview/ScrollFade.tsx` | A box that scrolls past its height, faded at an edge with more beyond it (`useScrollFades` from `dialogParts.tsx`); the fades let clicks through. |
 | `webview/src/overview/instance/StatusDonuts.tsx` | The two donut tiles: `mysqlDonuts` / `innodbDonuts` (a point to slices, hints and a center figure), `formatShare` (the page's one percentage writer); rings drawn with `graphMath`'s `pieAngles` / `arcPath` (even-odd fill), passed into `StatusCards`' grid as its children. |
 | `webview/src/overview/instance/StatusCards.tsx` | The live cards (`STATUS_CARDS`) as hand-made SVG on `graphMath.ts`'s `linePath` and `linearTicks`; `StatusFigures` (a card's legend); `formatFigure`, `ticksOf`, `gapsOf`. |
 
@@ -145,7 +148,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 - **The history is the host's**, per connection: a page shown starts
   with `statusHistory` (the window's points), then a `statusPoint` a
   sample, so a page moved out or opened again has the last 5 minutes at
-  once. A stretch without samples is shaded and breaks the lines. 
+  once. A stretch without samples is shaded and breaks the lines.
 - **Available Server Features** mapped to MariaDB (`featuresOf`), with
   On / Off dots or `n/a` where the server has no such variable:
   Performance Schema, Thread Pool (`thread_handling`), Semisync
@@ -162,38 +165,39 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   where `log_output` has no `FILE`, the error log `[Standard error]` where
   `log_error` is empty. Configuration File and Disk Space are left out:
   SQL cannot reach the host.
+- **The Schemas section**, under Server Status (`instance.schemas`),
+  listed only once the server is reached, and again after each new read
+  (the open groups too): the first `mariadb.connections.schemaPageSize`
+  schemas (`db.list_schemas` on the UI Backend session, the system
+  schemas hidden where the Connections view hides them), then a "Load N
+  more..." entry as the grid's last that lists only the next batch
+  (`offset`, never the ones shown again; one more than the page size is
+  asked for, to tell whether there are more) - objects alike,
+  `objectPageSize` a batch. A grid of 180px entries: the schema icon
+  (18px) on the left, the name beside it in two lines at most, broken
+  after `_` or `-`, in a section of a maximum height (480px) that
+  scrolls. **A clicked schema's entry becomes a tab label, and its panel
+  opens directly under that entry's row**, the grid's full width (past
+  the last 180px column), pushing the rows after it down (Workbench's
+  Physical Schemas). Another schema's click moves the tab; the open
+  one's closes it. The panel holds the Connections view's seven groups
+  (Tables, Views, Functions, Procedures, Sequences, Triggers, Events),
+  without counts: nothing is read until a group opens; Tables starts
+  open, the rest closed. A group whose listing failed is listed again
+  when it opens again. Their objects are small icons; a click shows one
+  in Object Details as selecting it in the Connections view does,
+  revealing the view where it is hidden; on hover, a table has Edit
+  Table and Select Rows buttons and a view Select Rows, as their rows in
+  the view (`DETAILS_ACTIONS`), drawn over the name only while shown. A
+  group's heading has a filter button at its right, shown on hover; the
+  section's heading has one always shown. Either opens a text box with
+  the focus in it and the filter icon left of it: a name prefix the
+  server applies (`namePrefix`), typed with a short delay, Escape clears
+  it. A reply for another filter or a stale offset is dropped. A section
+  that scrolls past its height fades into the background at an edge
+  with more beyond it (`ScrollFade`).
 
 ## Still to build, as the user decided
 
-In this order:
-
-1. **Schemas**: the first `mariadb.connections.schemaPageSize` schemas
-   (`db.list_schemas`, the connection's system schemas hidden as in the
-   Connections view), then a "Load N more..." entry as the grid's last
-   (as the view's row) that lists only the next batch (`offset`, never
-   the ones shown again) - objects alike, `objectPageSize` a batch - as a
-   grid of 180px entries -
-   the schema icon (18px) on the left, the name beside it in two lines at
-   most, broken after `_`, `-` or a space - in a section of a maximum height that scrolls. **A clicked
-   schema's icon becomes a tab label, and its content opens directly
-   under that icon's row**, the full width, pushing the rows after it
-   down (Workbench's Physical Schemas, not below the whole grid): the
-   Connections view's seven groups (Tables, Views, Functions, Procedures,
-   Sequences, Triggers, Events), without counts - nothing is read until a
-   group is opened; Tables starts open, the rest closed - their objects as
-   small icons, listed on demand, `objectPageSize` at a time. A group's
-   heading has a filter button at its right, shown on hover, which opens
-   a text box with the focus in it (a prefix the server applies; Escape
-   clears it). A click on an object shows it in Object Details, as
-   selecting it in the Connections view does; on hover, a table has Edit
-   Table and Select Rows buttons and a view Select Rows, as their rows in
-   the view. The opened schema's panel is always the grid's full width,
-   past the last 180px column. Another
-   schema's click moves the tab; the open one's closes it. The section's
-   heading has a name filter, a prefix the server applies
-   (`namePrefix`), as the Connections view's: a filter button always
-   shown, which opens the text box with the filter icon left of it. A
-   section that scrolls past its height fades into the background at an
-   edge with more beyond it (`ScrollFade`; the fades let clicks through).
-2. **User Accounts**: large icons, `user@host`, roles told apart; not
+1. **User Accounts**: large icons, `user@host`, roles told apart; not
    expandable yet. Where `mysql.user` cannot be read, the section says so.

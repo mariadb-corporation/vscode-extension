@@ -643,6 +643,21 @@ describe("Connections", () => {
                 };
                 await screenshot("03-instance-page");
 
+                // The Schemas section lists the server's schemas; one
+                // opens on a click, its tables listed at once.
+                const uitest = await waitFor(async () => {
+                    return (await view.findWebElements(By.css(
+                        ".schema-icon[data-tooltip='uitest']")))[0];
+                }, "uitest in the Schemas section", SERVER_TIMEOUT);
+                await uitest.click();
+                const tables = await waitFor(async () => {
+                    const names = await text(".schema-panel[aria-label="
+                        + "'uitest'] .schema-object-name");
+
+                    return names.length > 0 ? names : undefined;
+                }, "uitest's tables", SERVER_TIMEOUT);
+                await screenshot("03-instance-schemas");
+
                 // Back home, the tile says its status is polled, and its
                 // mark stops that.
                 await (await view.findWebElement(By.css(
@@ -659,7 +674,7 @@ describe("Connections", () => {
                     return (await view.findWebElements(badge)).length === 0;
                 }, "the polling mark to go");
 
-                return page;
+                return { ...page, tables };
             });
             await new EditorView().closeEditor(OVERVIEW_TITLE);
 
@@ -670,6 +685,7 @@ describe("Connections", () => {
             assert.deepEqual(found.features,
                 ["Server Directories", "Available Server Features"]);
             assert.ok(found.lines >= 6, `${String(found.lines)} lines drawn`);
+            assert.deepEqual(found.tables, ["city", "country"]);
         });
 
     it("deletes the connection, then the empty folder", async () => {
