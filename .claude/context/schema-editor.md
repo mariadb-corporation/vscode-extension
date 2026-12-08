@@ -10,8 +10,8 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 
 | File | Purpose |
 | --- | --- |
-| `src/schemaEditor/schemaFields.ts` | Pure, shared with the page: `ISchemaFields`, `ISchemaEditorTarget` (a new schema where `schema` is left out), `ISchemaEditorData`, `schemaStatements` (the CREATE SCHEMA, or the ALTER SCHEMA of what changed), `schemaProblems`, `scriptOf`, `charsetsOf` / `collationsOf`, `schemaEditorKey`. |
-| `src/schemaEditor/schemaReader.ts` | `readSchema` over a query: the schema's row of `information_schema.SCHEMATA`, the collations, the server's defaults. |
+| `src/schemaEditor/schemaFields.ts` | Pure, shared with the page: `ISchemaFields`, `ISchemaEditorTarget` (a new schema where `schema` is left out), `ISchemaEditorData`, `schemaStatements` (the CREATE SCHEMA, or the ALTER SCHEMA of what changed), `schemaProblems`, `scriptOf`, `charsetsOf` / `collationsOf`, `withOwn` (a list with the schema's own character set or collation added where the server lists none), `schemaEditorKey`. |
+| `src/schemaEditor/schemaReader.ts` | `readSchema` over a query: the schema's row of `information_schema.SCHEMATA`, the collations, the server's defaults. Columns are looked up without regard to case through `fieldOf` (`src/mcp/types.ts`, shared with the table editor's live source). |
 | `src/schemaEditor/schemaEditorPanel.ts`, `schemaEditorProtocol.ts` | `SchemaEditorPanel` (on `DialogPanel`), one per schema and one per connection for a new schema, and its messages: `load`, `loadFailed`, `applyFailed`, `busy`; `ready`, `apply`, `cancel`. |
 | `webview/src/schemaEditor/SchemaEditor.tsx`, `schemaEditor.tsx`, `schemaEditorStyles.css`, `vite.schemaEditor.config.ts` | The page, its own build (`dist/webview/schemaEditor.{js,css}`), drawn with the table editor's stylesheet plus a few rules of its own. |
 
@@ -63,6 +63,13 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   yet` / `No changes` / `Not ready` / `1 statement`), Copy SQL, Cancel and
   Apply. An ALTER names the character set whenever it or the collation
   changed, the collation only where one was picked.
+- **The panel checks what the page sent** before working out the
+  statements (`offeredProblem` in `schemaEditorPanel.ts`): a character
+  set or collation the server does not list (the schema's own still
+  counts) is refused, as it would go into the statement unquoted, and so
+  is a changed comment where the server keeps none. A refused Apply
+  posts `applyFailed` and `busy: false`, as the page sets busy itself
+  when it sends Apply.
 - **Apply** runs on the connection's UI Backend session through
   `executeSql`, as the table editor's, so it is not an Actions row; a
   failure stays in the editor (`applyFailed`), a success closes it
@@ -85,7 +92,29 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   page without a new read.
 - The host reads and runs on the connection's UI session through
   `uiSql(uri)` in `extension.ts`, which the table editor's live source
-  uses too.
+  uses too. It is built per editor, so `read()`, `execute(sql)` and
+  `applied(script)` take no target.
+
+## Known gaps
+
+- `schemasChanged` lists the Schemas section again from its first
+  batch: batches loaded with Load more are dropped, and a schema opened
+  from them closes. It fires for any run that changed the catalog, a
+  CREATE TABLE too.
+- It lists only the schema names again: the open schema's object groups
+  are not, so a table created from an editor does not show under its
+  open schema on the page until it is opened again.
+- Edit Schema is offered on system schemas (`information_schema`,
+  `performance_schema`), where an Apply always fails.
+- Copied from the table editor rather than shared: the SQL Preview
+  footer (the page puts `table-editor` on its root and imports
+  `tableEditorStyles.css` for it), the panel registry (`#open`,
+  `#opening`, `show`, `#column`), and the collation reader (the table
+  editor's reads `information_schema.COLLATIONS`, so it offers no
+  `utf8mb4_uca1400_*` full names). `inEditorWebview` in `ui-test/lib/ui.ts`
+  repeats `inDialog` but for the editor group, and the UI test's
+  `closeWith` repeats `submitDialog` but for the error selector
+  (`.outcome.failed`).
 
 ## Tests
 

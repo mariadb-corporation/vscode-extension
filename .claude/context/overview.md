@@ -95,6 +95,8 @@ title, shared by the host and the webview), one more entry of `SUB_PAGES`
 and one more controller the host's `createSubPage` makes. A page gets
 its controller's messages through `useSubPageMessages` and sends with
 its `send` prop: the `page` envelope is the router's, not the page's.
+The hook calls the latest render's handler (kept in a ref), so a
+handler reads current state and needs no ref of its own.
 
 - **The path** (`PageToolbar`): `Overview / Database Connections /
   <folders> / Database Instance (<address>)`. `Overview` goes home at the
