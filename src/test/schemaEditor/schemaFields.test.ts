@@ -25,6 +25,7 @@ import {
     schemaProblems,
     schemaStatements,
     scriptOf,
+    withOwn,
     type ISchemaFields,
 } from "../../schemaEditor/schemaFields.js";
 
@@ -118,5 +119,13 @@ describe("the schema editor's helpers", () => {
         expect(schemaEditorKey({ connection: "mariadb://a" }))
             .not.toBe(schemaEditorKey({ connection: "mariadb://a",
                 schema: "world" }));
+    });
+
+    it("adds a schema's own name to a list that lacks it", () => {
+        expect(withOwn(["latin1", "utf8mb4"], "")).toEqual(["latin1", "utf8mb4"]);
+        expect(withOwn(["latin1", "utf8mb4"], "latin1"))
+            .toEqual(["latin1", "utf8mb4"]);
+        expect(withOwn(["latin1", "utf8mb4"], "koi8r"))
+            .toEqual(["koi8r", "latin1", "utf8mb4"]);
     });
 });

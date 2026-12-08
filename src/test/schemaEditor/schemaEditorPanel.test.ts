@@ -45,7 +45,6 @@ const WORLD: ISchemaFields = {
 
 const dataOf = (original?: ISchemaFields): ISchemaEditorData => {
     return {
-        connectionLabel: "root@localhost:3310",
         ...(original === undefined ? {} : { original }),
         collations: [{ charset: "utf8mb4", collation: "utf8mb4_bin" }],
         serverCharset: "utf8mb4",
@@ -77,13 +76,13 @@ const createHost = (options: {
                 ? Promise.resolve(dataOf(options.original))
                 : Promise.reject(options.read);
         },
-        execute: (_target, sql) => {
+        execute: (sql) => {
             state.executed.push(sql);
 
             return options.execute === undefined
                 ? Promise.resolve() : Promise.reject(options.execute);
         },
-        applied: (_target, schema) => { state.applied.push(schema); },
+        applied: (script) => { state.applied.push(script); },
         log: (message) => { state.logs.push(message); },
     };
 
@@ -160,7 +159,8 @@ describe("SchemaEditorPanel", () => {
 
         expect(executed).toEqual([
             "CREATE SCHEMA `shop`\n    CHARACTER SET utf8mb4"]);
-        expect(applied).toEqual(["shop"]);
+        expect(applied).toEqual([
+            "CREATE SCHEMA `shop`\n    CHARACTER SET utf8mb4;"]);
         expect(currentPanel().disposed).toBe(true);
     });
 
@@ -176,7 +176,8 @@ describe("SchemaEditorPanel", () => {
 
             expect(executed).toEqual([
                 "ALTER SCHEMA `world`\n    COMMENT 'Countries'"]);
-            expect(applied).toEqual(["world"]);
+            expect(applied).toEqual([
+                "ALTER SCHEMA `world`\n    COMMENT 'Countries';"]);
         });
 
     it("stays open with the server's error where the Apply failed",
@@ -208,6 +209,30 @@ describe("SchemaEditorPanel", () => {
             expect(executed).toEqual([]);
             expect(posted()).toContainEqual({ type: "applyFailed",
                 message: "The schema needs a name." });
+            // The page went busy as it sent the Apply.
+            expect(posted().at(-1)).toEqual({ type: "busy", busy: false });
+        });
+
+    it("refuses a character set or collation the server does not list",
+        async () => {
+            const { host, executed } = createHost();
+
+            await SchemaEditorPanel.show({ connection: URI }, host);
+            await receive({ type: "ready" });
+            await receive({ type: "apply", fields: { name: "shop",
+                charset: "utf8mb4; DROP SCHEMA x", collation: "",
+                comment: "" } });
+            await receive({ type: "apply", fields: { name: "shop",
+                charset: "utf8mb4", collation: "latin1_swedish_ci",
+                comment: "" } });
+
+            expect(executed).toEqual([]);
+            expect(posted()).toContainEqual({ type: "applyFailed",
+                message: "The server has no character set "
+                    + "utf8mb4; DROP SCHEMA x." });
+            expect(posted()).toContainEqual({ type: "applyFailed",
+                message: "The server has no collation latin1_swedish_ci "
+                    + "for the character set utf8mb4." });
         });
 
     it("closes on Cancel", async () => {

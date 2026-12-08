@@ -336,6 +336,24 @@ export const rowsOf = (result: IStatementResult): Array<Record<string, unknown>>
     return result.result_sets?.[0]?.rows ?? [];
 };
 
+/**
+ * @param row A result row.
+ * @param name A column of it, looked up without regard to case: servers
+ *        differ in it.
+ *
+ * @returns The value as text; undefined where the row has no such column
+ *          or it is NULL.
+ */
+export const fieldOf = (row: Record<string, unknown>,
+    name: string): string | undefined => {
+    const key = Object.keys(row).find((candidate) => {
+        return candidate.toLowerCase() === name.toLowerCase();
+    });
+    const value = key === undefined ? undefined : row[key];
+
+    return value === undefined || value === null ? undefined : String(value);
+};
+
 /** How `db.execute_sql_script` is to treat a script, beyond running it. */
 export interface IScriptOptions {
     /** Split it with `"..."` as an identifier, as under ANSI_QUOTES. */

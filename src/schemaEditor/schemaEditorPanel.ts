@@ -32,37 +32,70 @@ import type {
     SchemaEditorWebviewMessage,
 } from "./schemaEditorProtocol.js";
 import {
+    charsetsOf,
+    collationsOf,
     schemaEditorKey,
     schemaProblems,
     schemaStatements,
+    scriptOf,
     type ISchemaEditorData,
     type ISchemaEditorTarget,
     type ISchemaFields,
+    withOwn,
 } from "./schemaFields.js";
+
+/**
+ * @param fields The fields the page sent.
+ * @param data What the page was loaded with.
+ *
+ * @returns Why they are not what the page offers: a character set or
+ *          collation the server does not list, which would go into the
+ *          statement as it is, or a comment the server keeps none of.
+ */
+const offeredProblem = (
+    fields: ISchemaFields,
+    data: ISchemaEditorData,
+): string | undefined => {
+    const { original } = data;
+    const charsets = withOwn(charsetsOf(data.collations),
+        original?.charset ?? "");
+    if (fields.charset !== "" && !charsets.includes(fields.charset)) {
+        return `The server has no character set ${fields.charset}.`;
+    }
+    const collations = withOwn(collationsOf(data.collations, fields.charset),
+        original?.charset === fields.charset ? original.collation : "");
+    if (fields.collation !== ""
+        && (fields.charset === "" || !collations.includes(fields.collation))) {
+        return `The server has no collation ${fields.collation} for the `
+            + `character set ${fields.charset}.`;
+    }
+    if (!data.commentSupported && fields.comment !== (original?.comment ?? "")) {
+        return "The server keeps no comment on a schema.";
+    }
+
+    return undefined;
+};
 
 /** What a schema editor needs of the extension. */
 export interface ISchemaEditorHost {
     extensionUri: vscode.Uri;
     /**
-     * @param target The schema, or a new one.
-     *
-     * @returns What the page is loaded with, read from the server.
+     * @returns What the page is loaded with, read from the server for the
+     *          schema the editor is of.
      */
-    read(target: ISchemaEditorTarget): Promise<ISchemaEditorData>;
+    read(): Promise<ISchemaEditorData>;
     /**
      * Runs one statement on the connection. Rejects where it failed.
      *
-     * @param target The schema, or a new one.
      * @param sql The statement, without its `;`.
      */
-    execute(target: ISchemaEditorTarget, sql: string): Promise<void>;
+    execute(sql: string): Promise<void>;
     /**
-     * An Apply created or changed a schema.
+     * An Apply created or changed the schema.
      *
-     * @param target What the editor was opened on.
-     * @param schema The schema's name.
+     * @param script The statements it ran, as a script.
      */
-    applied(target: ISchemaEditorTarget, schema: string): void;
+    applied(script: string): void;
     log(message: string): void;
 }
 
@@ -74,7 +107,7 @@ export const SCHEMA_EDITOR_VIEW_TYPE = "mariadb.schemaEditor";
  *
  * @returns Its editor's title.
  */
-export const schemaEditorTitle = (target: ISchemaEditorTarget): string => {
+const schemaEditorTitle = (target: ISchemaEditorTarget): string => {
     return target.schema === undefined
         ? "New Schema" : `Edit Schema ${target.schema}`;
 };
@@ -94,8 +127,8 @@ export class SchemaEditorPanel
         private readonly host: ISchemaEditorHost,
         column: vscode.ViewColumn,
     ) {
-        super(SCHEMA_EDITOR_VIEW_TYPE, schemaEditorTitle(target),
-            host.extensionUri, column);
+        const title = schemaEditorTitle(target);
+        super(SCHEMA_EDITOR_VIEW_TYPE, title, host.extensionUri, column);
         this.panel.iconPath = {
             light: vscode.Uri.joinPath(host.extensionUri, "images", "light",
                 "schema.svg"),
@@ -103,7 +136,7 @@ export class SchemaEditorPanel
                 "schema.svg"),
         };
         this.panel.webview.html = buildWebviewHtml(this.panel.webview,
-            host.extensionUri, "schemaEditor", schemaEditorTitle(target));
+            host.extensionUri, "schemaEditor", title);
     }
 
     /**
@@ -188,7 +221,7 @@ export class SchemaEditorPanel
 
     async #load(): Promise<void> {
         try {
-            this.#data = await this.host.read(this.target);
+            this.#data = await this.host.read();
             this.post({ type: "load", data: this.#data });
         } catch (error) {
             this.host.log(`Could not read ${this.#what()}: `
@@ -218,13 +251,18 @@ export class SchemaEditorPanel
         const original = this.#data?.original;
         if (this.#data === undefined
             || (this.target.schema !== undefined && original === undefined)) {
+            // The page went busy as it sent the Apply.
+            this.post({ type: "busy", busy: false });
+
             return;
         }
         // Worked out again here, not taken from the page: this is what
         // runs on the server.
-        const [problem] = schemaProblems(fields, original);
+        const problem = schemaProblems(fields, original)[0]
+            ?? offeredProblem(fields, this.#data);
         if (problem !== undefined) {
             this.post({ type: "applyFailed", message: problem });
+            this.post({ type: "busy", busy: false });
 
             return;
         }
@@ -232,12 +270,12 @@ export class SchemaEditorPanel
         const schema = original?.name ?? fields.name;
         await this.runBusy(async () => {
             for (const statement of statements) {
-                await this.host.execute(this.target, statement);
+                await this.host.execute(statement);
             }
             this.host.log(`${original === undefined ? "Created" : "Changed"} `
                 + `the schema ${schema} on '${this.target.connection}'.`);
             if (statements.length > 0) {
-                this.host.applied(this.target, schema);
+                this.host.applied(scriptOf(statements));
             }
         }, {
             message: (text) => {

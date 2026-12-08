@@ -43,8 +43,6 @@ export interface ISchemaEditorTarget {
 
 /** What the page is loaded with. */
 export interface ISchemaEditorData {
-    /** The connection, as the Connections view labels it. */
-    connectionLabel: string;
     /** The schema as it is on the server; left out for a new one. */
     original?: ISchemaFields;
     /** Every collation of the server, with its character set. */
@@ -103,6 +101,16 @@ export const collationsOf = (
     return collations.filter((choice) => {
         return choice.charset === charset;
     }).map((choice) => { return choice.collation; }).sort();
+};
+
+/**
+ * @param listed Names a list offers.
+ * @param own The one a schema has; "" for none.
+ *
+ * @returns The list, with the schema's own name added where it is missing.
+ */
+export const withOwn = (listed: string[], own: string): string[] => {
+    return own === "" || listed.includes(own) ? listed : [...listed, own].sort();
 };
 
 /**

@@ -20,24 +20,16 @@
  * edits one, the collations it offers and the server's own defaults.
  */
 
+import { fieldOf } from "../mcp/types.js";
 import { escapeString, quoteIdentifier } from "../sql/queryBuilder.js";
 import type { ICollationChoice } from "../tableEditor/tableEditorProtocol.js";
-import type { ISchemaFields } from "./schemaFields.js";
+import type { ISchemaEditorData } from "./schemaFields.js";
 
 /** A row of a result set, its columns by name. */
 type Row = Record<string, unknown>;
 
 /** Runs a query on the connection, its rows as objects. */
 export type SchemaQuery = (sql: string) => Promise<Row[]>;
-
-/** What the editor shows of a server, beside the connection's label. */
-export interface ISchemaReading {
-    original?: ISchemaFields;
-    collations: ICollationChoice[];
-    serverCharset: string;
-    serverCollation: string;
-    commentSupported: boolean;
-}
 
 /** A schema every server has: read for the columns SCHEMATA has. */
 const ALWAYS_THERE = "information_schema";
@@ -63,22 +55,6 @@ export const schemataSql = (schema: string): string => {
 };
 
 /**
- * @param row A row.
- * @param name A column, whatever its case in the row: servers differ.
- *
- * @returns Its value as text, or undefined where the row has no such
- *          column or it is NULL.
- */
-const field = (row: Row, name: string): string | undefined => {
-    const key = Object.keys(row).find((candidate) => {
-        return candidate.toLowerCase() === name.toLowerCase();
-    });
-    const value = key === undefined ? undefined : row[key];
-
-    return value === undefined || value === null ? undefined : String(value);
-};
-
-/**
  * @param rows The rows of `COLLATIONS_SQL`.
  *
  * @returns The collations by character set and name. MariaDB's collations
@@ -87,9 +63,9 @@ const field = (row: Row, name: string): string | undefined => {
  */
 export const collationChoicesOf = (rows: Row[]): ICollationChoice[] => {
     return rows.flatMap((row) => {
-        const charset = field(row, "CHARACTER_SET_NAME");
-        const collation = field(row, "FULL_COLLATION_NAME")
-            ?? field(row, "COLLATION_NAME");
+        const charset = fieldOf(row, "CHARACTER_SET_NAME");
+        const collation = fieldOf(row, "FULL_COLLATION_NAME")
+            ?? fieldOf(row, "COLLATION_NAME");
 
         return charset === undefined || collation === undefined
             ? [] : [{ charset, collation }];
@@ -108,7 +84,7 @@ export const collationChoicesOf = (rows: Row[]): ICollationChoice[] => {
 export const readSchema = async (
     query: SchemaQuery,
     schema?: string,
-): Promise<ISchemaReading> => {
+): Promise<ISchemaEditorData> => {
     const [schemata, collations, defaults] = await Promise.all([
         query(schemataSql(schema ?? ALWAYS_THERE)),
         query(COLLATIONS_SQL),
@@ -128,14 +104,14 @@ export const readSchema = async (
         ...(schema === undefined || row === undefined ? {} : {
             original: {
                 name: schema,
-                charset: field(row, "DEFAULT_CHARACTER_SET_NAME") ?? "",
-                collation: field(row, "DEFAULT_COLLATION_NAME") ?? "",
-                comment: field(row, "SCHEMA_COMMENT") ?? "",
+                charset: fieldOf(row, "DEFAULT_CHARACTER_SET_NAME") ?? "",
+                collation: fieldOf(row, "DEFAULT_COLLATION_NAME") ?? "",
+                comment: fieldOf(row, "SCHEMA_COMMENT") ?? "",
             },
         }),
         collations: collationChoicesOf(collations),
-        serverCharset: field(defaults[0] ?? {}, "charset") ?? "",
-        serverCollation: field(defaults[0] ?? {}, "collation") ?? "",
+        serverCharset: fieldOf(defaults[0] ?? {}, "charset") ?? "",
+        serverCollation: fieldOf(defaults[0] ?? {}, "collation") ?? "",
         commentSupported,
     };
 };

@@ -801,15 +801,20 @@ export const activate = (
         refreshTree: () => { tree.refresh(); },
         log,
     }));
+    // A connection whose schemas may have changed: the Database Instance
+    // pages of it list them again.
+    const schemasChanged = new vscode.EventEmitter<string>();
     // A schema, table or view created, changed or dropped from an editor
     // shows under its connection, the open rows staying open.
     const stopRefreshingTree = editors.onDidRunScript(
         (uri, _script, changedCatalog) => {
             if (changedCatalog) {
                 tree.refreshConnection(uri);
+                schemasChanged.fire(uri);
             }
         });
-    context.subscriptions.push({ dispose: stopRefreshingTree });
+    context.subscriptions.push(schemasChanged,
+        { dispose: stopRefreshingTree });
     // MariaDB Notebooks: the file format, and the one kernel that runs
     // their cells on the notebook's connection.
     context.subscriptions.push(
@@ -1303,6 +1308,35 @@ export const activate = (
     const refreshServer = (uri: string): void => {
         tree.refresh();
         languageServer.refreshCatalog(uri);
+        schemasChanged.fire(uri);
+    };
+    /**
+     * @param uri A connection.
+     *
+     * @returns What queries it and runs statements on it, on its UI
+     *          session: as the table and schema editors do.
+     */
+    const uiSql = (uri: string): {
+        query: (sql: string) => Promise<Array<Record<string, unknown>>>;
+        execute: (sql: string) => Promise<void>;
+    } => {
+        const connectionId = async (): Promise<string> => {
+            return await connections.connect(uri, UI_BACKEND_SESSION);
+        };
+
+        return {
+            query: async (sql) => {
+                return rowsOf(await (await connections.api()).executeSql(
+                    await connectionId(), sql, { limit: 100000, offset: 0 }));
+            },
+            execute: async (sql) => {
+                const result = await (await connections.api()).executeSql(
+                    await connectionId(), sql);
+                if (result.error !== undefined) {
+                    throw new Error(result.error);
+                }
+            },
+        };
     };
     const utilCommands = new UtilCommands({
         extensionUri: context.extensionUri,
@@ -1860,17 +1894,7 @@ export const activate = (
         };
 
         return new LiveTableSource(target.schema, target.table, {
-            query: async (sql) => {
-                return rowsOf(await (await connections.api()).executeSql(
-                    await connectionId(), sql, { limit: 100000, offset: 0 }));
-            },
-            execute: async (sql) => {
-                const result = await (await connections.api()).executeSql(
-                    await connectionId(), sql);
-                if (result.error !== undefined) {
-                    throw new Error(result.error);
-                }
-            },
+            ...uiSql(uri),
             lsp: lspEdit,
             onlineAlter: {
                 defaults: async () => {
@@ -2540,17 +2564,6 @@ export const activate = (
         return commandTitles.get(command) ?? command;
     };
 
-    // A connection whose schemas changed - one made or changed in the
-    // schema editor, or a run that changed the catalog: the Database
-    // Instance pages of it list them again.
-    const schemasChanged = new vscode.EventEmitter<string>();
-    context.subscriptions.push(schemasChanged, {
-        dispose: editors.onDidRunScript((uri, _script, changedCatalog) => {
-            if (changedCatalog) {
-                schemasChanged.fire(uri);
-            }
-        }),
-    });
     /**
      * Opens the schema editor: on a schema of a connection, or on a new
      * one. It reads and runs on the connection's UI session, as the table
@@ -2560,35 +2573,18 @@ export const activate = (
      * @param schema The schema to edit; left out, a new one.
      */
     const editSchema = (uri: string, schema?: string): void => {
-        const connectionId = async (): Promise<string> => {
-            return await connections.connect(uri, UI_BACKEND_SESSION);
-        };
+        const { query, execute } = uiSql(uri);
         void guard(log, async () => {
             await SchemaEditorPanel.show({ connection: uri, schema }, {
                 extensionUri: context.extensionUri,
                 log,
-                read: async (target) => {
-                    const api = await connections.api();
-                    const id = await connectionId();
-
-                    return {
-                        connectionLabel: connectionLabel(uri),
-                        ...await readSchema(async (sql) => {
-                            return rowsOf(await api.executeSql(id, sql,
-                                { limit: 100000, offset: 0 }));
-                        }, target.schema),
-                    };
-                },
-                execute: async (_target, sql) => {
-                    const result = await (await connections.api()).executeSql(
-                        await connectionId(), sql);
-                    if (result.error !== undefined) {
-                        throw new Error(result.error);
-                    }
-                },
-                applied: () => {
+                read: async () => { return await readSchema(query, schema); },
+                execute,
+                // Completion reads again only the schema the script
+                // changed.
+                applied: (sql) => {
                     tree.refreshConnection(uri);
-                    languageServer.refreshCatalog(uri);
+                    languageServer.refreshCatalog(uri, { sql });
                     objectDetails.refreshed();
                     schemasChanged.fire(uri);
                 },

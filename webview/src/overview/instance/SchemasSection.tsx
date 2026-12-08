@@ -219,11 +219,6 @@ export const SchemasSection = (props: {
             setGeneration((last) => { return last + 1; });
         });
     const schemas = listing.state;
-    // The listing as it is now, for the message handler, which is the
-    // first render's: it would list for that render's filter and server.
-    const relist = useRef((): void => { /* Set below. */ });
-    relist.current = () => { listing.filter(schemas.filter); };
-
     useSubPageMessages(pageKey, (message) => {
         switch (message.type) {
             case "schemas":
@@ -234,7 +229,7 @@ export const SchemasSection = (props: {
 
             case "schemasChanged": {
                 // One was made or changed: listed again, the filter kept.
-                relist.current();
+                listing.filter(schemas.filter);
                 break;
             }
 

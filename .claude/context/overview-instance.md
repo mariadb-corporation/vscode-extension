@@ -199,8 +199,8 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   the pointer is on the entry (the entry and the button share a
   `.schema-entry` span: a button cannot hold another). The section lists
   again, its filter kept, when the host says the schemas changed
-  (`schemasChanged`; the message handler is the first render's, so it
-  goes through a ref to the listing as it is now). Either filter opens a text box with
+  (`schemasChanged`). `useSubPageMessages` calls the latest render's
+  handler (kept in a ref), so a handler sees the current state. Either filter opens a text box with
   the focus in it and the filter icon left of it: a name prefix the
   server applies (`namePrefix`), typed with a short delay, Escape clears
   it. A reply for another filter or a stale offset is dropped. A section

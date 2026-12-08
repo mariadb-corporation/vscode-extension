@@ -39,7 +39,6 @@ const dataOf = (
     commentSupported = true,
 ): ISchemaEditorData => {
     return {
-        connectionLabel: "root@localhost:3310",
         ...(original === undefined ? {} : { original }),
         collations: [
             { charset: "latin1", collation: "latin1_swedish_ci" },

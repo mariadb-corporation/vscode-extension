@@ -72,13 +72,20 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   the page loaded, and the focus set on load was then lost (the UI test
   found it). An empty
   name is called a problem only once the name was typed in.
-- **After an Apply** (`applied`): the connection's row is redrawn
-  (`tree.refreshConnection`), the language server's catalog refreshed,
-  Object Details too, and `schemasChanged` fires for the connection: the
-  Database Instance pages of it get `schemasChanged` and list their
-  schemas again, the filter kept. **A run that changed the catalog fires
-  it too** (`onDidRunScript`), so a `CREATE` / `DROP DATABASE` from an
-  editor or Drop Schema shows on the page without a new read.
+- **After an Apply** (`applied`, handed the script that ran): the
+  connection's row is redrawn (`tree.refreshConnection`), the language
+  server reads again only the schema the script changed
+  (`refreshCatalog(uri, { sql })`), Object Details is refreshed, and
+  `schemasChanged` fires for the connection: the Database Instance pages
+  of it get `schemasChanged` and list their schemas again, the filter
+  kept. **A run that changed the catalog fires it too** (the one
+  `onDidRunScript` listener that redraws the tree), and so does
+  `refreshServer` (Load Dump, MSM deploy, the table editor), so a
+  `CREATE` / `DROP DATABASE` from an editor or Drop Schema shows on the
+  page without a new read.
+- The host reads and runs on the connection's UI session through
+  `uiSql(uri)` in `extension.ts`, which the table editor's live source
+  uses too.
 
 ## Tests
 

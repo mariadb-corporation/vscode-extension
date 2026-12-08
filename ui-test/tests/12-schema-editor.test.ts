@@ -25,7 +25,9 @@ import {
 } from "vscode-extension-tester";
 
 import {
+    buttonEnabled,
     childLabels,
+    clickButton,
     CONNECTION,
     contextMenuEntries,
     driver,
@@ -125,17 +127,6 @@ const focusedOnName = async (view: WebView): Promise<void> => {
 };
 
 /**
- * @param view The schema editor.
- * @param text A button's text.
- *
- * @returns The button.
- */
-const button = async (view: WebView, text: string) => {
-    return await view.findWebElement(
-        By.xpath(`//button[normalize-space()='${text}']`));
-};
-
-/**
  * Presses a button of the editor that closes it, and waits for its tab to
  * go; fails with the editor's own message where an Apply failed instead.
  *
@@ -148,7 +139,7 @@ const closeWith = async (
     title: string,
     text: string,
 ): Promise<void> => {
-    await (await button(view, text)).click();
+    await clickButton(view, text);
     // Seen from outside: a webview that closed answers lookups with nothing.
     await view.switchBack();
     try {
@@ -207,7 +198,7 @@ describe("The schema editor", () => {
             await inEditorWebview("New Schema", LOADED, async (view) => {
                 // Typed at once: the name has the focus.
                 await focusedOnName(view);
-                assert.equal(await (await button(view, "Apply")).isEnabled(),
+                assert.equal(await buttonEnabled(view, "Apply"),
                     false);
                 assert.equal(await previewOf(view), "");
 
@@ -254,7 +245,7 @@ describe("The schema editor", () => {
             assert.equal(await (await view.findWebElement(
                 By.css("#schema-comment"))).getAttribute("value"),
             "Made by the UI test");
-            assert.equal(await (await button(view, "Apply")).isEnabled(),
+            assert.equal(await buttonEnabled(view, "Apply"),
                 false);
 
             await pick(view, "schema-collation", "utf8mb4_general_ci");

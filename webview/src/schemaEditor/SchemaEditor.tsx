@@ -38,6 +38,7 @@ import {
     schemaProblems,
     schemaStatements,
     scriptOf,
+    withOwn,
     type ISchemaEditorData,
     type ISchemaFields,
 } from "../../../src/schemaEditor/schemaFields.js";
@@ -71,7 +72,6 @@ export const SchemaEditor = (): preact.JSX.Element => {
                 case "load": {
                     setData(message.data);
                     setFields(message.data.original ?? EMPTY_SCHEMA_FIELDS);
-                    setLoadError(undefined);
                     break;
                 }
 
@@ -134,21 +134,14 @@ export const SchemaEditor = (): preact.JSX.Element => {
         return data === undefined || (isNew && fields.name === "")
             ? [] : schemaStatements(fields, original);
     }, [data, fields, original]);
+    // The schema's own, even where the server lists none for it.
     const charsets = useMemo(() => {
-        const listed = charsetsOf(data?.collations ?? []);
-        const own = original?.charset ?? "";
-
-        // The schema's own, even where the server lists none for it.
-        return own === "" || listed.includes(own) ? listed
-            : [...listed, own].sort();
+        return withOwn(charsetsOf(data?.collations ?? []),
+            original?.charset ?? "");
     }, [data]);
     const collations = useMemo(() => {
-        const listed = collationsOf(data?.collations ?? [], fields.charset);
-        const own = original?.charset === fields.charset
-            ? original.collation : "";
-
-        return own === "" || listed.includes(own) ? listed
-            : [...listed, own].sort();
+        return withOwn(collationsOf(data?.collations ?? [], fields.charset),
+            original?.charset === fields.charset ? original.collation : "");
     }, [data, fields.charset]);
 
     if (data === undefined) {
@@ -197,11 +190,12 @@ export const SchemaEditor = (): preact.JSX.Element => {
             apply();
         }
     };
-    const serverDefault = data.serverCharset === "" ? "Server default"
-        : `Server default (${data.serverCharset})`;
+    const serverDefaultOf = (value: string): string => {
+        return value === "" ? "Server default" : `Server default (${value})`;
+    };
+    const serverDefault = serverDefaultOf(data.serverCharset);
     const charsetDefault = fields.charset === ""
-        ? (data.serverCollation === "" ? "Server default"
-            : `Server default (${data.serverCollation})`)
+        ? serverDefaultOf(data.serverCollation)
         : "Default of the character set";
 
     return (
