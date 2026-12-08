@@ -28,6 +28,7 @@ import {
 import {
     accountName,
     accountsOf,
+    isMariaDb,
     directoriesOf,
     featuresOf,
     formatDuration,
@@ -72,7 +73,8 @@ const NO_CATALOG: IInstanceCatalog = {
     listObjects: () => { return Promise.resolve([]); },
     showObject: () => { /* Not clicked. */ },
     objectAction: () => { /* Not clicked. */ },
-    pageSizes: { schemas: () => { return 10; }, objects: () => { return 10; } },
+    pageSizes: { schemas: () => { return 10; }, objects: () => { return 10; },
+        accounts: () => { return 10; } },
 };
 
 const settle = async (): Promise<void> => {
@@ -267,13 +269,13 @@ describe("SqlInstanceReader", () => {
 
 describe("The user accounts", () => {
     it("lists users before roles from mysql.user, a batch at a time", () => {
-        expect(usersSql({ limit: 21, offset: 40, namePrefix: "" })).toBe(
+        expect(usersSql({ limit: 21, offset: 40, namePrefix: "" }, true)).toBe(
             "SELECT User AS user, Host AS host, is_role = 'Y' AS role "
             + "FROM mysql.user ORDER BY role, User, Host LIMIT 21 OFFSET 40");
     });
 
     it("filters by the start of the users' names, whatever its case", () => {
-        expect(usersSql({ limit: 3, offset: 0, namePrefix: "Ap_p%'" }))
+        expect(usersSql({ limit: 3, offset: 0, namePrefix: "Ap_p%'" }, true))
             .toContain(String.raw`WHERE LOWER(User) LIKE 'ap\\_p\\%''%' `);
     });
 
@@ -300,35 +302,28 @@ describe("The user accounts", () => {
             ["root@localhost", "dba@%", "readers"]);
     });
 
-    it("falls back to MySQL's roles once, where is_role is unknown",
+    it("lists the accounts with the statement for the server's vendor",
         async () => {
             const statements: string[] = [];
             const reader = new SqlInstanceReader((_connection, sql) => {
                 statements.push(sql);
 
-                return sql.includes("is_role")
-                    ? Promise.reject(new Error("MySQL Error (1054): Unknown "
-                        + "column 'is_role' in 'field list'"))
-                    : Promise.resolve([{ user: "app", host: "%", role: 0 }]);
+                return Promise.resolve([{ user: "app", host: "%", role: 0 }]);
             });
             const options = { limit: 3, offset: 0, namePrefix: "" };
 
-            expect(await reader.listAccounts(CONNECTION, options)).toEqual(
-                [{ user: "app", host: "%", role: false }]);
-            await reader.listAccounts(CONNECTION, options);
-            expect(statements).toEqual([usersSql(options),
-                usersSql(options, false), usersSql(options, false)]);
+            expect(await reader.listAccounts(CONNECTION, options, false))
+                .toEqual([{ user: "app", host: "%", role: false }]);
+            await reader.listAccounts(CONNECTION, options, true);
+            expect(statements).toEqual([usersSql(options, false),
+                usersSql(options, true)]);
         });
 
-    it("rejects with any other error", async () => {
-        const reader = new SqlInstanceReader(() => {
-            return Promise.reject(new Error("MySQL Error (1142): SELECT "
-                + "command denied to user 'app'@'%' for table 'user'"));
-        });
-
-        await expect(reader.listAccounts(CONNECTION,
-            { limit: 3, offset: 0, namePrefix: "" })).rejects.toThrow(
-            /1142/u);
+    it("tells MariaDB by its version", () => {
+        expect(isMariaDb({ ...bareInfo(0), version: "11.8.2-MariaDB" }))
+            .toBe(true);
+        expect(isMariaDb({ ...bareInfo(0), version: "8.4.0",
+            versionComment: "MySQL Community Server - GPL" })).toBe(false);
     });
 });
 
@@ -1004,6 +999,7 @@ describe("InstancePageController's Schemas section", () => {
                 pageSizes: {
                     schemas: () => { return 2; },
                     objects: () => { return 3; },
+                    accounts: () => { return 2; },
                 },
             },
             asked,
@@ -1164,32 +1160,47 @@ describe("InstancePageController's Schemas section", () => {
 });
 
 describe("InstancePageController's User Accounts section", () => {
-    const catalog = {
-        pageSizes: { schemas: () => { return 2; } },
-    } as unknown as IInstanceCatalog;
+    const catalog: IInstanceCatalog = { ...NO_CATALOG,
+        pageSizes: { ...NO_CATALOG.pageSizes, accounts: () => { return 2; } } };
 
-    const controllerWith = (
+    /**
+     * @param listAccounts How the accounts are listed.
+     * @param info What the page reads of the server before it lists; not
+     *             read, where left out.
+     *
+     * @returns What the controller posted of the accounts.
+     */
+    const controllerWith = async (
         listAccounts: IInstanceReader["listAccounts"],
-    ): InstanceHostMessage[] => {
+        info?: IInstanceInfo,
+    ): Promise<InstanceHostMessage[]> => {
         const posted: InstanceHostMessage[] = [];
-        const reader = readerOf(() => { return Promise.resolve(bareInfo(1)); },
-            undefined, listAccounts);
+        const reader = readerOf(() => {
+            return Promise.resolve(info ?? bareInfo(1));
+        }, undefined, listAccounts);
+        const monitors = new InstanceMonitors(reader);
         const controller = new InstancePageController(PAGE, {
             reader,
-            monitors: new InstanceMonitors(reader),
+            monitors,
             catalog,
             log: () => { /* not checked */ },
         }, (message) => { posted.push(message); }, {});
-        void controller.onMessage({ type: "listAccounts", filter: "a",
+        if (info !== undefined) {
+            await controller.onMessage({ type: "retry" });
+        }
+        await controller.onMessage({ type: "listAccounts", filter: "a",
             offset: 2 });
+        monitors.dispose();
 
-        return posted;
+        return posted.filter((message) => {
+            return message.type.startsWith("accounts");
+        });
     };
 
     it("lists the accounts a batch at a time, under the filter", async () => {
         const asked: unknown[] = [];
-        const posted = controllerWith((connection, options) => {
-            asked.push([connection.uri, options]);
+        const posted = await controllerWith((connection, options, onMariaDb) => {
+            asked.push([connection.uri, options, onMariaDb]);
 
             return Promise.resolve([
                 { user: "app", host: "%", role: false },
@@ -1197,32 +1208,33 @@ describe("InstancePageController's User Accounts section", () => {
                 { user: "analysts", host: "", role: true },
             ]);
         });
-        await vi.waitFor(() => { expect(posted).toHaveLength(1); });
 
         expect(asked).toEqual([[CONNECTION.uri,
-            { limit: 3, offset: 2, namePrefix: "a" }]]);
+            { limit: 3, offset: 2, namePrefix: "a" }, true]]);
         expect(posted).toEqual([{ type: "accounts", filter: "a", offset: 2,
             names: [{ user: "app", host: "%", role: false },
                 { user: "audit", host: "localhost", role: false }],
             more: true, pageSize: 2 }]);
     });
 
-    it("says whether mysql.user may not be read", async () => {
-        const denied = "MySQL Error (1142): SELECT command denied to user "
-            + "'app'@'%' for table 'user'";
-        const posted = controllerWith(() => {
-            return Promise.reject(new Error(denied));
-        });
-        const lost = controllerWith(() => {
+    it("lists MySQL's accounts with MySQL's statement", async () => {
+        const vendors: boolean[] = [];
+        await controllerWith((_connection, _options, onMariaDb) => {
+            vendors.push(onMariaDb);
+
+            return Promise.resolve([]);
+        }, { ...bareInfo(1), version: "8.4.0",
+            versionComment: "MySQL Community Server - GPL" });
+
+        expect(vendors).toEqual([false]);
+    });
+
+    it("says why the accounts could not be listed", async () => {
+        const posted = await controllerWith(() => {
             return Promise.reject(new Error("Lost connection"));
-        });
-        await vi.waitFor(() => {
-            expect([...posted, ...lost]).toHaveLength(2);
         });
 
         expect(posted).toEqual([{ type: "accountsFailed", filter: "a",
-            offset: 2, message: denied, denied: true }]);
-        expect(lost).toEqual([{ type: "accountsFailed", filter: "a",
-            offset: 2, message: "Lost connection", denied: false }]);
+            offset: 2, message: "Lost connection" }]);
     });
 });

@@ -97,10 +97,14 @@ export interface IInstanceCatalog {
         action: DetailsAction,
     ): void;
 
-    /** How many schemas, and objects, a page holds: the view's settings. */
+    /**
+     * How many schemas, objects and user accounts a page holds: the view's
+     * settings.
+     */
     readonly pageSizes: {
         schemas(): number;
         objects(): number;
+        accounts(): number;
     };
 }
 

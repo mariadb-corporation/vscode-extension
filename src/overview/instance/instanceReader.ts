@@ -62,6 +62,8 @@ export interface IInstanceReader {
      * @param options How many at most, how many to skip first, and the
      *                start of the users' names (a prefix, whatever its
      *                case); empty, all of them.
+     * @param mariadb Whether the server is MariaDB, whose `mysql.user`
+     *                has `is_role`; else MySQL's roles are told apart.
      *
      * @returns The accounts, users before roles, each by name and host;
      *          rejects where `mysql.user` cannot be read.
@@ -69,6 +71,7 @@ export interface IInstanceReader {
     listAccounts(
         connection: IOverviewConnectionRef,
         options: IBatchRequest,
+        mariadb: boolean,
     ): Promise<IUserAccount[]>;
 }
 
@@ -127,13 +130,14 @@ const MYSQL_ROLE = "(account_locked = 'Y' AND password_expired = 'Y' "
 /**
  * @param options The batch: how many, after how many, and the start of
  *                the users' names, whatever its case.
- * @param withRoleColumn Whether `mysql.user` has MariaDB's `is_role`.
+ * @param mariadb Whether the server is MariaDB, whose `mysql.user` has
+ *                `is_role`.
  *
  * @returns The statement that lists it from `mysql.user`, users before
  *          roles, by name and host.
  */
 export const usersSql = (options: IBatchRequest,
-    withRoleColumn = true): string => {
+    mariadb: boolean): string => {
     // LIKE's own wildcards and escape matched as themselves.
     const prefix = options.namePrefix.toLowerCase()
         .replaceAll(/[\\%_]/gu, "\\$&");
@@ -141,26 +145,13 @@ export const usersSql = (options: IBatchRequest,
         : ` WHERE LOWER(User) LIKE '${escapeString(`${prefix}%`)}'`;
 
     return "SELECT User AS user, Host AS host, "
-        + `${withRoleColumn ? MARIADB_ROLE : MYSQL_ROLE} AS role `
+        + `${mariadb ? MARIADB_ROLE : MYSQL_ROLE} AS role `
         + `FROM mysql.user${where} ORDER BY role, User, Host `
         + `LIMIT ${String(options.limit)} OFFSET ${String(options.offset)}`;
 };
 
-/**
- * @param error A failed statement's error.
- *
- * @returns Whether it names a column the table lacks (1054): MySQL's
- *          `mysql.user` has no `is_role`.
- */
-const isUnknownColumn = (error: unknown): boolean => {
-    return /\(1054\)|Unknown column/u.test(String(error));
-};
-
 /** Reads the server with SQL, on the connection's UI session. */
 export class SqlInstanceReader implements IInstanceReader {
-    /** The connections whose `mysql.user` has no `is_role`: MySQL's. */
-    readonly #withoutRoleColumn = new Set<string>();
-
     /**
      * @param query Runs a statement.
      * @param now The time; a test's own.
@@ -187,20 +178,9 @@ export class SqlInstanceReader implements IInstanceReader {
     public async listAccounts(
         connection: IOverviewConnectionRef,
         options: IBatchRequest,
+        mariadb: boolean,
     ): Promise<IUserAccount[]> {
-        if (!this.#withoutRoleColumn.has(connection.uri)) {
-            try {
-                return accountsOf(
-                    await this.query(connection, usersSql(options)));
-            } catch (error) {
-                if (!isUnknownColumn(error)) {
-                    throw error;
-                }
-                this.#withoutRoleColumn.add(connection.uri);
-            }
-        }
-
         return accountsOf(
-            await this.query(connection, usersSql(options, false)));
+            await this.query(connection, usersSql(options, mariadb)));
     }
 }

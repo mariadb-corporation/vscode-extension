@@ -28,7 +28,7 @@ import type { InstanceMonitors, IStatusWatch } from "./instanceMonitor.js";
 import type { InstanceHostMessage, InstanceWebviewMessage }
     from "./instanceProtocol.js";
 import type { IInstanceReader } from "./instanceReader.js";
-import { isPrivilegeError } from "./instanceStatus.js";
+import { isMariaDb, type IInstanceInfo } from "./instanceModel.js";
 
 /** What the controller needs of the extension. */
 export interface IInstancePageServices {
@@ -60,6 +60,8 @@ export class InstancePageController implements IOverviewSubPage {
     /** Each read; a newer one makes the one under way stale. */
     #reading = 0;
     #watch?: IStatusWatch;
+    /** What the last read found: which server the accounts are on. */
+    #info?: IInstanceInfo;
 
     /**
      * @param page The page: the connection it is of.
@@ -157,19 +159,21 @@ export class InstancePageController implements IOverviewSubPage {
 
             case "listAccounts": {
                 const { filter, offset } = message;
-                // As many a batch as the schemas: the view's page size.
+                // Listed once the server was read: MariaDB until known.
+                const mariadb = this.#info === undefined
+                    || isMariaDb(this.#info);
                 await this.#list("the user accounts",
-                    catalog.pageSizes.schemas(),
+                    catalog.pageSizes.accounts(),
                     (limit) => {
                         return this.services.reader.listAccounts(connection,
-                            { limit, offset, namePrefix: filter });
+                            { limit, offset, namePrefix: filter }, mariadb);
                     },
                     (batch) => {
                         return { type: "accounts", filter, offset, ...batch };
                     },
                     (error) => {
                         return { type: "accountsFailed", filter, offset,
-                            message: error, denied: isPrivilegeError(error) };
+                            message: error };
                     });
                 break;
             }
@@ -249,6 +253,7 @@ export class InstancePageController implements IOverviewSubPage {
         try {
             const info = await this.services.reader.readInfo(this.page.connection);
             if (current()) {
+                this.#info = info;
                 this.post({ type: "instanceInfo", info });
                 // Reached: polled, unless the user stopped it or may not
                 // read it - the monitor's to say.

@@ -39,6 +39,7 @@ import {
     LoadMore,
     loading,
     withReply,
+    useListing,
     type IListState,
 } from "./listing.js";
 
@@ -201,25 +202,29 @@ export const SchemasSection = (props: {
     send(message: SubPageWebviewMessage): void;
 }): preact.JSX.Element => {
     const { pageKey, reached, collapsed, onToggle, send } = props;
-    const [schemas, setSchemas] = useState<IListState>(loading(""));
     const [opened, setOpened] = useState<string>();
     const [groups, setGroups] = useState<Record<string, IListState>>({});
     // The groups opened or closed by the user, by `groupKey`.
     const [toggled, setToggled] = useState<Record<string, boolean>>({});
     const grid = useRef<HTMLDivElement>(null);
     const [columns, setColumns] = useState(0);
-    // The read of the server and the filter last listed for: expanded
-    // again, the section keeps what it listed.
-    const listedFor = useRef<{ reached: unknown; filter: string }>();
     // Counts the reads of the server listed for: a new one lists an opened
     // schema's open groups again.
     const [generation, setGeneration] = useState(0);
+    // A new read of the server drops the groups listed before it.
+    const listing = useListing<string>(reached, collapsed,
+        (filter, offset) => { send({ type: "listSchemas", filter, offset }); },
+        () => {
+            setGroups({});
+            setGeneration((last) => { return last + 1; });
+        });
+    const schemas = listing.state;
 
     useSubPageMessages(pageKey, (message) => {
         switch (message.type) {
             case "schemas":
             case "schemasFailed": {
-                setSchemas((last) => { return withReply(last, message); });
+                listing.reply(message);
                 break;
             }
 
@@ -240,39 +245,6 @@ export const SchemasSection = (props: {
             }
         }
     });
-
-    /**
-     * @param filter The start of the names to list; empty, all of them.
-     * @param offset How many to skip: 0 for the first batch, else as many
-     *               as are shown (Load More).
-     */
-    const listSchemas = (filter: string, offset: number): void => {
-        setSchemas((last) => {
-            return offset === 0 ? loading(filter)
-                : { ...last, loading: true };
-        });
-        send({ type: "listSchemas", filter, offset });
-    };
-
-    // Listed once shown and the server reached; again for a new read of
-    // the server, or where the last listing failed, not for being expanded
-    // again. A new read drops the groups listed before it.
-    useEffect(() => {
-        if (collapsed || reached === undefined
-            || (listedFor.current?.reached === reached
-                && listedFor.current.filter === schemas.filter
-                && schemas.error === undefined)) {
-            return;
-        }
-        if (listedFor.current !== undefined
-            && listedFor.current.reached !== undefined
-            && listedFor.current.reached !== reached) {
-            setGroups({});
-            setGeneration((last) => { return last + 1; });
-        }
-        listedFor.current = { reached, filter: schemas.filter };
-        listSchemas(schemas.filter, 0);
-    }, [collapsed, reached]);
 
     // An opened schema the listing no longer shows closes.
     useEffect(() => {
@@ -411,16 +383,7 @@ export const SchemasSection = (props: {
             onToggle={onToggle}
             actions={
                 <FilterBox noun="schemas" applied={schemas.filter} permanent
-                    onFilter={(filter) => {
-                        // Before the server is reached, kept for when it is.
-                        if (reached === undefined) {
-                            setSchemas(loading(filter));
-
-                            return;
-                        }
-                        listedFor.current = { reached, filter };
-                        listSchemas(filter, 0);
-                    }}
+                    onFilter={listing.filter}
                     onOpen={() => {
                         if (collapsed) {
                             onToggle(false);
@@ -463,10 +426,7 @@ export const SchemasSection = (props: {
                         {schemas.more && (
                             <>
                                 <LoadMore state={schemas} class="schema-icon"
-                                    onMore={() => {
-                                        listSchemas(schemas.filter,
-                                            names.length);
-                                    }} />
+                                    onMore={listing.more} />
                                 {rowEnd === names.length && panel}
                             </>
                         )}

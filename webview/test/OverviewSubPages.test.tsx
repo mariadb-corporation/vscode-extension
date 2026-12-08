@@ -540,29 +540,17 @@ describe("The Database Instance page", () => {
     });
 });
 
-/**
- * @returns What the page sent its controller, in order.
- *
- * @param section The messages of one section: of User Accounts, or of
- *                any other.
- */
-const sentBy = (section: "accounts" | "others"): unknown[] => {
+/** @returns What the page sent its controller, in order. */
+const sent = (): unknown[] => {
     return posted.flatMap((message) => {
         const sentOut = message as unknown as OverviewWebviewMessage;
-        if (sentOut.type !== "page") {
-            return [];
-        }
-        const isAccounts = sentOut.message.type === "listAccounts";
 
-        return isAccounts === (section === "accounts")
-            ? [sentOut.message] : [];
+        return sentOut.type === "page" ? [sentOut.message] : [];
     });
 };
 
 describe("The Database Instance page's Schemas section", () => {
     const key = pageKey(PAGE);
-
-    const sent = (): unknown[] => { return sentBy("others"); };
 
     const section = (): Element | null => {
         return host.querySelector("section[aria-label='Schemas']");
@@ -930,7 +918,12 @@ describe("The Database Instance page's Schemas section", () => {
 describe("The Database Instance page's User Accounts section", () => {
     const key = pageKey(PAGE);
 
-    const sent = (): unknown[] => { return sentBy("accounts"); };
+    /** @returns What the page asked of the accounts, in order. */
+    const asked = (): unknown[] => {
+        return sent().filter((message) => {
+            return (message as { type: string }).type === "listAccounts";
+        });
+    };
 
     const section = (): Element | null => {
         return host.querySelector("section[aria-label='User Accounts']");
@@ -959,7 +952,7 @@ describe("The Database Instance page's User Accounts section", () => {
         expect(toggle()?.getAttribute("aria-expanded")).toBe("false");
         await send({ type: "page", key,
             message: { type: "instanceInfo", info: INFO } });
-        expect(sent()).toEqual([]);
+        expect(asked()).toEqual([]);
         expect(section()!.querySelector(".account-grid")).toBeNull();
     };
 
@@ -972,7 +965,7 @@ describe("The Database Instance page's User Accounts section", () => {
     it("lists the accounts once the server is reached, roles told apart",
         async () => {
             await expand();
-            expect(sent()).toEqual([
+            expect(asked()).toEqual([
                 { type: "listAccounts", filter: "", offset: 0 }]);
             // A spinner while the first batch is under way.
             expect(section()!.querySelector(
@@ -996,7 +989,7 @@ describe("The Database Instance page's User Accounts section", () => {
                 ".account-grid > .schema-more");
             expect(more?.textContent).toBe("Load 2 more...");
             await click(more);
-            expect(sent()).toEqual([
+            expect(asked()).toEqual([
                 { type: "listAccounts", filter: "", offset: 2 }]);
             expect(more?.querySelector(".spinner")).not.toBeNull();
             await send({ type: "page", key, message: { type: "accounts",
@@ -1035,7 +1028,7 @@ describe("The Database Instance page's User Accounts section", () => {
             await new Promise((resolve) => { setTimeout(resolve, 300); });
         });
 
-        expect(sent()).toEqual([
+        expect(asked()).toEqual([
             { type: "listAccounts", filter: "ap", offset: 0 }]);
         await send({ type: "page", key, message: { type: "accounts",
             offset: 0, pageSize: 2, filter: "ap", more: false, names: [] } });
@@ -1049,7 +1042,7 @@ describe("The Database Instance page's User Accounts section", () => {
             + "'app'@'%' for table 'user'";
 
         await send({ type: "page", key, message: { type: "accountsFailed",
-            filter: "", offset: 0, message: denied, denied: true } });
+            filter: "", offset: 0, message: denied } });
 
         const note = section()!.querySelector(".account-denied");
         expect(note?.textContent).toContain(
@@ -1062,8 +1055,7 @@ describe("The Database Instance page's User Accounts section", () => {
     it("says why the accounts could not be listed otherwise", async () => {
         await expand();
         await send({ type: "page", key, message: { type: "accountsFailed",
-            filter: "", offset: 0, message: "Lost connection",
-            denied: false } });
+            filter: "", offset: 0, message: "Lost connection" } });
 
         expect(section()!.querySelector(".account-denied")).toBeNull();
         expect(section()!.querySelector(".schema-error")?.textContent)

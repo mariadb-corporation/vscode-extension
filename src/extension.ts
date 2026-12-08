@@ -2575,7 +2575,9 @@ export const activate = (
             runObjectAction(action, { connection: ref.uri, schema }, schema,
                 name);
         },
-        pageSizes: { schemas: schemaPageSize, objects: objectPageSize },
+        // The User Accounts section pages as the schemas do.
+        pageSizes: { schemas: schemaPageSize, objects: objectPageSize,
+            accounts: schemaPageSize },
     };
     // A connection's live status is polled from when its page opens until
     // the tabs that opened it close, or the stop on its tile.

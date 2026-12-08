@@ -15,12 +15,12 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { useEffect, useRef, useState } from "preact/hooks";
-
 import {
     accountName,
     type IUserAccount,
 } from "../../../../src/overview/instance/instanceModel.js";
+import { isPrivilegeError }
+    from "../../../../src/overview/instance/instanceStatus.js";
 import type { SubPageWebviewMessage } from "../../../../src/overview/overviewProtocol.js";
 import { CollapsibleSection } from "../CollapsibleSection.js";
 import { useSubPageMessages } from "../pages.js";
@@ -30,9 +30,7 @@ import {
     FilterBox,
     ListingNotes,
     LoadMore,
-    loading,
-    withReply,
-    type IListState,
+    useListing,
 } from "./listing.js";
 
 /**
@@ -42,17 +40,9 @@ import {
  * with an icon of its own, users first, a batch at a time, filtered by the
  * start of the users' names. Collapsed until the user expands it, and
  * listed only then, a spinner showing while a batch is under way. Not
- * opened on a click yet. Where the user may
- * not read `mysql.user`, the section says so.
+ * opened on a click yet. Where the user may not read `mysql.user`, the
+ * section says so.
  */
-
-/**
- * The accounts as listed, and whether the last listing failed for want of
- * the privilege to read `mysql.user` (why is its `error`).
- */
-interface IAccountsState extends IListState<IUserAccount> {
-    denied?: boolean;
-}
 
 /** What an anonymous account (an empty user name) is called. */
 const ANONYMOUS = "<anonymous>";
@@ -69,24 +59,22 @@ const ANONYMOUS = "<anonymous>";
 const AccountEntry = (props: { account: IUserAccount }): preact.JSX.Element => {
     const { account } = props;
     const anonymous = account.user === "";
+    const user = anonymous ? ANONYMOUS : account.user;
 
     return (
         <div
             class={"account-entry" + (account.role ? " role" : "")}
             role="listitem"
-            data-tooltip={account.role ? `Role ${account.user}`
-                : anonymous ? `${ANONYMOUS}@${account.host}`
-                : accountName(account)}
+            data-tooltip={account.role ? `Role ${user}`
+                : `${user}@${account.host}`}
         >
             <span class={account.role
                 ? "account-picture codicon codicon-organization"
                 : "account-picture overview-icon-user"} />
             <span class="account-text">
-                {anonymous ? (
-                    <span class="account-user anonymous">{ANONYMOUS}</span>
-                ) : (
-                    <span class="account-user">{breakable(account.user)}</span>
-                )}
+                <span class={"account-user" + (anonymous ? " anonymous" : "")}>
+                    {anonymous ? user : breakable(user)}
+                </span>
                 <span class="account-host">
                     {account.role ? "Role" : `@${account.host}`}
                 </span>
@@ -111,51 +99,17 @@ export const UsersSection = (props: {
     send(message: SubPageWebviewMessage): void;
 }): preact.JSX.Element => {
     const { pageKey, reached, collapsed, onToggle, send } = props;
-    const [accounts, setAccounts] = useState<IAccountsState>(loading(""));
-    // The read of the server and the filter last listed for: expanded
-    // again, the section keeps what it listed.
-    const listedFor = useRef<{ reached: unknown; filter: string }>();
+    const listing = useListing<IUserAccount>(reached, collapsed,
+        (filter, offset) => { send({ type: "listAccounts", filter, offset }); });
+    const accounts = listing.state;
 
     useSubPageMessages(pageKey, (message) => {
         if (message.type === "accounts" || message.type === "accountsFailed") {
-            setAccounts((last) => {
-                const next = withReply(last, message);
-
-                return next === last ? last : { ...next,
-                    denied: message.type === "accountsFailed"
-                        && message.denied };
-            });
+            listing.reply(message);
         }
     });
 
-    /**
-     * @param filter The start of the users' names; empty, all of them.
-     * @param offset How many to skip: 0 for the first batch, else as many
-     *               as are shown (Load More).
-     */
-    const listAccounts = (filter: string, offset: number): void => {
-        setAccounts((last) => {
-            return offset === 0 ? loading(filter)
-                : { ...last, loading: true };
-        });
-        send({ type: "listAccounts", filter, offset });
-    };
-
-    // Listed once shown and the server reached; again for a new read of
-    // the server, or where the last listing failed, not for being expanded
-    // again.
-    useEffect(() => {
-        if (collapsed || reached === undefined
-            || (listedFor.current?.reached === reached
-                && listedFor.current.filter === accounts.filter
-                && accounts.error === undefined)) {
-            return;
-        }
-        listedFor.current = { reached, filter: accounts.filter };
-        listAccounts(accounts.filter, 0);
-    }, [collapsed, reached]);
-
-    const listing = (): preact.JSX.Element => {
+    const content = (): preact.JSX.Element => {
         if (reached === undefined) {
             return (
                 <div class="schema-note">
@@ -163,7 +117,7 @@ export const UsersSection = (props: {
                 </div>
             );
         }
-        if (accounts.denied === true) {
+        if (accounts.error !== undefined && isPrivilegeError(accounts.error)) {
             return (
                 <div class="schema-note account-denied"
                     data-tooltip={accounts.error}>
@@ -185,11 +139,7 @@ export const UsersSection = (props: {
                     })}
                     {accounts.more && (
                         <LoadMore state={accounts} class="account-entry"
-                            spinner
-                            onMore={() => {
-                                listAccounts(accounts.filter,
-                                    accounts.names.length);
-                            }} />
+                            spinner onMore={listing.more} />
                     )}
                 </div>
                 <ListingNotes state={accounts} spinner
@@ -208,16 +158,7 @@ export const UsersSection = (props: {
             actions={
                 <FilterBox noun="user accounts" applied={accounts.filter}
                     permanent
-                    onFilter={(filter) => {
-                        // Before the server is reached, kept for when it is.
-                        if (reached === undefined) {
-                            setAccounts(loading(filter));
-
-                            return;
-                        }
-                        listedFor.current = { reached, filter };
-                        listAccounts(filter, 0);
-                    }}
+                    onFilter={listing.filter}
                     onOpen={() => {
                         if (collapsed) {
                             onToggle(false);
@@ -225,7 +166,7 @@ export const UsersSection = (props: {
                     }} />
             }
         >
-            {listing()}
+            {content()}
         </CollapsibleSection>
     );
 };

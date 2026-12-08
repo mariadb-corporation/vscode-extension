@@ -18,7 +18,10 @@
 import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
-import type { IBatch } from "../../../../src/overview/instance/instanceCatalog.js";
+import type {
+    IBatchMessage,
+    IFailedBatchMessage,
+} from "../../../../src/overview/instance/instanceProtocol.js";
 
 /**
  * What the Database Instance page's listings share: the Schemas section's
@@ -28,7 +31,7 @@ import type { IBatch } from "../../../../src/overview/instance/instanceCatalog.j
  */
 
 /** How long a filter waits for more typing before it lists. */
-export const FILTER_DELAY = 250;
+const FILTER_DELAY = 250;
 
 /**
  * One listing as shown: what was listed (names, or for the accounts what
@@ -57,18 +60,9 @@ export const loading = <T = string>(filter: string): IListState<T> => {
     return { filter, names: [], more: false, loading: true };
 };
 
-/** A batch of a listing, as the host sends it. */
-export interface IBatchReply<T> extends IBatch<T> {
-    filter: string;
-    offset: number;
-}
-
-/** Why a batch of a listing could not be listed, as the host says. */
-export interface IFailedReply {
-    filter: string;
-    offset: number;
-    message: string;
-}
+/** A batch of a listing as the host sends it, or why it failed. */
+export type ListReply<T> = (IBatchMessage<T> | IFailedBatchMessage)
+    & { filter: string };
 
 /**
  * @param last A listing as shown.
@@ -80,7 +74,7 @@ export interface IFailedReply {
  *          shown (stale), whether it is a batch or why one failed.
  */
 export const withReply = <T,>(last: IListState<T>,
-    reply: IBatchReply<T> | IFailedReply): IListState<T> => {
+    reply: ListReply<T>): IListState<T> => {
     if (reply.filter !== last.filter) {
         return last;
     }
@@ -99,6 +93,78 @@ export const withReply = <T,>(last: IListState<T>,
 };
 
 /**
+ * A section's listing: listed once the section is shown and the server
+ * reached; again for a new read of the server, or where the last listing
+ * failed, not for being expanded again. A filter typed before the server
+ * is reached is kept for then.
+ *
+ * @param reached What was read of the server; a new read lists again.
+ * @param collapsed Whether the section is collapsed: nothing is listed.
+ * @param request Asks the host for a batch: its filter and offset.
+ * @param onNewRead Called as a new read of the server lists again.
+ *
+ * @returns The listing; `list`, a batch of a filter at an offset (0, the
+ *          first; else as many as are shown); `filter`, a new filter;
+ *          `more`, the next batch; `reply`, the host's answer.
+ */
+export const useListing = <T,>(
+    reached: unknown,
+    collapsed: boolean,
+    request: (filter: string, offset: number) => void,
+    onNewRead?: () => void,
+): {
+    state: IListState<T>;
+    filter(filter: string): void;
+    more(): void;
+    reply(reply: ListReply<T>): void;
+} => {
+    const [state, setState] = useState<IListState<T>>(loading(""));
+    // The read of the server and the filter last listed for.
+    const listedFor = useRef<{ reached: unknown; filter: string }>();
+
+    const list = (filter: string, offset: number): void => {
+        setState((last) => {
+            return offset === 0 ? loading(filter)
+                : { ...last, loading: true };
+        });
+        request(filter, offset);
+    };
+
+    useEffect(() => {
+        if (collapsed || reached === undefined
+            || (listedFor.current?.reached === reached
+                && listedFor.current.filter === state.filter
+                && state.error === undefined)) {
+            return;
+        }
+        if (listedFor.current?.reached !== undefined
+            && listedFor.current.reached !== reached) {
+            onNewRead?.();
+        }
+        listedFor.current = { reached, filter: state.filter };
+        list(state.filter, 0);
+    }, [collapsed, reached]);
+
+    return {
+        state,
+        filter: (filter) => {
+            // Before the server is reached, kept for when it is.
+            if (reached === undefined) {
+                setState(loading(filter));
+
+                return;
+            }
+            listedFor.current = { reached, filter };
+            list(filter, 0);
+        },
+        more: () => { list(state.filter, state.names.length); },
+        reply: (reply) => {
+            setState((last) => { return withReply(last, reply); });
+        },
+    };
+};
+
+/**
  * @param name A schema's name.
  *
  * @returns It, with a break allowed after each `_` and `-`, as after a
@@ -108,6 +174,12 @@ export const breakable = (name: string): preact.JSX.Element[] => {
     return name.split(/(?<=[_-])/u).map((part, index) => {
         return <Fragment key={index}>{index > 0 && <wbr />}{part}</Fragment>;
     });
+};
+
+/** @returns The shared spinner, the size of a line of text. */
+const Spinner = (): preact.JSX.Element => {
+    return <span class="spinner listing-spinner" role="progressbar"
+        aria-label="Loading" />;
 };
 
 /**
@@ -140,10 +212,7 @@ export const LoadMore = (props: {
             onClick={onMore}
         >
             {spinner === true && state.loading ? (
-                <span class="listing-spinner-box">
-                    <span class="spinner listing-spinner" role="progressbar"
-                        aria-label="Loading" />
-                </span>
+                <span class="listing-spinner-box"><Spinner /></span>
             ) : <span class="codicon codicon-ellipsis" />}
             <span>{state.loading ? "Loading..." : `Load ${size} more...`}</span>
         </button>
@@ -178,10 +247,7 @@ export const ListingNotes = (props: {
             )}
             {state.loading && state.names.length === 0 && (
                 <div class="schema-note listing-loading">
-                    {spinner === true && (
-                        <span class="spinner listing-spinner" role="progressbar"
-                            aria-label="Loading" />
-                    )}
+                    {spinner === true && <Spinner />}
                     Loading...
                 </div>
             )}

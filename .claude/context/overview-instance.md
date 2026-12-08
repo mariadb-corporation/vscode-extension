@@ -14,11 +14,11 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 | `src/overview/instance/instanceReader.ts` | `IInstanceReader`, the one place with the page's SQL (`INFO_SQL`, `STATUS_SQL`), `usersSql` (the User Accounts batch from `mysql.user`), and `SqlInstanceReader` over a `RowsQuery` (in `extension.ts`: `connect` on the UI Backend, `executeSql`, `rowsOf`). |
 | `src/overview/instance/instanceMonitor.ts` | `InstanceMonitors` / `InstanceMonitor`: per connection, its holders (the tabs) and one `PollState` - `polling`, `paused`, `denied`, `unreachable` - polled only with a holder and `polling`, so `hold` itself respects a stop; the watchers told of each point, the points of the window; `release` (a tab closed), `stop` (the tile's mark or the page's pause: `paused`), `resume` (back to `polling`), `reached` (the page read the server: `unreachable` back to `polling`), `retain` (deleted connections); a failed read turns it `denied` (a privilege error) or `unreachable`, its holders kept. |
 | `src/overview/instance/instancePageController.ts` | The page's controller: reads once it starts and on `retry`, drops a read the page closed on or a newer one overtook; holds the live status for its tab and calls `reached` only once a read succeeded - the monitor itself keeps a `paused` or `denied` one stopped, and the controller posts `statusStopped` / `statusDenied` for it as the page opens; watches it while the page is shown, `pauseStatus` stops it, `resumeStatus` resumes it. |
-| `src/overview/instance/instanceProtocol.ts` | `instanceInfo`, `instanceFailed`, `statusHistory`, `statusPoint`, `statusFailed`, `statusDenied`, `statusStopped`, `schemas` / `schemasFailed`, `objects` / `objectsFailed` (a batch and its `offset`), `accounts` / `accountsFailed` (with `denied`) to the page; `retry` (Connect), `pauseStatus`, `resumeStatus`, `listSchemas`, `listObjects`, `listAccounts`, `showObject`, `objectAction` from it - inside the overview's `page` messages. |
-| `src/overview/instance/instanceCatalog.ts` | `IInstanceCatalog`, what the Schemas section lists and does (built in `extension.ts`: `db.list_schemas` / `db.list_objects` on the UI Backend session, Object Details' `show` and `reveal`, `runObjectAction`, the view's page sizes); `listBatch`, a batch and whether more come (asks for one more than the page size); `IBatch<T>`, names or accounts. |
+| `src/overview/instance/instanceProtocol.ts` | `instanceInfo`, `instanceFailed`, `statusHistory`, `statusPoint`, `statusFailed`, `statusDenied`, `statusStopped`, `schemas` / `schemasFailed`, `objects` / `objectsFailed` (a batch and its `offset`), `accounts` / `accountsFailed` (all on `IBatchMessage` / `IFailedBatchMessage`) to the page; `retry` (Connect), `pauseStatus`, `resumeStatus`, `listSchemas`, `listObjects`, `listAccounts`, `showObject`, `objectAction` from it - inside the overview's `page` messages. |
+| `src/overview/instance/instanceCatalog.ts` | `IInstanceCatalog`, what the Schemas section lists and does (built in `extension.ts`: `db.list_schemas` / `db.list_objects` on the UI Backend session, Object Details' `show` and `reveal`, `runObjectAction`, the view's page sizes: the accounts' is `schemaPageSize`); `listBatch`, a batch and whether more come (asks for one more than the page size); `IBatch<T>`, names or accounts. |
 | `webview/src/overview/instance/InstancePage.tsx` | The page: the Server Status section - the header, the cards, the features and directories - the Schemas section and the User Accounts section. |
-| `webview/src/overview/instance/SchemasSection.tsx` | The Schemas section: the schema grid, the opened schema's panel placed after its row (columns measured from `gridTemplateColumns`), the groups (`ObjectGroup`), and `ObjectGroup`. |
-| `webview/src/overview/instance/listing.tsx` | What the Schemas and User Accounts listings share: `IListState`, `loading`, `withReply` (merges a batch, drops stale ones), `breakable`, `LoadMore`, `ListingNotes`, `FilterBox`. |
+| `webview/src/overview/instance/SchemasSection.tsx` | The Schemas section: the schema grid, the opened schema's panel placed after its row (columns measured from `gridTemplateColumns`), and the groups (`ObjectGroup`). |
+| `webview/src/overview/instance/listing.tsx` | What the Schemas and User Accounts listings share: `useListing` (listed once shown and reached, again for a new read or after a failure; a filter typed before kept), `IListState`, `loading`, `withReply` (merges a batch, drops stale ones), `breakable`, `LoadMore`, `ListingNotes`, `FilterBox`. |
 | `webview/src/overview/instance/UsersSection.tsx` | The User Accounts section: `AccountEntry`, the denied note. |
 | `webview/src/overview/ScrollFade.tsx` | A box that scrolls past its height, faded at an edge with more beyond it (`useScrollFades` from `dialogParts.tsx`); the fades let clicks through. |
 | `webview/src/overview/instance/StatusDonuts.tsx` | The two donut tiles: `mysqlDonuts` / `innodbDonuts` (a point to slices, hints and a center figure), `formatShare` (the page's one percentage writer); rings drawn with `graphMath`'s `pieAngles` / `arcPath` (even-odd fill), passed into `StatusCards`' grid as its children. |
@@ -214,11 +214,12 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   as `mrsUser.svg` (`overview-icon-user`, 32px) with its name over
   `@host` (an empty user name, an anonymous account, as `<anonymous>` in
   italics); a role as the `organization` codicon, the same size, its name
-  over "Role" (MariaDB's `is_role`; on MySQL, which has no such column -
-  error 1054, remembered per connection - a locked, expired account with
-  no password, as `CREATE ROLE` makes it). Not expandable yet. **Where
-  `mysql.user` cannot be read** (`isPrivilegeError`: `accountsFailed`'s
-  `denied`) the section says "Your account may not read mysql.user, so
+  over "Role" (MariaDB's `is_role`; on MySQL, which has no such column,
+  a locked, expired account with no password, as `CREATE ROLE` makes it -
+  the controller tells the two apart by the version the page read,
+  `isMariaDb`). Not expandable yet. **Where
+  `mysql.user` cannot be read** (`isPrivilegeError` on `accountsFailed`'s
+  message, in the page) the section says "Your account may not read mysql.user, so
   the user accounts cannot be listed." with a warning sign, the error as
   its tooltip; any other failure is "Could not be listed: ..." as the
   Schemas say it.

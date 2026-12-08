@@ -380,15 +380,6 @@ export interface IUserAccount {
 }
 
 /**
- * @param value A column's value, as the shell returns it.
- *
- * @returns Whether it is true: 1, `"1"`, `"Y"` or `true`.
- */
-const isTrue = (value: unknown): boolean => {
-    return value === true || value === 1 || value === "1" || value === "Y";
-};
-
-/**
  * @param rows Rows of `user`, `host` and `role`, as `USERS_SQL` names them.
  *
  * @returns The accounts, in their order.
@@ -398,8 +389,18 @@ export const accountsOf = (
 ): IUserAccount[] => {
     return rows.map(({ user, host, role }) => {
         return { user: String(user ?? ""), host: String(host ?? ""),
-            role: isTrue(role) };
+            role: Number(role) === 1 };
     });
+};
+
+/**
+ * @param info What was read of the server.
+ *
+ * @returns Whether it is MariaDB, as its version says (`11.8.2-MariaDB`):
+ *          MySQL's `mysql.user` tells roles apart otherwise.
+ */
+export const isMariaDb = (info: IInstanceInfo): boolean => {
+    return /mariadb/iu.test(`${info.version ?? ""} ${info.versionComment ?? ""}`);
 };
 
 /**
