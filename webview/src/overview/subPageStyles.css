@@ -565,13 +565,18 @@ body.vscode-light .status-card {
     overflow-y: auto;
 }
 
+/*
+ * No height until shown: a fade as tall as it is shown would itself
+ * overflow a section of one short row, which then counted as scrolling
+ * and was faded for good.
+ */
 .overview-scroll-fade::before,
 .overview-scroll-fade::after {
     content: "";
     display: block;
     position: sticky;
     z-index: 2;
-    height: 32px;
+    height: 0;
     opacity: 0;
     pointer-events: none;
     transition: opacity 120ms;
@@ -579,20 +584,25 @@ body.vscode-light .status-card {
 
 .overview-scroll-fade::before {
     top: 0;
-    margin-bottom: -32px;
     background: linear-gradient(to bottom,
         var(--vscode-editor-background), transparent);
 }
 
 .overview-scroll-fade::after {
     bottom: 0;
-    margin-top: -32px;
     background: linear-gradient(to top,
         var(--vscode-editor-background), transparent);
 }
 
-.overview-scroll-fade.fade-top::before,
+.overview-scroll-fade.fade-top::before {
+    height: 32px;
+    margin-bottom: -32px;
+    opacity: 1;
+}
+
 .overview-scroll-fade.fade-bottom::after {
+    height: 32px;
+    margin-top: -32px;
     opacity: 1;
 }
 
@@ -617,6 +627,60 @@ body.vscode-light .status-card {
     background: none;
     font: inherit;
     cursor: pointer;
+}
+
+/*
+ * A schema's entry with its Edit Schema button over its right end, shown
+ * only while the pointer is on the entry or the button has the focus.
+ */
+.schema-entry {
+    position: relative;
+    display: flex;
+    min-width: 0;
+}
+
+.schema-entry .schema-icon {
+    flex: 1 1 auto;
+}
+
+.schema-entry-action {
+    position: absolute;
+    top: 50%;
+    right: 3px;
+    z-index: 2;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    color: inherit;
+    /* The entry's hover color over the page's: opaque, over the name. */
+    background:
+        linear-gradient(var(--vscode-list-hoverBackground),
+            var(--vscode-list-hoverBackground)),
+        var(--vscode-editor-background);
+    cursor: pointer;
+    opacity: 0;
+    transform: translateY(-50%);
+}
+
+.schema-entry:hover .schema-entry-action,
+.schema-entry-action:focus-visible {
+    opacity: 1;
+}
+
+.schema-entry-action:hover {
+    background:
+        linear-gradient(var(--vscode-toolbar-hoverBackground),
+            var(--vscode-toolbar-hoverBackground)),
+        linear-gradient(var(--vscode-list-hoverBackground),
+            var(--vscode-list-hoverBackground)),
+        var(--vscode-editor-background);
+}
+
+.schema-filter-button:disabled {
+    opacity: 0.4;
+    cursor: default;
 }
 
 .schema-icon:hover,

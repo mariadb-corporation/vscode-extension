@@ -8,6 +8,16 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **A schema editor.** Add Schema… on a connection in the Connections
+  view, and the + beside the filter in the Schemas section of the Database
+  Instance page, open an editor for a new schema: its name, default
+  character set, collation and comment, with an SQL preview of the
+  statement and Cancel and Apply buttons. Edit Schema… - the pencil that
+  shows on a schema in the Connections view and on the Database Instance
+  page, and an entry in the schema's context menu - opens the same editor
+  on an existing schema, where the name cannot be changed, as MariaDB
+  cannot rename a schema. The Schemas section now also updates by itself
+  when a schema is created, changed or dropped.
 - **A Database Instance page in the Overview.** A click on a connection's
   tile now opens a page about that server in the Overview, with the
   server's host, socket, port, version, platform and start time. A path at

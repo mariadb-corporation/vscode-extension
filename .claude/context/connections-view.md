@@ -94,6 +94,9 @@ dba@localhost:3310/world      connection (icon by scheme; "default" if default)
   `1_connection` group runs Connect / Disconnect (or Retry) and Instance
   Overview (its Database Instance page in the Overview tab); `1_open`,
   after a separator, New SQL Editor, New Notebook, Load SQL Script.
+  `5_schemas` starts with **Add Schema…**; a schema row has **Edit
+  Schema…** as its hover icon and in its menu - both open the schema
+  editor ([schema-editor.md](schema-editor.md)).
 - A connection in the shared MCP list is described `MCP` in the tree, and
   `MCP, default` when it is both. The view lists **both** lists: the checkbox
   says who else may open a connection, not whether this extension can.

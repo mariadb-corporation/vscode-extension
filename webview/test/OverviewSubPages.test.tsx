@@ -570,6 +570,11 @@ describe("The Database Instance page's Schemas section", () => {
         });
     };
 
+    /** A schema's entry in the grid: its icon and its hover button. */
+    const entryOf = (name: string): Element | null | undefined => {
+        return iconOf(name)?.parentElement;
+    };
+
     /** Mounts the page and reaches the server. */
     const reach = async (): Promise<void> => {
         await mount(PAGE);
@@ -606,7 +611,7 @@ describe("The Database Instance page's Schemas section", () => {
 
             // The grid's last entry, as the Connections view's row.
             const more = host.querySelector(".schema-grid > .schema-more");
-            expect(more?.previousElementSibling).toBe(iconOf("world_x-data"));
+            expect(more?.previousElementSibling).toBe(entryOf("world_x-data"));
             expect(more?.textContent).toBe("Load 2 more...");
             expect(more?.getAttribute("data-tooltip"))
                 .toBe("2 shown so far. Click to list the next 2.");
@@ -707,14 +712,14 @@ describe("The Database Instance page's Schemas section", () => {
 
             await click(iconOf("a"));
             expect(host.querySelector(".schema-panel")
-                ?.previousElementSibling).toBe(iconOf("b"));
+                ?.previousElementSibling).toBe(entryOf("b"));
             await click(iconOf("d"));
             expect(host.querySelector(".schema-panel")
-                ?.previousElementSibling).toBe(iconOf("d"));
+                ?.previousElementSibling).toBe(entryOf("d"));
             // The last row, not full.
             await click(iconOf("e"));
             expect(host.querySelector(".schema-panel")
-                ?.previousElementSibling).toBe(iconOf("e"));
+                ?.previousElementSibling).toBe(entryOf("e"));
         } finally {
             window.getComputedStyle = real;
         }
@@ -731,7 +736,7 @@ describe("The Database Instance page's Schemas section", () => {
         expect(iconOf("sakila")?.getAttribute("aria-selected")).toBe("true");
         // Under the row: without a layout, after the last icon.
         const panel = host.querySelector(".schema-grid > .schema-panel");
-        expect(panel?.previousElementSibling).toBe(iconOf("world"));
+        expect(panel?.previousElementSibling).toBe(entryOf("world"));
         const toggles = [...panel!.querySelectorAll<HTMLElement>(
             ".overview-subsection-toggle")];
         expect(toggles.map((toggle) => { return toggle.textContent; }))
@@ -859,6 +864,63 @@ describe("The Database Instance page's Schemas section", () => {
                 { type: "objectAction", action: "selectRows",
                     schema: "sakila", name: "actor_info" },
             ]);
+        });
+
+    it("adds a schema from the + on its heading, once the server is "
+        + "reached", async () => {
+        await mount(PAGE);
+        const add = (): HTMLButtonElement => {
+            return section()!.querySelector<HTMLButtonElement>(
+                "button[aria-label='Add Schema']")!;
+        };
+        expect(add().disabled).toBe(true);
+
+        await send({ type: "page", key,
+            message: { type: "instanceInfo", info: INFO } });
+        // Right of the filter, in the heading.
+        expect(add().previousElementSibling?.getAttribute("aria-label"))
+            .toBe("Filter the schemas");
+        posted.length = 0;
+        await click(add());
+
+        expect(sent()).toEqual([{ type: "editSchema" }]);
+    });
+
+    it("edits a schema from its hover button, without opening it",
+        async () => {
+            await reach();
+            await send({ type: "page", key, message: { type: "schemas",
+                offset: 0, pageSize: 2, filter: "", names: ["sakila"],
+                more: false } });
+            posted.length = 0;
+
+            await click(host.querySelector(
+                "button[aria-label='Edit Schema sakila']")!);
+
+            expect(sent()).toEqual([
+                { type: "editSchema", schema: "sakila" }]);
+            expect(host.querySelector(".schema-panel")).toBeNull();
+        });
+
+    it("lists the schemas again when they changed, the filter kept",
+        async () => {
+            await reach();
+            await send({ type: "page", key, message: { type: "schemas",
+                offset: 0, pageSize: 2, filter: "", names: ["sakila"],
+                more: false } });
+            posted.length = 0;
+
+            await send({ type: "page", key,
+                message: { type: "schemasChanged" } });
+
+            expect(sent()).toEqual([
+                { type: "listSchemas", filter: "", offset: 0 }]);
+
+            await send({ type: "page", key, message: { type: "schemas",
+                offset: 0, pageSize: 2, filter: "",
+                names: ["sakila", "shop"], more: false } });
+
+            expect(icons()).toEqual(["sakila", "shop"]);
         });
 
     it("filters a group from the button on its heading", async () => {

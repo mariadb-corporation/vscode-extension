@@ -278,6 +278,7 @@ import {
     folderOf,
     type ConnectionsNode,
     type IConnectionNode,
+    type ISchemaNode,
     type IConnectionStatusNode,
     type IFolderNode,
     type ILoadMoreNode,
@@ -311,6 +312,8 @@ import {
 import { withTable } from "./tableEditor/onlineAlter.js";
 import type { TableEditorTarget } from "./tableEditor/tableEditorProtocol.js";
 import { TableEditorPanel } from "./tableEditor/tableEditorPanel.js";
+import { SchemaEditorPanel } from "./schemaEditor/schemaEditorPanel.js";
+import { readSchema } from "./schemaEditor/schemaReader.js";
 import {
     LiveTableSource,
     onlineAlterOutcome,
@@ -2537,6 +2540,62 @@ export const activate = (
         return commandTitles.get(command) ?? command;
     };
 
+    // A connection whose schemas changed - one made or changed in the
+    // schema editor, or a run that changed the catalog: the Database
+    // Instance pages of it list them again.
+    const schemasChanged = new vscode.EventEmitter<string>();
+    context.subscriptions.push(schemasChanged, {
+        dispose: editors.onDidRunScript((uri, _script, changedCatalog) => {
+            if (changedCatalog) {
+                schemasChanged.fire(uri);
+            }
+        }),
+    });
+    /**
+     * Opens the schema editor: on a schema of a connection, or on a new
+     * one. It reads and runs on the connection's UI session, as the table
+     * editor does.
+     *
+     * @param uri The connection.
+     * @param schema The schema to edit; left out, a new one.
+     */
+    const editSchema = (uri: string, schema?: string): void => {
+        const connectionId = async (): Promise<string> => {
+            return await connections.connect(uri, UI_BACKEND_SESSION);
+        };
+        void guard(log, async () => {
+            await SchemaEditorPanel.show({ connection: uri, schema }, {
+                extensionUri: context.extensionUri,
+                log,
+                read: async (target) => {
+                    const api = await connections.api();
+                    const id = await connectionId();
+
+                    return {
+                        connectionLabel: connectionLabel(uri),
+                        ...await readSchema(async (sql) => {
+                            return rowsOf(await api.executeSql(id, sql,
+                                { limit: 100000, offset: 0 }));
+                        }, target.schema),
+                    };
+                },
+                execute: async (_target, sql) => {
+                    const result = await (await connections.api()).executeSql(
+                        await connectionId(), sql);
+                    if (result.error !== undefined) {
+                        throw new Error(result.error);
+                    }
+                },
+                applied: () => {
+                    tree.refreshConnection(uri);
+                    languageServer.refreshCatalog(uri);
+                    objectDetails.refreshed();
+                    schemasChanged.fire(uri);
+                },
+            });
+        });
+    };
+
     // The Database Instance page reads the server on the UI session, so
     // it neither waits behind an editor's run nor shows in its actions.
     const instanceReader = new SqlInstanceReader(async (ref, sql) => {
@@ -2574,6 +2633,14 @@ export const activate = (
         objectAction: (ref, schema, name, action) => {
             runObjectAction(action, { connection: ref.uri, schema }, schema,
                 name);
+        },
+        editSchema: (ref, schema) => { editSchema(ref.uri, schema); },
+        onDidChangeSchemas: (ref, listener) => {
+            return schemasChanged.event((uri) => {
+                if (withDefaultScheme(uri) === withDefaultScheme(ref.uri)) {
+                    listener();
+                }
+            });
         },
         // The User Accounts section pages as the schemas do.
         pageSizes: { schemas: schemaPageSize, objects: objectPageSize,
@@ -3004,6 +3071,21 @@ export const activate = (
                 });
             },
         ),
+
+        // Add Schema on a connection's row and Edit Schema on a schema's:
+        // the schema editor, as the Database Instance page opens it.
+        vscode.commands.registerCommand("mariadb.addSchema",
+            (node?: IConnectionNode) => {
+                if (node?.kind === "connection") {
+                    editSchema(node.uri);
+                }
+            }),
+        vscode.commands.registerCommand("mariadb.editSchema",
+            (node?: ISchemaNode) => {
+                if (node?.kind === "schema") {
+                    editSchema(node.uri, node.schema);
+                }
+            }),
 
         vscode.commands.registerCommand("mariadb.newDeployment", () => {
             DeploymentWizardPanel.show(context.extensionUri, {
@@ -3485,6 +3567,7 @@ export const deactivate = async (): Promise<void> => {
     // one left open across a reload would be bound to a server that is gone.
     ConnectionEditorPanel.disposeCurrent();
     SandboxEditorPanel.disposeCurrent();
+    SchemaEditorPanel.disposeAll();
     DeploymentWizardPanel.disposeCurrent();
     OverviewPanel.disposeCurrent();
     OverviewPagePanel.disposeAll();

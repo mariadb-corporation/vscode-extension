@@ -14,8 +14,8 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 | `src/overview/instance/instanceReader.ts` | `IInstanceReader`, the one place with the page's SQL (`INFO_SQL`, `STATUS_SQL`), `usersSql` (the User Accounts batch from `mysql.user`), and `SqlInstanceReader` over a `RowsQuery` (in `extension.ts`: `connect` on the UI Backend, `executeSql`, `rowsOf`). |
 | `src/overview/instance/instanceMonitor.ts` | `InstanceMonitors` / `InstanceMonitor`: per connection, its holders (the tabs) and one `PollState` - `polling`, `paused`, `denied`, `unreachable` - polled only with a holder and `polling`, so `hold` itself respects a stop; the watchers told of each point, the points of the window; `release` (a tab closed), `stop` (the tile's mark or the page's pause: `paused`), `resume` (back to `polling`), `reached` (the page read the server: `unreachable` back to `polling`), `retain` (deleted connections); a failed read turns it `denied` (a privilege error) or `unreachable`, its holders kept. |
 | `src/overview/instance/instancePageController.ts` | The page's controller: reads once it starts and on `retry`, drops a read the page closed on or a newer one overtook; holds the live status for its tab and calls `reached` only once a read succeeded - the monitor itself keeps a `paused` or `denied` one stopped, and the controller posts `statusStopped` / `statusDenied` for it as the page opens; watches it while the page is shown, `pauseStatus` stops it, `resumeStatus` resumes it. |
-| `src/overview/instance/instanceProtocol.ts` | `instanceInfo`, `instanceFailed`, `statusHistory`, `statusPoint`, `statusFailed`, `statusDenied`, `statusStopped`, `schemas` / `schemasFailed`, `objects` / `objectsFailed` (a batch and its `offset`), `accounts` / `accountsFailed` (all on `IBatchMessage` / `IFailedBatchMessage`) to the page; `retry` (Connect), `pauseStatus`, `resumeStatus`, `listSchemas`, `listObjects`, `listAccounts`, `showObject`, `objectAction` from it - inside the overview's `page` messages. |
-| `src/overview/instance/instanceCatalog.ts` | `IInstanceCatalog`, what the Schemas section lists and does (built in `extension.ts`: `db.list_schemas` / `db.list_objects` on the UI Backend session, Object Details' `show` and `reveal`, `runObjectAction`, the view's page sizes: the accounts' is `schemaPageSize`); `listBatch`, a batch and whether more come (asks for one more than the page size); `IBatch<T>`, names or accounts. |
+| `src/overview/instance/instanceProtocol.ts` | `instanceInfo`, `instanceFailed`, `statusHistory`, `statusPoint`, `statusFailed`, `statusDenied`, `statusStopped`, `schemas` / `schemasFailed`, `objects` / `objectsFailed` (a batch and its `offset`), `accounts` / `accountsFailed` (all on `IBatchMessage` / `IFailedBatchMessage`) to the page; `retry` (Connect), `pauseStatus`, `resumeStatus`, `listSchemas`, `listObjects`, `listAccounts`, `showObject`, `objectAction`, `editSchema` from it; `schemasChanged` to it - inside the overview's `page` messages. |
+| `src/overview/instance/instanceCatalog.ts` | `IInstanceCatalog`, what the Schemas section lists and does (built in `extension.ts`: `db.list_schemas` / `db.list_objects` on the UI Backend session, Object Details' `show` and `reveal`, `runObjectAction`, `editSchema` and `onDidChangeSchemas` - see [schema-editor.md](schema-editor.md) - the view's page sizes: the accounts' is `schemaPageSize`); `listBatch`, a batch and whether more come (asks for one more than the page size); `IBatch<T>`, names or accounts. |
 | `webview/src/overview/instance/InstancePage.tsx` | The page: the Server Status section - the header, the cards, the features and directories - the Schemas section and the User Accounts section. |
 | `webview/src/overview/instance/SchemasSection.tsx` | The Schemas section: the schema grid, the opened schema's panel placed after its row (columns measured from `gridTemplateColumns`), and the groups (`ObjectGroup`). |
 | `webview/src/overview/instance/listing.tsx` | What the Schemas and User Accounts listings share: `useListing` (listed once shown and reached, again for a new read or after a failure; a filter typed before kept), `IListState`, `loading`, `withReply` (merges a batch, drops stale ones), `breakable`, `LoadMore`, `ListingNotes`, `FilterBox`. |
@@ -193,12 +193,21 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   Table and Select Rows buttons and a view Select Rows, as their rows in
   the view (`DETAILS_ACTIONS`), drawn over the name only while shown. A
   group's heading has a filter button at its right, shown on hover; the
-  section's heading has one always shown. Either opens a text box with
+  section's heading has one always shown, and right of it a **`+`, Add
+  Schema**, which opens the schema editor on a new schema; **a schema's
+  entry has an Edit Schema button** over its right end, shown only while
+  the pointer is on the entry (the entry and the button share a
+  `.schema-entry` span: a button cannot hold another). The section lists
+  again, its filter kept, when the host says the schemas changed
+  (`schemasChanged`; the message handler is the first render's, so it
+  goes through a ref to the listing as it is now). Either filter opens a text box with
   the focus in it and the filter icon left of it: a name prefix the
   server applies (`namePrefix`), typed with a short delay, Escape clears
   it. A reply for another filter or a stale offset is dropped. A section
   that scrolls past its height fades into the background at an edge
-  with more beyond it (`ScrollFade`).
+  with more beyond it (`ScrollFade`). The fades have no height until
+  shown: 32px tall always, they overflowed a section of one short row,
+  which then counted as scrolling and stayed faded.
 - **The User Accounts section**, under Schemas (`instance.users`),
   **collapsed until the user expands it** (`toggle`'s `startCollapsed`,
   the user's call) and listed only then - once the server is reached,

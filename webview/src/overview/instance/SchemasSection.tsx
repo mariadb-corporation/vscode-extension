@@ -219,12 +219,22 @@ export const SchemasSection = (props: {
             setGeneration((last) => { return last + 1; });
         });
     const schemas = listing.state;
+    // The listing as it is now, for the message handler, which is the
+    // first render's: it would list for that render's filter and server.
+    const relist = useRef((): void => { /* Set below. */ });
+    relist.current = () => { listing.filter(schemas.filter); };
 
     useSubPageMessages(pageKey, (message) => {
         switch (message.type) {
             case "schemas":
             case "schemasFailed": {
                 listing.reply(message);
+                break;
+            }
+
+            case "schemasChanged": {
+                // One was made or changed: listed again, the filter kept.
+                relist.current();
                 break;
             }
 
@@ -382,13 +392,25 @@ export const SchemasSection = (props: {
             collapsed={collapsed}
             onToggle={onToggle}
             actions={
-                <FilterBox noun="schemas" applied={schemas.filter} permanent
-                    onFilter={listing.filter}
-                    onOpen={() => {
-                        if (collapsed) {
-                            onToggle(false);
-                        }
-                    }} />
+                <>
+                    <FilterBox noun="schemas" applied={schemas.filter}
+                        permanent
+                        onFilter={listing.filter}
+                        onOpen={() => {
+                            if (collapsed) {
+                                onToggle(false);
+                            }
+                        }} />
+                    <button
+                        type="button"
+                        class={"schema-filter-button permanent codicon "
+                            + "codicon-add"}
+                        aria-label="Add Schema"
+                        data-tooltip="Add Schema…"
+                        disabled={reached === undefined}
+                        onClick={() => { send({ type: "editSchema" }); }}
+                    />
+                </>
             }
         >
             {reached === undefined ? (
@@ -403,22 +425,40 @@ export const SchemasSection = (props: {
 
                             return (
                                 <Fragment key={name}>
-                                    <button
-                                        type="button"
-                                        role="tab"
-                                        aria-selected={isOpened}
-                                        class={"schema-icon"
-                                            + (isOpened ? " open" : "")}
-                                        data-tooltip={name}
-                                        onClick={() => {
-                                            setOpened(isOpened ? undefined : name);
-                                        }}
-                                    >
-                                        <span class="schema-icon-picture overview-icon-schema" />
-                                        <span class="schema-icon-name">
-                                            {breakable(name)}
-                                        </span>
-                                    </button>
+                                    {/* The entry and, over its right end
+                                        while the pointer is on it, its
+                                        Edit Schema button: a button
+                                        cannot hold another. */}
+                                    <span class="schema-entry">
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={isOpened}
+                                            class={"schema-icon"
+                                                + (isOpened ? " open" : "")}
+                                            data-tooltip={name}
+                                            onClick={() => {
+                                                setOpened(isOpened
+                                                    ? undefined : name);
+                                            }}
+                                        >
+                                            <span class="schema-icon-picture overview-icon-schema" />
+                                            <span class="schema-icon-name">
+                                                {breakable(name)}
+                                            </span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class={"schema-entry-action "
+                                                + "codicon codicon-edit"}
+                                            aria-label={`Edit Schema ${name}`}
+                                            data-tooltip="Edit Schema…"
+                                            onClick={() => {
+                                                send({ type: "editSchema",
+                                                    schema: name });
+                                            }}
+                                        />
+                                    </span>
                                     {position === rowEnd && panel}
                                 </Fragment>
                             );

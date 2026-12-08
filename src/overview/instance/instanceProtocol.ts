@@ -150,6 +150,14 @@ export interface IAccountsFailedMessage
     type: "accountsFailed";
 }
 
+/**
+ * The connection's schemas changed - one was made or changed in the schema
+ * editor, or a run changed the catalog: the Schemas section lists again.
+ */
+export interface ISchemasChangedMessage {
+    type: "schemasChanged";
+}
+
 export type InstanceHostMessage =
     | IInstanceInfoMessage
     | IInstanceFailedMessage
@@ -163,7 +171,8 @@ export type InstanceHostMessage =
     | IObjectsMessage
     | IObjectsFailedMessage
     | IAccountsMessage
-    | IAccountsFailedMessage;
+    | IAccountsFailedMessage
+    | ISchemasChangedMessage;
 
 /** Read the server again, after it failed: the page's Connect. */
 export interface IInstanceRetryMessage {
@@ -233,6 +242,15 @@ export interface IObjectActionMessage {
     name: string;
 }
 
+/**
+ * Open the schema editor: on a new schema (the Schemas heading's +), or on
+ * `schema` (a schema's hover button).
+ */
+export interface IEditSchemaMessage {
+    type: "editSchema";
+    schema?: string;
+}
+
 export type InstanceWebviewMessage =
     | IInstanceRetryMessage
     | IResumeStatusMessage
@@ -241,4 +259,5 @@ export type InstanceWebviewMessage =
     | IListObjectsMessage
     | IListAccountsMessage
     | IShowObjectMessage
-    | IObjectActionMessage;
+    | IObjectActionMessage
+    | IEditSchemaMessage;
