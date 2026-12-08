@@ -104,8 +104,8 @@ const CLEANUP = "99-cleanup";
  * listed there.
  */
 const SUITES: Record<string, string[]> = {
-    core: ["00-startup", SETUP, "03-connections", "04-sql-results",
-        "05-lifecycle", CLEANUP],
+    core: ["00-startup", SETUP, "03-connections", "12-schema-editor",
+        "04-sql-results", "05-lifecycle", CLEANUP],
     mrs: [SETUP, "02-mrs", CLEANUP],
     "dump-load": [SETUP, "06-dump-load", CLEANUP],
     restd: [SETUP, "07-restd", CLEANUP],

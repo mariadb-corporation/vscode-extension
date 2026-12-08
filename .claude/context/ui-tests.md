@@ -46,7 +46,7 @@ should not need the full run). `SUITES` in `ui-test/run.ts`:
 
 | Suite | Files, between `01-sandbox` and `99-cleanup` | npm script |
 | --- | --- | --- |
-| `core` | `00-startup` (before the setup), `03-connections`, `04-sql-results`, `05-lifecycle` | `ui-test:core` |
+| `core` | `00-startup` (before the setup), `03-connections`, `12-schema-editor`, `04-sql-results`, `05-lifecycle` | `ui-test:core` |
 | `mrs` | `02-mrs` | `ui-test:mrs` |
 | `dump-load` | `06-dump-load` | `ui-test:dump-load` |
 | `lsp` | `08-lsp`: a syntax error in the Problems view until it is fixed, completion of the sandbox's tables, which `mariadb-lsp` reads through the extension's MCP server (`mariadb/dbCall`), the walk from `SELECT ` through schema, table and column to the FROM clause and a foreign-key join, each on a line of its own one level deeper, as mariadb-lsp lays them out since lsp-server #11 (`pickCompletion` opens the list and clicks an item; a dotted item reopens it by itself), and of a catalog file named in `mariadb.lsp.catalogFiles` while the server runs (`updateUserSettings` writes the test instance's settings.json, which VS Code watches); Format Document and the toolbar's format button with and without a selection (the clauses one level deeper too); the Explorer's Outline (schema > table > columns and key, a view, a function) and a click on a symbol moving the cursor; an MSM script's `SOURCE` section in the Outline and in path completion. Needs a `mariadb-lsp` on the PATH, or `MARIADB_LSP=<path>` | `ui-test:lsp` |
@@ -142,6 +142,17 @@ runner end anyway. A spawn that fails is reported with its error.
     and `mariadb.sys@localhost` listed, the section scrolled into view
     for its screenshot; back home, the polling mark on its tile, clicked
     to stop it), and Delete on the original.
+  - `12-schema-editor`, after `03-connections` in `core`, on the
+    sandbox's own connection: Add Schema… from its menu (the focus in
+    the name, the preview following the fields, Apply, the new row),
+    Edit Schema… from the row's icon (the name disabled, an ALTER SCHEMA
+    of what changed) and from its menu (what was applied read back,
+    Cancel); then the Database Instance page opened with Instance
+    Overview: the `+` right of the filter, the editor in the group under
+    the Overview, the Schemas section listing the new schema by itself,
+    a schema's hover button (hidden until the pointer is on its entry)
+    opening the editor without opening the schema's tab. Both schemas
+    dropped. See [schema-editor.md](schema-editor.md).
   - `04-sql-results`
   - `05-lifecycle`: sandbox stop/start, MCP restart and log
   - `10-msm-projects`: the MSM Projects view, before `09-msm` in the
@@ -187,6 +198,12 @@ runner end anyway. A spawn that fails is reported with its error.
   match the label among `getTitlePart().getActions()` (`getTitle()`) and
   fall back to the section's `getAction`: `viewAction(section, label)` in
   `ui-test/lib/ui.ts` does.
+- **`inEditorWebview(title, loaded, work)`** is `inDialog` for an editor
+  in any editor group, or a page with no `h1` (the schema editor, the
+  Overview on a sub-page): it finds the group holding the tab and takes
+  the frame shown in that group (`GroupWebView`), where `FrontWebView`
+  takes the first frame shown anywhere in a split editor area; `loaded`
+  is a CSS selector of what the page shows once it is up.
 - A dialog's tabs are picked with `selectTab` (`button[role='tab']`, what
   `TabStrip` renders), not `clickButton`, which takes any button of that
   text. A webview with no `h1` (the diagram viewer) is not an `inDialog`:

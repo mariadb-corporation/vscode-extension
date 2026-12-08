@@ -98,6 +98,28 @@ export interface IInstanceCatalog {
     ): void;
 
     /**
+     * Opens the schema editor, as Add Schema and Edit Schema in the
+     * Connections view do.
+     *
+     * @param connection The connection.
+     * @param schema The schema to edit; left out, a new one.
+     */
+    editSchema(connection: IOverviewConnectionRef, schema?: string): void;
+
+    /**
+     * @param connection The connection.
+     * @param listener Called when its schemas changed: one made or changed
+     *                 in the schema editor, or a run that changed the
+     *                 catalog.
+     *
+     * @returns What stops the listening.
+     */
+    onDidChangeSchemas(
+        connection: IOverviewConnectionRef,
+        listener: () => void,
+    ): { dispose(): void };
+
+    /**
      * How many schemas, objects and user accounts a page holds: the view's
      * settings.
      */

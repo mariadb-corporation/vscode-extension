@@ -31,6 +31,8 @@ import type { SandboxWebviewMessage }
     from "../../src/sandboxes/sandboxProtocol.js";
 import type { UtilWebviewMessage }
     from "../../src/util/utilProtocol.js";
+import type { SchemaEditorWebviewMessage }
+    from "../../src/schemaEditor/schemaEditorProtocol.js";
 import type { TableEditorWebviewMessage }
     from "../../src/tableEditor/tableEditorProtocol.js";
 import type { WebviewMessage } from "../../src/webview/protocol.js";
@@ -76,7 +78,8 @@ export const post = <
     T extends WebviewMessage | EditorWebviewMessage | SandboxWebviewMessage
     | MrsWebviewMessage | UtilWebviewMessage | ModelerWebviewMessage
     | MsmWebviewMessage | DeploymentWebviewMessage | OverviewWebviewMessage
-    | DetailsWebviewMessage | TableEditorWebviewMessage,
+    | DetailsWebviewMessage | TableEditorWebviewMessage
+    | SchemaEditorWebviewMessage,
 >(
     message: T,
 ): void => {

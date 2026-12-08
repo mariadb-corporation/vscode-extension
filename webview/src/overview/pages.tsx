@@ -15,7 +15,7 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { useEffect } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 
 import {
     folderTrail,
@@ -69,16 +69,19 @@ interface ISubPageDefinition<P extends OverviewPageRef> {
  * envelope taken off: those for another page are not its.
  *
  * @param key The page's `pageKey`.
- * @param handler What it does with one.
+ * @param handler What it does with one: the latest render's, so it sees
+ *        that render's state.
  */
 export const useSubPageMessages = (
     key: string,
     handler: (message: SubPageHostMessage) => void,
 ): void => {
+    const latest = useRef(handler);
+    latest.current = handler;
     useEffect(() => {
         const onMessage = (event: MessageEvent<OverviewHostMessage>): void => {
             if (event.data.type === "page" && event.data.key === key) {
-                handler(event.data.message);
+                latest.current(event.data.message);
             }
         };
         window.addEventListener("message", onMessage);

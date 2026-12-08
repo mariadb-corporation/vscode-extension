@@ -60,6 +60,8 @@ export class InstancePageController implements IOverviewSubPage {
     /** Each read; a newer one makes the one under way stale. */
     #reading = 0;
     #watch?: IStatusWatch;
+    /** The listening for the connection's schemas changing. */
+    #schemas?: { dispose(): void };
     /** What the last read found: which server the accounts are on. */
     #info?: IInstanceInfo;
 
@@ -96,6 +98,9 @@ export class InstancePageController implements IOverviewSubPage {
             // Not the user's to read: not asked again until they try.
             this.post({ type: "statusDenied", message: monitor.denied });
         }
+        this.#schemas = this.services.catalog.onDidChangeSchemas(
+            this.page.connection,
+            () => { this.post({ type: "schemasChanged" }); });
         void this.#read();
     }
 
@@ -190,6 +195,11 @@ export class InstancePageController implements IOverviewSubPage {
                 break;
             }
 
+            case "editSchema": {
+                catalog.editSchema(connection, message.schema);
+                break;
+            }
+
             default: {
                 break;
             }
@@ -198,6 +208,7 @@ export class InstancePageController implements IOverviewSubPage {
 
     public dispose(): void {
         this.#disposed = true;
+        this.#schemas?.dispose();
         // The poll goes on for the tab: the tile shows it, and stops it.
         this.#watch?.dispose();
     }

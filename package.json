@@ -1533,6 +1533,18 @@
         "category": "MariaDB"
       },
       {
+        "command": "mariadb.addSchema",
+        "title": "Add Schema…",
+        "category": "MariaDB",
+        "icon": "$(add)"
+      },
+      {
+        "command": "mariadb.editSchema",
+        "title": "Edit Schema…",
+        "category": "MariaDB",
+        "icon": "$(edit)"
+      },
+      {
         "command": "mariadb.dropSchema",
         "title": "Drop Schema…",
         "category": "MariaDB"
@@ -2573,6 +2585,21 @@
           "group": "3_manage@2"
         },
         {
+          "command": "mariadb.addSchema",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbConnection\\./",
+          "group": "5_schemas@0"
+        },
+        {
+          "command": "mariadb.editSchema",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?$/",
+          "group": "inline@0"
+        },
+        {
+          "command": "mariadb.editSchema",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?$/",
+          "group": "0_current@2"
+        },
+        {
           "command": "mariadb.showSystemSchemas",
           "when": "view == mariadb.connections && viewItem =~ /^mariadbConnection\\..*\\.systemHidden(\\.|$)/",
           "group": "5_schemas@1"
@@ -3255,6 +3282,14 @@
         },
         {
           "command": "mariadb.sendCreateStatementToEditor",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.addSchema",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.editSchema",
           "when": "false"
         },
         {
@@ -4052,7 +4087,7 @@
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
     "build:extension": "vite build && vite build --config vite.worker.config.ts",
-    "build:webview": "vite build --config vite.webview.config.ts && vite build --config vite.editor.config.ts && vite build --config vite.sandbox.config.ts && vite build --config vite.deployment.config.ts && vite build --config vite.overview.config.ts && vite build --config vite.mrs.config.ts && vite build --config vite.util.config.ts && vite build --config vite.msm.config.ts && vite build --config vite.details.config.ts && vite build --config vite.tableEditor.config.ts && vite build --config vite.modeler.config.ts && vite build --config vite.notebook.config.ts",
+    "build:webview": "vite build --config vite.webview.config.ts && vite build --config vite.editor.config.ts && vite build --config vite.sandbox.config.ts && vite build --config vite.deployment.config.ts && vite build --config vite.overview.config.ts && vite build --config vite.mrs.config.ts && vite build --config vite.util.config.ts && vite build --config vite.msm.config.ts && vite build --config vite.details.config.ts && vite build --config vite.tableEditor.config.ts && vite build --config vite.schemaEditor.config.ts && vite build --config vite.modeler.config.ts && vite build --config vite.notebook.config.ts",
     "watch:webview": "vite build --config vite.webview.config.ts --watch",
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "grammar:sync": "node tools/grammar.mts sync",

@@ -366,6 +366,7 @@ describe("activate", () => {
         })).toEqual([
             "mariadb.addConnection",
             "mariadb.addSandbox",
+            "mariadb.addSchema",
             "mariadb.addToDiagram",
             "mariadb.cancelTask",
             "mariadb.clearDefaultConnection",
@@ -396,6 +397,7 @@ describe("activate", () => {
             "mariadb.dumpTables",
             "mariadb.duplicateConnection",
             "mariadb.editConnection",
+            "mariadb.editSchema",
             "mariadb.editTable",
             "mariadb.exportTable",
             "mariadb.filterRows",

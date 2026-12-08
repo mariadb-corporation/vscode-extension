@@ -44,6 +44,7 @@ import type {
     IMsmSchemaEdit,
 } from "../mcp/msmApi.js";
 import type { ITaskState } from "../mcp/taskApi.js";
+import { fieldOf } from "../mcp/types.js";
 import { errorText } from "../text.js";
 import type {
     IOutlineTable,
@@ -193,12 +194,7 @@ const renamedTo = (edits: IMsmSchemaEdit[]): string | undefined => {
  * @returns The value as text; empty where it has none.
  */
 const field = (row: Record<string, unknown>, name: string): string => {
-    const key = Object.keys(row).find((candidate) => {
-        return candidate.toLowerCase() === name.toLowerCase();
-    });
-    const value = key === undefined ? undefined : row[key];
-
-    return value === undefined || value === null ? "" : String(value);
+    return fieldOf(row, name) ?? "";
 };
 
 /** What an ALTER TABLE run online came to. */

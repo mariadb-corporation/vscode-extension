@@ -73,6 +73,8 @@ const NO_CATALOG: IInstanceCatalog = {
     listObjects: () => { return Promise.resolve([]); },
     showObject: () => { /* Not clicked. */ },
     objectAction: () => { /* Not clicked. */ },
+    editSchema: () => { /* Not clicked. */ },
+    onDidChangeSchemas: () => { return { dispose: () => { /* None. */ } }; },
     pageSizes: { schemas: () => { return 10; }, objects: () => { return 10; },
         accounts: () => { return 10; } },
 };
@@ -970,7 +972,12 @@ describe("InstancePageController's Schemas section", () => {
         resolve(index: number, names: string[]): void;
         reject(index: number, error: Error): void;
         shown: unknown[][];
+        /** Says the connection's schemas changed. */
+        changeSchemas(): void;
+        /** How many listen for the schemas changing. */
+        listening(): number;
     } => {
+        const listeners = new Set<() => void>();
         const asked: unknown[][] = [];
         const pending: Array<{
             resolve(names: string[]): void;
@@ -1000,6 +1007,14 @@ describe("InstancePageController's Schemas section", () => {
                 objectAction: (connection, schema, name, action) => {
                     shown.push([action, connection.uri, schema, name]);
                 },
+                editSchema: (connection, schema) => {
+                    shown.push(["editSchema", connection.uri, schema]);
+                },
+                onDidChangeSchemas: (_connection, listener) => {
+                    listeners.add(listener);
+
+                    return { dispose: () => { listeners.delete(listener); } };
+                },
                 pageSizes: {
                     schemas: () => { return 2; },
                     objects: () => { return 3; },
@@ -1010,6 +1025,12 @@ describe("InstancePageController's Schemas section", () => {
             resolve: (index, names) => { pending[index]!.resolve(names); },
             reject: (index, error) => { pending[index]!.reject(error); },
             shown,
+            changeSchemas: () => {
+                for (const listener of listeners) {
+                    listener();
+                }
+            },
+            listening: () => { return listeners.size; },
         };
     };
 
@@ -1144,6 +1165,38 @@ describe("InstancePageController's Schemas section", () => {
 
         expect(shown).toEqual([[CONNECTION.uri, "sakila", "view",
             "actor_info"]]);
+    });
+
+    it("opens the schema editor on a new schema and on a schema",
+        async () => {
+            const { catalog, shown } = catalogOf();
+            const { controller } = controllerWith(catalog);
+
+            await controller.onMessage({ type: "editSchema" });
+            await controller.onMessage({ type: "editSchema",
+                schema: "sakila" });
+
+            expect(shown).toEqual([
+                ["editSchema", CONNECTION.uri, undefined],
+                ["editSchema", CONNECTION.uri, "sakila"],
+            ]);
+        });
+
+    it("tells the page when the connection's schemas changed, until it "
+        + "closes", async () => {
+        const { catalog, changeSchemas, listening } = catalogOf();
+        const { controller, posted } = controllerWith(catalog);
+        controller.start();
+        await settle();
+        posted.length = 0;
+
+        changeSchemas();
+
+        expect(posted).toEqual([{ type: "schemasChanged" }]);
+
+        controller.dispose();
+
+        expect(listening()).toBe(0);
     });
 
     it("edits a table and selects its rows, as its hover buttons ask",

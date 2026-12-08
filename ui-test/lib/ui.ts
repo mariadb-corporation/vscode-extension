@@ -797,6 +797,72 @@ export const inSandboxDialog = async <T>(
 };
 
 /**
+ * The webview of the editor in front of one editor group: with the editor
+ * area split, {@link FrontWebView} takes whichever frame comes first.
+ */
+class GroupWebView extends WebView {
+    /**
+     * @param group The editor group's index, in the grid's order.
+     */
+    public constructor(private readonly group: number) {
+        super();
+    }
+
+    public override async getViewToSwitchTo(
+    ): Promise<WebElement | undefined> {
+        const area = await (await new EditorView()
+            .getEditorGroup(this.group)).getRect();
+
+        return await frameShownIn(this.getDriver(), area)
+            ?? await super.getViewToSwitchTo();
+    }
+}
+
+/**
+ * Waits for a webview editor's tab, in whichever editor group it is, and
+ * works in its webview: an editor that opens in a group below the active
+ * one (the schema editor under the Overview), or a page with no `h1`,
+ * which {@link inDialog} waits for.
+ *
+ * @param title The editor's tab title.
+ * @param loaded A CSS selector of what the page shows once it is loaded.
+ * @param work What to do inside it.
+ *
+ * @returns What `work` returns.
+ */
+export const inEditorWebview = async <T>(
+    title: string,
+    loaded: string,
+    work: (view: WebView) => Promise<T>,
+): Promise<T> => {
+    currentDialog = title;
+    const group = await waitFor(async () => {
+        const groups = await new EditorView().getEditorGroups();
+        for (const [index, each] of groups.entries()) {
+            if ((await each.getOpenEditorTitles()).includes(title)) {
+                return { index };
+            }
+        }
+        // The command failed instead of opening it: say why, now.
+        await failOnErrorNotification();
+
+        return undefined;
+    }, `the editor "${title}"`, SERVER_TIMEOUT);
+    await new EditorView().openEditor(title, group.index);
+    const view = new GroupWebView(group.index);
+    await view.switchToFrame(TIMEOUT);
+    try {
+        await waitFor(async () => {
+            return (await view.findWebElements(By.css(loaded))).length > 0;
+        }, `the editor "${title}" to load`, SERVER_TIMEOUT);
+
+        return await work(view);
+    } finally {
+        await view.switchBack();
+    }
+};
+
+/**
  * Opens a dialog from a row's context menu.
  *
  * A context menu entry is now and then not picked up - the click lands
