@@ -40,6 +40,7 @@ import {
 import { PollMark } from "../PollMark.js";
 import { StatusCards } from "./StatusCards.js";
 import { StatusDonuts } from "./StatusDonuts.js";
+import { UsersSection } from "./UsersSection.js";
 
 /**
  * The Database Instance page of a connection: what MySQL Workbench's
@@ -83,6 +84,7 @@ const STATUS_SECTION = "instance.status";
 const DIRECTORIES_SECTION = "instance.directories";
 const FEATURES_SECTION = "instance.features";
 const SCHEMAS_SECTION = "instance.schemas";
+const USERS_SECTION = "instance.users";
 
 /**
  * The live status: what the host kept and sent, and whether its poll was
@@ -389,6 +391,13 @@ export const InstancePage = (
                 pageKey={pageKey}
                 reached={reachable === "running" ? state.info : undefined}
                 {...toggle(SCHEMAS_SECTION)}
+                send={send}
+            />
+            <UsersSection
+                pageKey={pageKey}
+                reached={reachable === "running" ? state.info : undefined}
+                // Collapsed until the user expands it: listed only then.
+                {...toggle(USERS_SECTION, true)}
                 send={send}
             />
         </div>

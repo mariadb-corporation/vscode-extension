@@ -26,6 +26,9 @@ import {
     type IInstancePageServices,
 } from "../../overview/instance/instancePageController.js";
 import {
+    accountName,
+    accountsOf,
+    isMariaDb,
     directoriesOf,
     featuresOf,
     formatDuration,
@@ -49,6 +52,7 @@ import {
     INFO_SQL,
     SqlInstanceReader,
     STATUS_SQL,
+    usersSql,
     type IInstanceReader,
 } from "../../overview/instance/instanceReader.js";
 import type {
@@ -69,7 +73,8 @@ const NO_CATALOG: IInstanceCatalog = {
     listObjects: () => { return Promise.resolve([]); },
     showObject: () => { /* Not clicked. */ },
     objectAction: () => { /* Not clicked. */ },
-    pageSizes: { schemas: () => { return 10; }, objects: () => { return 10; } },
+    pageSizes: { schemas: () => { return 10; }, objects: () => { return 10; },
+        accounts: () => { return 10; } },
 };
 
 const settle = async (): Promise<void> => {
@@ -262,6 +267,70 @@ describe("SqlInstanceReader", () => {
     });
 });
 
+describe("The user accounts", () => {
+    it("lists users before roles from mysql.user, a batch at a time", () => {
+        expect(usersSql({ limit: 21, offset: 40, namePrefix: "" }, true)).toBe(
+            "SELECT User AS user, Host AS host, is_role = 'Y' AS role "
+            + "FROM mysql.user ORDER BY role, User, Host LIMIT 21 OFFSET 40");
+    });
+
+    it("filters by the start of the users' names, whatever its case", () => {
+        expect(usersSql({ limit: 3, offset: 0, namePrefix: "Ap_p%'" }, true))
+            .toContain("WHERE LOWER(User) LIKE LOWER('Ap!_p!%''%') "
+                + "ESCAPE '!' ORDER BY");
+    });
+
+    it("tells a MySQL role by its locked, expired account", () => {
+        expect(usersSql({ limit: 3, offset: 0, namePrefix: "" }, false))
+            .toContain("SELECT User AS user, Host AS host, (account_locked "
+                + "= 'Y' AND password_expired = 'Y' AND authentication_string "
+                + "= '') AS role FROM mysql.user");
+    });
+
+    it("turns rows into accounts, a role by its name alone", () => {
+        const accounts = accountsOf([
+            { user: "root", host: "localhost", role: 0 },
+            { user: "dba", host: "%", role: "0" },
+            { user: "readers", host: "", role: 1 },
+            { user: "writers", host: "%", role: 1 },
+        ]);
+
+        expect(accounts).toEqual([
+            { user: "root", host: "localhost", role: false },
+            { user: "dba", host: "%", role: false },
+            { user: "readers", host: "", role: true },
+            { user: "writers", host: "%", role: true },
+        ]);
+        // A MySQL role has a host, which tells same-named roles apart.
+        expect(accounts.map(accountName)).toEqual(
+            ["root@localhost", "dba@%", "readers", "writers@%"]);
+    });
+
+    it("lists the accounts with the statement for the server's vendor",
+        async () => {
+            const statements: string[] = [];
+            const reader = new SqlInstanceReader((_connection, sql) => {
+                statements.push(sql);
+
+                return Promise.resolve([{ user: "app", host: "%", role: 0 }]);
+            });
+            const options = { limit: 3, offset: 0, namePrefix: "" };
+
+            expect(await reader.listAccounts(CONNECTION, options, false))
+                .toEqual([{ user: "app", host: "%", role: false }]);
+            await reader.listAccounts(CONNECTION, options, true);
+            expect(statements).toEqual([usersSql(options, false),
+                usersSql(options, true)]);
+        });
+
+    it("tells MariaDB by its version", () => {
+        expect(isMariaDb({ ...bareInfo(0), version: "11.8.2-MariaDB" }))
+            .toBe(true);
+        expect(isMariaDb({ ...bareInfo(0), version: "8.4.0",
+            versionComment: "MySQL Community Server - GPL" })).toBe(false);
+    });
+});
+
 describe("The live status", () => {
     const sample = (at: number, values: Record<string, number>,
     ): IStatusSample => {
@@ -350,8 +419,11 @@ const readerOf = (
     readStatus: IInstanceReader["readStatus"] = () => {
         return Promise.resolve({ at: Date.now(), values: {} });
     },
+    listAccounts: IInstanceReader["listAccounts"] = () => {
+        return Promise.resolve([]);
+    },
 ): IInstanceReader => {
-    return { readInfo, readStatus };
+    return { readInfo, readStatus, listAccounts };
 };
 
 describe("InstanceMonitors", () => {
@@ -931,6 +1003,7 @@ describe("InstancePageController's Schemas section", () => {
                 pageSizes: {
                     schemas: () => { return 2; },
                     objects: () => { return 3; },
+                    accounts: () => { return 2; },
                 },
             },
             asked,
@@ -1087,5 +1160,85 @@ describe("InstancePageController's Schemas section", () => {
                 ["editTable", CONNECTION.uri, "sakila", "actor"],
                 ["selectRows", CONNECTION.uri, "sakila", "actor_info"],
             ]);
+    });
+});
+
+describe("InstancePageController's User Accounts section", () => {
+    const catalog: IInstanceCatalog = { ...NO_CATALOG,
+        pageSizes: { ...NO_CATALOG.pageSizes, accounts: () => { return 2; } } };
+
+    /**
+     * @param listAccounts How the accounts are listed.
+     * @param info What the page reads of the server before it lists; not
+     *             read, where left out.
+     *
+     * @returns What the controller posted of the accounts.
+     */
+    const controllerWith = async (
+        listAccounts: IInstanceReader["listAccounts"],
+        info?: IInstanceInfo,
+    ): Promise<InstanceHostMessage[]> => {
+        const posted: InstanceHostMessage[] = [];
+        const reader = readerOf(() => {
+            return Promise.resolve(info ?? bareInfo(1));
+        }, undefined, listAccounts);
+        const monitors = new InstanceMonitors(reader);
+        const controller = new InstancePageController(PAGE, {
+            reader,
+            monitors,
+            catalog,
+            log: () => { /* not checked */ },
+        }, (message) => { posted.push(message); }, {});
+        if (info !== undefined) {
+            await controller.onMessage({ type: "retry" });
+        }
+        await controller.onMessage({ type: "listAccounts", filter: "a",
+            offset: 2 });
+        monitors.dispose();
+
+        return posted.filter((message) => {
+            return message.type.startsWith("accounts");
+        });
+    };
+
+    it("lists the accounts a batch at a time, under the filter", async () => {
+        const asked: unknown[] = [];
+        const posted = await controllerWith((connection, options, onMariaDb) => {
+            asked.push([connection.uri, options, onMariaDb]);
+
+            return Promise.resolve([
+                { user: "app", host: "%", role: false },
+                { user: "audit", host: "localhost", role: false },
+                { user: "analysts", host: "", role: true },
+            ]);
+        });
+
+        expect(asked).toEqual([[CONNECTION.uri,
+            { limit: 3, offset: 2, namePrefix: "a" }, true]]);
+        expect(posted).toEqual([{ type: "accounts", filter: "a", offset: 2,
+            names: [{ user: "app", host: "%", role: false },
+                { user: "audit", host: "localhost", role: false }],
+            more: true, pageSize: 2 }]);
+    });
+
+    it("lists MySQL's accounts with MySQL's statement", async () => {
+        const vendors: boolean[] = [];
+        await controllerWith((_connection, _options, onMariaDb) => {
+            vendors.push(onMariaDb);
+
+            return Promise.resolve([]);
+        }, { ...bareInfo(1), version: "8.4.0",
+            versionComment: "MySQL Community Server - GPL" });
+
+        expect(vendors).toEqual([false]);
+    });
+
+    it("says why the accounts could not be listed", async () => {
+        const posted = await controllerWith(() => {
+            return Promise.reject(new Error("Lost connection"));
+        });
+
+        expect(posted).toEqual([{ type: "accountsFailed", filter: "a",
+            offset: 2, message: "Lost connection" }]);
     });
 });

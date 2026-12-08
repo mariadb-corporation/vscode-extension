@@ -137,8 +137,11 @@ runner end anyway. A spawn that fails is reported with its error.
     from its Overview tile (its folder tile clicked first where the
     section shows it; Running, a figure in every card once the second
     sample came, the path, the cards' captions, the features and
-    directories; back home, the polling mark on its tile, clicked to stop
-    it), and Delete on the original.
+    directories; `uitest` opened in the Schemas section, its tables
+    listed; User Accounts collapsed at first, expanded, `root@localhost`
+    and `mariadb.sys@localhost` listed, the section scrolled into view
+    for its screenshot; back home, the polling mark on its tile, clicked
+    to stop it), and Delete on the original.
   - `04-sql-results`
   - `05-lifecycle`: sandbox stop/start, MCP restart and log
   - `10-msm-projects`: the MSM Projects view, before `09-msm` in the

@@ -28,6 +28,7 @@ import type { InstanceMonitors, IStatusWatch } from "./instanceMonitor.js";
 import type { InstanceHostMessage, InstanceWebviewMessage }
     from "./instanceProtocol.js";
 import type { IInstanceReader } from "./instanceReader.js";
+import { isMariaDb, type IInstanceInfo } from "./instanceModel.js";
 
 /** What the controller needs of the extension. */
 export interface IInstancePageServices {
@@ -52,13 +53,15 @@ export interface IInstancePageServices {
  * lacks the privileges for stops at the first poll and is not polled
  * again until the user tries (the pause button). The page is sent the points
  * while it is shown. Its Schemas section lists what it asks for, when it
- * asks, a batch at a time.
+ * asks, a batch at a time, and so does its User Accounts section.
  */
 export class InstancePageController implements IOverviewSubPage {
     #disposed = false;
     /** Each read; a newer one makes the one under way stale. */
     #reading = 0;
     #watch?: IStatusWatch;
+    /** What the last read found: which server the accounts are on. */
+    #info?: IInstanceInfo;
 
     /**
      * @param page The page: the connection it is of.
@@ -154,6 +157,27 @@ export class InstancePageController implements IOverviewSubPage {
                 break;
             }
 
+            case "listAccounts": {
+                const { filter, offset } = message;
+                // Listed once the server was read: MariaDB until known.
+                const mariadb = this.#info === undefined
+                    || isMariaDb(this.#info);
+                await this.#list("the user accounts",
+                    catalog.pageSizes.accounts(),
+                    (limit) => {
+                        return this.services.reader.listAccounts(connection,
+                            { limit, offset, namePrefix: filter }, mariadb);
+                    },
+                    (batch) => {
+                        return { type: "accounts", filter, offset, ...batch };
+                    },
+                    (error) => {
+                        return { type: "accountsFailed", filter, offset,
+                            message: error };
+                    });
+                break;
+            }
+
             case "showObject": {
                 catalog.showObject(connection, message.schema,
                     message.objectType, message.name);
@@ -179,8 +203,9 @@ export class InstancePageController implements IOverviewSubPage {
     }
 
     /**
-     * Lists one batch the Schemas section asked for and sends it, or why
-     * it could not be listed; neither once the page closed. A reply the
+     * Lists one batch the Schemas or User Accounts section asked for and
+     * sends it, or why it could not be listed; neither once the page
+     * closed. A reply the
      * page has moved on from (another filter, a batch that does not follow
      * those shown) is the page's to drop: it knows what it shows.
      *
@@ -192,11 +217,11 @@ export class InstancePageController implements IOverviewSubPage {
      *
      * @returns Nothing.
      */
-    async #list(
+    async #list<T>(
         what: string,
         pageSize: number,
-        list: (limit: number) => Promise<string[]>,
-        listed: (batch: IBatch) => InstanceHostMessage,
+        list: (limit: number) => Promise<T[]>,
+        listed: (batch: IBatch<T>) => InstanceHostMessage,
         failed: (message: string) => InstanceHostMessage,
     ): Promise<void> {
         try {
@@ -228,6 +253,7 @@ export class InstancePageController implements IOverviewSubPage {
         try {
             const info = await this.services.reader.readInfo(this.page.connection);
             if (current()) {
+                this.#info = info;
                 this.post({ type: "instanceInfo", info });
                 // Reached: polled, unless the user stopped it or may not
                 // read it - the monitor's to say.

@@ -17,7 +17,9 @@
 
 import { escapeString } from "../../sql/queryBuilder.js";
 import type { IOverviewConnectionRef } from "../overviewProtocol.js";
+import type { IBatchRequest } from "./instanceCatalog.js";
 import {
+    accountsOf,
     INFO_PLUGINS,
     INFO_STATUS,
     INFO_VARIABLES,
@@ -25,6 +27,7 @@ import {
     PLUGIN_PREFIX,
     variablesOf,
     type IInstanceInfo,
+    type IUserAccount,
 } from "./instanceModel.js";
 import {
     STATUS_VARIABLES,
@@ -53,6 +56,23 @@ export interface IInstanceReader {
      *          they cannot be read.
      */
     readStatus(connection: IOverviewConnectionRef): Promise<IStatusSample>;
+
+    /**
+     * @param connection The connection.
+     * @param options How many at most, how many to skip first, and the
+     *                start of the users' names (a prefix, whatever its
+     *                case); empty, all of them.
+     * @param mariadb Whether the server is MariaDB, whose `mysql.user`
+     *                has `is_role`; else MySQL's roles are told apart.
+     *
+     * @returns The accounts, users before roles, each by name and host;
+     *          rejects where `mysql.user` cannot be read.
+     */
+    listAccounts(
+        connection: IOverviewConnectionRef,
+        options: IBatchRequest,
+        mariadb: boolean,
+    ): Promise<IUserAccount[]>;
 }
 
 /**
@@ -98,6 +118,40 @@ export const STATUS_SQL = "SELECT VARIABLE_NAME AS Variable_name, "
     + "VARIABLE_VALUE AS Value FROM information_schema.GLOBAL_STATUS "
     + `WHERE VARIABLE_NAME IN (${nameList(STATUS_VARIABLES)})`;
 
+/**
+ * How a role is told from a user: MariaDB's `is_role` column; MySQL has
+ * none, and keeps a role as a locked, expired account with no password,
+ * as `CREATE ROLE` makes it.
+ */
+const MARIADB_ROLE = "is_role = 'Y'";
+const MYSQL_ROLE = "(account_locked = 'Y' AND password_expired = 'Y' "
+    + "AND authentication_string = '')";
+
+/**
+ * @param options The batch: how many, after how many, and the start of
+ *                the users' names, whatever its case.
+ * @param mariadb Whether the server is MariaDB, whose `mysql.user` has
+ *                `is_role`.
+ *
+ * @returns The statement that lists it from `mysql.user`, users before
+ *          roles, by name and host.
+ */
+export const usersSql = (options: IBatchRequest,
+    mariadb: boolean): string => {
+    // LIKE's own wildcards and escape matched as themselves; `!` as the
+    // escape, as a backslash means two under NO_BACKSLASH_ESCAPES. Both
+    // sides lowered by the server, so its case rules apply to each.
+    const prefix = options.namePrefix.replaceAll(/[!%_]/gu, "!$&");
+    const where = prefix === "" ? ""
+        : ` WHERE LOWER(User) LIKE LOWER('${escapeString(`${prefix}%`)}') `
+            + "ESCAPE '!'";
+
+    return "SELECT User AS user, Host AS host, "
+        + `${mariadb ? MARIADB_ROLE : MYSQL_ROLE} AS role `
+        + `FROM mysql.user${where} ORDER BY role, User, Host `
+        + `LIMIT ${String(options.limit)} OFFSET ${String(options.offset)}`;
+};
+
 /** Reads the server with SQL, on the connection's UI session. */
 export class SqlInstanceReader implements IInstanceReader {
     /**
@@ -121,5 +175,14 @@ export class SqlInstanceReader implements IInstanceReader {
     ): Promise<IStatusSample> {
         return statusSampleOf(
             variablesOf(await this.query(connection, STATUS_SQL)), this.now());
+    }
+
+    public async listAccounts(
+        connection: IOverviewConnectionRef,
+        options: IBatchRequest,
+        mariadb: boolean,
+    ): Promise<IUserAccount[]> {
+        return accountsOf(
+            await this.query(connection, usersSql(options, mariadb)));
     }
 }

@@ -368,3 +368,49 @@ export const runningSince = (info: IInstanceInfo): Date | undefined => {
     return info.uptime === undefined
         ? undefined : new Date(info.readAt - info.uptime * 1000);
 };
+
+/**
+ * One account of the server, as `mysql.user` lists it: a user, at the
+ * host it may connect from, or a role, which has no host of its own.
+ */
+export interface IUserAccount {
+    user: string;
+    host: string;
+    role: boolean;
+}
+
+/**
+ * @param rows Rows of `user`, `host` and `role`, as `USERS_SQL` names them.
+ *
+ * @returns The accounts, in their order.
+ */
+export const accountsOf = (
+    rows: ReadonlyArray<Record<string, unknown>>,
+): IUserAccount[] => {
+    return rows.map(({ user, host, role }) => {
+        return { user: String(user ?? ""), host: String(host ?? ""),
+            role: Number(role) === 1 };
+    });
+};
+
+/**
+ * @param info What was read of the server.
+ *
+ * @returns Whether it is MariaDB, as its version says (`11.8.2-MariaDB`):
+ *          MySQL's `mysql.user` tells roles apart otherwise.
+ */
+export const isMariaDb = (info: IInstanceInfo): boolean => {
+    return /mariadb/iu.test(`${info.version ?? ""} ${info.versionComment ?? ""}`);
+};
+
+/**
+ * @param account An account.
+ *
+ * @returns How it is written: `user@host`; a role without a host (as
+ *          MariaDB keeps them) by its name alone, a MySQL role, which has
+ *          one, with it.
+ */
+export const accountName = (account: IUserAccount): string => {
+    return account.role && account.host === ""
+        ? account.user : `${account.user}@${account.host}`;
+};

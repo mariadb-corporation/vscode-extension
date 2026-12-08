@@ -16,7 +16,7 @@
  */
 
 import type { ObjectType } from "../../mcp/types.js";
-import type { IInstanceInfo } from "./instanceModel.js";
+import type { IInstanceInfo, IUserAccount } from "./instanceModel.js";
 import type { DetailsAction } from "../../details/objectDetails.js";
 import type { IBatch } from "./instanceCatalog.js";
 import type { IStatusPoint } from "./instanceStatus.js";
@@ -95,8 +95,14 @@ export interface IObjectsListing {
  * A batch of a listing: its first at `offset` 0, else one to add after
  * those shown.
  */
-interface IBatchMessage extends IBatch {
+export interface IBatchMessage<T = string> extends IBatch<T> {
     offset: number;
+}
+
+/** A batch of a listing that could not be listed: why, and its offset. */
+export interface IFailedBatchMessage {
+    offset: number;
+    message: string;
 }
 
 /** The batch of schemas a `listSchemas` asked for. */
@@ -105,10 +111,9 @@ export interface ISchemasMessage extends ISchemasListing, IBatchMessage {
 }
 
 /** The schemas could not be listed: why, and the batch asked for. */
-export interface ISchemasFailedMessage extends ISchemasListing {
+export interface ISchemasFailedMessage
+    extends ISchemasListing, IFailedBatchMessage {
     type: "schemasFailed";
-    offset: number;
-    message: string;
 }
 
 /** The batch of a schema's objects of one type a `listObjects` asked for. */
@@ -117,10 +122,32 @@ export interface IObjectsMessage extends IObjectsListing, IBatchMessage {
 }
 
 /** The objects could not be listed: why, and the batch asked for. */
-export interface IObjectsFailedMessage extends IObjectsListing {
+export interface IObjectsFailedMessage
+    extends IObjectsListing, IFailedBatchMessage {
     type: "objectsFailed";
-    offset: number;
-    message: string;
+}
+
+/**
+ * What the accounts' listing is of: the start of the users' names (empty,
+ * all of them).
+ */
+export interface IAccountsListing {
+    filter: string;
+}
+
+/** The batch of accounts a `listAccounts` asked for. */
+export interface IAccountsMessage
+    extends IAccountsListing, IBatchMessage<IUserAccount> {
+    type: "accounts";
+}
+
+/**
+ * The accounts could not be listed: why (a privilege error where the user
+ * may not read `mysql.user`), and the batch asked for.
+ */
+export interface IAccountsFailedMessage
+    extends IAccountsListing, IFailedBatchMessage {
+    type: "accountsFailed";
 }
 
 export type InstanceHostMessage =
@@ -134,7 +161,9 @@ export type InstanceHostMessage =
     | ISchemasMessage
     | ISchemasFailedMessage
     | IObjectsMessage
-    | IObjectsFailedMessage;
+    | IObjectsFailedMessage
+    | IAccountsMessage
+    | IAccountsFailedMessage;
 
 /** Read the server again, after it failed: the page's Connect. */
 export interface IInstanceRetryMessage {
@@ -175,6 +204,16 @@ export interface IListObjectsMessage extends IObjectsListing {
     offset: number;
 }
 
+/**
+ * List a batch of the accounts whose users' names start with `filter`
+ * (empty: all), after the first `offset`: the User Accounts section shown
+ * or its filter changed (0), or its Load More (as many as are shown).
+ */
+export interface IListAccountsMessage extends IAccountsListing {
+    type: "listAccounts";
+    offset: number;
+}
+
 /** Show an object in Object Details: a click on it. */
 export interface IShowObjectMessage {
     type: "showObject";
@@ -200,5 +239,6 @@ export type InstanceWebviewMessage =
     | IPauseStatusMessage
     | IListSchemasMessage
     | IListObjectsMessage
+    | IListAccountsMessage
     | IShowObjectMessage
     | IObjectActionMessage;
