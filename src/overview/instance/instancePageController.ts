@@ -132,8 +132,14 @@ export class InstancePageController implements IOverviewSubPage {
                         return catalog.listSchemas(connection,
                             { limit, offset, namePrefix: filter });
                     },
-                    (batch) => {
-                        return { type: "schemas", filter, offset, ...batch };
+                    ({ names, ...batch }) => {
+                        return { type: "schemas", filter, offset, ...batch,
+                            names: names.map((schema) => {
+                                return schema.name;
+                            }),
+                            system: names.filter((schema) => {
+                                return schema.system;
+                            }).map((schema) => { return schema.name; }) };
                     },
                     (error) => {
                         return { type: "schemasFailed", filter, offset,

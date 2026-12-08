@@ -108,6 +108,8 @@ export interface IFailedBatchMessage {
 /** The batch of schemas a `listSchemas` asked for. */
 export interface ISchemasMessage extends ISchemasListing, IBatchMessage {
     type: "schemas";
+    /** Those of `names` that are the server's own: not edited. */
+    system: string[];
 }
 
 /** The schemas could not be listed: why, and the batch asked for. */

@@ -994,8 +994,12 @@ describe("InstancePageController's Schemas section", () => {
 
         return {
             catalog: {
-                listSchemas: (connection, options) => {
-                    return listed("schemas", connection.uri, options);
+                // `mysql` stands for the server's own schemas.
+                listSchemas: async (connection, options) => {
+                    return (await listed("schemas", connection.uri, options))
+                        .map((name) => {
+                            return { name, system: name === "mysql" };
+                        });
                 },
                 listObjects: (connection, schema, type, options) => {
                     return listed("objects", connection.uri, schema, type,
@@ -1074,10 +1078,25 @@ describe("InstancePageController's Schemas section", () => {
         ]);
         expect(posted).toEqual([
             { type: "schemas", filter: "sa", offset: 0,
-                names: ["sakila", "sales"], more: true, pageSize: 2 },
+                names: ["sakila", "sales"], system: [], more: true,
+                pageSize: 2 },
             { type: "schemas", filter: "sa", offset: 2, names: ["samples"],
-                more: false, pageSize: 2 },
+                system: [], more: false, pageSize: 2 },
         ]);
+    });
+
+    it("says which schemas listed are the server's own", async () => {
+        const { catalog, resolve } = catalogOf();
+        const { controller, posted } = controllerWith(catalog);
+
+        const listing = controller.onMessage(
+            { type: "listSchemas", filter: "", offset: 0 });
+        resolve(0, ["mysql", "shop"]);
+        await listing;
+
+        expect(posted).toEqual([{ type: "schemas", filter: "", offset: 0,
+            names: ["mysql", "shop"], system: ["mysql"], more: false,
+            pageSize: 2 }]);
     });
 
     it("says why the schemas could not be listed", async () => {

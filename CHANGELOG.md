@@ -16,8 +16,9 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   shows on a schema in the Connections view and on the Database Instance
   page, and an entry in the schema's context menu - opens the same editor
   on an existing schema, where the name cannot be changed, as MariaDB
-  cannot rename a schema. The Schemas section now also updates by itself
-  when a schema is created, changed or dropped.
+  cannot rename a schema. It is not offered on the server's own schemas,
+  such as mysql and information_schema. The Schemas section now also
+  updates by itself when a schema is created, changed or dropped.
 - **A Database Instance page in the Overview.** A click on a connection's
   tile now opens a page about that server in the Overview, with the
   server's host, socket, port, version, platform and start time. A path at

@@ -27,7 +27,9 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   Connections view, and a hover button over the right end of a schema's
   entry on the Database Instance page (`.schema-entry-action`, shown only
   while the pointer is on the entry or the button has the focus; a click
-  on it does not open the schema's tab).
+  on it does not open the schema's tab). **Neither is offered on a
+  system schema** (`isSystemSchemaType`: a `schema_type` other than
+  `User Schema`), where an ALTER always fails.
 - Both go through `editSchema(uri, schema?)` in `extension.ts`; the page
   sends `editSchema` (with or without `schema`) to its controller, which
   calls `IInstanceCatalog.editSchema`.
@@ -104,8 +106,6 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 - It lists only the schema names again: the open schema's object groups
   are not, so a table created from an editor does not show under its
   open schema on the page until it is opened again.
-- Edit Schema is offered on system schemas (`information_schema`,
-  `performance_schema`), where an Apply always fails.
 - Copied from the table editor rather than shared: the SQL Preview
   footer (the page puts `table-editor` on its root and imports
   `tableEditorStyles.css` for it), the panel registry (`#open`,

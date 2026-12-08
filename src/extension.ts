@@ -109,6 +109,7 @@ import { createIconResolver } from "./tree/treeItems.js";
 import {
     ADD_TO_DIAGRAM_COMMAND,
     draggedObjects,
+    isSystemSchemaType,
     objectRefOf,
 } from "./tree/schemaTree.js";
 import {
@@ -2611,7 +2612,10 @@ export const activate = (
                 connectionId, { ...options,
                     includeSystemSchemas: !systemSchemas.hides(ref.uri) });
 
-            return schemas.map((schema) => { return schema.schema_name; });
+            return schemas.map((schema) => {
+                return { name: schema.schema_name,
+                    system: isSystemSchemaType(schema.schema_type) };
+            });
         },
         listObjects: async (ref, schema, type, options) => {
             const connectionId = await connections.connect(ref.uri,
