@@ -104,9 +104,12 @@ export interface IInstanceCatalog {
     };
 }
 
-/** One batch of a listing: its names, and whether more come after it. */
-export interface IBatch {
-    names: string[];
+/**
+ * One batch of a listing: its names (or, for the accounts, what stands
+ * for them), and whether more come after it.
+ */
+export interface IBatch<T = string> {
+    names: T[];
     more: boolean;
     /** How many a batch holds: what the next Load More lists. */
     pageSize: number;
@@ -122,10 +125,10 @@ export interface IBatch {
  *
  * @returns The batch.
  */
-export const listBatch = async (
+export const listBatch = async <T>(
     pageSize: number,
-    list: (limit: number) => Promise<string[]>,
-): Promise<IBatch> => {
+    list: (limit: number) => Promise<T[]>,
+): Promise<IBatch<T>> => {
     const listed = await list(pageSize + 1);
 
     return { names: listed.slice(0, pageSize),

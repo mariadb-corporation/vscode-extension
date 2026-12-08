@@ -368,3 +368,45 @@ export const runningSince = (info: IInstanceInfo): Date | undefined => {
     return info.uptime === undefined
         ? undefined : new Date(info.readAt - info.uptime * 1000);
 };
+
+/**
+ * One account of the server, as `mysql.user` lists it: a user, at the
+ * host it may connect from, or a role, which has no host of its own.
+ */
+export interface IUserAccount {
+    user: string;
+    host: string;
+    role: boolean;
+}
+
+/**
+ * @param value A column's value, as the shell returns it.
+ *
+ * @returns Whether it is true: 1, `"1"`, `"Y"` or `true`.
+ */
+const isTrue = (value: unknown): boolean => {
+    return value === true || value === 1 || value === "1" || value === "Y";
+};
+
+/**
+ * @param rows Rows of `user`, `host` and `role`, as `USERS_SQL` names them.
+ *
+ * @returns The accounts, in their order.
+ */
+export const accountsOf = (
+    rows: ReadonlyArray<Record<string, unknown>>,
+): IUserAccount[] => {
+    return rows.map(({ user, host, role }) => {
+        return { user: String(user ?? ""), host: String(host ?? ""),
+            role: isTrue(role) };
+    });
+};
+
+/**
+ * @param account An account.
+ *
+ * @returns How it is written: `user@host`, a role by its name alone.
+ */
+export const accountName = (account: IUserAccount): string => {
+    return account.role ? account.user : `${account.user}@${account.host}`;
+};

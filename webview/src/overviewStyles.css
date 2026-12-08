@@ -26,6 +26,7 @@
 /* The sandbox tiles' pictures, as the Deployments view's rows have them. */
 @import "@vscode/codicons/dist/codicon.css";
 @import "./tooltip.css";
+@import "./spinner.css";
 
 body {
     margin: 0;
@@ -78,6 +79,7 @@ body.vscode-light .overview {
 .instance-icon,
 .schema-icon-picture,
 .schema-object-icon,
+.account-picture.overview-icon-user,
 .overview-tile-action span,
 .overview-close span {
     display: block;
@@ -155,6 +157,11 @@ body.vscode-light .overview {
 
 .overview-icon-schemaEvent {
     mask-image: url("../../images/light/schemaEvent.svg");
+}
+
+/* A user account's: the REST service users' icon. */
+.overview-icon-user {
+    mask-image: url("../../images/light/mrsUser.svg");
 }
 
 .overview-icon-folder {

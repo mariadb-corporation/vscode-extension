@@ -28,16 +28,19 @@ import {
     OBJECT_TYPES,
     type ObjectType,
 } from "../../../../src/mcp/types.js";
-import type {
-    IObjectsFailedMessage,
-    IObjectsMessage,
-    ISchemasFailedMessage,
-    ISchemasMessage,
-} from "../../../../src/overview/instance/instanceProtocol.js";
 import type { SubPageWebviewMessage } from "../../../../src/overview/overviewProtocol.js";
 import { CollapsibleSection } from "../CollapsibleSection.js";
 import { useSubPageMessages } from "../pages.js";
 import { ScrollFade } from "../ScrollFade.js";
+import {
+    breakable,
+    FilterBox,
+    ListingNotes,
+    LoadMore,
+    loading,
+    withReply,
+    type IListState,
+} from "./listing.js";
 
 /**
  * The Database Instance page's Schemas section, as MySQL Workbench's
@@ -74,62 +77,6 @@ const OBJECT_ACTIONS = Object.fromEntries(OBJECT_TYPES.map((type) => {
 /** The group open when a schema is first opened. */
 const OPEN_FIRST: ObjectType = "table";
 
-/** How long a filter waits for more typing before it lists. */
-const FILTER_DELAY = 250;
-
-/** One listing as shown: what was listed, and what is under way. */
-interface IListState {
-    /** The start of the names listed; empty, all of them. */
-    filter: string;
-    names: string[];
-    /** Whether there are more: Load More. */
-    more: boolean;
-    /** How many the next Load More lists, as the last batch said. */
-    pageSize?: number;
-    /** Whether a listing is under way. */
-    loading: boolean;
-    /** Why the last listing failed. */
-    error?: string;
-}
-
-/**
- * @param filter A listing's filter.
- *
- * @returns The listing, its first batch under way.
- */
-const loading = (filter: string): IListState => {
-    return { filter, names: [], more: false, loading: true };
-};
-
-/**
- * @param last A listing as shown.
- * @param reply A batch of it, or why it could not be listed.
- *
- * @returns The listing with the reply: a batch alone at offset 0, else
- *          after the names shown; the listing as it was where the reply is
- *          for another filter, or its batch does not follow the names
- *          shown (stale), whether it is a batch or why one failed.
- */
-const withReply = (last: IListState,
-    reply: ISchemasMessage | ISchemasFailedMessage | IObjectsMessage
-        | IObjectsFailedMessage): IListState => {
-    if (reply.filter !== last.filter) {
-        return last;
-    }
-    if (reply.offset !== 0 && reply.offset !== last.names.length) {
-        return last;
-    }
-    if (reply.type === "schemasFailed" || reply.type === "objectsFailed") {
-        return { ...last, loading: false, error: reply.message };
-    }
-
-    return { ...last,
-        names: reply.offset === 0 ? reply.names
-            : [...last.names, ...reply.names],
-        more: reply.more, pageSize: reply.pageSize, loading: false,
-        error: undefined };
-};
-
 /**
  * @param schema A schema.
  * @param type An object type.
@@ -140,171 +87,6 @@ const groupKey = (schema: string, type: ObjectType): string => {
     return `${type}:${schema}`;
 };
 
-/**
- * @param name A schema's name.
- *
- * @returns It, with a break allowed after each `_` and `-`, as after a
- *          space.
- */
-const breakable = (name: string): preact.JSX.Element[] => {
-    return name.split(/(?<=[_-])/u).map((part, index) => {
-        return <Fragment key={index}>{index > 0 && <wbr />}{part}</Fragment>;
-    });
-};
-
-/**
- * The last entry of a listing with more than it shows, as the Connections
- * view's Load More row: a click lists the next batch, after the ones shown.
- *
- * @param props `state`, the listing; `class`, the entry's own; `onMore`,
- *              the click.
- *
- * @returns The entry.
- */
-const LoadMore = (props: {
-    state: IListState;
-    class: string;
-    onMore(): void;
-}): preact.JSX.Element => {
-    const { state, onMore } = props;
-    // Shown once a batch said there are more, which says how many.
-    const size = state.pageSize ?? 0;
-
-    return (
-        <button
-            type="button"
-            class={`schema-more ${props.class}`}
-            disabled={state.loading}
-            data-tooltip={`${state.names.length} shown so far. Click to list `
-                + `the next ${size}.`}
-            onClick={onMore}
-        >
-            <span class="codicon codicon-ellipsis" />
-            <span>{state.loading ? "Loading..." : `Load ${size} more...`}</span>
-        </button>
-    );
-};
-
-/**
- * @param props `state`, a listing; `empty`, what it says when it holds
- *              nothing.
- *
- * @returns Its notes: under way, failed, empty.
- */
-const ListingNotes = (props: {
-    state: IListState;
-    empty: string;
-}): preact.JSX.Element => {
-    const { state, empty } = props;
-
-    return (
-        <>
-            {state.error !== undefined && (
-                <div class="schema-note schema-error"
-                    data-tooltip={state.error}>
-                    Could not be listed: {state.error}
-                </div>
-            )}
-            {state.error === undefined && !state.loading
-                && state.names.length === 0 && (
-                <div class="schema-note">{empty}</div>
-            )}
-            {state.loading && state.names.length === 0 && (
-                <div class="schema-note">Loading...</div>
-            )}
-        </>
-    );
-};
-
-/**
- * A heading's filter: a filter button that opens a text box, the focus in
- * it and the button's icon left of it. What is typed is listed for after a
- * pause; left empty, the text box goes back to the button; Escape clears
- * it at once.
- *
- * @param props `noun`, what it filters; `applied`, the filter listed for;
- *              `onFilter`, a new one to list for; `permanent`, whether the
- *              button is always shown, not on hover only; `onOpen`, the
- *              button clicked.
- *
- * @returns The filter.
- */
-const FilterBox = (props: {
-    noun: string;
-    applied: string;
-    onFilter(filter: string): void;
-    permanent?: boolean;
-    onOpen?(): void;
-}): preact.JSX.Element => {
-    const { noun, applied, onFilter, permanent, onOpen } = props;
-    const [typed, setTyped] = useState(applied);
-    const [filtering, setFiltering] = useState(applied !== "");
-    const input = useRef<HTMLInputElement>(null);
-
-    // Opened from its button: typed into at once.
-    useEffect(() => {
-        if (filtering) {
-            input.current?.focus();
-        }
-    }, [filtering]);
-
-    // A pause in typing lists for it.
-    useEffect(() => {
-        const next = typed.trim();
-        if (next === applied) {
-            return undefined;
-        }
-        const timer = setTimeout(() => { onFilter(next); }, FILTER_DELAY);
-
-        return () => { clearTimeout(timer); };
-    }, [typed]);
-
-    if (!filtering) {
-        return (
-            <button
-                type="button"
-                class={"schema-filter-button codicon codicon-filter"
-                    + (permanent === true ? " permanent" : "")}
-                aria-label={`Filter the ${noun}`}
-                data-tooltip={`Filter the ${noun} by the start of their names`}
-                onClick={() => {
-                    setFiltering(true);
-                    onOpen?.();
-                }}
-            />
-        );
-    }
-
-    return (
-        <span class="schema-filter-box">
-            <span class="schema-filter-icon codicon codicon-filter" />
-            <input
-                ref={input}
-                type="search"
-                class="schema-filter"
-                placeholder="Filter"
-                aria-label={`Filter the ${noun} by the start of their names`}
-                value={typed}
-                onInput={(event) => { setTyped(event.currentTarget.value); }}
-                // Left empty, it goes back to its button.
-                onBlur={() => {
-                    if (typed.trim() === "") {
-                        setFiltering(false);
-                    }
-                }}
-                onKeyDown={(event) => {
-                    if (event.key === "Escape") {
-                        setTyped("");
-                        setFiltering(false);
-                        if (applied !== "") {
-                            onFilter("");
-                        }
-                    }
-                }}
-            />
-        </span>
-    );
-};
 
 /**
  * One group of an opened schema: its heading, with a filter that shows on

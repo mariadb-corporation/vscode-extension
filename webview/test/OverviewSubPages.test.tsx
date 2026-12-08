@@ -540,17 +540,29 @@ describe("The Database Instance page", () => {
     });
 });
 
+/**
+ * @returns What the page sent its controller, in order.
+ *
+ * @param section The messages of one section: of User Accounts, or of
+ *                any other.
+ */
+const sentBy = (section: "accounts" | "others"): unknown[] => {
+    return posted.flatMap((message) => {
+        const sentOut = message as unknown as OverviewWebviewMessage;
+        if (sentOut.type !== "page") {
+            return [];
+        }
+        const isAccounts = sentOut.message.type === "listAccounts";
+
+        return isAccounts === (section === "accounts")
+            ? [sentOut.message] : [];
+    });
+};
+
 describe("The Database Instance page's Schemas section", () => {
     const key = pageKey(PAGE);
 
-    /** @returns What the page sent its controller, in order. */
-    const sent = (): unknown[] => {
-        return posted.flatMap((message) => {
-            const sentOut = message as unknown as OverviewWebviewMessage;
-
-            return sentOut.type === "page" ? [sentOut.message] : [];
-        });
-    };
+    const sent = (): unknown[] => { return sentBy("others"); };
 
     const section = (): Element | null => {
         return host.querySelector("section[aria-label='Schemas']");
@@ -912,5 +924,149 @@ describe("The Database Instance page's Schemas section", () => {
         await pause();
         expect(sent()).toEqual([{ type: "listObjects", schema: "sakila",
             objectType: "view", offset: 0, filter: "" }]);
+    });
+});
+
+describe("The Database Instance page's User Accounts section", () => {
+    const key = pageKey(PAGE);
+
+    const sent = (): unknown[] => { return sentBy("accounts"); };
+
+    const section = (): Element | null => {
+        return host.querySelector("section[aria-label='User Accounts']");
+    };
+
+    /** @returns Each account's entry: its tooltip, picture and text. */
+    const entries = (): string[][] => {
+        return [...section()!.querySelectorAll(
+            ".account-entry:not(.schema-more)")].map((entry) => {
+            return [entry.getAttribute("data-tooltip") ?? "",
+                entry.querySelector(".account-picture")?.className ?? "",
+                entry.querySelector(".account-text")?.textContent ?? ""];
+        });
+    };
+
+    const toggle = (): Element | null => {
+        return section()!.querySelector(".overview-subsection-toggle");
+    };
+
+    /**
+     * Mounts the page and reaches the server: nothing listed while the
+     * section is collapsed, as it starts.
+     */
+    const reach = async (): Promise<void> => {
+        await mount(PAGE);
+        expect(toggle()?.getAttribute("aria-expanded")).toBe("false");
+        await send({ type: "page", key,
+            message: { type: "instanceInfo", info: INFO } });
+        expect(sent()).toEqual([]);
+        expect(section()!.querySelector(".account-grid")).toBeNull();
+    };
+
+    /** Reaches the server and expands the section. */
+    const expand = async (): Promise<void> => {
+        await reach();
+        await click(toggle());
+    };
+
+    it("lists the accounts once the server is reached, roles told apart",
+        async () => {
+            await expand();
+            expect(sent()).toEqual([
+                { type: "listAccounts", filter: "", offset: 0 }]);
+            // A spinner while the first batch is under way.
+            expect(section()!.querySelector(
+                ".listing-loading .spinner")).not.toBeNull();
+
+            await send({ type: "page", key, message: { type: "accounts",
+                offset: 0, pageSize: 2, filter: "", more: true,
+                names: [{ user: "root", host: "localhost", role: false },
+                    { user: "app_readers", host: "", role: true }] } });
+            expect(entries()).toEqual([
+                ["root@localhost",
+                    "account-picture overview-icon-user", "root@localhost"],
+                ["Role app_readers",
+                    "account-picture codicon codicon-organization",
+                    "app_readersRole"],
+            ]);
+            posted.length = 0;
+
+            // The grid's last entry: the next batch only.
+            const more = section()!.querySelector(
+                ".account-grid > .schema-more");
+            expect(more?.textContent).toBe("Load 2 more...");
+            await click(more);
+            expect(sent()).toEqual([
+                { type: "listAccounts", filter: "", offset: 2 }]);
+            expect(more?.querySelector(".spinner")).not.toBeNull();
+            await send({ type: "page", key, message: { type: "accounts",
+                offset: 2, pageSize: 2, filter: "", more: false,
+                names: [{ user: "app", host: "%", role: false }] } });
+            expect(entries().map(([tooltip]) => { return tooltip; }))
+                .toEqual(["root@localhost", "Role app_readers", "app@%"]);
+            expect(section()!.querySelector(".schema-more")).toBeNull();
+        });
+
+    it("calls an empty user name <anonymous>, in italics", async () => {
+        await expand();
+        await send({ type: "page", key, message: { type: "accounts",
+            offset: 0, pageSize: 2, filter: "", more: false,
+            names: [{ user: "", host: "localhost", role: false }] } });
+
+        expect(entries()).toEqual([["<anonymous>@localhost",
+            "account-picture overview-icon-user", "<anonymous>@localhost"]]);
+        expect(section()!.querySelector(".account-user")?.classList
+            .contains("anonymous")).toBe(true);
+    });
+
+    it("filters by the start of the users' names", async () => {
+        await expand();
+        posted.length = 0;
+
+        await click(section()!.querySelector(".schema-filter-button"));
+        const filter = section()!.querySelector<HTMLInputElement>(
+            ".schema-filter");
+        await act(async () => {
+            filter!.value = "ap";
+            filter!.dispatchEvent(new Event("input", { bubbles: true }));
+            await Promise.resolve();
+        });
+        await act(async () => {
+            await new Promise((resolve) => { setTimeout(resolve, 300); });
+        });
+
+        expect(sent()).toEqual([
+            { type: "listAccounts", filter: "ap", offset: 0 }]);
+        await send({ type: "page", key, message: { type: "accounts",
+            offset: 0, pageSize: 2, filter: "ap", more: false, names: [] } });
+        expect(section()?.textContent).toContain(
+            "No user's name starts with \"ap\".");
+    });
+
+    it("says where mysql.user may not be read", async () => {
+        await expand();
+        const denied = "MySQL Error (1142): SELECT command denied to user "
+            + "'app'@'%' for table 'user'";
+
+        await send({ type: "page", key, message: { type: "accountsFailed",
+            filter: "", offset: 0, message: denied, denied: true } });
+
+        const note = section()!.querySelector(".account-denied");
+        expect(note?.textContent).toContain(
+            "Your account may not read mysql.user, so the user accounts "
+            + "cannot be listed.");
+        expect(note?.getAttribute("data-tooltip")).toBe(denied);
+        expect(section()!.querySelector(".account-grid")).toBeNull();
+    });
+
+    it("says why the accounts could not be listed otherwise", async () => {
+        await expand();
+        await send({ type: "page", key, message: { type: "accountsFailed",
+            filter: "", offset: 0, message: "Lost connection",
+            denied: false } });
+
+        expect(section()!.querySelector(".account-denied")).toBeNull();
+        expect(section()!.querySelector(".schema-error")?.textContent)
+            .toBe("Could not be listed: Lost connection");
     });
 });

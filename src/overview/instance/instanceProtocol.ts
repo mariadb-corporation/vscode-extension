@@ -16,7 +16,7 @@
  */
 
 import type { ObjectType } from "../../mcp/types.js";
-import type { IInstanceInfo } from "./instanceModel.js";
+import type { IInstanceInfo, IUserAccount } from "./instanceModel.js";
 import type { DetailsAction } from "../../details/objectDetails.js";
 import type { IBatch } from "./instanceCatalog.js";
 import type { IStatusPoint } from "./instanceStatus.js";
@@ -95,7 +95,7 @@ export interface IObjectsListing {
  * A batch of a listing: its first at `offset` 0, else one to add after
  * those shown.
  */
-interface IBatchMessage extends IBatch {
+interface IBatchMessage<T = string> extends IBatch<T> {
     offset: number;
 }
 
@@ -123,6 +123,31 @@ export interface IObjectsFailedMessage extends IObjectsListing {
     message: string;
 }
 
+/**
+ * What the accounts' listing is of: the start of the users' names (empty,
+ * all of them).
+ */
+export interface IAccountsListing {
+    filter: string;
+}
+
+/** The batch of accounts a `listAccounts` asked for. */
+export interface IAccountsMessage
+    extends IAccountsListing, IBatchMessage<IUserAccount> {
+    type: "accounts";
+}
+
+/**
+ * The accounts could not be listed: why, the batch asked for, and whether
+ * the user lacks the privilege to read `mysql.user`.
+ */
+export interface IAccountsFailedMessage extends IAccountsListing {
+    type: "accountsFailed";
+    offset: number;
+    message: string;
+    denied: boolean;
+}
+
 export type InstanceHostMessage =
     | IInstanceInfoMessage
     | IInstanceFailedMessage
@@ -134,7 +159,9 @@ export type InstanceHostMessage =
     | ISchemasMessage
     | ISchemasFailedMessage
     | IObjectsMessage
-    | IObjectsFailedMessage;
+    | IObjectsFailedMessage
+    | IAccountsMessage
+    | IAccountsFailedMessage;
 
 /** Read the server again, after it failed: the page's Connect. */
 export interface IInstanceRetryMessage {
@@ -175,6 +202,16 @@ export interface IListObjectsMessage extends IObjectsListing {
     offset: number;
 }
 
+/**
+ * List a batch of the accounts whose users' names start with `filter`
+ * (empty: all), after the first `offset`: the User Accounts section shown
+ * or its filter changed (0), or its Load More (as many as are shown).
+ */
+export interface IListAccountsMessage extends IAccountsListing {
+    type: "listAccounts";
+    offset: number;
+}
+
 /** Show an object in Object Details: a click on it. */
 export interface IShowObjectMessage {
     type: "showObject";
@@ -200,5 +237,6 @@ export type InstanceWebviewMessage =
     | IPauseStatusMessage
     | IListSchemasMessage
     | IListObjectsMessage
+    | IListAccountsMessage
     | IShowObjectMessage
     | IObjectActionMessage;
