@@ -32,6 +32,13 @@ export interface IBatchRequest {
  * time, through the MCP server's `db.list_schemas` and `db.list_objects`
  * on the connection's UI session. Nothing is listed before it is shown.
  */
+/** A schema the Schemas section lists. */
+export interface IListedSchema {
+    name: string;
+    /** Whether it is one of the server's own, which is not edited. */
+    system: boolean;
+}
+
 export interface IInstanceCatalog {
     /**
      * @param connection The connection.
@@ -39,13 +46,13 @@ export interface IInstanceCatalog {
      *                start of their names (a prefix, whatever its case);
      *                empty, all of them.
      *
-     * @returns The schemas' names, as the Connections view lists them:
-     *          its system schemas left out where it hides them.
+     * @returns The schemas, as the Connections view lists them: its
+     *          system schemas left out where it hides them.
      */
     listSchemas(
         connection: IOverviewConnectionRef,
         options: IBatchRequest,
-    ): Promise<string[]>;
+    ): Promise<IListedSchema[]>;
 
     /**
      * @param connection The connection.

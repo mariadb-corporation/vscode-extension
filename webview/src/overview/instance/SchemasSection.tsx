@@ -211,6 +211,8 @@ export const SchemasSection = (props: {
     // Counts the reads of the server listed for: a new one lists an opened
     // schema's open groups again.
     const [generation, setGeneration] = useState(0);
+    // The server's own schemas listed: they get no Edit Schema button.
+    const [system, setSystem] = useState<ReadonlySet<string>>(new Set());
     // A new read of the server drops the groups listed before it.
     const listing = useListing<string>(reached, collapsed,
         (filter, offset) => { send({ type: "listSchemas", filter, offset }); },
@@ -221,7 +223,16 @@ export const SchemasSection = (props: {
     const schemas = listing.state;
     useSubPageMessages(pageKey, (message) => {
         switch (message.type) {
-            case "schemas":
+            case "schemas": {
+                listing.reply(message);
+                if (message.system.length > 0) {
+                    setSystem((last) => {
+                        return new Set([...last, ...message.system]);
+                    });
+                }
+                break;
+            }
+
             case "schemasFailed": {
                 listing.reply(message);
                 break;
@@ -442,17 +453,20 @@ export const SchemasSection = (props: {
                                                 {breakable(name)}
                                             </span>
                                         </button>
-                                        <button
-                                            type="button"
-                                            class={"schema-entry-action "
-                                                + "codicon codicon-edit"}
-                                            aria-label={`Edit Schema ${name}`}
-                                            data-tooltip="Edit Schema…"
-                                            onClick={() => {
-                                                send({ type: "editSchema",
-                                                    schema: name });
-                                            }}
-                                        />
+                                        {!system.has(name) && (
+                                            <button
+                                                type="button"
+                                                class={"schema-entry-action "
+                                                    + "codicon codicon-edit"}
+                                                aria-label={
+                                                    `Edit Schema ${name}`}
+                                                data-tooltip="Edit Schema…"
+                                                onClick={() => {
+                                                    send({ type: "editSchema",
+                                                        schema: name });
+                                                }}
+                                            />
+                                        )}
                                     </span>
                                     {position === rowEnd && panel}
                                 </Fragment>

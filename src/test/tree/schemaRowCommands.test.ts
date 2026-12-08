@@ -262,6 +262,24 @@ describe("the menus of the schema and object commands", () => {
             expect(current).toContain("mariadb.mrs.addSchema");
         });
 
+    it("offers Edit Schema on a user schema, not on a system one", () => {
+        expect(commandsOn("mariadbSchema")).toContain("mariadb.editSchema");
+        expect(commandsOn("mariadbSchema.current"))
+            .toContain("mariadb.editSchema");
+        for (const system of ["mariadbSchema.system",
+            "mariadbSchema.current.system"]) {
+            const offered = commandsOn(system);
+            expect(offered).not.toContain("mariadb.editSchema");
+            // The rest is a schema's as ever.
+            expect(offered).toContain("mariadb.dropSchema");
+            expect(offered).toContain("mariadb.copyToClipboard");
+        }
+        expect(commandsOn("mariadbSchema.system"))
+            .toContain("mariadb.setCurrentSchema");
+        expect(commandsOn("mariadbSchema.current.system"))
+            .not.toContain("mariadb.setCurrentSchema");
+    });
+
     it("offers Show or Hide System Schemas by the connection's state", () => {
         const shown = commandsOn(
             "mariadbConnection.connected.systemShown.unfiltered.notDefault");

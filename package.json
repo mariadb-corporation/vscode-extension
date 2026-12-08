@@ -2111,12 +2111,12 @@
         },
         {
           "command": "mariadb.mrs.addSchema",
-          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?$/",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?(\\.system)?$/",
           "group": "5_mrs@1"
         },
         {
           "command": "mariadb.msm.importLiveSchema",
-          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?$/",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?(\\.system)?$/",
           "group": "6_msm@1"
         },
         {
@@ -2141,7 +2141,7 @@
         },
         {
           "submenu": "mariadb.dumpLoad",
-          "when": "view == mariadb.connections && viewItem =~ /^mariadbConnection\\./ || view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?$/ || view == mariadb.connections && viewItem =~ /^mariadbObject\\.(table|view)$/",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbConnection\\./ || view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?(\\.system)?$/ || view == mariadb.connections && viewItem =~ /^mariadbObject\\.(table|view)$/",
           "group": "2_data@1"
         },
         {
@@ -2641,22 +2641,22 @@
         },
         {
           "command": "mariadb.setCurrentSchema",
-          "when": "view == mariadb.connections && viewItem == mariadbSchema",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.system)?$/",
           "group": "0_current@1"
         },
         {
           "submenu": "mariadb.copyToClipboard",
-          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?$/ || view == mariadb.connections && viewItem =~ /^mariadbObject\\./",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?(\\.system)?$/ || view == mariadb.connections && viewItem =~ /^mariadbObject\\./",
           "group": "4_clipboard@1"
         },
         {
           "submenu": "mariadb.sendToEditor",
-          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?$/ || view == mariadb.connections && viewItem =~ /^mariadbObject\\./",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?(\\.system)?$/ || view == mariadb.connections && viewItem =~ /^mariadbObject\\./",
           "group": "4_clipboard@2"
         },
         {
           "command": "mariadb.dropSchema",
-          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?$/",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?(\\.system)?$/",
           "group": "9_drop@1"
         },
         {
@@ -3531,17 +3531,17 @@
         },
         {
           "command": "mariadb.dumpSchemas",
-          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?$/",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?(\\.system)?$/",
           "group": "1_dump@1"
         },
         {
           "command": "mariadb.loadTableDump",
-          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?$/",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?(\\.system)?$/",
           "group": "2_load@1"
         },
         {
           "command": "mariadb.copySchemas",
-          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?$/",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbSchema(\\.current)?(\\.system)?$/",
           "group": "3_copy@1"
         },
         {

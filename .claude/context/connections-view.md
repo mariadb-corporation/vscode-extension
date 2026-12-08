@@ -97,6 +97,15 @@ dba@localhost:3310/world      connection (icon by scheme; "default" if default)
   `5_schemas` starts with **Add Schema…**; a schema row has **Edit
   Schema…** as its hover icon and in its menu - both open the schema
   editor ([schema-editor.md](schema-editor.md)).
+- A schema row's `contextValue` is
+  `mariadbSchema[.current][.system]`: `.current` on the current schema,
+  `.system` on one whose `schema_type` is not `User Schema`
+  (`isSystemSchemaType` in `src/tree/schemaTree.ts`, the split
+  `include_system_schemas` makes). The schema row clauses match
+  `/^mariadbSchema(\.current)?(\.system)?$/`; Edit Schema's
+  `/^mariadbSchema(\.current)?$/` leaves it off system schemas, and Set
+  As Current Schema's `/^mariadbSchema(\.system)?$/` off the current
+  one.
 - A connection in the shared MCP list is described `MCP` in the tree, and
   `MCP, default` when it is both. The view lists **both** lists: the checkbox
   says who else may open a connection, not whether this extension can.

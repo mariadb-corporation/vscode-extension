@@ -330,6 +330,21 @@ describe("createTreeItem for a schema", () => {
 
         expect(item.description).toBe(schemaType);
         expect(item.tooltip).toBe(`mysql (${schemaType})`);
+        // Kept from the schema editor.
+        expect(item.contextValue).toBe("mariadbSchema.system");
+    });
+
+    it("marks a current system schema as both", () => {
+        const item = createTreeItem({
+            kind: "schema",
+            uri: "dba@h",
+            schema: "mysql",
+            schemaType: "System Schema",
+            comment: "",
+            current: true,
+        }, resolveIcon);
+
+        expect(item.contextValue).toBe("mariadbSchema.current.system");
     });
 });
 

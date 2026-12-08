@@ -103,7 +103,7 @@ describe("New MSM Project from Schema", () => {
             return entry.command === MSM_IMPORT_COMMAND;
         })).toEqual([{ command: MSM_IMPORT_COMMAND,
             when: "view == mariadb.connections"
-                + " && viewItem =~ /^mariadbSchema(\\.current)?$/",
+                + " && viewItem =~ /^mariadbSchema(\\.current)?(\\.system)?$/",
             group: "6_msm@1" }]);
         expect(menus.commandPalette).toContainEqual(
             { command: MSM_IMPORT_COMMAND, when: "false" });

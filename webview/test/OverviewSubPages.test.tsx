@@ -601,7 +601,7 @@ describe("The Database Instance page's Schemas section", () => {
                 { type: "listSchemas", filter: "", offset: 0 }]);
             expect(section()?.textContent).toContain("Loading...");
 
-            await send({ type: "page", key, message: { type: "schemas", offset: 0, pageSize: 2,
+            await send({ type: "page", key, message: { type: "schemas", system: [], offset: 0, pageSize: 2,
                 filter: "", names: ["sakila", "world_x-data"], more: true } });
             expect(icons()).toEqual(["sakila", "world_x-data"]);
             // A break is allowed after `_` and `-`.
@@ -621,14 +621,14 @@ describe("The Database Instance page's Schemas section", () => {
             expect(sent()).toEqual([
                 { type: "listSchemas", filter: "", offset: 2 }]);
             expect(more?.textContent).toBe("Loading...");
-            await send({ type: "page", key, message: { type: "schemas",
+            await send({ type: "page", key, message: { type: "schemas", system: [],
                 offset: 2, pageSize: 2, filter: "", names: ["zoo"],
                 more: false } });
             expect(icons()).toEqual(["sakila", "world_x-data", "zoo"]);
             expect(host.querySelector(".schema-more")).toBeNull();
 
             // A batch that does not follow those shown is stale.
-            await send({ type: "page", key, message: { type: "schemas",
+            await send({ type: "page", key, message: { type: "schemas", system: [],
                 offset: 7, pageSize: 2, filter: "", names: ["late"],
                 more: false } });
             expect(icons()).toEqual(["sakila", "world_x-data", "zoo"]);
@@ -637,7 +637,7 @@ describe("The Database Instance page's Schemas section", () => {
     it("filters by the start of the names, after a pause in typing",
         async () => {
             await reach();
-            await send({ type: "page", key, message: { type: "schemas", offset: 0, pageSize: 2,
+            await send({ type: "page", key, message: { type: "schemas", system: [], offset: 0, pageSize: 2,
                 filter: "", names: ["sakila", "world"], more: false } });
             posted.length = 0;
 
@@ -662,10 +662,10 @@ describe("The Database Instance page's Schemas section", () => {
                 { type: "listSchemas", filter: "wor", offset: 0 }]);
 
             // A listing for the filter before is stale.
-            await send({ type: "page", key, message: { type: "schemas", offset: 0, pageSize: 2,
+            await send({ type: "page", key, message: { type: "schemas", system: [], offset: 0, pageSize: 2,
                 filter: "", names: ["sakila", "world"], more: false } });
             expect(icons()).toEqual([]);
-            await send({ type: "page", key, message: { type: "schemas", offset: 0, pageSize: 2,
+            await send({ type: "page", key, message: { type: "schemas", system: [], offset: 0, pageSize: 2,
                 filter: "wor", names: [], more: false } });
             expect(section()?.textContent).toContain(
                 "No schema's name starts with \"wor\".");
@@ -673,7 +673,7 @@ describe("The Database Instance page's Schemas section", () => {
 
     it("keeps what it listed when collapsed and expanded again", async () => {
         await reach();
-        await send({ type: "page", key, message: { type: "schemas", offset: 0,
+        await send({ type: "page", key, message: { type: "schemas", system: [], offset: 0,
             pageSize: 2, filter: "", names: ["sakila", "world"],
             more: false } });
         posted.length = 0;
@@ -707,7 +707,7 @@ describe("The Database Instance page's Schemas section", () => {
         };
         try {
             await reach();
-            await send({ type: "page", key, message: { type: "schemas", offset: 0, pageSize: 2,
+            await send({ type: "page", key, message: { type: "schemas", system: [], offset: 0, pageSize: 2,
                 filter: "", names: ["a", "b", "c", "d", "e"], more: false } });
 
             await click(iconOf("a"));
@@ -728,7 +728,7 @@ describe("The Database Instance page's Schemas section", () => {
     it("opens a schema as a tab, Tables listed at once, the rest when "
         + "opened", async () => {
         await reach();
-        await send({ type: "page", key, message: { type: "schemas", offset: 0, pageSize: 2,
+        await send({ type: "page", key, message: { type: "schemas", system: [], offset: 0, pageSize: 2,
             filter: "", names: ["sakila", "world"], more: false } });
         posted.length = 0;
 
@@ -785,7 +785,7 @@ describe("The Database Instance page's Schemas section", () => {
 
     it("lists a group again that failed, once it opens again", async () => {
         await reach();
-        await send({ type: "page", key, message: { type: "schemas", offset: 0,
+        await send({ type: "page", key, message: { type: "schemas", system: [], offset: 0,
             pageSize: 2, filter: "", names: ["sakila"], more: false } });
         await click(iconOf("sakila"));
         await send({ type: "page", key, message: { type: "objectsFailed",
@@ -807,7 +807,7 @@ describe("The Database Instance page's Schemas section", () => {
     it("lists an opened schema's groups again after a new read",
         async () => {
             await reach();
-            await send({ type: "page", key, message: { type: "schemas",
+            await send({ type: "page", key, message: { type: "schemas", system: [],
                 offset: 0, pageSize: 2, filter: "", names: ["sakila"],
                 more: false } });
             await click(iconOf("sakila"));
@@ -830,7 +830,7 @@ describe("The Database Instance page's Schemas section", () => {
     it("edits a table and selects a table's or view's rows on hover",
         async () => {
             await reach();
-            await send({ type: "page", key, message: { type: "schemas", offset: 0, pageSize: 2,
+            await send({ type: "page", key, message: { type: "schemas", system: [], offset: 0, pageSize: 2,
                 filter: "", names: ["sakila"], more: false } });
             await click(iconOf("sakila"));
             await click(host.querySelectorAll(".schema-panel "
@@ -889,7 +889,7 @@ describe("The Database Instance page's Schemas section", () => {
     it("edits a schema from its hover button, without opening it",
         async () => {
             await reach();
-            await send({ type: "page", key, message: { type: "schemas",
+            await send({ type: "page", key, message: { type: "schemas", system: [],
                 offset: 0, pageSize: 2, filter: "", names: ["sakila"],
                 more: false } });
             posted.length = 0;
@@ -902,10 +902,22 @@ describe("The Database Instance page's Schemas section", () => {
             expect(host.querySelector(".schema-panel")).toBeNull();
         });
 
+    it("has no Edit Schema button on the server's own schemas", async () => {
+        await reach();
+        await send({ type: "page", key, message: { type: "schemas",
+            system: ["mysql"], offset: 0, pageSize: 2, filter: "",
+            names: ["mysql", "sakila"], more: false } });
+
+        expect(host.querySelector(
+            "button[aria-label='Edit Schema mysql']")).toBeNull();
+        expect(host.querySelector(
+            "button[aria-label='Edit Schema sakila']")).not.toBeNull();
+    });
+
     it("lists the schemas again when they changed, the filter kept",
         async () => {
             await reach();
-            await send({ type: "page", key, message: { type: "schemas",
+            await send({ type: "page", key, message: { type: "schemas", system: [],
                 offset: 0, pageSize: 2, filter: "", names: ["sakila"],
                 more: false } });
             posted.length = 0;
@@ -916,7 +928,7 @@ describe("The Database Instance page's Schemas section", () => {
             expect(sent()).toEqual([
                 { type: "listSchemas", filter: "", offset: 0 }]);
 
-            await send({ type: "page", key, message: { type: "schemas",
+            await send({ type: "page", key, message: { type: "schemas", system: [],
                 offset: 0, pageSize: 2, filter: "",
                 names: ["sakila", "shop"], more: false } });
 
@@ -925,7 +937,7 @@ describe("The Database Instance page's Schemas section", () => {
 
     it("filters a group from the button on its heading", async () => {
         await reach();
-        await send({ type: "page", key, message: { type: "schemas", offset: 0, pageSize: 2,
+        await send({ type: "page", key, message: { type: "schemas", system: [], offset: 0, pageSize: 2,
             filter: "", names: ["sakila"], more: false } });
         await click(iconOf("sakila"));
         posted.length = 0;

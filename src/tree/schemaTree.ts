@@ -344,6 +344,17 @@ export const objectRefOf = (row: IObjectRow): ISchemaObjectRef => {
  */
 export const USER_SCHEMA = "User Schema";
 
+/**
+ * @param type A schema's type, as `db.list_schemas` gives it.
+ *
+ * @returns Whether it is one of the server's own schemas (`mysql`,
+ *          `information_schema`, `performance_schema`, `sys`), which the
+ *          schema editor does not edit: an ALTER of it fails.
+ */
+export const isSystemSchemaType = (type: string | undefined): boolean => {
+    return type !== undefined && type !== USER_SCHEMA;
+};
+
 /** A row of a schema's subtree. */
 export class SchemaSubtreeItem<T> extends vscode.TreeItem {
     public constructor(
@@ -369,13 +380,14 @@ export class SchemaTreeItem<T extends ISchemaRow>
         const current = node.current === true;
         super(node, node.schema, current ? "schemaCurrent.svg" : "schema.svg",
             true, resolveIcon);
-        // `.current` keeps Set As Current Schema off the one that is.
-        this.contextValue = current ? `${prefix}Schema.current`
-            : `${prefix}Schema`;
+        // `.current` keeps Set As Current Schema off the one that is,
+        // `.system` Edit Schema off the server's own.
+        const type = node.schemaType;
+        this.contextValue = `${prefix}Schema${current ? ".current" : ""}${
+            isSystemSchemaType(type) ? ".system" : ""}`;
 
         // Only a system schema says what it is: a column of "User Schema"
         // down the tree is what the user came for and tells them nothing.
-        const type = node.schemaType;
         this.description = type === undefined || type === USER_SCHEMA
             ? undefined : type;
         const tooltip = node.comment

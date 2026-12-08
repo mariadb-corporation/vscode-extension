@@ -195,7 +195,9 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   group's heading has a filter button at its right, shown on hover; the
   section's heading has one always shown, and right of it a **`+`, Add
   Schema**, which opens the schema editor on a new schema; **a schema's
-  entry has an Edit Schema button** over its right end, shown only while
+  entry has an Edit Schema button** over its right end (none on a system
+  schema: `listSchemas` gives `{ name, system }` and the `schemas`
+  message a `system` list of the batch's system names), shown only while
   the pointer is on the entry (the entry and the button share a
   `.schema-entry` span: a button cannot hold another). The section lists
   again, its filter kept, when the host says the schemas changed
