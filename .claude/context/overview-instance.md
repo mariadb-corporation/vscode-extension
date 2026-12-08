@@ -9,7 +9,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 
 | File | Purpose |
 | --- | --- |
-| `src/overview/instance/instanceModel.ts` | `IInstanceInfo`, the variables and plugins read (`INFO_VARIABLES`, `INFO_STATUS`, `INFO_PLUGINS`), turning name / value rows into it (`variablesOf`, `instanceInfoOf`, `featuresOf`, `directoriesOf`), `formatDuration`, `runningSince`; `IUserAccount`, `accountsOf`, `accountName` (`user@host`, a MariaDB role by its name). Pure; shared by the webview and the host. |
+| `src/overview/instance/instanceModel.ts` | `IInstanceInfo`, the variables and plugins read (`INFO_VARIABLES`, `INFO_STATUS`, `INFO_PLUGINS`), turning name / value rows into it (`variablesOf`, `instanceInfoOf`, `featuresOf`, `directoriesOf`), `formatDuration`, `runningSince`; `IUserAccount`, `accountsOf`, `accountName` (`user@host`; a role without a host - MariaDB's - by its name, a MySQL role, which has one, with it). Pure; shared by the webview and the host. |
 | `src/overview/instance/instanceStatus.ts` | The live status: `STATUS_INTERVAL`, `STATUS_WINDOW`, `STATUS_GAP`, `STATUS_VARIABLES`, a sample (`statusSampleOf`) and the cards' figures from two samples (`statusPointOf`), `pointsWithin`. Pure; shared. |
 | `src/overview/instance/instanceReader.ts` | `IInstanceReader`, the one place with the page's SQL (`INFO_SQL`, `STATUS_SQL`), `usersSql` (the User Accounts batch from `mysql.user`), and `SqlInstanceReader` over a `RowsQuery` (in `extension.ts`: `connect` on the UI Backend, `executeSql`, `rowsOf`). |
 | `src/overview/instance/instanceMonitor.ts` | `InstanceMonitors` / `InstanceMonitor`: per connection, its holders (the tabs) and one `PollState` - `polling`, `paused`, `denied`, `unreachable` - polled only with a holder and `polling`, so `hold` itself respects a stop; the watchers told of each point, the points of the window; `release` (a tab closed), `stop` (the tile's mark or the page's pause: `paused`), `resume` (back to `polling`), `reached` (the page read the server: `unreachable` back to `polling`), `retain` (deleted connections); a failed read turns it `denied` (a privilege error) or `unreachable`, its holders kept. |
@@ -209,8 +209,9 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   Backend session - no MCP tool lists them, the user's call), users
   before roles, by name and host, `schemaPageSize` a batch with the same
   "Load N more..." entry and a filter on the heading (the start of the
-  user's name, whatever its case: `LOWER(User) LIKE`, `%` and `_`
-  escaped). Large icons in a grid of entries at least 210px wide: a user
+  user's name, whatever its case: `LOWER(User) LIKE LOWER(...)`, both
+  sides lowered by the server; `!`, `%` and `_` escaped with `ESCAPE '!'`,
+  as a backslash means two under `NO_BACKSLASH_ESCAPES`). Large icons in a grid of entries at least 210px wide: a user
   as `mrsUser.svg` (`overview-icon-user`, 32px) with its name over
   `@host` (an empty user name, an anonymous account, as `<anonymous>` in
   italics); a role as the `organization` codicon, the same size, its name
