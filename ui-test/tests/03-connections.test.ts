@@ -658,6 +658,30 @@ describe("Connections", () => {
                 }, "uitest's tables", SERVER_TIMEOUT);
                 await screenshot("03-instance-schemas");
 
+                // The User Accounts section starts collapsed, listed only
+                // once expanded: the sandbox's root and MariaDB's own
+                // mariadb.sys among its accounts.
+                const users = "section[aria-label='User Accounts']";
+                const usersToggle = await view.findWebElement(By.css(
+                    `${users} .overview-subsection-toggle`));
+                const usersCollapsed = await usersToggle
+                    .getAttribute("aria-expanded") === "false";
+                await usersToggle.click();
+                const accounts = await waitFor(async () => {
+                    const names = await Promise.all((await view
+                        .findWebElements(By.css(`${users} .account-entry`
+                            + ":not(.schema-more)"))).map(async (entry) => {
+                        return await entry.getAttribute("data-tooltip");
+                    }));
+
+                    return names.length > 0 ? names : undefined;
+                }, "the user accounts", SERVER_TIMEOUT);
+                // Below the Schemas: scrolled up, to be in the screenshot.
+                await usersToggle.getDriver().executeScript(
+                    "arguments[0].scrollIntoView({ block: 'start' });",
+                    await view.findWebElement(By.css(users)));
+                await screenshot("03-instance-users");
+
                 // Back home, the tile says its status is polled, and its
                 // mark stops that.
                 await (await view.findWebElement(By.css(
@@ -674,7 +698,7 @@ describe("Connections", () => {
                     return (await view.findWebElements(badge)).length === 0;
                 }, "the polling mark to go");
 
-                return { ...page, tables };
+                return { ...page, tables, usersCollapsed, accounts };
             });
             await new EditorView().closeEditor(OVERVIEW_TITLE);
 
@@ -686,6 +710,10 @@ describe("Connections", () => {
                 ["Server Directories", "Available Server Features"]);
             assert.ok(found.lines >= 6, `${String(found.lines)} lines drawn`);
             assert.deepEqual(found.tables, ["city", "country"]);
+            assert.ok(found.usersCollapsed, "User Accounts starts collapsed");
+            assert.ok(found.accounts.includes("root@localhost")
+                && found.accounts.includes("mariadb.sys@localhost"),
+            found.accounts.join(", "));
         });
 
     it("deletes the connection, then the empty folder", async () => {
