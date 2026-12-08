@@ -406,8 +406,11 @@ export const isMariaDb = (info: IInstanceInfo): boolean => {
 /**
  * @param account An account.
  *
- * @returns How it is written: `user@host`, a role by its name alone.
+ * @returns How it is written: `user@host`; a role without a host (as
+ *          MariaDB keeps them) by its name alone, a MySQL role, which has
+ *          one, with it.
  */
 export const accountName = (account: IUserAccount): string => {
-    return account.role ? account.user : `${account.user}@${account.host}`;
+    return account.role && account.host === ""
+        ? account.user : `${account.user}@${account.host}`;
 };

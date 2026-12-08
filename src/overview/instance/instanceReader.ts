@@ -138,11 +138,13 @@ const MYSQL_ROLE = "(account_locked = 'Y' AND password_expired = 'Y' "
  */
 export const usersSql = (options: IBatchRequest,
     mariadb: boolean): string => {
-    // LIKE's own wildcards and escape matched as themselves.
-    const prefix = options.namePrefix.toLowerCase()
-        .replaceAll(/[\\%_]/gu, "\\$&");
+    // LIKE's own wildcards and escape matched as themselves; `!` as the
+    // escape, as a backslash means two under NO_BACKSLASH_ESCAPES. Both
+    // sides lowered by the server, so its case rules apply to each.
+    const prefix = options.namePrefix.replaceAll(/[!%_]/gu, "!$&");
     const where = prefix === "" ? ""
-        : ` WHERE LOWER(User) LIKE '${escapeString(`${prefix}%`)}'`;
+        : ` WHERE LOWER(User) LIKE LOWER('${escapeString(`${prefix}%`)}') `
+            + "ESCAPE '!'";
 
     return "SELECT User AS user, Host AS host, "
         + `${mariadb ? MARIADB_ROLE : MYSQL_ROLE} AS role `

@@ -65,7 +65,8 @@ const AccountEntry = (props: { account: IUserAccount }): preact.JSX.Element => {
         <div
             class={"account-entry" + (account.role ? " role" : "")}
             role="listitem"
-            data-tooltip={account.role ? `Role ${user}`
+            data-tooltip={account.role
+                ? `Role ${user}${account.host === "" ? "" : `@${account.host}`}`
                 : `${user}@${account.host}`}
         >
             <span class={account.role

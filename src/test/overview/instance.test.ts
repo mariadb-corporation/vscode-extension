@@ -276,7 +276,8 @@ describe("The user accounts", () => {
 
     it("filters by the start of the users' names, whatever its case", () => {
         expect(usersSql({ limit: 3, offset: 0, namePrefix: "Ap_p%'" }, true))
-            .toContain(String.raw`WHERE LOWER(User) LIKE 'ap\\_p\\%''%' `);
+            .toContain("WHERE LOWER(User) LIKE LOWER('Ap!_p!%''%') "
+                + "ESCAPE '!' ORDER BY");
     });
 
     it("tells a MySQL role by its locked, expired account", () => {
@@ -291,15 +292,18 @@ describe("The user accounts", () => {
             { user: "root", host: "localhost", role: 0 },
             { user: "dba", host: "%", role: "0" },
             { user: "readers", host: "", role: 1 },
+            { user: "writers", host: "%", role: 1 },
         ]);
 
         expect(accounts).toEqual([
             { user: "root", host: "localhost", role: false },
             { user: "dba", host: "%", role: false },
             { user: "readers", host: "", role: true },
+            { user: "writers", host: "%", role: true },
         ]);
+        // A MySQL role has a host, which tells same-named roles apart.
         expect(accounts.map(accountName)).toEqual(
-            ["root@localhost", "dba@%", "readers"]);
+            ["root@localhost", "dba@%", "readers", "writers@%"]);
     });
 
     it("lists the accounts with the statement for the server's vendor",
