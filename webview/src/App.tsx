@@ -46,9 +46,15 @@ import {
     type ResultViewStyle,
 } from "./ResultStatusBar.js";
 import { SqlPreview } from "./SqlPreview.js";
+import {
+    initialDraft,
+    NewObjectForm,
+    type INewObjectDraft,
+} from "./NewObjectForm.js";
 import { COPIED_FOR_MS } from "./overflowPopup.js";
 import { type IHostTransport, windowTransport } from "./transport.js";
 import { counted } from "../../src/text.js";
+import { formCaption } from "../../src/objectScripts/objectScriptFields.js";
 import {
     markSeen,
     shownByItsResult,
@@ -58,6 +64,9 @@ import {
 
 /** The id of the always-present Actions tab. */
 const ACTIONS_TAB = "actions";
+
+/** How a New <Object> form's id, its tab's, starts. */
+const FORM_TAB_PREFIX = "form:";
 
 /** One error the bar shows, and what it takes the user to. */
 export interface IRunError {
@@ -265,6 +274,14 @@ export const App = (
     /** The state last received, for the message handler to read. */
     const latestState = useRef<IViewState | undefined>(undefined);
     const [activeTab, setActiveTab] = useState<string>(ACTIONS_TAB);
+    /** What each New <Object> form was filled in with, by form. */
+    const [drafts, setDrafts] = useState<Record<string, INewObjectDraft>>({});
+    /** Counts the requests to put the focus in a form's name. */
+    const [formFocus, setFormFocus] = useState(0);
+    /** The form whose Open Editor is under way. */
+    const [formBusy, setFormBusy] = useState<string | undefined>();
+    /** Why a form's last Open Editor failed, by form. */
+    const [formErrors, setFormErrors] = useState<Record<string, string>>({});
     const [notice, setNotice] = useState<string | undefined>();
     /** The failures of the last thing that ran, in the order it hit them. */
     const [errors, setErrors] = useState<IRunError[]>([]);
@@ -419,6 +436,14 @@ export const App = (
                                 message.state.actions, shownByItsResult);
                         }
                         setActiveTab((current) => {
+                            // A form on show stays: a run is no reason
+                            // to take it away mid-word.
+                            const forms = message.state.forms ?? [];
+                            if (forms.some((form) => {
+                                return form.id === current;
+                            })) {
+                                return current;
+                            }
                             if (arrived !== undefined) {
                                 return arrived;
                             }
@@ -429,6 +454,20 @@ export const App = (
                         });
                     }
                     showErrors(errorsOf(message.state.actions));
+                    break;
+                }
+
+                case "showForm": {
+                    setActiveTab(message.formId);
+                    setFormFocus((count) => { return count + 1; });
+                    break;
+                }
+
+                case "formFailed": {
+                    setFormBusy(undefined);
+                    setFormErrors((previous) => {
+                        return { ...previous, [message.formId]: message.error };
+                    });
                     break;
                 }
 
@@ -982,6 +1021,32 @@ export const App = (
         }
     }, [errors, state, transport]);
 
+    // A form starts empty, and what was typed into one goes with it.
+    useEffect(() => {
+        const forms = state?.forms ?? [];
+        setDrafts((previous) => {
+            const next = Object.fromEntries(forms.map((form) => {
+                return [form.id, previous[form.id] ?? initialDraft(form)];
+            }));
+
+            return Object.keys(next).length === Object.keys(previous).length
+                && forms.every((form) => { return form.id in previous; })
+                ? previous : next;
+        });
+        if (formBusy !== undefined && !forms.some((form) => {
+            return form.id === formBusy;
+        })) {
+            setFormBusy(undefined);
+        }
+        // A form that went - its editor opened, or it was cancelled -
+        // leaves the tab to the actions.
+        if (activeTab.startsWith(FORM_TAB_PREFIX) && !forms.some((form) => {
+            return form.id === activeTab;
+        })) {
+            setActiveTab(ACTIONS_TAB);
+        }
+    }, [state, activeTab, formBusy]);
+
     // Whatever the Actions tab shows while it is on show has been seen.
     useEffect(() => {
         if (state && activeTab === ACTIONS_TAB) {
@@ -999,6 +1064,9 @@ export const App = (
 
     const dirty = statements.length;
     const panel = isPanel(state);
+    const activeForm = panel
+        ? state.forms?.find((form) => { return form.id === activeTab; })
+        : undefined;
     // Never counted while the tab is on show: what comes in is in sight.
     const unseen = activeTab === ACTIONS_TAB
         ? 0 : unseenCount(seenActions.current, state.actions);
@@ -1084,7 +1152,53 @@ export const App = (
             )}
 
             <section class="content" ref={content}>
-                {activeTab === ACTIONS_TAB
+                {activeForm !== undefined
+                    ? (
+                        <NewObjectForm
+                            form={activeForm}
+                            draft={drafts[activeForm.id]
+                                ?? initialDraft(activeForm)}
+                            focusRequest={formFocus}
+                            busy={formBusy === activeForm.id}
+                            error={formErrors[activeForm.id]}
+                            onChange={(draft) => {
+                                setDrafts((previous) => {
+                                    return { ...previous,
+                                        [activeForm.id]: draft };
+                                });
+                            }}
+                            onSubmit={() => {
+                                const draft = drafts[activeForm.id]
+                                    ?? initialDraft(activeForm);
+                                setFormBusy(activeForm.id);
+                                setFormErrors((previous) => {
+                                    const { [activeForm.id]: _, ...rest }
+                                        = previous;
+
+                                    return rest;
+                                });
+                                transport.post({
+                                    type: "submitForm",
+                                    formId: activeForm.id,
+                                    values: {
+                                        name: draft.name,
+                                        schema: draft.schema,
+                                        template: draft.template,
+                                        language: draft.language,
+                                        ...draft.table === undefined
+                                            ? {} : { table: draft.table },
+                                    },
+                                });
+                            }}
+                            onCancel={() => {
+                                transport.post({
+                                    type: "closeForm",
+                                    formId: activeForm.id,
+                                });
+                            }}
+                        />
+                    )
+                    : activeTab === ACTIONS_TAB
                     ? (
                         <ActionsGrid
                             rows={state.actions}
@@ -1192,6 +1306,49 @@ export const App = (
                         <span class="tabCaption">Actions</span>
                         {unseen > 0 && <span class="badge">{unseen}</span>}
                     </button>}
+                    {panel && (state.forms ?? []).map((form) => {
+                        return (
+                            <button
+                                key={form.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={activeTab === form.id}
+                                title={form.schema === undefined
+                                    ? formCaption(form.kind,
+                                        form.query !== undefined)
+                                    : `${formCaption(form.kind)} in ${
+                                        form.schema}`}
+                                class={activeTab === form.id
+                                    ? "tab active"
+                                    : "tab"}
+                                onClick={() => {
+                                    setActiveTab(form.id);
+                                    setFormFocus((count) => {
+                                        return count + 1;
+                                    });
+                                }}
+                            >
+                                <span class="tabCaption">
+                                    {formCaption(form.kind,
+                                        form.query !== undefined)}
+                                </span>
+                                <span
+                                    role="button"
+                                    tabIndex={-1}
+                                    class="tabClose codicon codicon-close"
+                                    title="Close this form"
+                                    aria-label="Close this form"
+                                    onClick={(event) => {
+                                        event.stopPropagation();
+                                        transport.post({
+                                            type: "closeForm",
+                                            formId: form.id,
+                                        });
+                                    }}
+                                />
+                            </button>
+                        );
+                    })}
                     {paging.overflowing && (
                         <button
                             type="button"

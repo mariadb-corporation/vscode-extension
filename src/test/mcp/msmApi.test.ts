@@ -644,3 +644,71 @@ describe("MsmApi", () => {
             expect([...MSM_LICENSES].sort()).toEqual(templates);
         });
 });
+
+describe("MsmApi's object scripts", () => {
+    it("asks for a script with the server's names, sending only what is set",
+        async () => {
+            const caller = createCaller({
+                "msm.get_object_script": structured({
+                    sql: "CREATE OR REPLACE TRIGGER ...",
+                    cursor: { line: 5, column: 4 },
+                    selection_end: { line: 5, column: 36 },
+                }),
+            });
+            const api = new MsmApi(caller);
+
+            expect(await api.getObjectScript({ kind: "trigger",
+                schema: "shop", name: "t", table: "orders",
+                template: "my ${name}" })).toEqual({
+                sql: "CREATE OR REPLACE TRIGGER ...",
+                cursor: { line: 5, column: 4 },
+                selectionEnd: { line: 5, column: 36 },
+            });
+            await api.getObjectScript({ kind: "view", schema: "shop",
+                name: "v", language: "SQL", query: "SELECT 1" });
+
+            expect(caller.calls.map((call) => { return call.args; })).toEqual([
+                { object_type: "trigger", schema_name: "shop",
+                    object_name: "t", table_name: "orders",
+                    template: "my ${name}" },
+                { object_type: "view", schema_name: "shop", object_name: "v",
+                    language: "SQL", query: "SELECT 1" },
+            ]);
+        });
+
+    it("puts the selection's end at the cursor where msm says none",
+        async () => {
+            const caller = createCaller({
+                "msm.get_object_script": structured({
+                    sql: "x", cursor: { line: 0, column: 1 } }),
+            });
+
+            expect((await new MsmApi(caller).getObjectScript({ kind: "event",
+                schema: "s", name: "e" })).selectionEnd)
+                .toEqual({ line: 0, column: 1 });
+        });
+
+    it("says why msm refused a script", async () => {
+        const caller = createCaller({
+            "msm.get_object_script": failure(
+                "JavaScript is not supported yet for a procedure script."),
+        });
+
+        await expect(new MsmApi(caller).getObjectScript({ kind: "procedure",
+            schema: "s", name: "p", language: "JavaScript" }))
+            .rejects.toThrow("JavaScript is not supported yet");
+    });
+
+    it("reads msm's script templates", async () => {
+        const templates = { templates: { view: { SQL: "CREATE ..." } },
+            placeholders: { view: ["schema", "name", "query"] } };
+        const caller = createCaller({
+            "msm.get_object_script_templates": structured(templates),
+        });
+
+        expect(await new MsmApi(caller).getObjectScriptTemplates())
+            .toEqual(templates);
+        expect(caller.calls).toEqual([{
+            name: "msm.get_object_script_templates", args: {} }]);
+    });
+});

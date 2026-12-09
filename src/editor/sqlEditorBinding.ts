@@ -114,6 +114,18 @@ export const buildConnectionHeader = (uri: string): string => {
     return `${CONNECTION_HEADER_PREFIX} ${uri}`;
 };
 
+/** The lines a new SQL file's header takes: itself, and a blank one. */
+export const HEADER_LINES = 2;
+
+/** What a new SQL file starts with below its header. */
+export interface IStartingScript {
+    text: string;
+    /** Where the cursor goes, in the script: from 0, UTF-16 columns. */
+    cursor: { line: number; column: number };
+    /** Where the selection from the cursor ends. */
+    selectionEnd: { line: number; column: number };
+}
+
 /**
  * Reads the connection a file names in its header.
  *
@@ -421,24 +433,36 @@ export class SqlEditorBinding implements vscode.Disposable {
      * Opens a new, unsaved SQL file bound to a connection.
      *
      * @param uri The connection the file should run on.
+     * @param script What it starts with below the header, and where in it
+     *     the cursor and the selection go; left out, it starts empty.
      *
      * @returns The document that was opened.
      */
     public async openSqlEditor(
         uri: string,
+        script?: IStartingScript,
     ): Promise<vscode.TextDocument> {
+        const header = `${buildConnectionHeader(uri)}\n\n`;
         const document = await vscode.workspace.openTextDocument({
             language: MARIADB_SQL_LANGUAGE_ID,
-            content: `${buildConnectionHeader(uri)}\n\n`,
+            content: header + (script?.text ?? ""),
         });
 
         // The caret goes to the end of the header, on the blank line
-        // below it, so the user can start typing straight away. Set as
-        // part of showing the document rather than afterwards, so it is
-        // never briefly at the top.
-        const caret = document.positionAt(document.getText().length);
+        // below it, or where the script says, so the user can start typing
+        // straight away. Set as part of showing the document rather than
+        // afterwards, so it is never briefly at the top.
+        const below = HEADER_LINES;
+        const caret = script === undefined
+            ? document.positionAt(header.length)
+            : new vscode.Position(script.cursor.line + below,
+                script.cursor.column);
+        const end = script === undefined
+            ? caret
+            : new vscode.Position(script.selectionEnd.line + below,
+                script.selectionEnd.column);
         await vscode.window.showTextDocument(document, {
-            selection: new vscode.Range(caret, caret),
+            selection: new vscode.Selection(caret, end),
         });
         this.bindConnection(document, uri);
 

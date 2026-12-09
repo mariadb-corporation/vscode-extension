@@ -451,6 +451,49 @@ export interface IMsmObjectTemplates {
     placeholders: Record<MsmObjectKind, string[]>;
 }
 
+/** The languages a new routine's script can be written in. */
+export const SCRIPT_LANGUAGES = ["SQL", "JavaScript"] as const;
+
+export type ScriptLanguage = typeof SCRIPT_LANGUAGES[number];
+
+/** A place in a text, as VS Code counts: from 0, columns in UTF-16 units. */
+export interface ITextPlace {
+    line: number;
+    column: number;
+}
+
+/** What `msm.get_object_script` is asked for. */
+export interface IObjectScriptRequest {
+    kind: MsmObjectKind;
+    schema: string;
+    name: string;
+    /** A routine's language; SQL where left out. */
+    language?: ScriptLanguage;
+    /** A trigger's table. */
+    table?: string;
+    /** The SELECT a view is of. */
+    query?: string;
+    /** The user's own template, filled in place of msm's. */
+    template?: string;
+}
+
+/** What `msm.get_object_script` answers with: a script to run. */
+export interface IObjectScript {
+    sql: string;
+    /** Where the cursor goes. */
+    cursor: ITextPlace;
+    /** Where the selection from the cursor ends: the cursor's for none. */
+    selectionEnd: ITextPlace;
+}
+
+/** What `msm.get_object_script_templates` answers with. */
+export interface IObjectScriptTemplates {
+    /** msm's script templates, by kind and then language. */
+    templates: Record<MsmObjectKind, Partial<Record<string, string>>>;
+    /** The placeholders each kind's template may use. */
+    placeholders: Record<MsmObjectKind, string[]>;
+}
+
 /**
  * What a statement of `msm.set_schema_statements` must create, checked by
  * msm before anything is written.
@@ -681,6 +724,8 @@ export interface IMsmApi {
     editSchema(projectPath: string, edits: IMsmSchemaEdit[],
         baseHash: string): Promise<IMsmSchemaEditResult>;
     getObjectTemplates(): Promise<IMsmObjectTemplates>;
+    getObjectScript(request: IObjectScriptRequest): Promise<IObjectScript>;
+    getObjectScriptTemplates(): Promise<IObjectScriptTemplates>;
     setSchemaStatements(projectPath: string, statements: string[],
         baseHash: string,
         options?: IMsmStatementsOptions): Promise<IMsmStatementsSet>;
@@ -1626,6 +1671,54 @@ export class MsmApi implements IMsmApi {
         const tool = "msm.get_object_templates";
 
         return decodeObject<IMsmObjectTemplates>(tool,
+            await this.caller.callTool(tool, {}));
+    }
+
+    /**
+     * A new schema object's script: msm's template of its kind and
+     * language, or the one given, filled with its names.
+     *
+     * @param request The object, and what its template needs.
+     *
+     * @returns The script and where the cursor and the selection go.
+     */
+    public async getObjectScript(
+        request: IObjectScriptRequest,
+    ): Promise<IObjectScript> {
+        const tool = "msm.get_object_script";
+        const answer = decodeObject<{
+            sql: string;
+            cursor: ITextPlace;
+            selection_end?: ITextPlace;
+        }>(tool, await this.caller.callTool(tool, {
+            object_type: request.kind,
+            schema_name: request.schema,
+            object_name: request.name,
+            ...request.language === undefined
+                ? {}
+                : { language: request.language },
+            ...request.table === undefined ? {} : { table_name: request.table },
+            ...request.query === undefined ? {} : { query: request.query },
+            ...request.template === undefined
+                ? {}
+                : { template: request.template },
+        }));
+
+        return {
+            sql: answer.sql,
+            cursor: answer.cursor,
+            selectionEnd: answer.selection_end ?? answer.cursor,
+        };
+    }
+
+    /**
+     * @returns msm's script templates of each kind and language, and the
+     *          placeholders each kind's may use.
+     */
+    public async getObjectScriptTemplates(): Promise<IObjectScriptTemplates> {
+        const tool = "msm.get_object_script_templates";
+
+        return decodeObject<IObjectScriptTemplates>(tool,
             await this.caller.callTool(tool, {}));
     }
 

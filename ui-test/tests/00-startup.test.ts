@@ -48,8 +48,9 @@ describe("Startup", () => {
 
     it("lays the views out for a first start", async () => {
         // package.json's initialSize weights and the collapsed visibility of
-        // REST Daemons and Tasks, which VS Code applies only while it has no
-        // sizes of its own for the views: a new profile, as every run is.
+        // REST Daemons, Tasks and Object Templates, which VS Code applies
+        // only while it has no sizes of its own for the views: a new
+        // profile, as every run is.
         const control = await waitFor(async () => {
             return await new ActivityBar().getViewControl(VIEW_CONTAINER);
         }, "the MariaDB activity bar entry");
@@ -80,6 +81,8 @@ describe("Startup", () => {
         assert.ok(first["rest daemons"]! <= 2 * ROW,
             `REST Daemons is ${first["rest daemons"]}px`);
         assert.ok(first.tasks! <= 2 * ROW, `Tasks is ${first.tasks}px`);
+        assert.ok(first["object templates"]! <= 2 * ROW,
+            `Object Templates is ${first["object templates"]}px`);
         // Sandboxes: room for a handful of rows, Connections the rest. The
         // weights (100 : 16) are not kept exactly, and less so the smaller
         // the screen - a MacBook Pro 14" gives about 4.8 : 1 - so the ratio

@@ -21,6 +21,7 @@ import { App } from "./App.js";
 import "./styles.css";
 // After styles.css, whose Tabulator rules its own override.
 import "./resultGrid.css";
+import "./newObjectForm.css";
 
 const root = document.getElementById("root");
 if (root) {

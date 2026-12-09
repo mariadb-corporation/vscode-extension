@@ -8,6 +8,24 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **New views, functions, procedures, sequences, triggers and events.**
+  A + on the Views, Functions, Procedures, Sequences, Triggers and Events
+  folders of a schema in the Connections view opens a New <Object> tab in
+  the MariaDB panel, with the name to type in, a template to start from
+  and, for a trigger, its table. Open Editor opens the object's script in
+  a new SQL editor on that connection, ready to run, with the sample body
+  selected so typing replaces it. The scripts use CREATE OR REPLACE and
+  end with statements that try the object out. A name the schema already
+  has is refused. Not offered in the server's own schemas. Needs a MariaDB
+  Shell whose msm has `msm.get_object_script`.
+- **Create View from Statement…** in the context menu of SQL editors and
+  MariaDB Notebook SQL cells makes a view of the selected query, or of the
+  query at the cursor, in a schema picked in the same New View tab.
+- **An Object Templates view** below Tasks lists the templates of every
+  kind of object: msm's own, read only, and your own. Clone makes one of
+  your own from any template, which opens to be edited and saved; your
+  templates can be renamed and deleted, and are offered in the New
+  <Object> tab, the last one used first.
 - **A schema editor.** Add Schema… on a connection in the Connections
   view, and the + beside the filter in the Schemas section of the Database
   Instance page, open an editor for a new schema: its name, default

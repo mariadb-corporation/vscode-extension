@@ -736,6 +736,27 @@ describe("SqlEditorBinding", () => {
         binding.dispose();
     });
 
+    it("starts a new file with a script, its body selected", async () => {
+        const { binding } = createBinding();
+
+        const document = await binding.openSqlEditor("app@localhost:3311", {
+            text: "CREATE VIEW `v` AS\nSELECT 1;\n",
+            cursor: { line: 1, column: 0 },
+            selectionEnd: { line: 1, column: 8 },
+        });
+
+        expect(document.getText()).toBe("-- MariaDB connection: "
+            + "app@localhost:3311\n\nCREATE VIEW `v` AS\nSELECT 1;\n");
+        // Below the header and the blank line under it.
+        const shown = shownEditors.at(-1);
+        expect(shown?.selection.start).toEqual({ line: 3, character: 0 });
+        expect(shown?.selection.end).toEqual({ line: 3, character: 8 });
+        expect(binding.connectionFor(document as never))
+            .toBe("app@localhost:3311");
+
+        binding.dispose();
+    });
+
     it("records the connection in the new file's header", async () => {
         const { binding } = createBinding();
 

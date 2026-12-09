@@ -2289,3 +2289,131 @@ describe("App under a notebook cell", () => {
         ]);
     });
 });
+
+describe("App's New <Object> forms", () => {
+    const form = {
+        id: "form:trigger:shop:dba@localhost:3310",
+        connection: "dba@localhost:3310",
+        kind: "trigger" as const,
+        schema: "shop",
+        tables: ["orders", "items"],
+        templates: [{ id: "", label: "Default (built-in)" },
+            { id: "Audit", label: "Audit" }],
+        template: "Audit",
+        languages: ["SQL"],
+    };
+
+    const withForm = (): IViewState => {
+        return { ...report(), forms: [form] };
+    };
+
+    const nameInput = (): HTMLInputElement | null => {
+        return host.querySelector<HTMLInputElement>(".newObjectForm input");
+    };
+
+    const type = async (input: HTMLInputElement, value: string):
+    Promise<void> => {
+        await act(async () => {
+            input.value = value;
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            await Promise.resolve();
+        });
+    };
+
+    it("shows a form as a tab, its name focused", async () => {
+        await mount();
+        await send({ type: "state", state: withForm() });
+        await send({ type: "showForm", formId: form.id });
+
+        const tab = button((label) => { return label === "New Trigger"; });
+        expect(tab?.getAttribute("aria-selected")).toBe("true");
+        expect(document.activeElement).toBe(nameInput());
+        // The schema is the row's; the table and template are picked.
+        expect(host.querySelector(".fixedValue")?.textContent).toBe("shop");
+        const selects = [...host.querySelectorAll<HTMLSelectElement>(
+            ".newObjectForm select")];
+        expect(selects.map((select) => { return select.value; }))
+            .toEqual(["orders", "Audit"]);
+        // One language: no field for it.
+        expect(host.textContent).not.toContain("Language");
+    });
+
+    it("sends what was filled in with Open Editor", async () => {
+        await mount();
+        await send({ type: "state", state: withForm() });
+        await send({ type: "showForm", formId: form.id });
+        posted.length = 0;
+
+        await type(nameInput()!, "orders_audit");
+        await click((label) => { return label === "Open Editor"; });
+
+        expect(posted).toEqual([{ type: "submitForm", formId: form.id,
+            values: { name: "orders_audit", schema: "shop", template: "Audit",
+                language: "SQL", table: "orders" } }]);
+        // Busy until the extension answers.
+        expect(nameInput()?.disabled).toBe(true);
+    });
+
+    it("says what is wrong with the name, and sends nothing", async () => {
+        await mount();
+        await send({ type: "state", state: withForm() });
+        await send({ type: "showForm", formId: form.id });
+        posted.length = 0;
+
+        await click((label) => { return label === "Open Editor"; });
+
+        expect(posted).toEqual([]);
+        expect(host.querySelector(".newObjectForm .field-hint")?.textContent)
+            .toBe("The trigger needs a name.");
+    });
+
+    it("shows why Open Editor failed, and lets it be tried again", async () => {
+        await mount();
+        await send({ type: "state", state: withForm() });
+        await send({ type: "showForm", formId: form.id });
+        await type(nameInput()!, "t");
+        await click((label) => { return label === "Open Editor"; });
+
+        await send({ type: "formFailed", formId: form.id,
+            error: "Schema shop already has a trigger named t." });
+
+        expect(host.querySelector(".formError")?.textContent)
+            .toBe("Schema shop already has a trigger named t.");
+        expect(nameInput()?.disabled).toBe(false);
+        // What was typed is kept.
+        expect(nameInput()?.value).toBe("t");
+    });
+
+    it("keeps a form on show while a run's results come in", async () => {
+        await mount();
+        await send({ type: "state", state: withForm() });
+        await send({ type: "showForm", formId: form.id });
+
+        const next = withForm();
+        next.resultSets = [{ ...next.resultSets[0], id: "run2-result-0" }];
+        await send({ type: "state", state: next });
+
+        expect(nameInput()).not.toBeNull();
+    });
+
+    it("goes back to the actions once the form is gone", async () => {
+        await mount();
+        await send({ type: "state", state: withForm() });
+        await send({ type: "showForm", formId: form.id });
+        posted.length = 0;
+
+        // A span: a button cannot hold another.
+        const close = host.querySelector<HTMLElement>(
+            "[aria-label=\"Close this form\"]");
+        await act(async () => {
+            close?.click();
+            await Promise.resolve();
+        });
+        expect(posted).toEqual([{ type: "closeForm", formId: form.id }]);
+        await send({ type: "state", state: { ...report(), forms: [] } });
+
+        expect(nameInput()).toBeNull();
+        expect(button((label) => { return label.startsWith("Actions"); })
+            ?.getAttribute("aria-selected")).toBe("true");
+    });
+});

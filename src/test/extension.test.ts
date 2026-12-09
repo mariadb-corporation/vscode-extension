@@ -335,7 +335,7 @@ describe("activate", () => {
         expect(fileSystemProviders.has("mariadb-value")).toBe(true);
     });
 
-    it("registers the Connections, Sandboxes, REST Daemons, Deployments, Deployment Vendors, MSM Projects and Tasks views and every command", () => {
+    it("registers the Connections, Sandboxes, REST Daemons, Deployments, Deployment Vendors, MSM Projects, Tasks and Object Templates views and every command", () => {
         const context = createContext();
 
         activate(context as never);
@@ -345,7 +345,7 @@ describe("activate", () => {
         })).toEqual(["mariadb.connections", "mariadb.sandboxes",
             "mariadb.restDaemons", "mariadb.deployments",
             "mariadb.deploymentVendors", "mariadb.msmProjects",
-            "mariadb.tasks"]);
+            "mariadb.tasks", "mariadb.objectTemplates"]);
         // What draws a connection's color on its row, and grays out the
         // vendors not configured.
         expect(fileDecorationProviders).toHaveLength(2);
@@ -365,9 +365,15 @@ describe("activate", () => {
             return !id.startsWith("mariadb.mrs.");
         })).toEqual([
             "mariadb.addConnection",
+            "mariadb.addEvent",
+            "mariadb.addFunction",
+            "mariadb.addProcedure",
             "mariadb.addSandbox",
             "mariadb.addSchema",
+            "mariadb.addSequence",
             "mariadb.addToDiagram",
+            "mariadb.addTrigger",
+            "mariadb.addView",
             "mariadb.cancelTask",
             "mariadb.clearDefaultConnection",
             "mariadb.clearFinishedTasks",
@@ -380,6 +386,7 @@ describe("activate", () => {
             "mariadb.copyName",
             "mariadb.copySchemas",
             "mariadb.copyTables",
+            "mariadb.createViewFromStatement",
             "mariadb.deleteConnection",
             "mariadb.deleteSandbox",
             "mariadb.diagramClicked",
@@ -457,6 +464,11 @@ describe("activate", () => {
             "mariadb.newFolderWithSelection",
             "mariadb.newNotebook",
             "mariadb.newSqlEditor",
+            "mariadb.objectTemplates.clone",
+            "mariadb.objectTemplates.delete",
+            "mariadb.objectTemplates.open",
+            "mariadb.objectTemplates.refresh",
+            "mariadb.objectTemplates.rename",
             "mariadb.openSchemaDiagram",
             "mariadb.refreshConnections",
             "mariadb.refreshDeployments",
