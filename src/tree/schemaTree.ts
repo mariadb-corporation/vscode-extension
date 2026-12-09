@@ -31,6 +31,7 @@ import * as vscode from "vscode";
 
 import {
     OBJECT_GROUP_LABELS,
+    OBJECT_TYPE_LABELS,
     type IObjectInfo,
     type ObjectType,
 } from "../mcp/types.js";
@@ -68,18 +69,7 @@ export const createIconResolver = (
     };
 };
 
-export { OBJECT_GROUP_LABELS };
-
-/** What one object of each type is called, as a title has it. */
-export const OBJECT_TYPE_LABELS: Record<ObjectType, string> = {
-    table: "Table",
-    view: "View",
-    function: "Function",
-    procedure: "Procedure",
-    sequence: "Sequence",
-    trigger: "Trigger",
-    event: "Event",
-};
+export { OBJECT_GROUP_LABELS, OBJECT_TYPE_LABELS };
 
 /** The icon shown for a group of objects of one type. */
 export const GROUP_ICONS: Record<ObjectType, string | vscode.ThemeIcon> = {
@@ -133,6 +123,8 @@ export interface IObjectGroupRow {
     kind: "objectGroup";
     schema: string;
     objectType: ObjectType;
+    /** Set in a system schema, where nothing is added. */
+    system?: true;
 }
 
 export interface IObjectRow {
@@ -441,7 +433,9 @@ export class ObjectGroupTreeItem<T extends IObjectGroupRow>
         prefix: SchemaRowPrefix = "mariadb") {
         super(node, OBJECT_GROUP_LABELS[node.objectType],
             GROUP_ICONS[node.objectType], true, resolveIcon);
-        this.contextValue = `${prefix}ObjectGroup.${node.objectType}`;
+        // `.system` keeps the Add items off the server's own schemas.
+        this.contextValue = `${prefix}ObjectGroup.${node.objectType}${
+            node.system === true ? ".system" : ""}`;
     }
 }
 

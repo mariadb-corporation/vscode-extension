@@ -714,7 +714,7 @@ export class FrontWebView extends WebView {
  * ExTester's own measures the whole workbench, where the editor's webview
  * lies too.
  */
-class PanelWebviewView extends WebviewView {
+export class PanelWebviewView extends WebviewView {
     public override async getViewToSwitchTo(
     ): Promise<WebElement | undefined> {
         return await frameShownIn(this.getDriver(),

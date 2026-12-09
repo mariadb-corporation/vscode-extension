@@ -2079,3 +2079,91 @@ describe("ResultViewProvider", () => {
         expect(webviewViews).toHaveLength(1);
     });
 });
+
+describe("ResultViewProvider's New <Object> forms", () => {
+    beforeEach(() => {
+        resetVscodeMock();
+    });
+
+    const form = {
+        id: "form:view:shop:dba@localhost:3310",
+        connection: "dba@localhost:3310",
+        kind: "view" as const,
+        schema: "shop",
+        templates: [{ id: "", label: "Default (built-in)" }],
+        template: "",
+        languages: ["SQL"],
+    };
+    const values = { name: "v", schema: "shop", template: "", language: "SQL" };
+
+    it("opens a form as a tab on its connection, with the focus", async () => {
+        const { provider, view } = createResolvedView();
+        view.webview.receive({ type: "ready" });
+
+        await provider.openForm(form, () => { return Promise.resolve(); });
+
+        expect(view.visible).toBe(true);
+        expect(lastState(view)?.connection).toBe("dba@localhost:3310");
+        expect(lastState(view)?.forms).toEqual([form]);
+        expect(view.webview.posted.at(-1))
+            .toEqual({ type: "showForm", formId: form.id });
+        expect(provider.hasForm(form.id)).toBe(true);
+    });
+
+    it("shows a form only on its own connection", async () => {
+        const { provider, view } = createResolvedView();
+        view.webview.receive({ type: "ready" });
+        await provider.openForm(form, () => { return Promise.resolve(); });
+
+        await provider.selectConnection("app@localhost:3311");
+
+        expect(lastState(view)?.forms).toEqual([]);
+    });
+
+    it("closes a form once its editor opened", async () => {
+        const { provider, view } = createResolvedView();
+        view.webview.receive({ type: "ready" });
+        const submitted: unknown[] = [];
+        await provider.openForm(form, (filled) => {
+            submitted.push(filled);
+
+            return Promise.resolve();
+        });
+
+        view.webview.receive({ type: "submitForm", formId: form.id, values });
+
+        await vi.waitFor(() => {
+            expect(lastState(view)?.forms).toEqual([]);
+        });
+        expect(submitted).toEqual([values]);
+        expect(provider.hasForm(form.id)).toBe(false);
+    });
+
+    it("keeps a form whose editor could not open, saying why", async () => {
+        const { provider, view } = createResolvedView();
+        view.webview.receive({ type: "ready" });
+        await provider.openForm(form, () => {
+            return Promise.reject(new Error("Schema shop already has it."));
+        });
+
+        view.webview.receive({ type: "submitForm", formId: form.id, values });
+
+        await vi.waitFor(() => {
+            expect(view.webview.posted.at(-1)).toEqual({ type: "formFailed",
+                formId: form.id, error: "Schema shop already has it." });
+        });
+        expect(provider.hasForm(form.id)).toBe(true);
+    });
+
+    it("closes a form on Cancel", async () => {
+        const { provider, view } = createResolvedView();
+        view.webview.receive({ type: "ready" });
+        await provider.openForm(form, () => { return Promise.resolve(); });
+
+        view.webview.receive({ type: "closeForm", formId: form.id });
+
+        await vi.waitFor(() => {
+            expect(lastState(view)?.forms).toEqual([]);
+        });
+    });
+});

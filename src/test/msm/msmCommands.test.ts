@@ -228,6 +228,11 @@ const setUp = (options: ISetUp = {}): IRecorded => {
             { task_id: "t2", status: "pending" }),
         getObjectTemplates: answer("getObjectTemplates",
             { templates: {}, placeholders: {} } as never),
+        getObjectScript: answer("getObjectScript", {
+            sql: "", cursor: { line: 0, column: 0 },
+            selectionEnd: { line: 0, column: 0 } }),
+        getObjectScriptTemplates: answer("getObjectScriptTemplates",
+            { templates: {}, placeholders: {} } as never),
         setSchemaStatements: answer("setSchemaStatements", { rows: [],
             files: [], migration: [], notes: [], statements: [],
             removed: [] }),

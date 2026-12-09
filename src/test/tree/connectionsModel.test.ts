@@ -868,6 +868,19 @@ describe("ConnectionsModel: a schema's diagrams", () => {
             expect(children[0].kind).toBe("objectGroup");
         });
 
+    it("marks the folders of a system schema, where nothing is added",
+        async () => {
+            const { manager, model } = createModel(undefined, false, withView);
+            await manager.connect(uri, UI_BACKEND_SESSION);
+
+            const user = await model.getChildren(schema);
+            const system = await model.getChildren({ ...schema,
+                schemaType: "System Schema" });
+
+            expect((user[0] as IObjectGroupNode).system).toBeUndefined();
+            expect((system[0] as IObjectGroupNode).system).toBe(true);
+        });
+
     it("shows no Diagrams folder without a service to list them", async () => {
         const { api, manager, model } = createModel(undefined, false, withView);
         await manager.connect(uri, UI_BACKEND_SESSION);

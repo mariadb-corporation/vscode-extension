@@ -568,6 +568,21 @@ describe("createTreeItem for a filtered row", () => {
         expect(plain.description).toBeUndefined();
         expect(plain.contextValue).toBe("mariadbObjectGroup.table");
     });
+
+    it("marks an object folder of a system schema, before its filter", () => {
+        const group = {
+            kind: "objectGroup",
+            uri: "dba@h",
+            schema: "mysql",
+            objectType: "view",
+            system: true,
+        } as const;
+
+        expect(createTreeItem(group, resolveIcon).contextValue)
+            .toBe("mariadbObjectGroup.view.system");
+        expect(createTreeItem(group, resolveIcon, "ci").contextValue)
+            .toBe("mariadbObjectGroup.view.system.filtered");
+    });
 });
 
 describe("createTreeItem for a No Matches row", () => {

@@ -63,6 +63,12 @@ dba@localhost:3310/world      connection (icon by scheme; "default" if default)
   DATABASE`), and an unqualified name would need the session's schema.
   DDL run by a `CALL`, another client or an agent still needs Refresh.
   `01-sandbox`'s CREATEs show up without it.
+- **An object folder of a system schema is marked** (`.system` after its
+  type in the context value, before `.filtered`, by `ObjectGroupTreeItem`;
+  `IObjectGroupRow.system` from the schema's `schemaType`), which keeps the Add <Kind>… items off
+  it. Every other folder but Tables has an Add of its kind (inline `$(add)`
+  and first in its menu), which opens the New <Kind> form in the panel
+  (see [object-scripts.md](object-scripts.md)).
 - A schema lists all seven object folders without querying for them; the
   query happens when a folder is opened. Its one query is the look for an
   `msm_schema_diagrams` view (`hasDiagramsSql`, UI Backend session; a

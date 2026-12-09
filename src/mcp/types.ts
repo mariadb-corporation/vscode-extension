@@ -99,6 +99,17 @@ export const OBJECT_GROUP_LABELS: Record<ObjectType, string> = {
     event: "Events",
 };
 
+/** What one object of each type is called, as a title has it. */
+export const OBJECT_TYPE_LABELS: Record<ObjectType, string> = {
+    table: "Table",
+    view: "View",
+    function: "Function",
+    procedure: "Procedure",
+    sequence: "Sequence",
+    trigger: "Trigger",
+    event: "Event",
+};
+
 /**
  * What `db.list_objects` lists: one type, or - on a server with
  * mariadb-shell-plugins #178; one before it refuses the call - several

@@ -457,6 +457,11 @@ describe("MariaDB REST Service", () => {
     });
 
     it("adds a procedure with a result set", async () => {
+        // The sandbox's mysql schema, left open by 01-sandbox, out of the
+        // way: ExTester sees only the rows drawn, and the procedure's row
+        // is low in the tree.
+        await (await treeItem(connections, [...CONNECTION, "mysql"]))
+            .collapse();
         assert.ok((await contextMenuEntries(await treeItem(connections,
             [...CONNECTION, "uitest", "Procedures", "cities"])))
             .includes("Add Procedure to REST Service..."));

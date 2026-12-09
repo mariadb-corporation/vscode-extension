@@ -96,6 +96,9 @@ describe("objectNameProblem", () => {
             .toBe("The schema has a function TOTAL already.");
         expect(objectNameProblem(takenNames("event", SNAPSHOT), "x".repeat(65)))
             .toMatch(/64 characters/u);
+        // As msm refuses it: names are kept in utf8mb3.
+        expect(objectNameProblem(takenNames("view", SNAPSHOT), "v😀"))
+            .toMatch(/Basic Multilingual Plane/u);
         expect(objectNameProblem(takenNames("view", SNAPSHOT), "a`b"))
             .toMatch(/backtick/u);
     });

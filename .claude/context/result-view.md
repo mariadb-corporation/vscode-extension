@@ -207,6 +207,22 @@ that keeps the glyph hidden until then (`pendingSpinnerAppear` in
 styles.css). Counted from the first drawing, as a row is drawn again on
 every update; the user asked for it after seeing every call flash one.
 
+## New <Object> forms
+
+A form for a new view, routine, sequence, trigger or event (see
+[object-scripts.md](object-scripts.md)) is a tab of the panel, after
+Actions and outside the scrolling strip of result tabs, with a close icon.
+The host owns the forms (`#forms`, by id, each with what Open Editor
+does), and the state carries those of the connection on show (`forms`);
+the page keeps what was typed into each (`drafts`), so a form left for
+another tab, or for a run's results, comes back as it was. A form on show
+stays on show when result sets arrive (checked before the "a result
+arrived" switch), and a form that went - submitted or cancelled - leaves
+the page on the Actions tab. Never in a maximized result's editor tab or
+under a notebook cell. `showForm` puts one on show and focuses its name;
+`submitForm` / `closeForm` come back; `formFailed` keeps it open with the
+error.
+
 ## Picking the connection, and clearing
 
 The two pickers are `<select>`s at the far **right** of the view's own

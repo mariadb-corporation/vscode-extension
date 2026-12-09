@@ -27,7 +27,11 @@ import {
 } from "../connections/connectionFolders.js";
 import type { IStoredConnection } from "../connections/connectionStore.js";
 import { hasDiagrams, hasDiagramsSql } from "../modeler/diagramQueries.js";
-import { objectGroupsOf, objectsOf } from "./schemaTree.js";
+import {
+    isSystemSchemaType,
+    objectGroupsOf,
+    objectsOf,
+} from "./schemaTree.js";
 import type { DiagramService } from "../modeler/diagramService.js";
 import {
     isDefaultConnection,
@@ -150,6 +154,8 @@ export interface IObjectGroupNode {
     uri: string;
     schema: string;
     objectType: ObjectType;
+    /** Set in a system schema, where nothing is added. */
+    system?: true;
 }
 
 /** One database object. */
@@ -778,7 +784,9 @@ export class ConnectionsModel {
      * @returns One group node per object type.
      */
     #groupsOf(node: ISchemaNode): IObjectGroupNode[] {
-        return objectGroupsOf({ uri: node.uri }, node.schema, OBJECT_TYPES);
+        return objectGroupsOf({ uri: node.uri,
+            ...isSystemSchemaType(node.schemaType) ? { system: true } : {} },
+        node.schema, OBJECT_TYPES);
     }
 
     /**

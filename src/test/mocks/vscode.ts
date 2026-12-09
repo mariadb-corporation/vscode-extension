@@ -997,7 +997,27 @@ export const files = new Map<string, Uint8Array>();
  */
 export const tabGroupsState = {
     activeTabGroup: { viewColumn: 1, tabs: [] as unknown[] },
+    /** Every group: the active one only. */
+    get all(): Array<{ viewColumn: number; tabs: unknown[] }> {
+        return [this.activeTabGroup];
+    },
+    /** The tabs `close` was asked to close. */
+    closed: [] as unknown[],
+    close(tabs: unknown[] | unknown): Promise<boolean> {
+        const closing = Array.isArray(tabs) ? tabs : [tabs];
+        this.closed.push(...closing);
+        this.activeTabGroup.tabs = this.activeTabGroup.tabs.filter((tab) => {
+            return !closing.includes(tab);
+        });
+
+        return Promise.resolve(true);
+    },
 };
+
+/** A tab showing a text document. */
+export class TabInputText {
+    public constructor(public readonly uri: Uri) { }
+}
 
 export const window = {
     tabGroups: tabGroupsState,
@@ -1288,6 +1308,9 @@ export const window = {
     },
 };
 
+/** The text document content providers registered, by scheme. */
+export const contentProviders = new Map<string, unknown>();
+
 export const workspace = {
     workspaceFolders: undefined as IMockWorkspaceFolder[] | undefined,
 
@@ -1377,6 +1400,19 @@ export const workspace = {
         return {
             dispose: () => {
                 fileSystemProviders.delete(scheme);
+            },
+        };
+    },
+
+    registerTextDocumentContentProvider: (
+        scheme: string,
+        provider: unknown,
+    ): Disposable => {
+        contentProviders.set(scheme, provider);
+
+        return {
+            dispose: () => {
+                contentProviders.delete(scheme);
             },
         };
     },
@@ -2043,6 +2079,7 @@ export const extensions = {
 
 export const resetVscodeMock = (): void => {
     tabGroupsState.activeTabGroup = { viewColumn: 1, tabs: [] };
+    tabGroupsState.closed = [];
     openedWith.length = 0;
     semanticTokensProviders.length = 0;
     fileSystemProviders.clear();

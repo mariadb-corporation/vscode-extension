@@ -163,7 +163,13 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
                 copyrightHolder: "MariaDB plc", mcpAccess: true });
             const script = join(project, "development", "shop_next.sql");
             const text = readFileSync(script, "utf8");
-            const end = text.indexOf("*/", text.indexOf("MSM Section 140")) + 2;
+            // Below the section's banner: the `-- ###` line that closes it.
+            const banner = text.indexOf("MSM Section 140");
+            const closing = text.indexOf("\n-- ###", banner);
+            if (banner < 0 || closing < 0) {
+                throw new Error("No MSM Section 140 banner in the script.");
+            }
+            const end = text.indexOf("\n", closing + 1);
             writeFileSync(script, `${text.slice(0, end)}\n${TABLES}`
                 + text.slice(end));
             await msm.updateSchemaDefinition(project);

@@ -26,6 +26,10 @@ import {
     freezePrimaryKeyColumns,
     showColumnDataTypes,
 } from "../connections/settings.js";
+import type {
+    INewObjectForm,
+    INewObjectValues,
+} from "../objectScripts/objectScriptFields.js";
 import type { ExecutionService } from "../sql/executionService.js";
 import type { IEditableRow } from "./changes.js";
 import { loadValueFromFile, saveValueToFile } from "./valueFiles.js";
@@ -301,6 +305,11 @@ export class ResultViewProvider
     }>();
     #editCount = 0;
     readonly #onClose: vscode.Disposable;
+    /** The New <Object> forms open, by id, in the order they opened. */
+    readonly #forms = new Map<string, {
+        form: INewObjectForm;
+        submit: (values: INewObjectValues) => Promise<void>;
+    }>();
 
     /**
      * @param extensionUri Where the webview's files are.
@@ -661,6 +670,45 @@ export class ResultViewProvider
     }
 
     /**
+     * Opens a New <Object> form as a tab of the panel, on its connection,
+     * and puts the focus in it. One open already, for the same kind,
+     * schema and connection, is shown again with what was typed into it.
+     *
+     * @param form The form.
+     * @param submit What Open Editor does with what was filled in; a
+     *     failure stays in the form.
+     *
+     * @returns Nothing.
+     */
+    public async openForm(form: INewObjectForm,
+        submit: (values: INewObjectValues) => Promise<void>): Promise<void> {
+        // The form on show keeps its own submit: that checks what is
+        // picked against the lists it shows.
+        if (!this.#forms.has(form.id)) {
+            this.#forms.set(form.id, { form, submit });
+        }
+        this.#setActive(form.connection);
+        this.#activeSession = undefined;
+        if (this.#view) {
+            // Not preserveFocus: the name is typed straight away.
+            this.#view.show(false);
+        } else {
+            await vscode.commands.executeCommand(`${RESULT_VIEW_ID}.focus`);
+        }
+        await this.#sendState();
+        this.#send({ type: "showForm", formId: form.id });
+    }
+
+    /**
+     * @param formId A form.
+     *
+     * @returns Whether it is open.
+     */
+    public hasForm(formId: string): boolean {
+        return this.#forms.has(formId);
+    }
+
+    /**
      * Shows another connection's actions and results.
      *
      * @param connection The connection to show.
@@ -881,6 +929,32 @@ export class ResultViewProvider
 
             case "openLog": {
                 await this.#openLog(message.path);
+                break;
+            }
+
+            case "submitForm": {
+                const open = this.#forms.get(message.formId);
+                if (open === undefined) {
+                    break;
+                }
+                try {
+                    await open.submit(message.values);
+                    this.#forms.delete(message.formId);
+                    await this.#sendState();
+                } catch (error) {
+                    this.#send({
+                        type: "formFailed",
+                        formId: message.formId,
+                        error: errorText(error),
+                    });
+                }
+                break;
+            }
+
+            case "closeForm": {
+                if (this.#forms.delete(message.formId)) {
+                    await this.#sendState();
+                }
                 break;
             }
 
@@ -1827,6 +1901,9 @@ export class ResultViewProvider
             resultSets: this.#sessionResults(connection)?.resultSets ?? [],
             freezeKeyColumns: freezePrimaryKeyColumns(),
             showColumnTypes: showColumnDataTypes(),
+            forms: [...this.#forms.values()]
+                .map((open) => { return open.form; })
+                .filter((form) => { return form.connection === connection; }),
         };
 
         // Held until there is a view to take them: one that is still

@@ -21,6 +21,10 @@
  * apart.
  */
 
+import type {
+    INewObjectForm,
+    INewObjectValues,
+} from "../objectScripts/objectScriptFields.js";
 import type { ValueDisplay } from "../sql/dataTypes.js";
 import type { IEditableRow } from "./changes.js";
 
@@ -301,6 +305,11 @@ export interface IViewState {
      * the extension's setting.
      */
     showColumnTypes?: boolean;
+    /**
+     * The New <Object> forms open on the connection, each a tab of the
+     * panel's after Actions. Never in an editor tab or a notebook.
+     */
+    forms?: INewObjectForm[];
 }
 
 /**
@@ -355,6 +364,10 @@ export type HostMessage =
      * bring up the actions, at the row that failed where there is one.
      */
     | { type: "showActions"; rowId?: string }
+    /** Puts a New <Object> form on show, its first field focused. */
+    | { type: "showForm"; formId: string }
+    /** Open Editor failed: the form stays, saying why. */
+    | { type: "formFailed"; formId: string; error: string }
     /**
      * The file asked for by `loadValue`, as hex. Neither `value` nor
      * `error` means the user cancelled.
@@ -405,6 +418,10 @@ export type WebviewMessage =
      * or its session's, or General Actions'.
      */
     | { type: "clearActions" }
+    /** A New <Object> form's Open Editor. */
+    | { type: "submitForm"; formId: string; values: INewObjectValues }
+    /** A New <Object> form's Cancel, or its tab closed. */
+    | { type: "closeForm"; formId: string }
     /** Show another connection's actions and results. */
     | { type: "selectConnection"; connection: string }
     /**

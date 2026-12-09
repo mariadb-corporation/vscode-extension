@@ -149,6 +149,12 @@
           "name": "Tasks",
           "visibility": "collapsed",
           "initialSize": 16
+        },
+        {
+          "id": "mariadb.objectTemplates",
+          "name": "Object Templates",
+          "visibility": "collapsed",
+          "initialSize": 16
         }
       ],
       "mariadb-deployments": [
@@ -1539,6 +1545,75 @@
         "icon": "$(add)"
       },
       {
+        "command": "mariadb.addView",
+        "title": "Add View…",
+        "category": "MariaDB",
+        "icon": "$(add)"
+      },
+      {
+        "command": "mariadb.addFunction",
+        "title": "Add Function…",
+        "category": "MariaDB",
+        "icon": "$(add)"
+      },
+      {
+        "command": "mariadb.addProcedure",
+        "title": "Add Procedure…",
+        "category": "MariaDB",
+        "icon": "$(add)"
+      },
+      {
+        "command": "mariadb.addSequence",
+        "title": "Add Sequence…",
+        "category": "MariaDB",
+        "icon": "$(add)"
+      },
+      {
+        "command": "mariadb.addTrigger",
+        "title": "Add Trigger…",
+        "category": "MariaDB",
+        "icon": "$(add)"
+      },
+      {
+        "command": "mariadb.addEvent",
+        "title": "Add Event…",
+        "category": "MariaDB",
+        "icon": "$(add)"
+      },
+      {
+        "command": "mariadb.createViewFromStatement",
+        "title": "Create View from Statement…",
+        "category": "MariaDB"
+      },
+      {
+        "command": "mariadb.objectTemplates.open",
+        "title": "Open Template",
+        "category": "MariaDB"
+      },
+      {
+        "command": "mariadb.objectTemplates.clone",
+        "title": "Clone Template…",
+        "category": "MariaDB",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "mariadb.objectTemplates.rename",
+        "title": "Rename Template…",
+        "category": "MariaDB"
+      },
+      {
+        "command": "mariadb.objectTemplates.delete",
+        "title": "Delete Template…",
+        "category": "MariaDB",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "mariadb.objectTemplates.refresh",
+        "title": "Refresh",
+        "category": "MariaDB",
+        "icon": "$(refresh)"
+      },
+      {
         "command": "mariadb.editSchema",
         "title": "Edit Schema…",
         "category": "MariaDB",
@@ -1666,6 +1741,11 @@
           "command": "mariadb.msm.refreshProjects",
           "when": "view == mariadb.msmProjects",
           "group": "navigation@3"
+        },
+        {
+          "command": "mariadb.objectTemplates.refresh",
+          "when": "view == mariadb.objectTemplates",
+          "group": "navigation@0"
         }
       ],
       "view/item/context": [
@@ -2693,6 +2773,96 @@
           "command": "mariadb.dropEvent",
           "when": "view == mariadb.connections && viewItem == mariadbObject.event",
           "group": "9_drop@1"
+        },
+        {
+          "command": "mariadb.addView",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbObjectGroup\\.view(\\.filtered)?$/",
+          "group": "inline@0"
+        },
+        {
+          "command": "mariadb.addView",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbObjectGroup\\.view(\\.filtered)?$/",
+          "group": "0_add@0"
+        },
+        {
+          "command": "mariadb.addFunction",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbObjectGroup\\.function(\\.filtered)?$/",
+          "group": "inline@0"
+        },
+        {
+          "command": "mariadb.addFunction",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbObjectGroup\\.function(\\.filtered)?$/",
+          "group": "0_add@0"
+        },
+        {
+          "command": "mariadb.addProcedure",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbObjectGroup\\.procedure(\\.filtered)?$/",
+          "group": "inline@0"
+        },
+        {
+          "command": "mariadb.addProcedure",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbObjectGroup\\.procedure(\\.filtered)?$/",
+          "group": "0_add@0"
+        },
+        {
+          "command": "mariadb.addSequence",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbObjectGroup\\.sequence(\\.filtered)?$/",
+          "group": "inline@0"
+        },
+        {
+          "command": "mariadb.addSequence",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbObjectGroup\\.sequence(\\.filtered)?$/",
+          "group": "0_add@0"
+        },
+        {
+          "command": "mariadb.addTrigger",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbObjectGroup\\.trigger(\\.filtered)?$/",
+          "group": "inline@0"
+        },
+        {
+          "command": "mariadb.addTrigger",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbObjectGroup\\.trigger(\\.filtered)?$/",
+          "group": "0_add@0"
+        },
+        {
+          "command": "mariadb.addEvent",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbObjectGroup\\.event(\\.filtered)?$/",
+          "group": "inline@0"
+        },
+        {
+          "command": "mariadb.addEvent",
+          "when": "view == mariadb.connections && viewItem =~ /^mariadbObjectGroup\\.event(\\.filtered)?$/",
+          "group": "0_add@0"
+        },
+        {
+          "command": "mariadb.objectTemplates.clone",
+          "when": "view == mariadb.objectTemplates && viewItem =~ /^mariadbObjectTemplate\\./",
+          "group": "inline@0"
+        },
+        {
+          "command": "mariadb.objectTemplates.delete",
+          "when": "view == mariadb.objectTemplates && viewItem == mariadbObjectTemplate.user",
+          "group": "inline@1"
+        },
+        {
+          "command": "mariadb.objectTemplates.open",
+          "when": "view == mariadb.objectTemplates && viewItem =~ /^mariadbObjectTemplate\\./",
+          "group": "0_open@0"
+        },
+        {
+          "command": "mariadb.objectTemplates.clone",
+          "when": "view == mariadb.objectTemplates && viewItem =~ /^mariadbObjectTemplate\\./",
+          "group": "1_edit@0"
+        },
+        {
+          "command": "mariadb.objectTemplates.rename",
+          "when": "view == mariadb.objectTemplates && viewItem == mariadbObjectTemplate.user",
+          "group": "1_edit@1"
+        },
+        {
+          "command": "mariadb.objectTemplates.delete",
+          "when": "view == mariadb.objectTemplates && viewItem == mariadbObjectTemplate.user",
+          "group": "9_delete@0"
         }
       ],
       "editor/title": [
@@ -2737,6 +2907,11 @@
           "command": "mariadb.runSqlStatement",
           "when": "resourceLangId =~ /^(sql|mariadb-sql)$/ && !notebookEditorFocused",
           "group": "mariadb@2"
+        },
+        {
+          "command": "mariadb.createViewFromStatement",
+          "when": "editorLangId =~ /^(sql|mariadb-sql)$/",
+          "group": "mariadb@3"
         }
       ],
       "commandPalette": [
@@ -3323,6 +3498,50 @@
         {
           "command": "mariadb.dropEvent",
           "when": "false"
+        },
+        {
+          "command": "mariadb.addView",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.addFunction",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.addProcedure",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.addSequence",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.addTrigger",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.addEvent",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.objectTemplates.open",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.objectTemplates.clone",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.objectTemplates.rename",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.objectTemplates.delete",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.createViewFromStatement",
+          "when": "editorLangId =~ /^(sql|mariadb-sql)$/"
         }
       ],
       "mariadb.mrs.copyToClipboard": [
@@ -4101,7 +4320,8 @@
     "ui-test:restd": "npm run ui-test -- restd",
     "ui-test:lsp": "npm run ui-test -- lsp",
     "ui-test:msm": "npm run ui-test -- msm",
-    "ui-test:msm-diagrams": "npm run ui-test -- msm-diagrams"
+    "ui-test:msm-diagrams": "npm run ui-test -- msm-diagrams",
+    "ui-test:object-scripts": "npm run ui-test -- object-scripts"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",

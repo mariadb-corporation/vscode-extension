@@ -315,6 +315,14 @@ import type { TableEditorTarget } from "./tableEditor/tableEditorProtocol.js";
 import { TableEditorPanel } from "./tableEditor/tableEditorPanel.js";
 import { SchemaEditorPanel } from "./schemaEditor/schemaEditorPanel.js";
 import { readSchema } from "./schemaEditor/schemaReader.js";
+import { ObjectScriptCommands } from "./objectScripts/objectScriptCommands.js";
+import {
+    BuiltInTemplates,
+    OBJECT_TEMPLATES_VIEW_ID,
+    ObjectTemplateCommands,
+    ObjectTemplatesTreeProvider,
+} from "./objectScripts/objectTemplatesView.js";
+import { ScriptTemplateStore } from "./objectScripts/scriptTemplates.js";
 import {
     LiveTableSource,
     onlineAlterOutcome,
@@ -2018,6 +2026,62 @@ export const activate = (
             context.globalStorageUri.fsPath, "msm-object-templates")),
         log,
     }).register());
+    // New <Object> on the Connections view's group rows and Create View
+    // from Statement: a form in the panel, then msm's script in an editor.
+    // The templates are msm's and the user's own, listed in the Object
+    // Templates view below Tasks.
+    const scriptTemplates = new ScriptTemplateStore(path.join(
+        context.globalStorageUri.fsPath, "object-script-templates"));
+    const builtInScriptTemplates = new BuiltInTemplates(async () => {
+        return msmTool("msm.get_object_script_templates",
+            "Starting a schema object from a template", async () => {
+                return (await msmApi()).getObjectScriptTemplates();
+            });
+    });
+    const objectTemplatesHost = { store: scriptTemplates,
+        builtIns: builtInScriptTemplates, log };
+    const objectTemplatesTree = new ObjectTemplatesTreeProvider(
+        objectTemplatesHost);
+    context.subscriptions.push(
+        vscode.window.createTreeView(OBJECT_TEMPLATES_VIEW_ID, {
+            treeDataProvider: objectTemplatesTree,
+        }),
+        ...new ObjectTemplateCommands(objectTemplatesHost,
+            objectTemplatesTree).register(),
+        ...new ObjectScriptCommands({
+            openForm: (form, submit) => {
+                return resultView.openForm(form, submit);
+            },
+            store: scriptTemplates,
+            builtIns: builtInScriptTemplates,
+            getObjectScript: (request) => {
+                return msmTool("msm.get_object_script",
+                    "Starting a schema object from a template", async () => {
+                        return (await msmApi()).getObjectScript(request);
+                    });
+            },
+            query: (uri, sql) => { return uiSql(uri).query(sql); },
+            userSchemas: async (uri) => {
+                const connectionId = await connections.connect(uri,
+                    UI_BACKEND_SESSION);
+                const schemas = await (await connections.api()).listSchemas(
+                    connectionId, { includeSystemSchemas: false });
+
+                return schemas.map((schema) => { return schema.schema_name; });
+            },
+            connectionFor: (document) => {
+                return editors.connectionFor(document);
+            },
+            ansiQuotesFor: (document) => {
+                return editors.ansiQuotesFor(document);
+            },
+            currentSchema: (uri) => { return currentSchemas.of(uri); },
+            openEditor: async (uri, script) => {
+                await editors.openSqlEditor(uri, script);
+            },
+            memento: context.globalState,
+            log,
+        }).register());
     modelerHost.editRestObject = (target, object) => {
         if (target.kind !== "project") {
             return;

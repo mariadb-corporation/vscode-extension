@@ -113,6 +113,7 @@ const SUITES: Record<string, string[]> = {
     msm: [SETUP, "10-msm-projects", "11-msm-diagrams", "09-msm", CLEANUP],
     // The MSM Projects view and schema diagrams alone: no sandbox needed.
     "msm-diagrams": ["10-msm-projects", "11-msm-diagrams"],
+    "object-scripts": [SETUP, "13-object-scripts", CLEANUP],
 };
 
 /**

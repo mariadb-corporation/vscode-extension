@@ -34,6 +34,37 @@ export const quoteIdentifier = (name: string): string => {
 };
 
 /**
+ * What a schema object's name may not be, beyond empty: MariaDB's own
+ * limits, as msm checks them. A backtick is fine: quoting doubles it. A
+ * character outside the Basic Multilingual Plane (an emoji) is not: names
+ * are kept in utf8mb3, and the statement would fail with error 1300.
+ *
+ * @param name A name, not empty.
+ *
+ * @returns The problem, or undefined for none.
+ */
+export const identifierProblem = (name: string): string | undefined => {
+    const characters = [...name];
+    if (characters.length > 64) {
+        return "A name has at most 64 characters.";
+    }
+    if (name.endsWith(" ")) {
+        return "A name cannot end with a space.";
+    }
+    if (name.includes("\0")) {
+        return "A name cannot hold a NUL character.";
+    }
+    if (characters.some((character) => {
+        return character.codePointAt(0)! > 0xFFFF;
+    })) {
+        return "A name cannot hold a character outside the Basic "
+            + "Multilingual Plane, such as an emoji.";
+    }
+
+    return undefined;
+};
+
+/**
  * Escapes the characters that may not appear raw inside a quoted string.
  *
  * @param value The string to escape.
