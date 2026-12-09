@@ -13,7 +13,8 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 
 | File | Purpose |
 | --- | --- |
-| `src/objectScripts/objectScriptFields.ts` | Pure, shared with the page: `SCRIPT_KINDS`, `INewObjectForm` / `INewObjectValues`, `objectNameProblem` (msm's rules: not empty, 64 at most, no NUL, no space at the end, nothing outside the BMP - names are utf8mb3, an emoji fails with error 1300; a backtick is fine), `takenNameSql` (the kind's namespace in `information_schema`: tables, views and sequences share one), `triggerTablesSql`, `formIdOf`, `formCaption`. |
+| `src/objectScripts/objectScriptFields.ts` | Pure, shared with the page: `ScriptKind` (msm's `MsmObjectKind`), `SCRIPT_KINDS` (the tree's order), `SCRIPT_KIND_LABELS` (`OBJECT_TYPE_LABELS` of `src/mcp/types.ts`), `INewObjectForm` / `INewObjectValues`, `objectNameProblem` (not empty, then `identifierProblem`), `templatesFor`, `takenNameSql` (the kind's namespace in `information_schema`: tables, views and sequences share one), `triggerTablesSql`, `formIdOf`, `formCaption`. |
+| `src/sql/queryBuilder.ts` | `identifierProblem`: msm's rules for a schema object's name, shared with the MSM Projects view's Add items - 64 characters at most (code points), no NUL, no space at the end, nothing outside the BMP (names are utf8mb3, an emoji fails with error 1300). A backtick is fine: quoting doubles it. |
 | `src/objectScripts/scriptTemplates.ts` | `ScriptTemplateStore`: the user's templates, a file each, `<kind>/<language lower>/<name>.sql` under the global storage's `object-script-templates/`; `templateNameProblem` (a name a file can have, unique per kind and language, case ignored). Never overwrites. |
 | `src/objectScripts/objectTemplatesView.ts` | The Object Templates view (`mariadb.objectTemplates`), `BuiltInTemplates` (msm's, asked once, a failure not kept), the read-only `mariadb-object-template:` documents, `templateChoices`, and the view's commands. |
 | `src/objectScripts/objectScriptCommands.ts` | Add <Kind>… on the Connections view's group rows, Create View from Statement…, and Open Editor (`#submit`). |
@@ -82,8 +83,10 @@ into its problem once typed in or submitted), the schema (fixed, or picked
 for a view of a statement), a trigger's table (the schema's base and
 system-versioned tables, listed when the form opens), the language (shown
 only for more than one: SQL alone today), the template (msm's "Default
-(built-in)" first, then the user's of the kind; the last one used per kind
-is picked, kept in `globalState`, `mariadb.objectScripts.lastTemplate`),
+(built-in)" first, then the user's of the kind - listed for the form's
+first language only, so `templatesFor` offers just msm's in another, and
+a change of language goes back to it; the last one used per kind is
+picked, kept in `globalState`, `mariadb.objectScripts.lastTemplate`),
 and a view's statement, read only. Cancel, Open Editor; Enter submits,
 Escape cancels; the tab has a close icon (a `span`: a button cannot hold
 another).
@@ -91,9 +94,11 @@ another).
 **Open Editor** (`submitForm`): the panel calls `submit`; a failure posts
 `formFailed` and the form stays, with the error and what was typed; a
 success drops the form and the panel goes back to the Actions tab. The
-submit checks the name again, refuses one the schema has in the kind's
-namespace (`takenNameSql` on the UI session; `CREATE OR REPLACE` would
-replace it unasked), reads the user's template where one is picked, asks
+submit checks the name again, and the language and template against the
+form's (the template's name becomes a file path), refuses a name the
+schema has in the kind's namespace (`takenNameSql` on the UI session;
+`CREATE OR REPLACE` would replace it unasked), then reads the user's
+template where one is picked, asks
 msm for the script and opens it with `SqlEditorBinding.openSqlEditor(uri,
 script)`: the connection header, a blank line, then the script, its place
 (msm's `IObjectScript`, as is) moved down the header's two lines, the
@@ -120,7 +125,7 @@ view when it changes.
 ## What is left
 
 - JavaScript routines: msm's templates and a second language in the form
-  (the form's template list is the first language's; it should follow
-  the language picked once there are two).
+  (the user's templates of a second language are not listed yet:
+  `templateChoices` reads the first language's only).
 - The MSM Projects view's per-kind templates are to move into each
   project's own files, so a team shares them through git (a follow-up).

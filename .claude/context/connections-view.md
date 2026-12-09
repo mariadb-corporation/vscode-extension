@@ -16,15 +16,18 @@ vector). The MariaDB Deployments view has a container of its own, with
 `images/activityBar-dba.svg` (see [deployments.md](deployments.md)).
 
 **First-start layout**: `initialSize` weights in package.json,
-Connections 100, Sandboxes 16, REST Daemons 16 and Tasks 16, the last two
-with `visibility: "collapsed"` (REST Daemons collapsed: the user's call).
+Connections 100, Object Details 40, Sandboxes 16, REST Daemons 16, Tasks
+16 and Object Templates 16, the last three with `visibility: "collapsed"`
+(REST Daemons collapsed: the user's call).
 VS Code sizes a view it has no stored size for as `container height *
 weight / sum of the weights` (default weight 20, `computeInitialSizes` in
 the workbench), so it is proportional, not a row count: on the UI tests'
 1320px side bar Sandboxes gets about 6 rows, Tasks its header, Connections
 the rest; Tasks opened gets about 6 rows too. It applies only to a profile
 without stored sizes - an existing install keeps its own.
-`00-startup`'s "lays the views out for a first start" checks it.
+Every collapsed view's header takes a row from the others, so
+`00-startup`'s "lays the views out for a first start" asks Connections
+for only 2.5 times Sandboxes' height.
 
 The tree is:
 

@@ -150,7 +150,11 @@ as possible.
   project: REST items added, replaced, renamed and deleted, schema objects
   added from msm's templates and replaced, a mismatched `expect` refused
   with the file untouched. `MARIADB_SHELL_E2E=<mariadb-shell>
-  MARIADB_LSP=<mariadb-lsp> npx vitest run msmStatements.e2e`. msm's MCP
+  MARIADB_LSP=<mariadb-lsp> npx vitest run msmStatements.e2e`. It and
+  `msmConcurrent.e2e` write their tables below the line that closes
+  Section 140's banner (`-- ###`): msm's banners are line comments, and
+  text spliced in elsewhere (a search for `*/` lands in the license
+  comment) is refused as a banner msm and mariadb-lsp read differently. msm's MCP
   tools take mariadb-lsp from `mcp setup --lspPath` (the test runs it in
   its own shell home), else the one next to the shell, never from a tool
   argument: a shell whose bundled lsp is older than the plugins is
