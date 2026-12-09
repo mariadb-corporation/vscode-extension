@@ -67,7 +67,9 @@ hidden from the palette: they need the row).
 - **Add Table...** opens the table editor on a new table of the project
   (target `table: ""`, see table-editor.md).
 - **The other kinds** (`SchemaObjectCommands.add`): a name asked for
-  (`objectNameProblem`: not empty, 64 at most, no backtick, not taken in
+  (`objectNameProblem`: not empty once trimmed, `identifierProblem`'s
+  rules - see [object-scripts.md](object-scripts.md) - as msm's
+  `set_schema_statements` checks them, no backtick, not taken in
   the kind's namespace - tables, views and sequences share one; a
   procedure and a function may share a name), a trigger's table picked
   from the snapshot's tables. The extension fills the kind's template

@@ -165,10 +165,37 @@ runner end anyway. A spawn that fails is reported with its error.
   - `06-dump-load`: Dump and Load (see dump-and-load.md); a second
     sandbox on `UI_TEST_PORT2` to copy to, deleted again. It checks the
     server's state with the shell on the command line, outside the UI.
+  - `13-object-scripts`: New <Object> from templates, a suite of its
+    own (see the table above and [object-scripts.md](object-scripts.md))
   - `99-cleanup`: drops the sandbox
 
   `.mocharc.json` has `bail`: a failure ends its suite, skipping
   `99-cleanup`, and the work dir removal and pkill clean up instead.
+- **ExTester's traps met by `13-object-scripts`**:
+  - `TextEditor.getText()` selects everything to copy it, and collapses
+    the selection after: read `getSelectedText()` first. On macOS that
+    one copies with Cmd+C, which copies the whole line where nothing is
+    selected.
+  - `ModalDialog.getMessage()` reads only the detail line: a dialog
+    without one (`showWarningMessage(question, { modal: true }, ...)`)
+    fails it, so `menuConfirm`/`answerModal` cannot answer it. Read
+    `getText()` and `pushButton` instead.
+  - `answerInput("")` empties the box rather than keeping a proposed
+    value: confirm the `InputBox` itself to take it as it is.
+  - `inResults` clicks the panel's MARIADB tab, which takes the focus
+    from the webview: check where the focus is with `PanelWebviewView`
+    switched to directly.
+  - New SQL editors all have the same tab title (the connection header,
+    their first line), and a tab scrolled out of the editor tab bar is
+    not read: tell a new one by the count of such tabs, with the others
+    closed first (`discardEditors`).
+- **A row below a view's bottom is not found**: ExTester sees only the
+  rows drawn, and `treeItem` cannot scroll to it - once the tree
+  scrolls, sticky scroll pins its ancestors as copies, `locate` loses the
+  path, and wheeling on each poll made the tree jump up and down. Make
+  room instead: collapse what a test does not need (`02-mrs` collapses
+  the `mysql` schema `01-sandbox` leaves open). Every collapsed view
+  header in the container (Object Templates' too) takes a row from it.
 - **Webview frames are picked by the helpers**, not by ExTester:
   `FrontWebView` (dialogs, a maximized result) and `PanelWebviewView` (the
   MariaDB panel) take the frame that is displayed and centred in the editor
