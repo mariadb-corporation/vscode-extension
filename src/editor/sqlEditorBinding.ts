@@ -29,6 +29,7 @@ import {
     STOP_ON_ERROR_CONTEXT_KEY,
 } from "../connections/settings.js";
 import { reportError } from "../errorMessages.js";
+import type { IObjectScript, ITextPlace } from "../mcp/msmApi.js";
 import { firstCell, type IMariaDbApi } from "../mcp/types.js";
 import {
     captionFor,
@@ -115,16 +116,7 @@ export const buildConnectionHeader = (uri: string): string => {
 };
 
 /** The lines a new SQL file's header takes: itself, and a blank one. */
-export const HEADER_LINES = 2;
-
-/** What a new SQL file starts with below its header. */
-export interface IStartingScript {
-    text: string;
-    /** Where the cursor goes, in the script: from 0, UTF-16 columns. */
-    cursor: { line: number; column: number };
-    /** Where the selection from the cursor ends. */
-    selectionEnd: { line: number; column: number };
-}
+const HEADER_LINES = 2;
 
 /**
  * Reads the connection a file names in its header.
@@ -440,27 +432,25 @@ export class SqlEditorBinding implements vscode.Disposable {
      */
     public async openSqlEditor(
         uri: string,
-        script?: IStartingScript,
+        script?: IObjectScript,
     ): Promise<vscode.TextDocument> {
         const header = `${buildConnectionHeader(uri)}\n\n`;
         const document = await vscode.workspace.openTextDocument({
             language: MARIADB_SQL_LANGUAGE_ID,
-            content: header + (script?.text ?? ""),
+            content: header + (script?.sql ?? ""),
         });
 
         // The caret goes to the end of the header, on the blank line
         // below it, or where the script says, so the user can start typing
         // straight away. Set as part of showing the document rather than
         // afterwards, so it is never briefly at the top.
-        const below = HEADER_LINES;
+        const below = (place: ITextPlace): vscode.Position => {
+            return new vscode.Position(place.line + HEADER_LINES,
+                place.column);
+        };
         const caret = script === undefined
-            ? document.positionAt(header.length)
-            : new vscode.Position(script.cursor.line + below,
-                script.cursor.column);
-        const end = script === undefined
-            ? caret
-            : new vscode.Position(script.selectionEnd.line + below,
-                script.selectionEnd.column);
+            ? document.positionAt(header.length) : below(script.cursor);
+        const end = script === undefined ? caret : below(script.selectionEnd);
         await vscode.window.showTextDocument(document, {
             selection: new vscode.Selection(caret, end),
         });

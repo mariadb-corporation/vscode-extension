@@ -451,11 +451,6 @@ export interface IMsmObjectTemplates {
     placeholders: Record<MsmObjectKind, string[]>;
 }
 
-/** The languages a new routine's script can be written in. */
-export const SCRIPT_LANGUAGES = ["SQL", "JavaScript"] as const;
-
-export type ScriptLanguage = typeof SCRIPT_LANGUAGES[number];
-
 /** A place in a text, as VS Code counts: from 0, columns in UTF-16 units. */
 export interface ITextPlace {
     line: number;
@@ -467,8 +462,11 @@ export interface IObjectScriptRequest {
     kind: MsmObjectKind;
     schema: string;
     name: string;
-    /** A routine's language; SQL where left out. */
-    language?: ScriptLanguage;
+    /**
+     * A routine's language, one msm has a template in; SQL where left
+     * out.
+     */
+    language?: string;
     /** A trigger's table. */
     table?: string;
     /** The SELECT a view is of. */

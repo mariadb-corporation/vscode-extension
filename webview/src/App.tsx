@@ -282,6 +282,8 @@ export const App = (
     const [formBusy, setFormBusy] = useState<string | undefined>();
     /** Why a form's last Open Editor failed, by form. */
     const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+    /** The connection each form open was seen on, by form. */
+    const formConnections = useRef(new Map<string, string>());
     const [notice, setNotice] = useState<string | undefined>();
     /** The failures of the last thing that ran, in the order it hit them. */
     const [errors, setErrors] = useState<IRunError[]>([]);
@@ -1021,31 +1023,47 @@ export const App = (
         }
     }, [errors, state, transport]);
 
-    // A form starts empty, and what was typed into one goes with it.
+    // What was typed into a form goes with it: only when the forms open
+    // change, not with every result that comes in.
+    // The state has the forms of the connection on show only: another's
+    // keep what was typed into them until it is on show again.
+    const formIds = (state?.forms ?? []).map((form) => {
+        return form.id;
+    }).join("\n");
+    const formConnection = state?.connection ?? "";
     useEffect(() => {
-        const forms = state?.forms ?? [];
-        setDrafts((previous) => {
-            const next = Object.fromEntries(forms.map((form) => {
-                return [form.id, previous[form.id] ?? initialDraft(form)];
-            }));
-
-            return Object.keys(next).length === Object.keys(previous).length
-                && forms.every((form) => { return form.id in previous; })
-                ? previous : next;
+        const open = new Set(formIds === "" ? [] : formIds.split("\n"));
+        for (const id of open) {
+            formConnections.current.set(id, formConnection);
+        }
+        const gone = (id: string): boolean => {
+            return !open.has(id) && (formConnections.current.get(id)
+                ?? formConnection) === formConnection;
+        };
+        const prune = <T,>(previous: Record<string, T>): Record<string, T> => {
+            return Object.keys(previous).some(gone)
+                ? Object.fromEntries(Object.entries(previous).filter(([id]) => {
+                    return !gone(id);
+                }))
+                : previous;
+        };
+        setDrafts(prune);
+        setFormErrors(prune);
+        setFormBusy((busy) => {
+            return busy === undefined || !gone(busy) ? busy : undefined;
         });
-        if (formBusy !== undefined && !forms.some((form) => {
-            return form.id === formBusy;
-        })) {
-            setFormBusy(undefined);
+        for (const id of [...formConnections.current.keys()]) {
+            if (gone(id)) {
+                formConnections.current.delete(id);
+            }
         }
         // A form that went - its editor opened, or it was cancelled -
         // leaves the tab to the actions.
-        if (activeTab.startsWith(FORM_TAB_PREFIX) && !forms.some((form) => {
-            return form.id === activeTab;
-        })) {
-            setActiveTab(ACTIONS_TAB);
-        }
-    }, [state, activeTab, formBusy]);
+        setActiveTab((current) => {
+            return current.startsWith(FORM_TAB_PREFIX) && !open.has(current)
+                ? ACTIONS_TAB : current;
+        });
+    }, [formIds, formConnection]);
 
     // Whatever the Actions tab shows while it is on show has been seen.
     useEffect(() => {
@@ -1155,6 +1173,9 @@ export const App = (
                 {activeForm !== undefined
                     ? (
                         <NewObjectForm
+                            // Its own state - whether Open Editor was
+                            // tried - is the form's, not the next one's.
+                            key={activeForm.id}
                             form={activeForm}
                             draft={drafts[activeForm.id]
                                 ?? initialDraft(activeForm)}
@@ -1168,7 +1189,8 @@ export const App = (
                                 });
                             }}
                             onSubmit={() => {
-                                const draft = drafts[activeForm.id]
+                                const { touched: _touched, ...values }
+                                    = drafts[activeForm.id]
                                     ?? initialDraft(activeForm);
                                 setFormBusy(activeForm.id);
                                 setFormErrors((previous) => {
@@ -1180,14 +1202,7 @@ export const App = (
                                 transport.post({
                                     type: "submitForm",
                                     formId: activeForm.id,
-                                    values: {
-                                        name: draft.name,
-                                        schema: draft.schema,
-                                        template: draft.template,
-                                        language: draft.language,
-                                        ...draft.table === undefined
-                                            ? {} : { table: draft.table },
-                                    },
+                                    values,
                                 });
                             }}
                             onCancel={() => {

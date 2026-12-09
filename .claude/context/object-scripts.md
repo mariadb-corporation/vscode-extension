@@ -67,7 +67,8 @@ floor (`MINIMUM_SHELL_VERSION`) has not been raised for them.
   reads rows (`isQuery`: SELECT, WITH, VALUES or TABLE first, past
   comments and parentheses). The connection is the editor's or the
   cell's notebook's (`connectionFor`). Its form picks the schema: the
-  user schemas, the connection's current schema first. Each opens a form
+  user schemas (`db.list_schemas` without the system ones, as the
+  Connections view decides them), the connection's current schema first. Each opens a form
   of its own (its id carries the time), as its statement is its own.
 
 ## The form
@@ -95,7 +96,8 @@ namespace (`takenNameSql` on the UI session; `CREATE OR REPLACE` would
 replace it unasked), reads the user's template where one is picked, asks
 msm for the script and opens it with `SqlEditorBinding.openSqlEditor(uri,
 script)`: the connection header, a blank line, then the script, its place
-moved down `HEADER_LINES` (2), the selection from the cursor to
+(msm's `IObjectScript`, as is) moved down the header's two lines, the
+selection from the cursor to
 `selectionEnd`. The editor is unsaved and bound to the connection;
 running it redraws the connection's tree like any CREATE.
 

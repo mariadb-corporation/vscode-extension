@@ -682,8 +682,11 @@ export class ResultViewProvider
      */
     public async openForm(form: INewObjectForm,
         submit: (values: INewObjectValues) => Promise<void>): Promise<void> {
-        const open = this.#forms.get(form.id);
-        this.#forms.set(form.id, { form: open?.form ?? form, submit });
+        // The form on show keeps its own submit: that checks what is
+        // picked against the lists it shows.
+        if (!this.#forms.has(form.id)) {
+            this.#forms.set(form.id, { form, submit });
+        }
         this.#setActive(form.connection);
         this.#activeSession = undefined;
         if (this.#view) {

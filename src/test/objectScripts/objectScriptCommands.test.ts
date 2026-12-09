@@ -108,10 +108,6 @@ const setUp = (tables: string[] = ["orders"], taken = false) => {
         },
         query: (_uri, sql) => {
             queries.push(sql);
-            if (sql.includes("information_schema.SCHEMATA")) {
-                return Promise.resolve([{ SCHEMA_NAME: "mysql" },
-                    { SCHEMA_NAME: "other" }, { SCHEMA_NAME: "shop" }]);
-            }
             if (sql.includes("TABLE_TYPE IN")) {
                 return Promise.resolve(tables.map((name) => {
                     return { TABLE_NAME: name };
@@ -120,6 +116,8 @@ const setUp = (tables: string[] = ["orders"], taken = false) => {
 
             return Promise.resolve(taken ? [{ X: 1 }] : []);
         },
+        // As db.list_schemas gives them, the system schemas left out.
+        userSchemas: () => { return Promise.resolve(["other", "shop"]); },
         connectionFor: () => { return URI; },
         ansiQuotesFor: () => { return false; },
         currentSchema: () => { return "shop"; },
@@ -259,7 +257,7 @@ describe("ObjectScriptCommands", () => {
 
         const { form } = forms[0];
         expect(form.query).toBe("SELECT a FROM t");
-        // The current schema first, the system schemas left out.
+        // The current schema first.
         expect(form.schemas).toEqual(["shop", "other"]);
         expect(form.schema).toBeUndefined();
         await forms[0].submit(values({ schema: "other" }));

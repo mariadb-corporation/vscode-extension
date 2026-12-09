@@ -64,8 +64,8 @@ dba@localhost:3310/world      connection (icon by scheme; "default" if default)
   DDL run by a `CALL`, another client or an agent still needs Refresh.
   `01-sandbox`'s CREATEs show up without it.
 - **An object folder of a system schema is marked** (`.system` after its
-  type in the context value, before `.filtered`; `IObjectGroupNode.system`
-  from the schema's `schemaType`), which keeps the Add <Kind>… items off
+  type in the context value, before `.filtered`, by `ObjectGroupTreeItem`;
+  `IObjectGroupRow.system` from the schema's `schemaType`), which keeps the Add <Kind>… items off
   it. Every other folder but Tables has an Add of its kind (inline `$(add)`
   and first in its menu), which opens the New <Kind> form in the panel
   (see [object-scripts.md](object-scripts.md)).

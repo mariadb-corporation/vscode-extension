@@ -20,26 +20,20 @@
  * pure, shared with the page, so free of `vscode`.
  */
 
-import { escapeString } from "../sql/queryBuilder.js";
+import type { MsmObjectKind } from "../mcp/msmApi.js";
+import { OBJECT_TYPE_LABELS } from "../mcp/types.js";
+import { escapeString, identifierProblem } from "../sql/queryBuilder.js";
 
-/** The kinds of schema object a script is started from, in the tree's order. */
-export const SCRIPT_KINDS = ["view", "function", "procedure", "sequence",
-    "trigger", "event"] as const;
+/** The kinds of schema object a script is started from: msm's. */
+export type ScriptKind = MsmObjectKind;
 
-export type ScriptKind = typeof SCRIPT_KINDS[number];
+/** The kinds, in the tree's order. */
+export const SCRIPT_KINDS: readonly ScriptKind[] = ["view", "function",
+    "procedure", "sequence", "trigger", "event"];
 
 /** What one object of each kind is called, as a title has it. */
-export const SCRIPT_KIND_LABELS: Record<ScriptKind, string> = {
-    view: "View",
-    function: "Function",
-    procedure: "Procedure",
-    sequence: "Sequence",
-    trigger: "Trigger",
-    event: "Event",
-};
-
-/** The languages a script can be written in; only SQL so far. */
-export const SCRIPT_LANGUAGE_CHOICES = ["SQL"] as const;
+export const SCRIPT_KIND_LABELS: Record<ScriptKind, string>
+    = OBJECT_TYPE_LABELS;
 
 /** A template's id within its kind: msm's, or the name of the user's. */
 export const BUILT_IN_TEMPLATE = "";
@@ -83,6 +77,22 @@ export interface INewObjectValues {
 }
 
 /**
+ * @param form A form.
+ * @param language A language picked in it.
+ *
+ * @returns The templates it offers in that language: the user's are
+ *          listed for its first language only, so in another just msm's.
+ */
+export const templatesFor = (form: INewObjectForm,
+    language: string): ITemplateChoice[] => {
+    return language === (form.languages[0] ?? "SQL")
+        ? form.templates
+        : form.templates.filter((choice) => {
+            return choice.id === BUILT_IN_TEMPLATE;
+        });
+};
+
+/**
  * @param kind A kind.
  * @param fromStatement Whether it is a view made of a statement.
  *
@@ -106,10 +116,8 @@ export const formIdOf = (connection: string, kind: ScriptKind,
 };
 
 /**
- * What a name of a schema object may not be: MariaDB's own limits, as msm
- * checks them. A backtick is fine: the script doubles it. A character
- * outside the Basic Multilingual Plane (an emoji) is not: names are kept
- * in utf8mb3, and the script would fail with error 1300.
+ * What a name of a schema object may not be: see
+ * {@link identifierProblem}.
  *
  * @param name A name.
  * @param what What it names, for the message.
@@ -118,26 +126,8 @@ export const formIdOf = (connection: string, kind: ScriptKind,
  */
 export const objectNameProblem = (name: string,
     what = "object"): string | undefined => {
-    if (name === "") {
-        return `The ${what} needs a name.`;
-    }
-    if ([...name].length > 64) {
-        return "A name has at most 64 characters.";
-    }
-    if (name.endsWith(" ")) {
-        return "A name cannot end with a space.";
-    }
-    if (name.includes("\0")) {
-        return "A name cannot hold a NUL character.";
-    }
-    if ([...name].some((character) => {
-        return character.codePointAt(0)! > 0xFFFF;
-    })) {
-        return "A name cannot hold a character outside the Basic "
-            + "Multilingual Plane, such as an emoji.";
-    }
-
-    return undefined;
+    return name === "" ? `The ${what} needs a name.`
+        : identifierProblem(name);
 };
 
 /**
@@ -203,20 +193,4 @@ export const takenNameProblem = (kind: ScriptKind, schema: string,
         ? "a table, view or sequence" : `a ${kind}`;
 
     return `Schema ${schema} already has ${shared} named ${name}.`;
-};
-
-/**
- * Where a script's place is in the editor, with the connection's header
- * and a blank line above it.
- *
- * @param place A place in the script, from 0.
- * @param place.line Its line.
- * @param place.column Its column.
- * @param headerLines The lines above the script.
- *
- * @returns The place in the editor.
- */
-export const placeBelowHeader = (place: { line: number; column: number },
-    headerLines: number): { line: number; column: number } => {
-    return { line: place.line + headerLines, column: place.column };
 };

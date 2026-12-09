@@ -381,10 +381,6 @@ export const createTreeItem = (
 
         case "objectGroup": {
             const item = new ObjectGroupTreeItem(node, resolveIcon);
-            // `.system` keeps the Add items off the server's own schemas.
-            if (node.system === true) {
-                item.contextValue += ".system";
-            }
             if (filter !== undefined) {
                 // `.filtered` puts Clear Filter beside it. Only then: the
                 // plain value is matched exactly.

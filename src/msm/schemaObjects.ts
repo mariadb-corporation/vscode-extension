@@ -40,6 +40,7 @@ import {
 } from "../mcp/msmApi.js";
 import type { ObjectType } from "../mcp/types.js";
 import type { ISchemaDefinition } from "../modeler/modelFormat.js";
+import { identifierProblem } from "../sql/queryBuilder.js";
 import type {
     IMsmObjectGroupNode,
     IMsmObjectNode,
@@ -124,8 +125,9 @@ export const objectNameProblem = (
     if (name === "") {
         return "Enter a name.";
     }
-    if (name.length > 64) {
-        return "A name can be 64 characters at most.";
+    const problem = identifierProblem(name);
+    if (problem !== undefined) {
+        return problem;
     }
     if (name.includes("`")) {
         return "A name cannot have a backtick: the templates quote it with "

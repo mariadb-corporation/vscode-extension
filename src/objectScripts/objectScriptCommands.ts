@@ -30,9 +30,11 @@ import {
     BUILT_IN_TEMPLATE,
     formIdOf,
     objectNameProblem,
+    SCRIPT_KIND_LABELS,
     SCRIPT_KINDS,
     takenNameProblem,
     takenNameSql,
+    templatesFor,
     triggerTablesSql,
     type INewObjectForm,
     type INewObjectValues,
@@ -42,22 +44,14 @@ import { templateChoices, type BuiltInTemplates } from "./objectTemplatesView.js
 import type { ScriptTemplateStore } from "./scriptTemplates.js";
 
 /** Add <Kind>... on the Connections view's group rows, by kind. */
-export const ADD_OBJECT_COMMANDS: Record<ScriptKind, string> = {
-    view: "mariadb.addView",
-    function: "mariadb.addFunction",
-    procedure: "mariadb.addProcedure",
-    sequence: "mariadb.addSequence",
-    trigger: "mariadb.addTrigger",
-    event: "mariadb.addEvent",
-};
+export const ADD_OBJECT_COMMANDS = Object.fromEntries(
+    SCRIPT_KINDS.map((kind) => {
+        return [kind, `mariadb.add${SCRIPT_KIND_LABELS[kind]}`];
+    })) as Record<ScriptKind, string>;
 
 /** Create View from Statement... in SQL editors and notebook cells. */
 export const CREATE_VIEW_FROM_STATEMENT_COMMAND
     = "mariadb.createViewFromStatement";
-
-/** The schemas a view made of a statement is not offered to go into. */
-const SYSTEM_SCHEMAS = new Set(["information_schema", "performance_schema",
-    "mysql", "sys"]);
 
 /** Where the last template picked of each kind is kept. */
 const LAST_TEMPLATE_KEY = "mariadb.objectScripts.lastTemplate";
@@ -76,6 +70,8 @@ export interface IObjectScriptHost {
     getObjectScript(request: IObjectScriptRequest): Promise<IObjectScript>;
     /** Runs a query on a connection's UI session. */
     query(uri: string, sql: string): Promise<Row[]>;
+    /** A connection's schemas, the server's own left out. */
+    userSchemas(uri: string): Promise<string[]>;
     /** The connection a document runs on. */
     connectionFor(document: vscode.TextDocument): string | undefined;
     /** Whether a document's connection reads `"..."` as an identifier. */
@@ -171,10 +167,7 @@ export class ObjectScriptCommands {
             ? (await this.host.query(uri, triggerTablesSql(schema)))
                 .map((row) => { return String(fieldOf(row, "TABLE_NAME")); })
             : undefined;
-        await this.#open({
-            connection: uri, kind, schema,
-            ...tables === undefined ? {} : { tables },
-        });
+        await this.#open({ connection: uri, kind, schema, tables });
     }
 
     /**
@@ -202,10 +195,7 @@ export class ObjectScriptCommands {
                 + "can be made into a view.");
         }
 
-        const names = (await this.host.query(uri, "SELECT SCHEMA_NAME FROM "
-            + "information_schema.SCHEMATA ORDER BY SCHEMA_NAME"))
-            .map((row) => { return String(fieldOf(row, "SCHEMA_NAME")); })
-            .filter((name) => { return !SYSTEM_SCHEMAS.has(name.toLowerCase()); });
+        const names = await this.host.userSchemas(uri);
         if (names.length === 0) {
             throw new Error("The server has no schema for the view to go "
                 + "into.");
@@ -244,11 +234,11 @@ export class ObjectScriptCommands {
             : `${formIdOf(what.connection, kind, undefined)}:${
                 String(Date.now())}`;
 
-        await this.host.openForm({ ...what, id, templates, template, languages },
-            async (values) => {
-                await this.#submit({ ...what, id, templates, template,
-                    languages }, values);
-            });
+        const form: INewObjectForm = { ...what, id, templates, template,
+            languages };
+        await this.host.openForm(form, (values) => {
+            return this.#submit(form, values);
+        });
     }
 
     /**
@@ -273,23 +263,32 @@ export class ObjectScriptCommands {
             values.table ?? "")) {
             throw new Error("Pick the table the trigger is on.");
         }
+        if (form.languages.length > 0
+            && !form.languages.includes(values.language)) {
+            throw new Error(`${values.language} is no language of the `
+                + "form's.");
+        }
+        if (!templatesFor(form, values.language).some((choice) => {
+            return choice.id === values.template;
+        })) {
+            throw new Error("Pick a template the form offers.");
+        }
         // CREATE OR REPLACE would replace it unasked.
         const taken = await this.host.query(form.connection,
             takenNameSql(kind, schema, values.name));
         if (taken.length > 0) {
             throw new Error(takenNameProblem(kind, schema, values.name));
         }
-
         const own = values.template === BUILT_IN_TEMPLATE
             ? undefined
             : await this.host.store.read({ kind, language: values.language,
                 name: values.template });
+
         const script = await this.host.getObjectScript({
             kind,
             schema,
             name: values.name,
-            ...values.language === "SQL" ? {} : { language:
-                values.language as IObjectScriptRequest["language"] },
+            ...values.language === "SQL" ? {} : { language: values.language },
             ...kind === "trigger" ? { table: values.table } : {},
             ...form.query === undefined ? {} : { query: form.query },
             ...own === undefined ? {} : { template: own },

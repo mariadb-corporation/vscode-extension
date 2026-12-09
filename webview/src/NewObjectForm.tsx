@@ -19,11 +19,14 @@ import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 import {
+    BUILT_IN_TEMPLATE,
     objectNameProblem,
     SCRIPT_KIND_LABELS,
+    templatesFor,
     type INewObjectForm,
     type INewObjectValues,
 } from "../../src/objectScripts/objectScriptFields.js";
+import { Field } from "./dialogParts.js";
 
 /** What the form was filled in with, kept while its tab is not on show. */
 export interface INewObjectDraft extends INewObjectValues {
@@ -50,12 +53,12 @@ export const initialDraft = (form: INewObjectForm): INewObjectDraft => {
 /**
  * @param form A form.
  * @param draft What it was filled in with.
+ * @param nameProblem What is wrong with its name, if anything.
  *
  * @returns Why Open Editor cannot go ahead, or undefined.
  */
-export const draftProblem = (form: INewObjectForm,
-    draft: INewObjectDraft): string | undefined => {
-    const what = SCRIPT_KIND_LABELS[form.kind].toLowerCase();
+const draftProblem = (form: INewObjectForm, draft: INewObjectDraft,
+    nameProblem: string | undefined): string | undefined => {
     if (draft.schema === "") {
         return "Pick the schema it goes into.";
     }
@@ -65,21 +68,67 @@ export const draftProblem = (form: INewObjectForm,
             : "Pick the table the trigger is on.";
     }
 
-    return objectNameProblem(draft.name, what);
+    return nameProblem;
 };
 
 /**
  * @param form The form.
+ * @param what What it makes, in lower case.
  *
  * @returns The hint under the name.
  */
-const nameHint = (form: INewObjectForm): string => {
-    const what = SCRIPT_KIND_LABELS[form.kind].toLowerCase();
+const nameHint = (form: INewObjectForm, what: string): string => {
     const shared = form.kind === "view" || form.kind === "sequence"
         ? " Tables, views and sequences share their names." : "";
 
     return `The name of the new ${what}: one the schema does not have `
         + `yet.${shared} At most 64 characters.`;
+};
+
+/**
+ * A drop-down of the form's.
+ *
+ * @param props What it offers.
+ * @param props.value The one picked.
+ * @param props.options Each option's value and label.
+ * @param props.disabled Whether it can be changed.
+ * @param props.onPick Takes the one picked.
+ *
+ * @returns The drop-down.
+ */
+const Choice = (props: {
+    value: string | undefined;
+    options: ReadonlyArray<{ id: string; label: string }>;
+    disabled: boolean;
+    onPick: (value: string) => void;
+}): JSX.Element => {
+    return (
+        <select
+            value={props.value}
+            disabled={props.disabled}
+            onChange={(event) => {
+                props.onPick((event.target as HTMLSelectElement).value);
+            }}
+        >
+            {props.options.map((option) => {
+                return (
+                    <option key={option.id} value={option.id}>
+                        {option.label}
+                    </option>
+                );
+            })}
+        </select>
+    );
+};
+
+/**
+ * @param values Values.
+ *
+ * @returns Them as options, each its own label.
+ */
+const optionsOf = (values: readonly string[]): Array<{ id: string;
+    label: string; }> => {
+    return values.map((value) => { return { id: value, label: value }; });
 };
 
 /**
@@ -120,9 +169,10 @@ export const NewObjectForm = (props: {
         nameInput.current?.select();
     }, [props.focusRequest, form.id]);
 
-    const problem = draftProblem(form, draft);
-    const nameProblem = objectNameProblem(draft.name,
-        SCRIPT_KIND_LABELS[form.kind].toLowerCase());
+    const label = SCRIPT_KIND_LABELS[form.kind];
+    const what = label.toLowerCase();
+    const nameProblem = objectNameProblem(draft.name, what);
+    const problem = draftProblem(form, draft, nameProblem);
     const showNameProblem = nameProblem !== undefined
         && (draft.touched || submitted);
     const update = (change: Partial<INewObjectDraft>): void => {
@@ -150,10 +200,10 @@ export const NewObjectForm = (props: {
             }}
         >
             <div class="newObjectFields">
-                <label class="field">
-                    <span class="field-caption">
-                        {SCRIPT_KIND_LABELS[form.kind]} Name
-                    </span>
+                <Field
+                    caption={`${label} Name`}
+                    hint={showNameProblem ? nameProblem : nameHint(form, what)}
+                >
                     <input
                         ref={nameInput}
                         type="text"
@@ -168,127 +218,70 @@ export const NewObjectForm = (props: {
                             });
                         }}
                     />
-                    <span class="field-hint">
-                        {showNameProblem ? nameProblem : nameHint(form)}
-                    </span>
-                </label>
+                </Field>
 
-                {form.schema === undefined
-                    ? (
-                        <label class="field">
-                            <span class="field-caption">Schema</span>
-                            <select
+                <Field caption="Schema" hint={`The schema the ${what} goes into.`}>
+                    {form.schema === undefined
+                        ? (
+                            <Choice
                                 value={draft.schema}
+                                options={optionsOf(form.schemas ?? [])}
                                 disabled={props.busy}
-                                onChange={(event) => {
-                                    update({ schema: (event.target as
-                                        HTMLSelectElement).value });
-                                }}
-                            >
-                                {(form.schemas ?? []).map((schema) => {
-                                    return (
-                                        <option key={schema} value={schema}>
-                                            {schema}
-                                        </option>
-                                    );
-                                })}
-                            </select>
-                            <span class="field-hint">
-                                The schema the{" "}
-                                {SCRIPT_KIND_LABELS[form.kind].toLowerCase()}
-                                {" "}goes into.
-                            </span>
-                        </label>
-                    )
-                    : (
-                        <div class="field">
-                            <span class="field-caption">Schema</span>
-                            <span class="fixedValue">{form.schema}</span>
-                            <span class="field-hint">
-                                The schema the{" "}
-                                {SCRIPT_KIND_LABELS[form.kind].toLowerCase()}
-                                {" "}goes into.
-                            </span>
-                        </div>
-                    )}
+                                onPick={(schema) => { update({ schema }); }}
+                            />
+                        )
+                        : <span class="fixedValue">{form.schema}</span>}
+                </Field>
 
                 {form.tables !== undefined && (
-                    <label class="field">
-                        <span class="field-caption">Table</span>
-                        <select
+                    <Field
+                        caption="Table"
+                        hint={form.tables.length === 0
+                            ? "The schema has no table for a trigger to be on."
+                            : "The table whose changed rows fire the trigger."}
+                    >
+                        <Choice
                             value={draft.table}
+                            options={optionsOf(form.tables)}
                             disabled={props.busy || form.tables.length === 0}
-                            onChange={(event) => {
-                                update({ table: (event.target as
-                                    HTMLSelectElement).value });
-                            }}
-                        >
-                            {form.tables.map((table) => {
-                                return (
-                                    <option key={table} value={table}>
-                                        {table}
-                                    </option>
-                                );
-                            })}
-                        </select>
-                        <span class="field-hint">
-                            {form.tables.length === 0
-                                ? "The schema has no table for a trigger "
-                                + "to be on."
-                                : "The table whose changed rows fire the "
-                                + "trigger."}
-                        </span>
-                    </label>
+                            onPick={(table) => { update({ table }); }}
+                        />
+                    </Field>
                 )}
 
                 {form.languages.length > 1 && (
-                    <label class="field">
-                        <span class="field-caption">Language</span>
-                        <select
+                    <Field
+                        caption="Language"
+                        hint="The language its body is written in."
+                    >
+                        <Choice
                             value={draft.language}
+                            options={optionsOf(form.languages)}
                             disabled={props.busy}
-                            onChange={(event) => {
-                                update({ language: (event.target as
-                                    HTMLSelectElement).value });
+                            onPick={(language) => {
+                                // The user's templates are of one language.
+                                const offered = templatesFor(form, language);
+                                update({ language,
+                                    template: offered.some((choice) => {
+                                        return choice.id === draft.template;
+                                    }) ? draft.template : BUILT_IN_TEMPLATE });
                             }}
-                        >
-                            {form.languages.map((language) => {
-                                return (
-                                    <option key={language} value={language}>
-                                        {language}
-                                    </option>
-                                );
-                            })}
-                        </select>
-                        <span class="field-hint">
-                            The language its body is written in.
-                        </span>
-                    </label>
+                        />
+                    </Field>
                 )}
 
-                <label class="field">
-                    <span class="field-caption">Template</span>
-                    <select
+                <Field
+                    caption="Template"
+                    hint={"What the script starts from. Clone one in the "
+                        + "Object Templates view to make your own."}
+                >
+                    <Choice
                         value={draft.template}
+                        options={templatesFor(form, draft.language)}
                         disabled={props.busy}
-                        onChange={(event) => {
-                            update({ template: (event.target as
-                                HTMLSelectElement).value });
-                        }}
-                    >
-                        {form.templates.map((template) => {
-                            return (
-                                <option key={template.id} value={template.id}>
-                                    {template.label}
-                                </option>
-                            );
-                        })}
-                    </select>
-                    <span class="field-hint">
-                        What the script starts from. Clone one in the Object
-                        Templates view to make your own.
-                    </span>
-                </label>
+                        onPick={(template) => { update({ template }); }}
+                    />
+                </Field>
 
                 {form.query !== undefined && (
                     <div class="field wideField">

@@ -58,6 +58,13 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   password validation, audit log, Galera, binary log, encryption, query
   cache, event scheduler, storage engines).
 
+### Changed
+
+- **The Add items of a schema project's folders** (Add View… and the
+  others) refuse a name with an emoji, or any other character outside the
+  Basic Multilingual Plane, as it is typed, as msm does: MariaDB keeps
+  names in utf8mb3.
+
 ## [26.12.0] - 2026-12-03
 
 ### Added

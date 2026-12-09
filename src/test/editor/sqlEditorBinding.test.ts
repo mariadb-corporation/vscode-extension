@@ -740,7 +740,7 @@ describe("SqlEditorBinding", () => {
         const { binding } = createBinding();
 
         const document = await binding.openSqlEditor("app@localhost:3311", {
-            text: "CREATE VIEW `v` AS\nSELECT 1;\n",
+            sql: "CREATE VIEW `v` AS\nSELECT 1;\n",
             cursor: { line: 1, column: 0 },
             selectionEnd: { line: 1, column: 8 },
         });

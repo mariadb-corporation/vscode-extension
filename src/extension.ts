@@ -2039,15 +2039,15 @@ export const activate = (
             });
     });
     const objectTemplatesHost = { store: scriptTemplates,
-        builtIns: () => { return builtInScriptTemplates.get(); }, log };
+        builtIns: builtInScriptTemplates, log };
     const objectTemplatesTree = new ObjectTemplatesTreeProvider(
-        objectTemplatesHost, builtInScriptTemplates);
+        objectTemplatesHost);
     context.subscriptions.push(
         vscode.window.createTreeView(OBJECT_TEMPLATES_VIEW_ID, {
             treeDataProvider: objectTemplatesTree,
         }),
         ...new ObjectTemplateCommands(objectTemplatesHost,
-            builtInScriptTemplates, objectTemplatesTree).register(),
+            objectTemplatesTree).register(),
         ...new ObjectScriptCommands({
             openForm: (form, submit) => {
                 return resultView.openForm(form, submit);
@@ -2061,6 +2061,14 @@ export const activate = (
                     });
             },
             query: (uri, sql) => { return uiSql(uri).query(sql); },
+            userSchemas: async (uri) => {
+                const connectionId = await connections.connect(uri,
+                    UI_BACKEND_SESSION);
+                const schemas = await (await connections.api()).listSchemas(
+                    connectionId, { includeSystemSchemas: false });
+
+                return schemas.map((schema) => { return schema.schema_name; });
+            },
             connectionFor: (document) => {
                 return editors.connectionFor(document);
             },
@@ -2069,11 +2077,7 @@ export const activate = (
             },
             currentSchema: (uri) => { return currentSchemas.of(uri); },
             openEditor: async (uri, script) => {
-                await editors.openSqlEditor(uri, {
-                    text: script.sql,
-                    cursor: script.cursor,
-                    selectionEnd: script.selectionEnd,
-                });
+                await editors.openSqlEditor(uri, script);
             },
             memento: context.globalState,
             log,

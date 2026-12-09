@@ -17,6 +17,7 @@
 
 import * as vscode from "vscode";
 
+import { reportError } from "../errorMessages.js";
 import type { IObjectScriptTemplates } from "../mcp/msmApi.js";
 import { errorText } from "../text.js";
 import { OBJECT_GROUP_LABELS } from "../tree/schemaTree.js";
@@ -76,7 +77,7 @@ export type ObjectTemplatesNode = ITemplateKindNode | ITemplateNode
 export interface IObjectTemplatesHost {
     store: ScriptTemplateStore;
     /** msm's templates; refused by a shell without the tool. */
-    builtIns(): Promise<IObjectScriptTemplates>;
+    builtIns: BuiltInTemplates;
     log(message: string): void;
 }
 
@@ -222,8 +223,7 @@ implements vscode.TreeDataProvider<ObjectTemplatesNode>,
 
     public readonly onDidChangeTreeData = this.#changed.event;
 
-    public constructor(private readonly host: IObjectTemplatesHost,
-        private readonly builtIns: BuiltInTemplates) {
+    public constructor(private readonly host: IObjectTemplatesHost) {
         host.store.onDidChange(() => { this.refresh(); });
     }
 
@@ -243,7 +243,7 @@ implements vscode.TreeDataProvider<ObjectTemplatesNode>,
         const which = builtInTemplateOf(uri);
         const text = which === undefined
             ? undefined
-            : await this.builtIns.textOf(which.kind, which.language);
+            : await this.host.builtIns.textOf(which.kind, which.language);
 
         return text ?? "-- msm has no such template.\n";
     }
@@ -308,7 +308,7 @@ implements vscode.TreeDataProvider<ObjectTemplatesNode>,
         const kind = node.objectKind;
         let languages: string[];
         try {
-            languages = await this.builtIns.languagesOf(kind);
+            languages = await this.host.builtIns.languagesOf(kind);
         } catch (error) {
             this.host.log(`The object templates could not be read: ${
                 errorText(error)}`);
@@ -316,24 +316,25 @@ implements vscode.TreeDataProvider<ObjectTemplatesNode>,
             return [{ kind: "templateMessage", text: errorText(error) }];
         }
 
-        const rows: ObjectTemplatesNode[] = [];
-        for (const language of languages) {
-            rows.push({ kind: "template", objectKind: kind, language });
-        }
-        for (const language of languages) {
-            for (const name of await this.host.store.list(kind, language)) {
-                rows.push({ kind: "template", objectKind: kind, language, name });
-            }
-        }
+        const own = await Promise.all(languages.map(async (language) => {
+            return (await this.host.store.list(kind, language)).map((name) => {
+                return { kind: "template", objectKind: kind, language,
+                    name } as const;
+            });
+        }));
 
-        return rows;
+        return [
+            ...languages.map((language) => {
+                return { kind: "template", objectKind: kind, language } as const;
+            }),
+            ...own.flat(),
+        ];
     }
 }
 
 /** The view's commands. */
 export class ObjectTemplateCommands {
     public constructor(private readonly host: IObjectTemplatesHost,
-        private readonly builtIns: BuiltInTemplates,
         private readonly tree: ObjectTemplatesTreeProvider) { }
 
     /**
@@ -351,9 +352,7 @@ export class ObjectTemplateCommands {
                 try {
                     await handler(node);
                 } catch (error) {
-                    this.host.log(`Could not ${what}: ${errorText(error)}`);
-                    void vscode.window.showErrorMessage(
-                        `Could not ${what}: ${errorText(error)}`);
+                    reportError(this.host.log, error, what);
                 }
             });
         };
@@ -375,7 +374,7 @@ export class ObjectTemplateCommands {
             }, "delete the template"),
             vscode.commands.registerCommand(OBJECT_TEMPLATE_COMMANDS.refresh,
                 () => {
-                    this.builtIns.forget();
+                    this.host.builtIns.forget();
                     this.tree.refresh();
                 }),
         ];
@@ -403,7 +402,7 @@ export class ObjectTemplateCommands {
     public async clone(node: ITemplateNode): Promise<void> {
         const own = userTemplateOf(node);
         const text = own === undefined
-            ? await this.builtIns.textOf(node.objectKind, node.language)
+            ? await this.host.builtIns.textOf(node.objectKind, node.language)
             : await this.host.store.read(own);
         if (text === undefined) {
             throw new Error("msm has no such template.");

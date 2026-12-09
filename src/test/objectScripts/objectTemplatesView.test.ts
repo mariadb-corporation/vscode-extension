@@ -75,11 +75,11 @@ const setUp = () => {
     const logged: string[] = [];
     const host = {
         store,
-        builtIns: () => { return builtIns.get(); },
+        builtIns,
         log: (message: string) => { logged.push(message); },
     };
-    const tree = new ObjectTemplatesTreeProvider(host, builtIns);
-    const commands = new ObjectTemplateCommands(host, builtIns, tree);
+    const tree = new ObjectTemplatesTreeProvider(host);
+    const commands = new ObjectTemplateCommands(host, tree);
     commands.register();
 
     return { store, builtIns, tree, commands, logged,
@@ -182,8 +182,8 @@ describe("object templates", () => {
             return Promise.reject(new Error("Update the MariaDB Shell."));
         });
         const tree = new ObjectTemplatesTreeProvider({ store,
-            builtIns: () => { return builtIns.get(); },
-            log: () => { /* not looked at */ } }, builtIns);
+            builtIns,
+            log: () => { /* not looked at */ } });
 
         const rows: ObjectTemplatesNode[] = await tree.getChildren(
             { kind: "templateKind", objectKind: "view" });
