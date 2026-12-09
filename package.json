@@ -4320,7 +4320,8 @@
     "ui-test:restd": "npm run ui-test -- restd",
     "ui-test:lsp": "npm run ui-test -- lsp",
     "ui-test:msm": "npm run ui-test -- msm",
-    "ui-test:msm-diagrams": "npm run ui-test -- msm-diagrams"
+    "ui-test:msm-diagrams": "npm run ui-test -- msm-diagrams",
+    "ui-test:object-scripts": "npm run ui-test -- object-scripts"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
