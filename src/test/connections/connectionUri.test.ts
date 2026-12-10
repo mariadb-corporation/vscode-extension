@@ -546,6 +546,15 @@ describe("sslModes", () => {
         expect(MYSQL_SSL_MODES[0].caption).toBe("Preferred (default)");
     });
 
+    it("captions VERIFY_CA as the CA check only, on both schemes", () => {
+        const caption = (choices: readonly { value: string, caption: string }[]) => {
+            return choices.find((choice) => { return choice.value === "VERIFY_CA"; })?.caption;
+        };
+
+        expect(caption(MARIADB_SSL_MODES)).toBe("Require and Verify CA");
+        expect(caption(MYSQL_SSL_MODES)).toBe("Require and Verify CA");
+    });
+
     it("offers every value on every scheme, so a stored one always shows", () => {
         const values = (choices: readonly { value: string }[]) => {
             return choices.map((choice) => { return choice.value; });
