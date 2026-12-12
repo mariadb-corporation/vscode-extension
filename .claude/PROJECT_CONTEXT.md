@@ -126,7 +126,7 @@ change belongs to up to date, and this table with it.
   asks for a newer MariaDB Shell. 26.11.3 is the first with
   `mcp start-server --toolNameSeparator` (mariadb-shell-plugins #134),
   which Copilot needs for tool names VS Code accepts (issue #56).
-  26.12.0, the floor since extension 26.12.0, is the first with
+  26.12.0 is the first with
   mariadb-shell-plugins #139 (`msm.set_schema_statements` takes CREATE and
   DROP statements of schema objects and REST items), #140
   (`msm.get_project_information` lists the released versions and
@@ -141,9 +141,9 @@ change belongs to up to date, and this table with it.
   project features and the Connections view need these, so the floor may
   not go below 26.12.0.
 - The New <Object> scripts need a shell with `msm.get_object_script` and
-  `msm.get_object_script_templates` (mariadb-shell-plugins #180); the
-  floor was not raised for them, so an older shell gets the Update the
-  MariaDB Shell message (see
+  `msm.get_object_script_templates` (mariadb-shell-plugins #180). 26.12.1,
+  the floor since extension 26.12.1, is the first to ship them; an older
+  shell gets the Update the MariaDB Shell message (see
   [`context/object-scripts.md`](context/object-scripts.md)).
 - The result grid edits every value as text; there is no type-aware editor
   (date picker, BLOB viewer) yet. Its cell menu has Save / Load Value and

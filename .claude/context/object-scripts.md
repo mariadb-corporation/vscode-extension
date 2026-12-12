@@ -47,8 +47,9 @@ JavaScript routines get their own later.
 
 These are not msm's project templates (`msm.get_object_templates`, plain
 unqualified CREATEs for project scripts). A shell without the tools gets
-the Update the MariaDB Shell message (`msmTool` in extension.ts); the
-floor (`MINIMUM_SHELL_VERSION`) has not been raised for them.
+the Update the MariaDB Shell message (`msmTool` in extension.ts). The
+floor (`MINIMUM_SHELL_VERSION`) is 26.12.1 from extension 26.12.1, the
+first shell with them.
 
 ## Where it opens from
 
