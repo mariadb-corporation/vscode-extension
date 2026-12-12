@@ -6,6 +6,8 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+## [26.12.1] - 2026-12-11
+
 ### Added
 
 - **New views, functions, procedures, sequences, triggers and events.**
@@ -16,8 +18,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   a new SQL editor on that connection, ready to run, with the sample body
   selected so typing replaces it. The scripts use CREATE OR REPLACE and
   end with statements that try the object out. A name the schema already
-  has is refused. Not offered in the server's own schemas. Needs a MariaDB
-  Shell whose msm has `msm.get_object_script`.
+  has is refused. Not offered in the server's own schemas.
 - **Create View from Statement…** in the context menu of SQL editors and
   MariaDB Notebook SQL cells makes a view of the selected query, or of the
   query at the cursor, in a schema picked in the same New View tab.
@@ -57,9 +58,41 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   features (Performance Schema, thread pool, replication, SSL, PAM,
   password validation, audit log, Galera, binary log, encryption, query
   cache, event scheduler, storage engines).
+- **Schemas on the Database Instance page.** Under Server Status, the
+  page lists the server's schemas in batches, with a Load more entry and a
+  filter on the name's start. A click on a schema opens its Tables,
+  Views, Functions, Procedures, Sequences, Triggers and Events; a click on
+  an object shows it in Object Details, and tables and views have Edit
+  Table and Select Rows on hover, as in the Connections view.
+- **User accounts on the Database Instance page.** A User Accounts
+  section, collapsed until opened, lists the server's users and roles in
+  batches, with a filter on the user name's start. Where your account may
+  not read `mysql.user`, the section says so.
+- **A schema diff in diagrams.** A Diff button in the diagram toolbar
+  compares the diagram's schema, only when asked. A diagram opened from a
+  server compares its deployment with the live schema, so changes made by
+  hand on the server show; a project's diagram compares development with
+  the previous release, another release or a schema on a server. Tables
+  and columns that differ are marked on the diagram, with a tooltip for
+  each difference, and a bar below it counts them and lists those not on
+  the diagram. The diagram stays editable, and an edit compares again
+  what it changed.
 
 ### Changed
 
+- **Requires MariaDB Shell 26.12.1** (was 26.12.0), which the extension
+  installs when there is none. It brings the MSM tools that New View and
+  the other New <Object> scripts use.
+- **Copilot's MariaDB skills come from ai-plugins v26.12.1** (was
+  v26.12.0): the same 85 skills, updated for MariaDB Shell 26.12.1.
+- **Set Up MariaDB REST Daemon installs mariadb-restd 26.12.1** (was
+  26.12.0) where no daemon that new is found, as does New Sandbox with the
+  REST Service.
+- **Completion in SQL editors reads less of a large server.** The
+  language server now reads a server's schemas and objects in bounded
+  pages and only as a document needs them, and after a script that
+  changes the schema it reads again only the schemas the script changed,
+  instead of the whole server.
 - **The Add items of a schema project's folders** (Add View… and the
   others) refuse a name with an emoji, or any other character outside the
   Basic Multilingual Plane, as it is typed, as msm does: MariaDB keeps

@@ -4,6 +4,9 @@ Extension.code-workspace
 .vscode/**
 .vscode-test/**
 coverage/**
+# graphify's output, which a local graphify run leaves at the root
+# (ignored only through .git/info/exclude, which vsce does not read).
+graphify-out/**
 src/**
 webview/**
 .gitignore
