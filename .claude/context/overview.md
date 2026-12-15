@@ -123,8 +123,9 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   REST Daemon's (`REST Daemon running`; `2 REST Daemons` for more) - the
   daemons get no tiles of their own (the user's call). Its icon is its
   row's (`sandboxIcon`: the extension's own `sandboxDatabaseRunning` /
-  `sandboxDatabaseOutline` images, a mask in the text color as a
-  connection's is, the row a light and dark pair; the `loading~spin`
+  `sandboxDatabaseOutline` images, multi-color (a green or grey state
+  dot), so drawn as they are, not as a mask - the light variant, the
+  dark one in a dark or dark high-contrast theme; the `loading~spin`
   codicon while busy; no codicon `vm` anywhere, the user's call). **A click opens its menu**
   (the user's call), below the tile: the commands its row's menu has now,
   then each REST Daemon's, a group apiece, titled as in the view (a port

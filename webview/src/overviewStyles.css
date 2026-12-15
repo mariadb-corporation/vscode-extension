@@ -112,13 +112,38 @@ body.vscode-light .overview {
     mask-image: url("../../images/activityBar-dba.svg");
 }
 
-/* A sandbox's: the Deployments view's icon for it (`sandboxIcon`). */
+/*
+ * A sandbox's: the Deployments view's icon for it (`sandboxIcon`). Its
+ * state's dot has a color of its own, so the picture is drawn as it is,
+ * not as a mask: the light variant, the dark one in a dark theme.
+ */
+.overview-icon-sandboxDatabaseRunning,
+.overview-icon-sandboxDatabaseOutline {
+    background-color: transparent;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+    mask-image: none;
+}
+
 .overview-icon-sandboxDatabaseRunning {
-    mask-image: url("../../images/light/sandboxDatabaseRunning.svg");
+    background-image: url("../../images/light/sandboxDatabaseRunning.svg");
 }
 
 .overview-icon-sandboxDatabaseOutline {
-    mask-image: url("../../images/light/sandboxDatabaseOutline.svg");
+    background-image: url("../../images/light/sandboxDatabaseOutline.svg");
+}
+
+body.vscode-dark .overview-icon-sandboxDatabaseRunning,
+body.vscode-high-contrast:not(.vscode-high-contrast-light)
+    .overview-icon-sandboxDatabaseRunning {
+    background-image: url("../../images/dark/sandboxDatabaseRunning.svg");
+}
+
+body.vscode-dark .overview-icon-sandboxDatabaseOutline,
+body.vscode-high-contrast:not(.vscode-high-contrast-light)
+    .overview-icon-sandboxDatabaseOutline {
+    background-image: url("../../images/dark/sandboxDatabaseOutline.svg");
 }
 
 /* A connection's: the Connections view's icon for it (`connectionIconFor`). */
