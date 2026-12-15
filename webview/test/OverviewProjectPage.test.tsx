@@ -41,6 +41,7 @@ const SHOP: IOverviewProject = {
     path: "/Web",
     label: "Web Shop",
     description: "1.0.1",
+    menu: [],
 };
 
 const PAGE: IProjectPageRef = {
@@ -280,6 +281,14 @@ describe("The MSM Project page", () => {
             { type: "projectOpen", what: "release" },
             { type: "projectOpen", what: "deploymentScript" },
         ]);
+
+        // The edit button right of the label: Edit MSM Project.
+        posted.length = 0;
+        await click(information.querySelector<HTMLButtonElement>(
+            ".page-label .page-label-edit"));
+        expect(posted).toEqual([{ type: "projectCommand",
+            command: "mariadb.msm.editProject",
+            projectPath: "/work/shop.msm.project" }]);
     });
 
     it("says why the project could not be read, and reads it again",

@@ -17,8 +17,10 @@
 
 import {
     folderContents,
+    type IOverviewCommand,
     type IOverviewConnection,
     type IOverviewDeployment,
+    type IOverviewProject,
     type IOverviewProjects,
     type IOverviewSnapshot,
 } from "../../../src/overview/overviewModel.js";
@@ -34,7 +36,7 @@ import type {
 import { openMenuBelow, type IContextMenuItem } from "../contextMenu.js";
 import { post } from "../vscodeApi.js";
 import { Section, type IListing } from "./Section.js";
-import { Tile } from "./Tile.js";
+import { Tile, type ITileAction } from "./Tile.js";
 
 /**
  * The overview's home page, as the MySQL Shell's DB Connection Overview
@@ -86,32 +88,149 @@ const descriptionOf = (connection: IOverviewConnection): string => {
 };
 
 /**
- * @param deployment A sandbox.
+ * @param groups A tile's menu, as the host worked it out: each group of
+ *               commands, with their titles.
+ * @param run Runs an entry's command.
  *
- * @returns Its menu, as the host worked it out: each group of commands -
- *          the sandbox's, then each REST Daemon's - divided from the next.
+ * @returns The menu: each group divided from the next, empty ones left out.
  */
-const deploymentMenu = (deployment: IOverviewDeployment): IContextMenuItem[] => {
-    return deployment.menu.filter((group) => { return group.length > 0; })
+const commandMenu = <T extends IOverviewCommand>(
+    groups: T[][],
+    run: (entry: T) => void,
+): IContextMenuItem[] => {
+    return groups.filter((group) => { return group.length > 0; })
         .flatMap((group, index) => {
             return [
                 ...(index === 0 ? [] : [{}]),
                 ...group.map((entry): IContextMenuItem => {
                     return {
                         label: entry.title,
-                        onClick: () => {
-                            post<OverviewWebviewMessage>({
-                                type: "deploymentCommand",
-                                command: entry.command,
-                                port: deployment.port,
-                                ...(entry.directory === undefined
-                                    ? {} : { directory: entry.directory }),
-                            });
-                        },
+                        onClick: () => { run(entry); },
                     };
                 }),
             ];
         });
+};
+
+/** The command a project tile's Edit button runs, from its row's menu. */
+const PROJECT_EDIT = "mariadb.msm.editProject";
+
+/**
+ * @param project An MSM project.
+ *
+ * @returns The buttons over its tile, as a connection's has: its menu (its
+ *          MSM Projects row's, as the host sent it), Edit MSM Project, and
+ *          its diagram - the first, or a new one where it has none. Edit
+ *          and the diagram are disabled for a project whose folder is gone.
+ */
+const projectActions = (project: IOverviewProject): ITileAction[] => {
+    const run = (command: string): void => {
+        post<OverviewWebviewMessage>({
+            type: "projectCommand",
+            command,
+            projectPath: project.projectPath,
+        });
+    };
+    const offers = project.menu.some((group) => {
+        return group.some((entry) => { return entry.command === PROJECT_EDIT; });
+    });
+
+    return [{
+        label: "More Actions",
+        icon: "overview-icon-menu",
+        onClick: (anchor) => {
+            openMenuBelow(anchor, commandMenu(project.menu, (entry) => {
+                run(entry.command);
+            }));
+        },
+    }, {
+        label: "Edit MSM Project",
+        icon: "codicon codicon-edit",
+        disabled: !offers,
+        onClick: () => { run(PROJECT_EDIT); },
+    }, {
+        label: "Open Schema Diagram",
+        icon: "overview-icon-schemaDiagram",
+        disabled: project.missing === true,
+        onClick: () => {
+            post<OverviewWebviewMessage>({
+                type: "projectDiagram",
+                projectPath: project.projectPath,
+            });
+        },
+    }];
+};
+
+/** A sandbox's own commands, as its tile's buttons and their menu offer them. */
+const SANDBOX_START = "mariadb.startSandbox";
+const SANDBOX_STOP = "mariadb.stopSandbox";
+const SANDBOX_DELETE = "mariadb.deleteSandbox";
+
+/**
+ * @param deployment A sandbox.
+ *
+ * @returns The buttons over its tile, as a connection's has: its menu
+ *          (Start, Stop, a separator, Delete ..., a separator, then REST
+ *          Daemon, a submenu of each REST Daemon's commands as the host
+ *          sent them, a group apiece - disabled for a sandbox with no
+ *          REST Daemon set up), then Start, then Stop. The sandbox's own
+ *          are disabled where the host did not offer them now (its menu's
+ *          first group), so all of them while something is done to it.
+ */
+const deploymentActions = (deployment: IOverviewDeployment): ITileAction[] => {
+    const offered = new Set((deployment.menu[0] ?? []).map((entry) => {
+        return entry.command;
+    }));
+    const run = (command: string): void => {
+        post<OverviewWebviewMessage>({
+            type: "deploymentCommand",
+            command,
+            port: deployment.port,
+        });
+    };
+    const item = (label: string, command: string): IContextMenuItem => {
+        return {
+            label,
+            disabled: !offered.has(command),
+            onClick: () => { run(command); },
+        };
+    };
+
+    return [{
+        label: "More Actions",
+        icon: "overview-icon-menu",
+        onClick: (anchor) => {
+            const daemons = commandMenu(deployment.menu.slice(1),
+                (entry) => {
+                    post<OverviewWebviewMessage>({
+                        type: "deploymentCommand",
+                        command: entry.command,
+                        port: deployment.port,
+                        ...(entry.directory === undefined
+                            ? {} : { directory: entry.directory }),
+                    });
+                });
+            openMenuBelow(anchor, [
+                item("Start", SANDBOX_START),
+                item("Stop", SANDBOX_STOP),
+                {},
+                item("Delete ...", SANDBOX_DELETE),
+                {},
+                // Disabled, having no items, where none is set up.
+                { label: "REST Daemon", submenu: daemons },
+            ]);
+        },
+    }, {
+        label: "Start Sandbox",
+        icon: "codicon codicon-debug-start",
+        disabled: !offered.has(SANDBOX_START),
+        onClick: () => { run(SANDBOX_START); },
+    }, {
+        label: "Stop Sandbox",
+        icon: "codicon codicon-debug-stop",
+        disabled: !offered.has(SANDBOX_STOP),
+        onClick: () => { run(SANDBOX_STOP); },
+    }];
 };
 
 /**
@@ -309,17 +428,21 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                                     });
                                 },
                             } : undefined}
-                            actions={{
-                                onMenu: (anchor) => {
+                            actions={[{
+                                label: "More Actions",
+                                icon: "overview-icon-menu",
+                                onClick: (anchor) => {
                                     openMenu(connection, anchor);
                                 },
-                                onSqlEditor: () => {
-                                    openSqlEditor(connection);
-                                },
-                                onNotebook: () => {
-                                    openNotebook(connection);
-                                },
-                            }}
+                            }, {
+                                label: "New Notebook",
+                                icon: "overview-icon-notebook",
+                                onClick: () => { openNotebook(connection); },
+                            }, {
+                                label: "New SQL Editor",
+                                icon: "overview-icon-script",
+                                onClick: () => { openSqlEditor(connection); },
+                            }]}
                         />
                     );
                 }}
@@ -377,7 +500,13 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                                     projectPath: project.projectPath,
                                     label: project.label,
                                 });
+                                // And its row in the MSM Projects view.
+                                post<OverviewWebviewMessage>({
+                                    type: "revealProject",
+                                    projectPath: project.projectPath,
+                                });
                             }}
+                            actions={projectActions(project)}
                         />
                     );
                 }}
@@ -435,12 +564,10 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                             description={deployment.description}
                             icon={deploymentIcon(deployment)}
                             title={`Sandbox on port ${String(deployment.port)}`}
-                            onOpen={(tile) => {
-                                const items = deploymentMenu(deployment);
-                                if (items.length > 0) {
-                                    openMenuBelow(tile, items);
-                                }
-                            }}
+                            // A click does nothing of its own: the menu is
+                            // the hamburger's (the user's call).
+                            onOpen={() => { /* nothing */ }}
+                            actions={deploymentActions(deployment)}
                         />
                     );
                 }}

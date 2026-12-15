@@ -18,12 +18,15 @@
 import { useState } from "preact/hooks";
 
 import type { IMsmProjectContext } from "../../../../src/msm/msmFields.js";
-import type { IProjectPageRef }
-    from "../../../../src/overview/overviewProtocol.js";
+import type {
+    IProjectPageRef,
+    OverviewWebviewMessage,
+} from "../../../../src/overview/overviewProtocol.js";
 import {
     ProjectInformation,
     ProjectTitle,
 } from "../../msm/ProjectInformation.js";
+import { post } from "../../vscodeApi.js";
 import { CollapsibleSection } from "../CollapsibleSection.js";
 import { SchemasSection } from "../instance/SchemasSection.js";
 import {
@@ -86,6 +89,14 @@ export const ProjectPage = (
     const { project, failed } = state;
     // As its tile has it: the caption, else the schema, else the folder.
     const name = pageProject(page, { projects })?.label ?? page.label;
+    // Edit MSM Project, as from the project's row and tile.
+    const editProject = (): void => {
+        post<OverviewWebviewMessage>({
+            type: "projectCommand",
+            command: "mariadb.msm.editProject",
+            projectPath: page.projectPath,
+        });
+    };
     // Why it could not be read (again), and the button that reads it.
     const notes = failed !== undefined && (
         <div class="project-failed">
@@ -115,7 +126,7 @@ export const ProjectPage = (
                     follows, or why it could not be. */}
                 {project === undefined ? (
                     <>
-                        <ProjectTitle name={name} />
+                        <ProjectTitle name={name} onEdit={editProject} />
                         {failed === undefined ? (
                             <div class="schema-note project-reading">
                                 Reading the project...
@@ -130,6 +141,7 @@ export const ProjectPage = (
                         onOpen={(what) => {
                             send({ type: "projectOpen", what });
                         }}
+                        onEdit={editProject}
                     />
                 )}
             </CollapsibleSection>

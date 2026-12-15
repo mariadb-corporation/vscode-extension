@@ -71,6 +71,35 @@ export interface IDeploymentSources {
 }
 
 /**
+ * @param node A sandbox with its REST Daemons, or a REST Daemon.
+ * @param resolveIcon Finds the extension's images, the rows' icons.
+ *
+ * @returns Its row, as the Deployments view and the Sandboxes & REST
+ *          Daemons view draw it: a sandbox open on its daemons.
+ */
+export const deploymentTreeItem = (
+    node: IDeploymentSandboxNode | IRestdNode,
+    resolveIcon: IconResolver,
+): vscode.TreeItem => {
+    if (node.kind === "restd") {
+        return new RestdTreeItem(node, resolveIcon);
+    }
+    if (node.daemons.length === 0) {
+        return new SandboxTreeItem(node, resolveIcon);
+    }
+
+    const item = new SandboxTreeItem(node, resolveIcon,
+        vscode.TreeItemCollapsibleState.Expanded);
+    // VS Code keeps a row's state by its id and ignores the one given for a
+    // row it has drawn: a sandbox drawn with no daemon while it deployed
+    // would stay closed once its daemon came. A row of its own, from the
+    // first daemon on, opens; one the user closes stays closed after that.
+    item.id = `${item.id!}:restd`;
+
+    return item;
+};
+
+/**
  * Feeds the Deployments view: every MariaDB deployment the user manages,
  * grouped by kind. Sandboxes are the one kind so far, each with the REST
  * Daemons that serve it under it.
@@ -135,25 +164,8 @@ export class DeploymentsTreeProvider
                 return item;
             }
 
-            case "sandbox": {
-                if (node.daemons.length === 0) {
-                    return new SandboxTreeItem(node, this.resolveIcon);
-                }
-
-                const item = new SandboxTreeItem(node, this.resolveIcon,
-                    vscode.TreeItemCollapsibleState.Expanded);
-                // VS Code keeps a row's state by its id and ignores the one
-                // given for a row it has drawn: a sandbox drawn with no
-                // daemon while it deployed would stay closed once its
-                // daemon came. A row of its own, from the first daemon on,
-                // opens; one the user closes stays closed after that.
-                item.id = `${item.id!}:restd`;
-
-                return item;
-            }
-
             default: {
-                return new RestdTreeItem(node);
+                return deploymentTreeItem(node, this.resolveIcon);
             }
         }
     }

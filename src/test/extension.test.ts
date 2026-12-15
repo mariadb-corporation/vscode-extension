@@ -335,7 +335,7 @@ describe("activate", () => {
         expect(fileSystemProviders.has("mariadb-value")).toBe(true);
     });
 
-    it("registers the Connections, Sandboxes, REST Daemons, Deployments, Deployment Vendors, MSM Projects, Tasks and Object Templates views and every command", () => {
+    it("registers the Connections, Sandboxes & REST Daemons, Deployments, Deployment Vendors, MSM Projects, Tasks and Object Templates views and every command", () => {
         const context = createContext();
 
         activate(context as never);
@@ -343,7 +343,7 @@ describe("activate", () => {
         expect(treeViews.map((view) => {
             return view.id;
         })).toEqual(["mariadb.connections", "mariadb.sandboxes",
-            "mariadb.restDaemons", "mariadb.deployments",
+            "mariadb.deployments",
             "mariadb.deploymentVendors", "mariadb.msmProjects",
             "mariadb.tasks", "mariadb.objectTemplates"]);
         // What draws a connection's color on its row, and grays out the
@@ -478,6 +478,7 @@ describe("activate", () => {
             "mariadb.renameFolder",
             "mariadb.restartMcpServer",
             "mariadb.restd.delete",
+            "mariadb.restd.newDaemon",
             "mariadb.restd.openInBrowser",
             "mariadb.restd.openLog",
             "mariadb.restd.refresh",
@@ -1271,11 +1272,13 @@ describe("activate", () => {
 
             const rows = await sandboxesProvider().getChildren();
 
+            // With its REST Daemons under it: none here.
             expect(rows).toEqual([{
                 kind: "sandbox", port: 3310, version: "12.3.2",
-                status: "running",
+                status: "running", daemons: [],
             }]);
-            expect(contextKeys.get("mariadb.sandboxesView")).toBe("listed");
+            expect(contextKeys.get("mariadb.sandboxesAndDaemonsView"))
+                .toBe("listed");
         });
 
         it("opens the New Sandbox dialog", () => {
@@ -2007,6 +2010,24 @@ describe("activate", () => {
                 treeViews[0]!.setVisible(true);
                 expect(overviewPanels()).toHaveLength(1);
             });
+
+        it.each([
+            ["MSM Projects", "mariadb.msmProjects"],
+            ["Deployments", "mariadb.deployments"],
+            ["Sandboxes & REST Daemons", "mariadb.sandboxes"],
+        ])("opens as well when the %s view is the first shown", (_title, id) => {
+            setTreeViewsShown(false);
+            activate(createContext() as never);
+            expect(overviewPanels()).toEqual([]);
+
+            treeViews.find((view) => { return view.id === id; })!
+                .setVisible(true);
+
+            expect(overviewPanels()).toHaveLength(1);
+            // Once a window.
+            treeViews[0]!.setVisible(true);
+            expect(overviewPanels()).toHaveLength(1);
+        });
 
         it("waits for the Connections view to be shown", () => {
             // The window came up with another activity bar entry open.

@@ -135,6 +135,11 @@ export interface IOverviewProject {
     color?: ConnectionColor;
     /** Its folder is gone: the list still has it. */
     missing?: boolean;
+    /**
+     * What its menu offers: its MSM Projects row's commands
+     * (`msmProjectCommandGroups`), a group apiece.
+     */
+    menu: IOverviewCommand[][];
 }
 
 /** The MSM Projects list, as the page shows it. */

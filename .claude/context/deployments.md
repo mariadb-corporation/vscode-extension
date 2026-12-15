@@ -24,7 +24,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   container still is) and its icon is `images/activityBar-shell.svg` (it
   was `mariadb-code-ext.svg`).
 - **Sandboxes only, for now**: a "Sandboxes" folder holding every sandbox
-  instance, as the Sandboxes view lists them, each with the REST Daemons
+  instance, as the Sandboxes & REST Daemons view lists them, each with the REST Daemons
   serving it (`sandbox_port`) as child rows. Standalone instances and
   clusters are to come.
 - **The `+` opens a wizard.** Page 1: Create a New Deployment, or Import
@@ -47,12 +47,12 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 
 ## Decisions
 
-- **It lists nothing of its own.** The Sandboxes view (`nodes()`, which
-  its own `getChildren` uses too) and the REST Daemons view (`nodes()`,
-  over its kept `deployments()`) keep the lists and know what is being
-  done to each row; this view draws from them and redraws whenever either
-  fires. So a start or stop's spinner shows in both, with no second
-  listing. Refresh (`mariadb.refreshDeployments`) is the two views'
+- **It lists nothing of its own.** `SandboxesTreeProvider` (`nodes()`)
+  and `RestdTreeProvider` (`nodes()`, over its kept `deployments()`) keep
+  the lists, as for the Sandboxes & REST Daemons view, and know what is
+  being done to each row; this view draws from them and redraws whenever
+  either fires. So a start or stop's spinner shows in both views, with no
+  second listing. Refresh (`mariadb.refreshDeployments`) is the two lists'
   reloads.
 - **The rows are the other views' rows**: a sandbox is an `ISandboxNode`
   (plus `daemons`), a daemon an `IRestdNode`, drawn with the same tree
@@ -62,7 +62,8 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   whichever view the rows are in.
 - **A REST Daemons listing that fails** is logged and the sandboxes are
   shown without daemons; a sandbox listing that fails puts the view's
-  welcome content on failed, as the Sandboxes view's.
+  welcome content on failed, as the Sandboxes & REST Daemons view's.
+  Unlike that view, it shows only the sandboxes' daemons.
 - **No folder while nothing is deployed**: the welcome content (context
   key `mariadb.deploymentsView`) says "None has been deployed or
   registered yet" and offers Create or Import a Deployment... instead.

@@ -470,6 +470,19 @@ describe("MSM Projects", () => {
         label: "shop",
         description: "1.0.1 · MCP",
         color: "green",
+        // What the host worked out its row's menu offers.
+        menu: [
+            [
+                { command: "mariadb.msm.showProjectInformation",
+                    title: "Show MSM Project Information..." },
+                { command: "mariadb.msm.openSchemaDiagram",
+                    title: "Open Schema Diagram..." },
+            ],
+            [{ command: "mariadb.msm.editProject",
+                title: "Edit MSM Project..." }],
+            [{ command: "mariadb.msm.removeFromProjects",
+                title: "Remove from MSM Projects" }],
+        ],
     };
     const OLD_PROJECT: IOverviewProject = {
         projectPath: "/gone/old.msm.project",
@@ -477,6 +490,8 @@ describe("MSM Projects", () => {
         label: "old",
         description: "missing",
         missing: true,
+        menu: [[{ command: "mariadb.msm.removeFromProjects",
+            title: "Remove from MSM Projects" }]],
     };
 
     const mountProjects = async (): Promise<void> => {
@@ -535,11 +550,70 @@ describe("MSM Projects", () => {
         expect(posted).toEqual([{ type: "newProject", folder: "/Web" }]);
 
         await click(tile("shop"));
-        expect(posted.at(-1)).toEqual({ type: "openPage", page: {
-            kind: "project", projectPath: "/work/shop.msm.project",
-            label: "shop" } });
+        // Its page, and its row shown in the MSM Projects view.
+        expect(posted.slice(-2)).toEqual([
+            { type: "revealProject", projectPath: "/work/shop.msm.project" },
+            { type: "openPage", page: { kind: "project",
+                projectPath: "/work/shop.msm.project", label: "shop" } },
+        ]);
         expect(host.querySelector(".overview-page-path")?.textContent)
             .toBe("Overview/MSM Projects/Web/MSM Project (shop)");
+    });
+
+    it("offers its row's commands over a project's tile", async () => {
+        await mountProjects();
+        await click(tile("Web"));
+        posted.length = 0;
+        const buttons = (caption: string): Array<[string | null, boolean]> => {
+            return [...tile(caption).querySelectorAll<HTMLButtonElement>(
+                ".overview-tile-action")].map((button) => {
+                return [button.getAttribute("aria-label"), button.disabled];
+            });
+        };
+
+        expect(buttons("shop")).toEqual([
+            ["More Actions", false],
+            ["Edit MSM Project", false],
+            ["Open Schema Diagram", false],
+        ]);
+        expect(tile("shop").querySelector(".overview-icon-schemaDiagram"))
+            .not.toBeNull();
+
+        await click(tile("shop")
+            .querySelector("[aria-label='More Actions']")!);
+        const menu = [...document.querySelectorAll(
+            ".copyMenuItem, .copyMenuSeparator")];
+        expect(menu.map((item) => { return item.textContent; })).toEqual([
+            "Show MSM Project Information...", "Open Schema Diagram...", "",
+            "Edit MSM Project...", "",
+            "Remove from MSM Projects",
+        ]);
+        // The menu and the buttons open no page.
+        expect(posted).toEqual([]);
+
+        await click(menu[5]!);
+        await click(tile("shop")
+            .querySelector("[aria-label='Edit MSM Project']")!);
+        await click(tile("shop")
+            .querySelector("[aria-label='Open Schema Diagram']")!);
+        expect(posted).toEqual([
+            { type: "projectCommand",
+                command: "mariadb.msm.removeFromProjects",
+                projectPath: "/work/shop.msm.project" },
+            { type: "projectCommand", command: "mariadb.msm.editProject",
+                projectPath: "/work/shop.msm.project" },
+            { type: "projectDiagram",
+                projectPath: "/work/shop.msm.project" },
+        ]);
+    });
+
+    it("offers a missing project's tile only its removal", async () => {
+        await mountProjects();
+
+        expect([...tile("old").querySelectorAll<HTMLButtonElement>(
+            ".overview-tile-action")].map((button) => {
+            return button.disabled;
+        })).toEqual([false, true, true]);
     });
 
     it("says why the projects could not be listed", async () => {
@@ -617,47 +691,117 @@ describe("Database Deployments", () => {
                 .not.toBeNull();
         });
 
-    it("opens a sandbox's menu on its tile: what the host sent, by group",
+    it("opens no menu on a click on its tile, only from its hamburger",
         async () => {
             await mountDeployments();
             posted.length = 0;
 
             await click(tile("localhost:3310"));
-            const menu = [...document.querySelectorAll(
-                ".copyMenuItem, .copyMenuSeparator")];
 
-            expect(menu.map((item) => { return item.textContent; })).toEqual([
-                "Stop Sandbox",
-                "Delete Sandbox",
-                "",
-                "Stop REST Daemon",
-                "Open REST Daemon Log",
+            expect(document.querySelectorAll(".copyMenuItem")).toHaveLength(0);
+            expect(posted).toEqual([]);
+        });
+
+    it("offers a sandbox's own commands over its tile, as the host does",
+        async () => {
+            await mountDeployments();
+            posted.length = 0;
+            const buttons = (): Array<[string | null, boolean]> => {
+                return [...tile("localhost:3310").querySelectorAll<
+                    HTMLButtonElement>(".overview-tile-action")]
+                    .map((button) => {
+                        return [button.getAttribute("aria-label"),
+                            button.disabled];
+                    });
+            };
+
+            // Running: Stop, not Start.
+            expect(buttons()).toEqual([
+                ["More Actions", false],
+                ["Start Sandbox", true],
+                ["Stop Sandbox", false],
+            ]);
+
+            await click(tile("localhost:3310")
+                .querySelector("[aria-label='More Actions']")!);
+            const menu = [...document.querySelectorAll<HTMLButtonElement>(
+                ".copyMenuItem, .copyMenuSeparator")];
+            // The sandbox's own, then its REST Daemon's in a submenu.
+            expect(menu.map((item) => {
+                return [item.textContent, item.disabled ?? false];
+            })).toEqual([
+                ["Start", true], ["Stop", false], ["", false],
+                ["Delete ...", false], ["", false],
+                ["REST Daemon", false],
             ]);
             expect(posted).toEqual([]);
 
-            await click(menu[3]!);
-            expect(posted).toEqual([{
-                type: "deploymentCommand",
-                command: "mariadb.restd.stop",
-                port: 3310,
-                directory: "/restd/8443",
-            }]);
-        });
+            // Its commands as the host sent them.
+            await click(menu[5]!);
+            expect(posted).toEqual([]);
+            const daemon = [...document.querySelectorAll<HTMLButtonElement>(
+                ".copySubmenu .copyMenuItem")];
+            expect(daemon.map((item) => { return item.textContent; }))
+                .toEqual(["Stop REST Daemon", "Open REST Daemon Log"]);
 
-    it("opens no menu where nothing applies, and spins while busy",
-        async () => {
-            await mount(false);
+            await click(daemon[0]!);
+            expect(posted).toEqual([{ type: "deploymentCommand",
+                command: "mariadb.restd.stop", port: 3310,
+                directory: "/restd/8443" }]);
+            posted.length = 0;
+
+            await click(tile("localhost:3310")
+                .querySelector("[aria-label='More Actions']")!);
+            await click(document.querySelectorAll(".copyMenuItem")[2]!);
+            await click(tile("localhost:3310")
+                .querySelector("[aria-label='Stop Sandbox']")!);
+            expect(posted).toEqual([
+                { type: "deploymentCommand",
+                    command: "mariadb.deleteSandbox", port: 3310 },
+                { type: "deploymentCommand",
+                    command: "mariadb.stopSandbox", port: 3310 },
+            ]);
+
+            // Busy: nothing.
             await send({ type: "deployments", deployments: [
                 { ...SANDBOX, icon: { codicon: "loading~spin" },
                     menu: [[]] },
             ] });
-
-            await click(tile("localhost:3310"));
-
-            expect(document.querySelectorAll(".copyMenuItem")).toHaveLength(0);
-            expect(tile("localhost:3310").querySelector(
-                ".codicon-loading.codicon-modifier-spin")).not.toBeNull();
+            expect(buttons()).toEqual([
+                ["More Actions", false],
+                ["Start Sandbox", true],
+                ["Stop Sandbox", true],
+            ]);
         });
+
+    it("disables REST Daemon for a sandbox with none set up",
+        async () => {
+            await mount(false);
+            await send({ type: "deployments", deployments: [
+                { ...SANDBOX, description: "13.1.1 · running",
+                    menu: [SANDBOX.menu[0]!] },
+            ] });
+
+            await click(tile("localhost:3310")
+                .querySelector("[aria-label='More Actions']")!);
+            const daemon = [...document.querySelectorAll<HTMLButtonElement>(
+                ".copyMenuItem")].find((item) => {
+                return item.textContent === "REST Daemon";
+            });
+            expect(daemon?.disabled).toBe(true);
+            await click(daemon!);
+            expect(document.querySelector(".copySubmenu")).toBeNull();
+        });
+
+    it("spins while busy", async () => {
+        await mount(false);
+        await send({ type: "deployments", deployments: [
+            { ...SANDBOX, icon: { codicon: "loading~spin" }, menu: [[]] },
+        ] });
+
+        expect(tile("localhost:3310").querySelector(
+            ".codicon-loading.codicon-modifier-spin")).not.toBeNull();
+    });
 
     it("starts in the folder of its one sandbox, and stays there",
         async () => {

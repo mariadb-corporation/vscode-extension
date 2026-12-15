@@ -37,6 +37,9 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   Its title and facts are the shared `page-title` / `page-facts` classes
   of `webview/src/pageHeader.css`, which the MSM project's information
   (page and dialog) uses too: restyling one restyles both.
+  **A small edit button right of the "Connection" label** (the user's
+  call; `EditButton`, `page-label-edit`, the `edit` codicon) opens the
+  connection's editor: `connectionAction` `edit`, as the tile's menu.
 - **Server Directories and Available Server Features** are sections of
   their own inside Server Status (`CollapsibleSection` with `minor`:
   `instance.directories`, `instance.features`), collapsed per workspace

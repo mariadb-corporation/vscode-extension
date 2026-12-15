@@ -28,8 +28,12 @@ import {
     STATUS_INTERVAL,
     type IStatusPoint,
 } from "../../../../src/overview/instance/instanceStatus.js";
-import type { IInstancePageRef }
-    from "../../../../src/overview/overviewProtocol.js";
+import type {
+    IInstancePageRef,
+    OverviewWebviewMessage,
+} from "../../../../src/overview/overviewProtocol.js";
+import { EditButton } from "../../msm/ProjectInformation.js";
+import { post } from "../../vscodeApi.js";
 import { CollapsibleSection } from "../CollapsibleSection.js";
 import { SchemasSection } from "./SchemasSection.js";
 import {
@@ -279,6 +283,14 @@ export const InstancePage = (
                                 <div class="instance-label-line">
                                     <span class="page-label">
                                         Connection
+                                        <EditButton label="Edit Connection"
+                                            onClick={() => {
+                                                post<OverviewWebviewMessage>({
+                                                    type: "connectionAction",
+                                                    action: "edit",
+                                                    connection: page.connection,
+                                                });
+                                            }} />
                                     </span>
                                     <span
                                         class={`instance-status ${reachable}`}

@@ -20,10 +20,8 @@ import * as vscode from "vscode";
 import type { IRestdDeployment } from "../mcp/restdApi.js";
 import type { IServerStatus } from "../mcp/serverStarter.js";
 import { errorText } from "../text.js";
+import type { IconResolver } from "./schemaTree.js";
 import { ViewStateTracker, type ViewState } from "./viewState.js";
-
-/** The id the REST Daemons view is contributed under. */
-export const RESTD_VIEW_ID = "mariadb.restDaemons";
 
 /**
  * The context key the REST Daemons view's welcome content switches on, as
@@ -98,7 +96,14 @@ export const restdCommandIds = (node: IRestdNode): string[] => {
  * `mariadbRestd.<running|stopped|busy>`, which the buttons switch on.
  */
 export class RestdTreeItem extends vscode.TreeItem {
-    public constructor(public readonly node: IRestdNode) {
+    /**
+     * @param node The deployment.
+     * @param resolveIcon Finds the extension's images, its icon among them.
+     */
+    public constructor(
+        public readonly node: IRestdNode,
+        resolveIcon: IconResolver,
+    ) {
         super(restdServerLabel(node), vscode.TreeItemCollapsibleState.None);
 
         const state = restdState(node);
@@ -112,14 +117,11 @@ export class RestdTreeItem extends vscode.TreeItem {
             ? `mariadbRestd.${node.status}`
             : "mariadbRestd.busy";
 
-        if (node.action !== undefined) {
-            this.iconPath = new vscode.ThemeIcon("loading~spin");
-        } else if (node.status === "running") {
-            this.iconPath = new vscode.ThemeIcon("server-process",
-                new vscode.ThemeColor("testing.iconPassed"));
-        } else {
-            this.iconPath = new vscode.ThemeIcon("server-process");
-        }
+        // The extension's own images, their state's dot colored in them.
+        this.iconPath = node.action === undefined
+            ? resolveIcon(node.status === "running"
+                ? "restDaemonRunning.svg" : "restDaemonNotActive.svg")
+            : new vscode.ThemeIcon("loading~spin");
 
         this.id = `restd:${node.directory}`;
     }
@@ -149,11 +151,13 @@ export class RestdTreeProvider
 
     /**
      * @param list Lists the deployments, asking the server each time.
+     * @param resolveIcon Finds the extension's images, the rows' icons.
      * @param log Where to write a failure.
      * @param status How the server's startup is going.
      */
     public constructor(
         private readonly list: () => Promise<IRestdDeployment[]>,
+        private readonly resolveIcon: IconResolver,
         private readonly log: (message: string) => void,
         status?: IServerStatus,
     ) {
@@ -175,7 +179,7 @@ export class RestdTreeProvider
     }
 
     public getTreeItem(node: IRestdNode): vscode.TreeItem {
-        return new RestdTreeItem(node);
+        return new RestdTreeItem(node, this.resolveIcon);
     }
 
     /**

@@ -573,9 +573,9 @@ describe("the MSM Projects view's settings", () => {
 
         expect(input("schemaName").value).toBe("shop");
         await change("copyrightHolder", "Ada");
-        // On the first page, off unless ticked.
-        expect(input("mcpAccess").checked).toBe(false);
-        await change("mcpAccess", true);
+        // On the first page, ticked unless unticked.
+        expect(input("mcpAccess").checked).toBe(true);
+        await change("mcpAccess", false);
         await toLastPage();
         expect(input("folder").value).toBe("/Shop");
         expect([...host.querySelectorAll("#msm-folders option")]
@@ -596,7 +596,7 @@ describe("the MSM Projects view's settings", () => {
             values: {
                 ...createDefaults("/work", "shop", { folder: "/Shop" }),
                 copyrightHolder: "Ada", caption: "Shop (prod)",
-                color: "green", mcpAccess: true,
+                color: "green", mcpAccess: false,
             },
         }]);
     });

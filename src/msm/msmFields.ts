@@ -356,12 +356,15 @@ const versionProblem = (
 
 // --- The list's settings -------------------------------------------------
 
-/** What a project not yet listed is filed and shown with. */
+/**
+ * What a new project is filed and shown with: LLMs may work on it through
+ * the MariaDB MCP server, Allow MCP Access ticked (the user's call).
+ */
 export const LIST_DEFAULTS: IMsmListValues = {
     folder: "/",
     caption: "",
     color: "",
-    mcpAccess: false,
+    mcpAccess: true,
 };
 
 /**

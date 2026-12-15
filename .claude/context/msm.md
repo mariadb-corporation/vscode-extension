@@ -51,7 +51,10 @@ MSM Projects (`mariadb.msmProjects`).
   description is its development version, and ` · MCP` after it where LLMs
   may work on it (the user's call: like a connection row's `· MCP`);
   `missing` for a folder that is gone, which then only offers Remove (inline
-  and in the menu, `contextValue` `mariadbMsmProject.missing`). A colored
+  and in the menu, `contextValue` `mariadbMsmProject.missing`). Its icon
+  is MSM's project image, `msmProject.svg` (light and dark; the user's
+  call, not the `package` codicon), the `warning` codicon for a missing
+  one. A colored
   project carries `colorUriOf(color, "msmProject", path)`, drawn by
   `ConnectionColorDecorations`. A project expands into its folder's files
   (folders first, `node:fs` `readdir`), each with its own `resourceUri` so
@@ -103,7 +106,9 @@ MSM Projects (`mariadb.msmProjects`).
   `unsupported` and `failed`, as it may be a newer shell.
 - **New MSM Project's list settings**: Folder (a `<datalist>` of the view's
   folders), Caption, Color (the swatches of the connection editor), and
-  Allow MCP Access, off by default, which sits on the Project page rather
+  Allow MCP Access, ticked by default (the user's call;
+  `LIST_DEFAULTS`, which only New MSM Project and New MSM Project from
+  Schema start from), which sits on the Project page rather
   than with the others (an agent is refused a project without it, so it is
   where the user starts). All of them go with `msm.create_project`, in
   the one call and the one Actions-tab step (the plugin checks them before

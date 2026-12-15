@@ -27,6 +27,7 @@ import type { ConnectionColor } from "../mcp/types.js";
 import type { IDeploymentFolderNode } from "../tree/deploymentsTreeProvider.js";
 import {
     projectDescription,
+    msmProjectCommandGroups,
     projectLabel,
     type IMsmProjectNode,
 } from "../tree/msmProjectsTreeProvider.js";
@@ -115,12 +116,14 @@ export const overviewSnapshot = (
  *
  * @param projects The projects, as `MsmProjectsTreeProvider.projects`
  *                 lists them.
+ * @param titleOf A command's title, as the manifest gives it.
  *
  * @returns Each project, filed in its folder, by label as the view sorts
- *          them.
+ *          them, with its row's menu.
  */
 export const overviewProjects = (
     projects: IMsmProjectNode[],
+    titleOf: (command: string) => string,
 ): IOverviewProject[] => {
     return projects.map((node): IOverviewProject => {
         const { project } = node;
@@ -132,6 +135,11 @@ export const overviewProjects = (
             description: projectDescription(node),
             ...(project.color === undefined ? {} : { color: project.color }),
             ...(project.exists ? {} : { missing: true }),
+            menu: msmProjectCommandGroups(project).map((group) => {
+                return group.map((command) => {
+                    return { command, title: titleOf(command) };
+                });
+            }),
         };
     }).sort((a, b) => {
         return a.label.localeCompare(b.label);

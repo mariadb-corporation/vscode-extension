@@ -319,6 +319,34 @@ export interface IOverviewOpenProjectMessage {
     folder: string;
 }
 
+/**
+ * A project's tile was clicked: show its row in the MSM Projects view,
+ * expanded, as its page opens.
+ */
+export interface IOverviewRevealProjectMessage {
+    type: "revealProject";
+    projectPath: string;
+}
+
+/**
+ * Run one of the MSM Projects view's commands, from a project tile's menu
+ * or its Edit button, on the project's row.
+ */
+export interface IOverviewProjectCommandMessage {
+    type: "projectCommand";
+    command: string;
+    projectPath: string;
+}
+
+/**
+ * A project tile's diagram button: open the project's first diagram, or
+ * make one where it has none.
+ */
+export interface IOverviewProjectDiagramMessage {
+    type: "projectDiagram";
+    projectPath: string;
+}
+
 /** Open the New Deployment wizard. */
 export interface IOverviewNewDeploymentMessage {
     type: "newDeployment";
@@ -398,6 +426,9 @@ export type OverviewWebviewMessage =
     | IOverviewConnectionActionMessage
     | IOverviewNewProjectMessage
     | IOverviewOpenProjectMessage
+    | IOverviewRevealProjectMessage
+    | IOverviewProjectCommandMessage
+    | IOverviewProjectDiagramMessage
     | IOverviewNewFolderMessage
     | IOverviewNewDeploymentMessage
     | IOverviewDeploymentCommandMessage

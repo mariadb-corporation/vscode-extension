@@ -34,6 +34,7 @@ import {
     DEPLOY_TIMEOUT,
     SERVER_TIMEOUT,
     waitFor,
+    SANDBOXES_VIEW,
 } from "../lib/ui";
 
 /**
@@ -48,7 +49,7 @@ describe("Startup", () => {
 
     it("lays the views out for a first start", async () => {
         // package.json's initialSize weights and the collapsed visibility of
-        // REST Daemons, Tasks and Object Templates, which VS Code applies
+        // Tasks and Object Templates, which VS Code applies
         // only while it has no sizes of its own for the views: a new
         // profile, as every run is.
         const control = await waitFor(async () => {
@@ -77,9 +78,7 @@ describe("Startup", () => {
             return found.tasks === undefined ? undefined : found;
         }, "the MariaDB views");
         await screenshot("00-first-layout");
-        // REST Daemons and Tasks: their headers only.
-        assert.ok(first["rest daemons"]! <= 2 * ROW,
-            `REST Daemons is ${first["rest daemons"]}px`);
+        // Tasks and Object Templates: their headers only.
         assert.ok(first.tasks! <= 2 * ROW, `Tasks is ${first.tasks}px`);
         assert.ok(first["object templates"]! <= 2 * ROW,
             `Object Templates is ${first["object templates"]}px`);
@@ -88,11 +87,13 @@ describe("Startup", () => {
         // the screen and the more headers of collapsed views take their
         // row out of it - a MacBook Pro 14" gives about 4.8 : 1, a smaller
         // window under 3 : 1 - so the ratio asked for is well below them.
-        assert.ok(first.sandboxes! >= 5 * ROW && first.sandboxes! <= 9 * ROW,
-            `Sandboxes is ${first.sandboxes}px`);
-        assert.ok(first.connections! > 2.5 * first.sandboxes!,
-            `Connections is ${first.connections}px, Sandboxes `
-            + `${first.sandboxes}px`);
+        // The sandboxes and their REST Daemons are one view.
+        const sandboxes = first[SANDBOXES_VIEW.toLowerCase()]!;
+        assert.ok(sandboxes >= 5 * ROW && sandboxes <= 9 * ROW,
+            `${SANDBOXES_VIEW} is ${sandboxes}px`);
+        assert.ok(first.connections! > 2.5 * sandboxes,
+            `Connections is ${first.connections}px, ${SANDBOXES_VIEW} `
+            + `${sandboxes}px`);
 
         // Opened, Tasks gets a few rows' worth too.
         await (await content.getSection("Tasks")).expand();
@@ -163,7 +164,7 @@ describe("Startup", () => {
     });
 
     it("shows the Sandboxes view, listed and empty", async () => {
-        const sandboxes = await openSection("Sandboxes");
+        const sandboxes = await openSection(SANDBOXES_VIEW);
         const welcome = await waitFor(async () => {
             const content = await sandboxes.findWelcomeContent();
             const text = await content?.getTextSections();

@@ -308,6 +308,38 @@ export const MSM_SCHEMA_COMMANDS = {
     rename: "mariadb.msm.renameSchema",
 } as const;
 
+/**
+ * The commands a project's row offers now, in its menu's order and by its
+ * groups - what package.json's `view/item/context` entries offer the row,
+ * by its `contextValue` (`rowCommands.test.ts` holds the two together).
+ * The overview's project tile offers the same.
+ *
+ * @param project The project: whether its folder is still there.
+ *
+ * @returns The command ids, a group apiece.
+ */
+export const msmProjectCommandGroups = (
+    project: { exists: boolean },
+): string[][] => {
+    const list = ["mariadb.msm.removeFromProjects"];
+    if (!project.exists) {
+        return [list];
+    }
+
+    return [
+        [
+            "mariadb.msm.showProjectInformation",
+            "mariadb.msm.prepareRelease",
+            "mariadb.msm.generateDeploymentScript",
+            "mariadb.msm.deploySchema",
+            MSM_DIAGRAM_COMMANDS.open,
+            MSM_DIAGRAM_COMMANDS.create,
+        ],
+        ["mariadb.msm.editProject", MSM_SCHEMA_COMMANDS.rename],
+        list,
+    ];
+};
+
 /** What the view needs from the extension. */
 export interface IMsmProjectsHost {
     msmApi(): Promise<IMsmApi>;
@@ -673,7 +705,7 @@ export class MsmProjectsTreeProvider
             }
 
             case "project": {
-                return projectItem(node);
+                return projectItem(node, this.host.resolveIcon);
             }
 
             case "schema": {
@@ -1438,11 +1470,16 @@ const isRowOf = (id: string, projectPath: string): boolean => {
 
 /**
  * @param node A project.
+ * @param resolveIcon The icons' lookup.
  *
  * @returns Its row: expandable to its files, colored as the user chose,
- *          with its menu by whether it is still there.
+ *          with its menu by whether it is still there; MSM's project
+ *          image, or a warning where its folder is gone.
  */
-const projectItem = (node: IMsmProjectNode): vscode.TreeItem => {
+const projectItem = (
+    node: IMsmProjectNode,
+    resolveIcon: IconResolver,
+): vscode.TreeItem => {
     const { project } = node;
     const item = new vscode.TreeItem(projectLabel(project), project.exists
         ? vscode.TreeItemCollapsibleState.Collapsed
@@ -1451,7 +1488,8 @@ const projectItem = (node: IMsmProjectNode): vscode.TreeItem => {
     item.description = projectDescription(node);
     item.contextValue = project.exists
         ? "mariadbMsmProject" : "mariadbMsmProject.missing";
-    item.iconPath = new vscode.ThemeIcon(project.exists ? "package" : "warning");
+    item.iconPath = project.exists
+        ? resolveIcon("msmProject.svg") : new vscode.ThemeIcon("warning");
     item.tooltip = [
         project.projectPath,
         project.schemaName === undefined

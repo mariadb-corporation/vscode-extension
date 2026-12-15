@@ -53,7 +53,10 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   activity bar icon (`activityBar-msm.svg`, a mask) at 44px with "MSM
   Project" over the project's name (`ProjectTitle`; on the page the
   tile's label from the listing, else the ref's; in the dialog, which has
-  no listing, the schema), then Schema, Project Folder, License and
+  no listing, the schema; on the page only, a small edit button right of
+  the label - `ProjectTitle`'s `onEdit`, `EditButton` - that runs Edit MSM
+  Project through `projectCommand`, as the tile's button, the user's
+  call), then Schema, Project Folder, License and
   Copyright; Development Version, Last Release, Released Versions and
   Deployment Scripts in a second column, level with them (the title
   and any failure note span both columns of one grid, no offset). The first

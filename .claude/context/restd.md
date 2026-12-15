@@ -1,7 +1,7 @@
 # The MariaDB REST Daemon
 
 A sandbox deployed with the MariaDB REST Service, a REST Daemon set up for
-any connection, the REST Daemons view, and the Actions rows all of them
+any connection, the Sandboxes & REST Daemons view, and the Actions rows all of them
 report. The daemon itself is
 run by the MCP server's `restd` group: see the plugin's
 `mcp_plugin/.claude/context/restd.md` for how mariadb-restd is driven.
@@ -48,11 +48,28 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   (`installLogOf`, `ActionGroup`'s `logOfResult`), so a download of
   minutes can be looked at without knowing to scroll the output channel.
   Only a failed step's log is also the whole action's.
-- **The REST Daemons view** lists `restd.get_restd_status`: every
-  deployment, the sandboxes' and `~/.mariadb-restd`'s, running or stopped,
-  with Start / Stop / Delete / Open Log / Open in Browser. Delete drops the
+- **One view, Sandboxes & REST Daemons** (the user's call), id
+  `mariadb.sandboxes`. `SandboxesAndDaemonsTreeProvider` draws it from
+  `SandboxesTreeProvider` and `RestdTreeProvider`, which keep the lists
+  and back no view of their own, as the Deployments view does: each sandbox with the
+  daemons serving it (`sandbox_port`) under it, then every other daemon
+  `restd.get_restd_status` lists - any connection's, from
+  `~/.mariadb-restd`, or a sandbox's whose sandbox is not listed - at the
+  top level. Its welcome key is `mariadb.sandboxesAndDaemonsView`. A
+  failed daemon listing is logged and the sandboxes shown without them.
+  Its toolbar: New Sandbox (`sandboxDatabaseAdd.svg`), **New REST Daemon**
+  (`mariadb.restd.newDaemon`, `restDaemonAdd.svg`: asks which stored
+  connection, any server's, then opens Set Up MariaDB REST Daemon on it),
+  and Refresh, which reads both lists again. The daemon rows offer
+  Start / Stop / Delete / Open Log / Open in Browser. Delete drops the
   account the setup created, through the deployment's connection; where
   that server cannot be reached it offers to delete the folder only.
+- **The daemon rows' icons are the extension's own** (the user's call):
+  `restDaemonRunning.svg` / `restDaemonNotActive.svg`, the state's dot
+  colored in the image, a spinner while busy; the MRS tree's REST Daemon
+  rows use `restDaemonRunning` for an active one, `restDaemonNotActive`,
+  and `restDaemonError` where an upgrade is needed. No `server-process`
+  codicon anywhere.
 - **Set Up MariaDB REST Daemon…** on a connected connection's menu: the
   MRS dialog kind `restd` - port, the account's password (empty for the
   stored one; the server tests it and the privileges), and the metadata
@@ -125,7 +142,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   stop or delete**: the MCP sandbox tools follow every daemon of the sandbox
   and answer `{message, restd}`, and `followSandbox` makes a row of each
   `restd` entry (with its log where it failed). Whether to put the action's
-  group up front is told by the REST Daemons view's cached list; a daemon
+  group up front is told by `RestdTreeProvider`'s cached list; a daemon
   it does not know of yet gets its rows once the call says so.
 - **A sandbox's steps can be watched on any connection**: they are General
   Actions, which every connection's Actions tab shows among its own (see

@@ -28,7 +28,7 @@ import { RestdCommands } from "../../restd/restdCommands.js";
 import type { IConnectionNode } from "../../tree/connectionsModel.js";
 import type { RestdTreeProvider } from "../../tree/restdTreeProvider.js";
 import type { IActionRow } from "../../webview/protocol.js";
-import { resetVscodeMock, Uri } from "../mocks/vscode.js";
+import { commands as mockCommands, resetVscodeMock, Uri } from "../mocks/vscode.js";
 
 let shown: IMrsDialogSpec[] = [];
 
@@ -73,6 +73,7 @@ describe("Set Up MariaDB REST Daemon", () => {
             metadataSchemas: () => { return Promise.resolve([]); },
             restdApi: () => { return Promise.resolve(restdApi); },
             tree: {} as RestdTreeProvider,
+            pickConnection: () => { return Promise.resolve(undefined); },
             put: (_connection, row) => { rows.push(row); },
             showActions: (connection) => { actions.push(connection); },
             logFolder: "/logs",
@@ -116,6 +117,7 @@ describe("Set Up MariaDB REST Daemon", () => {
                 metadataSchemas: () => { return Promise.resolve([]); },
                 restdApi: () => { return Promise.resolve(restdApi); },
                 tree: {} as RestdTreeProvider,
+                pickConnection: () => { return Promise.resolve(undefined); },
                 put: (_connection, row) => { rows.push(row); },
                 showActions: () => { /* not shown */ },
                 logFolder,
@@ -140,4 +142,47 @@ describe("Set Up MariaDB REST Daemon", () => {
                 await rm(logFolder, { recursive: true, force: true });
             }
         });
+});
+
+describe("New REST Daemon", () => {
+    it("sets one up for the connection picked, any server's", async () => {
+        const picked: Array<string | undefined> = [URI, undefined];
+        const connected: string[] = [];
+        const restdApi = {
+            certificateStatus: () => {
+                return Promise.resolve({ exists: true, trusted: true,
+                    ca_path: "/c" });
+            },
+        } as unknown as IRestdApi;
+        const registrations = new RestdCommands({
+            extensionUri: Uri.file("/ext") as never,
+            connect: (uri) => {
+                connected.push(uri);
+
+                return Promise.resolve("c1");
+            },
+            metadataSchemas: () => { return Promise.resolve([]); },
+            restdApi: () => { return Promise.resolve(restdApi); },
+            tree: {} as RestdTreeProvider,
+            pickConnection: () => { return Promise.resolve(picked.shift()); },
+            put: () => { /* not run */ },
+            showActions: () => { /* not shown */ },
+            logFolder: "/logs",
+            log: () => { /* not logged */ },
+        }).register();
+
+        await mockCommands.executeCommand("mariadb.restd.newDaemon");
+
+        expect(connected).toEqual([URI]);
+        expect(shown.map((spec) => { return spec.title; }))
+            .toEqual(["Set Up MariaDB REST Daemon"]);
+
+        // Nothing picked: no dialog.
+        await mockCommands.executeCommand("mariadb.restd.newDaemon");
+        expect(shown).toHaveLength(1);
+
+        for (const registration of registrations) {
+            registration.dispose();
+        }
+    });
 });

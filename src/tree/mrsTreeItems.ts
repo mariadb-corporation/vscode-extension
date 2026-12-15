@@ -307,7 +307,8 @@ export class MrsTreeItem extends vscode.TreeItem {
                 this.description = daemon.developer
                     ? `[${daemon.developer}] ${daemon.version}` : daemon.version;
                 icon = node.requiresUpgrade ? "restDaemonError.svg"
-                    : daemon.active ? "restDaemon.svg" : "restDaemonNotActive.svg";
+                    : daemon.active ? "restDaemonRunning.svg"
+                        : "restDaemonNotActive.svg";
                 this.contextValue = "mariadbMrsDaemon";
                 this.tooltip = node.requiresUpgrade
                     ? "This MariaDB REST Daemon requires an upgrade."

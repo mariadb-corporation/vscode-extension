@@ -51,6 +51,11 @@ export interface IRestdCommandsHost {
     metadataSchemas(connectionId: string): Promise<string[]>;
     restdApi(): Promise<IRestdApi>;
     tree: RestdTreeProvider;
+    /**
+     * Asks which stored connection a new REST Daemon is to serve; its URI,
+     * or undefined where none was picked.
+     */
+    pickConnection(): Promise<string | undefined>;
     put: ActionPutter;
     /** Brings up the panel on a connection's actions. */
     showActions(connection: string): void;
@@ -117,6 +122,19 @@ export class RestdCommands {
             command<IConnectionNode>("mariadb.restd.setUp", (node) => {
                 return this.setUp(node);
             }),
+            // The Sandboxes & REST Daemons view's button: a daemon for any
+            // connection, picked first.
+            vscode.commands.registerCommand("mariadb.restd.newDaemon",
+                async () => {
+                    try {
+                        const uri = await this.host.pickConnection();
+                        if (uri !== undefined) {
+                            await this.setUp({ uri });
+                        }
+                    } catch (error) {
+                        reportError(this.host.log, error);
+                    }
+                }),
             command<IRestdNode>("mariadb.restd.start", (node) => {
                 return this.#lifecycle(node, "start");
             }),
@@ -140,7 +158,7 @@ export class RestdCommands {
      *
      * @param node The connection's row.
      */
-    public async setUp(node: IConnectionNode): Promise<void> {
+    public async setUp(node: Pick<IConnectionNode, "uri">): Promise<void> {
         // The certificate does not depend on the connection: asked for
         // at the same time.
         const trusted = this.host.restdApi().then(async (api) => {

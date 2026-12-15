@@ -96,7 +96,8 @@ const factList = (rows: Array<[string, string]>): preact.JSX.Element => {
  *              in the MSM Projects list), its schema where left out;
  *              `onOpen`, what a button does: the development script, or
  *              one of the project's dialogs; `notes`, said under its name
- *              before its facts (why it could not be read again).
+ *              before its facts (why it could not be read again);
+ *              `onEdit`, where given, the edit button beside its label.
  *
  * @returns The project's information and its buttons.
  */
@@ -105,6 +106,7 @@ export const ProjectInformation = (props: {
     name?: string;
     onOpen(what: IMsmOpenMessage["what"]): void;
     notes?: preact.ComponentChildren;
+    onEdit?(): void;
 }): preact.JSX.Element => {
     const { project, onOpen } = props;
     const name = props.name ?? project.schemaName;
@@ -119,7 +121,7 @@ export const ProjectInformation = (props: {
               */}
             <div class="msm-project-columns">
                 <div class="msm-project-head">
-                    <ProjectTitle name={name} />
+                    <ProjectTitle name={name} onEdit={props.onEdit} />
                     {props.notes}
                 </div>
                 {factList(projectIdentityRows(project))}
@@ -158,20 +160,52 @@ export const ProjectInformation = (props: {
 };
 
 /**
+ * The small edit button beside a page's label: Connection, MSM Project.
+ *
+ * @param props `label`, its tooltip and accessible name; `onClick`.
+ *
+ * @returns The button.
+ */
+export const EditButton = (props: {
+    label: string;
+    onClick(): void;
+}): preact.JSX.Element => {
+    return (
+        <button
+            type="button"
+            class="page-label-edit codicon codicon-edit"
+            data-tooltip={props.label}
+            aria-label={props.label}
+            onClick={props.onClick}
+        />
+    );
+};
+
+/**
  * The project's title, as a connection's on its Database Instance page:
  * the MSM Schema Management activity bar icon, and beside it its label
  * over its name.
  *
- * @param props `name`, what the project is called.
+ * @param props `name`, what the project is called; `onEdit`, where given,
+ *              the edit button beside its label.
  *
  * @returns The title.
  */
-export const ProjectTitle = (props: { name: string }): preact.JSX.Element => {
+export const ProjectTitle = (props: {
+    name: string;
+    onEdit?(): void;
+}): preact.JSX.Element => {
     return (
         <div class="page-title">
             <span class="page-icon msm-project-icon" aria-hidden="true" />
             <div class="page-identity">
-                <div class="page-label">MSM Project</div>
+                <div class="page-label">
+                    MSM Project
+                    {props.onEdit && (
+                        <EditButton label="Edit MSM Project"
+                            onClick={props.onEdit} />
+                    )}
+                </div>
                 <div class="page-name" data-tooltip={props.name}>
                     {props.name}
                 </div>

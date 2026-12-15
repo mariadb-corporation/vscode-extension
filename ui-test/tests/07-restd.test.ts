@@ -44,6 +44,7 @@ import {
     hasTreeItem,
     waitFor,
     waitForAction,
+    SANDBOXES_VIEW,
 } from "../lib/ui";
 
 /**
@@ -116,21 +117,33 @@ const httpStatus = (url: string): Promise<number | undefined> => {
     });
 };
 
-/** @returns A REST Daemons row's description, "port 8443 · running". */
-const daemonState = async (label: string): Promise<string> => {
-    const daemons = await openSection("REST Daemons");
-
-    return await (await treeItem(daemons, [label])).getDescription() ?? "";
+/**
+ * @param label A REST Daemon row's label.
+ *
+ * @returns Where its row is in the Sandboxes & REST Daemons view: under
+ *          its sandbox's row for the sandbox's daemon, at the top for any
+ *          other server's.
+ */
+const daemonPath = (label: string): string[] => {
+    return label === REST_SANDBOX ? [SECOND_SANDBOX_ROW, label] : [label];
 };
 
-/** @returns The port a REST Daemons row says its daemon serves on. */
+/** @returns A REST Daemon row's description, "port 8443 · running". */
+const daemonState = async (label: string): Promise<string> => {
+    const daemons = await openSection(SANDBOXES_VIEW);
+
+    return await (await treeItem(daemons, daemonPath(label)))
+        .getDescription() ?? "";
+};
+
+/** @returns The port a REST Daemon row says its daemon serves on. */
 const daemonPort = async (label: string): Promise<number> => {
     return Number(/port (\d+)/u.exec(await daemonState(label))![1]);
 };
 
 describe("The MariaDB REST Daemon", () => {
     it("deploys a sandbox with the MariaDB REST Service", async () => {
-        await openSection("Sandboxes");
+        await openSection(SANDBOXES_VIEW);
         await runCommand("MariaDB: New Sandbox…");
         await inSandboxDialog(async (view) => {
             await setFieldByCaption(view, "Port", String(SECOND_PORT));
@@ -172,7 +185,7 @@ describe("The MariaDB REST Daemon", () => {
     });
 
     it("stops and starts with its sandbox", async () => {
-        const sandboxes = await openSection("Sandboxes");
+        const sandboxes = await openSection(SANDBOXES_VIEW);
         const sandboxState = async (): Promise<string> => {
             return await (await treeItem(sandboxes, [SECOND_SANDBOX_ROW]))
                 .getDescription() ?? "";
@@ -184,7 +197,7 @@ describe("The MariaDB REST Daemon", () => {
             return (await daemonState(REST_SANDBOX)).includes("stopped");
         }, "the REST Daemon to stop with the sandbox", SERVER_TIMEOUT);
 
-        const again = await openSection("Sandboxes");
+        const again = await openSection(SANDBOXES_VIEW);
         await menuAction(again, [SECOND_SANDBOX_ROW], ["Start Sandbox"],
             async () => {
                 return (await sandboxState()).includes("running");
@@ -217,12 +230,12 @@ describe("The MariaDB REST Daemon", () => {
 
     it("deletes the connection's REST Daemon from its row", async () => {
         const label = `127.0.0.1:${String(SANDBOX_PORT)}`;
-        const daemons = await openSection("REST Daemons");
+        const daemons = await openSection(SANDBOXES_VIEW);
         const question = await menuConfirm(daemons, [label],
             ["Delete REST Daemon"], "Delete");
         assert.match(question, /Delete the REST Daemon serving/u);
         await waitFor(async () => {
-            return !await hasTreeItem(await openSection("REST Daemons"),
+            return !await hasTreeItem(await openSection(SANDBOXES_VIEW),
                 [label]);
         }, "the REST Daemon to go", SERVER_TIMEOUT);
         assert.equal(existsSync(`${process.env.HOME ?? ""}/.mariadb-restd/`
@@ -230,15 +243,16 @@ describe("The MariaDB REST Daemon", () => {
     });
 
     it("goes with its sandbox", async () => {
-        const sandboxes = await openSection("Sandboxes");
+        const sandboxes = await openSection(SANDBOXES_VIEW);
         await menuConfirm(sandboxes, [SECOND_SANDBOX_ROW], ["Delete Sandbox"],
             "Delete");
         await waitFor(async () => {
-            return !await hasTreeItem(await openSection("Sandboxes"),
+            return !await hasTreeItem(await openSection(SANDBOXES_VIEW),
                 [SECOND_SANDBOX_ROW]);
         }, "the sandbox to go", SERVER_TIMEOUT);
+        // Not left behind at the top level, as a daemon of no sandbox.
         await waitFor(async () => {
-            return !await hasTreeItem(await openSection("REST Daemons"),
+            return !await hasTreeItem(await openSection(SANDBOXES_VIEW),
                 [REST_SANDBOX]);
         }, "its REST Daemon to go", SERVER_TIMEOUT);
     });

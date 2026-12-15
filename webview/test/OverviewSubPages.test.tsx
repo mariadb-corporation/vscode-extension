@@ -342,6 +342,15 @@ describe("The Database Instance page", () => {
         expect(host.querySelector(".instance-status")?.lastElementChild
             ?.classList.contains("instance-dot")).toBe(true);
 
+        // The edit button right of the label opens the connection's editor.
+        const edit = host.querySelector<HTMLButtonElement>(
+            ".page-label .page-label-edit")!;
+        expect(edit.dataset.tooltip).toBe("Edit Connection");
+        posted.length = 0;
+        await click(edit);
+        expect(posted).toEqual([{ type: "connectionAction", action: "edit",
+            connection: PAGE.connection }]);
+
         // Another page's message is not this one's.
         await send({ type: "page", key: "instance:gui:other",
             message: { type: "instanceInfo", info: INFO } });

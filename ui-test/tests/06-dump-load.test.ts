@@ -75,6 +75,7 @@ import {
     waitForAction,
     waitForNotification,
     waitGone,
+    SANDBOXES_VIEW,
 } from "../lib/ui";
 
 /**
@@ -658,7 +659,7 @@ describe("Dump and Load", () => {
     });
 
     it("deletes the second sandbox", async () => {
-        const sandboxes = await openSection("Sandboxes");
+        const sandboxes = await openSection(SANDBOXES_VIEW);
         await menuConfirm(sandboxes, [`localhost:${String(SECOND_PORT)}`],
             ["Delete Sandbox"], "Delete");
         connections = await openSection("Connections");

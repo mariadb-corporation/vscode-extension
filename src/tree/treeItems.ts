@@ -69,28 +69,34 @@ export { createIconResolver, type IconResolver } from "./schemaTree.js";
 
 /**
  * The icon shown for a connection, by the scheme of its URI, without its
- * extension. `mysqlx` has no picture of its own; it is MySQL's protocol,
- * so it borrows MySQL's.
+ * extension. MySQL's schemes (`mysql`, `mysql+ssh`, `mysqlx`) have no
+ * pictures of their own any more: they get MariaDB's.
  */
 const CONNECTION_ICONS: Record<string, string> = {
     "mariadb": "connectionMariaDB",
     "mariadb+ssh": "connectionMariaDBSSH",
-    "mysql": "connectionMySQL",
-    "mysql+ssh": "connectionMySQLSSH",
-    "mysqlx": "connectionMySQL",
+    "mysql": "connectionMariaDB",
+    "mysql+ssh": "connectionMariaDBSSH",
+    "mysqlx": "connectionMariaDB",
 };
 
 /**
  * @param uri The connection's URI.
  * @param isDefault Whether it is the default connection.
+ * @param open Whether it is open.
  *
  * @returns Its icon file: the one for its scheme, in the variant marked
- *          as the default where it is.
+ *          as the default where it is, and as open where it is -
+ *          `connectionMariaDBSSHDefaultOpen.svg`.
  */
-export const connectionIconFor = (uri: string, isDefault: boolean): string => {
+export const connectionIconFor = (
+    uri: string,
+    isDefault: boolean,
+    open = false,
+): string => {
     const base = CONNECTION_ICONS[schemeOf(uri)] ?? "connectionMariaDB";
 
-    return `${base}${isDefault ? "Default" : ""}.svg`;
+    return `${base}${isDefault ? "Default" : ""}${open ? "Open" : ""}.svg`;
 };
 
 /**
@@ -193,7 +199,7 @@ export class ConnectionTreeItem
         // replaces it, and it moves into the description instead.
         const address = connectionLabel(node.uri);
         super(node, node.caption ?? address,
-            connectionIconFor(node.uri, node.isDefault),
+            connectionIconFor(node.uri, node.isDefault, node.connected),
             node.expandable, resolveIcon);
 
         // The color is drawn by `ConnectionColorDecorations`, which a row

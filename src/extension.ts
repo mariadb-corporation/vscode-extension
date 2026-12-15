@@ -203,6 +203,7 @@ import {
     sandboxCommandIds,
     type ISandboxNode,
 } from "./tree/sandboxesTreeProvider.js";
+import { SandboxesAndDaemonsTreeProvider } from "./tree/sandboxesAndDaemonsTreeProvider.js";
 import type { IRestdApi } from "./mcp/restdApi.js";
 import { RestdCommands, writeRestdLog } from "./restd/restdCommands.js";
 import {
@@ -212,7 +213,6 @@ import {
 } from "./restd/sandboxRest.js";
 import { restdFor } from "./restd/restdUrl.js";
 import {
-    RESTD_VIEW_ID,
     RestdTreeProvider,
     restdCommandIds,
 } from "./tree/restdTreeProvider.js";
@@ -258,6 +258,7 @@ import {
     MSM_SCHEMA_COMMANDS,
     MSM_PROJECTS_VIEW_ID,
     MsmProjectsTreeProvider,
+    msmProjectCommandGroups,
     isUnsupportedShell,
     restObjectRefOf,
     type IMsmDiagramNode,
@@ -717,10 +718,14 @@ export const activate = (
     };
     const restdTree = new RestdTreeProvider(async () => {
         return (await restdApi()).getStatus();
-    }, log, starter);
-    // Every deployment, drawn from the two views above: the sandboxes,
+    }, resolveIcon, log, starter);
+    // Every deployment, drawn from the two lists above: the sandboxes,
     // each with its REST Daemons.
     const deployments = new DeploymentsTreeProvider(
+        { sandboxes, daemons: restdTree }, resolveIcon, log, starter);
+    // The Sandboxes & REST Daemons view, drawn from the same two lists:
+    // the sandboxes with their daemons, then any connection's daemons.
+    const sandboxesAndDaemons = new SandboxesAndDaemonsTreeProvider(
         { sandboxes, daemons: restdTree }, resolveIcon, log, starter);
     // A failed setup's full text, for its row to open; kept beside the
     // task logs.
@@ -1025,10 +1030,7 @@ export const activate = (
     });
 
     const sandboxesView = vscode.window.createTreeView(SANDBOXES_VIEW_ID, {
-        treeDataProvider: sandboxes,
-    });
-    const restdView = vscode.window.createTreeView(RESTD_VIEW_ID, {
-        treeDataProvider: restdTree,
+        treeDataProvider: sandboxesAndDaemons,
     });
     const deploymentsView = vscode.window.createTreeView(DEPLOYMENTS_VIEW_ID, {
         treeDataProvider: deployments,
@@ -1235,6 +1237,28 @@ export const activate = (
         },
         restdApi,
         tree: restdTree,
+        pickConnection: async () => {
+            // Every stored connection, once by its URI: one shared with MCP
+            // clients is the same server.
+            const stored = [...new Map((await connections
+                .listStoredConnections()).map((connection) => {
+                return [connection.uri, connection] as const;
+            })).values()];
+            const picked = await vscode.window.showQuickPick(
+                stored.map((connection) => {
+                    return {
+                        label: connection.caption ?? connection.uri,
+                        description: connection.caption === undefined
+                            ? undefined : connection.uri,
+                        uri: connection.uri,
+                    };
+                }), {
+                    title: "New REST Daemon",
+                    placeHolder: "The connection whose server it is to serve",
+                });
+
+            return picked?.uri;
+        },
         put: putAction,
         showActions: (connection) => {
             void resultView.showActions(connection);
@@ -1242,11 +1266,10 @@ export const activate = (
         logFolder: restdLogFolder,
         log,
     });
-    context.subscriptions.push(restdTree, restdView,
+    context.subscriptions.push(restdTree, sandboxesAndDaemons,
         ...restdCommands.register(),
         // The two containers' views follow each other while one is hidden.
-        redrawWhenShown(sandboxesView, sandboxes),
-        redrawWhenShown(restdView, restdTree),
+        redrawWhenShown(sandboxesView, sandboxesAndDaemons),
         redrawWhenShown(deploymentsView, deployments),
         // Changed from the Explorer's MSM submenu while its container is
         // closed.
@@ -2046,7 +2069,8 @@ export const activate = (
             });
     });
     const objectTemplatesHost = { store: scriptTemplates,
-        builtIns: builtInScriptTemplates, log };
+        builtIns: builtInScriptTemplates,
+        resolveIcon: createIconResolver(context.extensionUri), log };
     const objectTemplatesTree = new ObjectTemplatesTreeProvider(
         objectTemplatesHost);
     context.subscriptions.push(
@@ -2814,7 +2838,8 @@ export const activate = (
         listProjects: async () => {
             try {
                 return {
-                    projects: overviewProjects(await msmProjects.projects()),
+                    projects: overviewProjects(await msmProjects.projects(),
+                        commandTitle),
                     customFolders: msmProjects.customFolders.list(),
                     folderColors: msmProjects.folderColors.all(),
                 };
@@ -2836,6 +2861,51 @@ export const activate = (
         openProject: (folder) => {
             void guard(log, async () => {
                 await msmCommands.openProjectInView(folder);
+            });
+        },
+        revealProject: async (projectPath) => {
+            await guard(log, async () => {
+                const node = await msmProjects.projectAt(projectPath);
+                if (node !== undefined) {
+                    // Switches to the Schema Management container; the
+                    // overview keeps the focus.
+                    await msmProjectsView.reveal(node,
+                        { select: true, focus: false, expand: true });
+                }
+            });
+        },
+        projectCommand: async (command, projectPath) => {
+            await guard(log, async () => {
+                // The row the tile was drawn from, from the same listing.
+                const node = await msmProjects.projectAt(projectPath);
+                if (node === undefined) {
+                    throw new Error(`The MSM project ${projectPath} is no `
+                        + "longer listed.");
+                }
+                // Only what the row offers now: the page could have been
+                // drawn before its folder went.
+                if (!msmProjectCommandGroups(node.project).flat()
+                    .includes(command)) {
+                    log(`'${command}' does not apply to that project now.`);
+
+                    return;
+                }
+                await vscode.commands.executeCommand(command, node);
+            });
+        },
+        projectDiagram: async (projectPath) => {
+            await guard(log, async () => {
+                const [first] = await diagramNamesOf(projectPath);
+                if (first !== undefined) {
+                    openProjectDiagram(projectPath, first);
+
+                    return;
+                }
+                // New Schema Diagram, its name asked for as from the row.
+                await vscode.commands.executeCommand(
+                    MSM_DIAGRAM_COMMANDS.create,
+                    await msmProjects.projectAt(projectPath)
+                        ?? vscode.Uri.file(projectPath));
             });
         },
         newFolder: (section, parent) => {
@@ -2943,11 +3013,24 @@ export const activate = (
     };
 
     // As the MySQL Shell did with its DB Connection Overview: the first
-    // time the view is shown in a window - opening its activity bar
-    // entry, or the window starting with it open - the overview opens too.
+    // time one of the extension's three view containers is shown in a
+    // window - opening its activity bar entry, or the window starting with
+    // it open - the overview opens too. A container counts as shown where
+    // any of its tree views is (one of them may be collapsed).
+    const containerViews: Array<Pick<vscode.TreeView<unknown>,
+        "visible" | "onDidChangeVisibility">> = [
+        // MariaDB Shell.
+        connectionsView, sandboxesView, tasksView,
+        // MariaDB Schema Management.
+        msmProjectsView,
+        // MariaDB Deployments.
+        deploymentsView, vendorsView,
+    ];
     let overviewShown = false;
     const showOverviewOnce = (): void => {
-        if (overviewShown || !connectionsView.visible) {
+        if (overviewShown || !containerViews.some((view) => {
+            return view.visible;
+        })) {
             return;
         }
         overviewShown = true;
@@ -2956,8 +3039,8 @@ export const activate = (
             showOverview();
         }
     };
-    context.subscriptions.push(connectionsView.onDidChangeVisibility(() => {
-        showOverviewOnce();
+    context.subscriptions.push(...containerViews.map((view) => {
+        return view.onDidChangeVisibility(() => { showOverviewOnce(); });
     }));
     showOverviewOnce();
 
@@ -3259,8 +3342,10 @@ export const activate = (
         }),
 
         vscode.commands.registerCommand("mariadb.refreshSandboxes", () => {
-            // The one thing that reads the list again on its own account,
-            // as Refresh is for the connections.
+            // The one thing that reads the lists again on its own account,
+            // as Refresh is for the connections: the Sandboxes & REST
+            // Daemons view's. Daemons first, as above.
+            restdTree.refresh();
             sandboxes.reload();
         }),
 

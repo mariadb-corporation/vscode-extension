@@ -163,22 +163,6 @@ body.vscode-high-contrast:not(.vscode-high-contrast-light)
     mask-image: url("../../images/light/connectionMariaDBSSHDefault.svg");
 }
 
-.overview-icon-connectionMySQL {
-    mask-image: url("../../images/light/connectionMySQL.svg");
-}
-
-.overview-icon-connectionMySQLDefault {
-    mask-image: url("../../images/light/connectionMySQLDefault.svg");
-}
-
-.overview-icon-connectionMySQLSSH {
-    mask-image: url("../../images/light/connectionMySQLSSH.svg");
-}
-
-.overview-icon-connectionMySQLSSHDefault {
-    mask-image: url("../../images/light/connectionMySQLSSHDefault.svg");
-}
-
 /* A schema's and its objects': the Connections view's icons for them. */
 .overview-icon-schema {
     mask-image: url("../../images/light/schema.svg");
@@ -223,6 +207,11 @@ body.vscode-high-contrast:not(.vscode-high-contrast-light)
 
 .overview-icon-back {
     mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M10.5 2.5L5 8l5.5 5.5' fill='none' stroke='black' stroke-width='1.4'/></svg>");
+}
+
+/* A project tile's diagram button: the MSM Projects view's diagram row's. */
+.overview-icon-schemaDiagram {
+    mask-image: url("../../images/light/schemaDiagram.svg");
 }
 
 .overview-icon-menu {
@@ -588,6 +577,45 @@ body.vscode-light .overview-title-workbench {
     pointer-events: none;
 }
 
+/*
+ * A sandbox: sand rather than blue, the blue's shades in a sand hue, so
+ * its border, hover, press and actions column follow.
+ */
+.overview-tile-deployment {
+    /* A click on it does nothing: its buttons do. */
+    cursor: default;
+    --tile-background: #4A3F28;
+    --tile-border: #C2A36B;
+    --tile-hover-background: #5E5133;
+    --tile-active-background: #493E27;
+    --tile-active-border: #CFAE72;
+}
+
+body.vscode-light .overview-tile-deployment {
+    --tile-background: #EDE0C4;
+    --tile-border: #D1B47E;
+    --tile-hover-background: #E5D3AE;
+    --tile-active-background: #E6D5B1;
+    --tile-active-border: #BF9A55;
+}
+
+/* An MSM project: green, the same way. */
+.overview-tile-project {
+    --tile-background: #1F4A2E;
+    --tile-border: #4CAF6E;
+    --tile-hover-background: #2A6140;
+    --tile-active-background: #1E492D;
+    --tile-active-border: #55BC78;
+}
+
+body.vscode-light .overview-tile-project {
+    --tile-background: #CDEBD6;
+    --tile-border: #7CC495;
+    --tile-hover-background: #B9E2C6;
+    --tile-active-background: #BCE3C8;
+    --tile-active-border: #4FAE70;
+}
+
 /* Back, and a folder with no color of its own: plain grey. */
 .overview-tile-back,
 .overview-tile-folder {
@@ -743,4 +771,11 @@ body.vscode-light .overview-title-workbench {
 .overview-tile-action span {
     width: 16px;
     height: 16px;
+}
+
+/* A codicon is a glyph of its own color, not a mask: a sandbox's Start. */
+.overview-tile-action span.codicon {
+    background-color: transparent;
+    mask-image: none;
+    font-size: 16px;
 }

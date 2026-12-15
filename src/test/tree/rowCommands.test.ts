@@ -25,6 +25,7 @@ import {
     restdCommandIds,
     type IRestdNode,
 } from "../../tree/restdTreeProvider.js";
+import { msmProjectCommandGroups } from "../../tree/msmProjectsTreeProvider.js";
 import {
     SandboxTreeItem,
     sandboxCommandIds,
@@ -69,6 +70,17 @@ const offeredOn = (entry: IMenuEntry, viewItem: string): boolean => {
 };
 
 /**
+ * @param group A menu entry's group: `0_msm@4`.
+ *
+ * @returns Its name and its position in it.
+ */
+const order = (group = ""): [string, number] => {
+    const [name, position] = group.split("@");
+
+    return [name ?? "", Number(position ?? 0)];
+};
+
+/**
  * @param viewItem A row's context value.
  * @param prefix The commands the row's kind has: `mariadb.restd.`.
  *
@@ -77,12 +89,35 @@ const offeredOn = (entry: IMenuEntry, viewItem: string): boolean => {
  *          menu's entries, so they are left out.
  */
 const menuOf = (viewItem: string, prefix: RegExp): string[] => {
-    const order = (group = ""): [string, number] => {
-        const [name, position] = group.split("@");
+    return entriesOf(viewItem, prefix).map((entry) => {
+        return entry.command;
+    });
+};
 
-        return [name ?? "", Number(position ?? 0)];
-    };
+/**
+ * @param viewItem A row's context value.
+ * @param prefix The commands the row's kind has.
+ *
+ * @returns What the row's context menu offers, by its groups.
+ */
+const menuGroupsOf = (viewItem: string, prefix: RegExp): string[][] => {
+    const groups = new Map<string, string[]>();
+    for (const entry of entriesOf(viewItem, prefix)) {
+        const [name] = order(entry.group);
+        groups.set(name, [...groups.get(name) ?? [], entry.command]);
+    }
 
+    return [...groups.values()];
+};
+
+/**
+ * @param viewItem A row's context value.
+ * @param prefix The commands the row's kind has.
+ *
+ * @returns The row's context menu entries, inline buttons left out, in
+ *          the menu's order.
+ */
+const entriesOf = (viewItem: string, prefix: RegExp): IMenuEntry[] => {
     return MENU.filter((entry) => {
         return prefix.test(entry.command)
             && !(entry.group ?? "").startsWith("inline")
@@ -92,7 +127,7 @@ const menuOf = (viewItem: string, prefix: RegExp): string[] => {
         const [rightGroup, rightAt] = order(right.group);
 
         return leftGroup.localeCompare(rightGroup) || leftAt - rightAt;
-    }).map((entry) => { return entry.command; });
+    });
 };
 
 describe("a sandbox's commands", () => {
@@ -127,9 +162,21 @@ describe("a REST Daemon's commands", () => {
     ] as unknown as IRestdNode[];
 
     it.each(states)("are its row's menu: $status, $action", (node) => {
-        const viewItem = new RestdTreeItem(node).contextValue!;
+        const viewItem = new RestdTreeItem(node, () => {
+            return { light: "", dark: "" } as never;
+        }).contextValue!;
 
         expect(restdCommandIds(node))
             .toEqual(menuOf(viewItem, /^mariadb\.restd\./u));
+    });
+});
+
+describe("an MSM project's commands", () => {
+    it.each([
+        ["mariadbMsmProject", true],
+        ["mariadbMsmProject.missing", false],
+    ])("are its row's menu, by group: %s", (viewItem, exists) => {
+        expect(msmProjectCommandGroups({ exists }))
+            .toEqual(menuGroupsOf(viewItem, /^mariadb\./u));
     });
 });

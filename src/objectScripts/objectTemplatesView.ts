@@ -20,7 +20,11 @@ import * as vscode from "vscode";
 import { reportError } from "../errorMessages.js";
 import type { IObjectScriptTemplates } from "../mcp/msmApi.js";
 import { errorText } from "../text.js";
-import { OBJECT_GROUP_LABELS } from "../tree/schemaTree.js";
+import {
+    GROUP_ICONS,
+    type IconResolver,
+    OBJECT_GROUP_LABELS,
+} from "../tree/schemaTree.js";
 import {
     BUILT_IN_TEMPLATE,
     SCRIPT_KINDS,
@@ -78,6 +82,8 @@ export interface IObjectTemplatesHost {
     store: ScriptTemplateStore;
     /** msm's templates; refused by a shell without the tool. */
     builtIns: BuiltInTemplates;
+    /** Finds the extension's images: the kinds' icons. */
+    resolveIcon: IconResolver;
     log(message: string): void;
 }
 
@@ -255,6 +261,13 @@ implements vscode.TreeDataProvider<ObjectTemplatesNode>,
                     OBJECT_GROUP_LABELS[node.objectKind],
                     vscode.TreeItemCollapsibleState.Collapsed);
                 item.contextValue = "mariadbObjectTemplateKind";
+                // The Connections view's group icon. Without one, VS Code
+                // draws the templates' icons where the twistie would be
+                // (its tree's align-icon-with-twisty), so they and their
+                // captions sit a step left of where a child's belong.
+                const icon = GROUP_ICONS[node.objectKind];
+                item.iconPath = typeof icon === "string"
+                    ? this.host.resolveIcon(icon) : icon;
 
                 return item;
             }

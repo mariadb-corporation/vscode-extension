@@ -78,6 +78,15 @@ export interface IOverviewHost {
     newProject(folder: string): void;
     /** Opens Open MSM Project, the project to be filed in the folder. */
     openProject(folder: string): void;
+    /** Shows a project's row in the MSM Projects view, expanded. */
+    revealProject(projectPath: string): Promise<void>;
+    /**
+     * Runs a project tile's menu entry or button: one of the MSM Projects
+     * view's commands on the project's row.
+     */
+    projectCommand(command: string, projectPath: string): Promise<void>;
+    /** Opens a project's first diagram, or makes one where it has none. */
+    projectDiagram(projectPath: string): Promise<void>;
     /**
      * Asks for a new folder in the folder, as the section's view's New
      * Folder does.
@@ -393,6 +402,22 @@ export abstract class OverviewPanelBase
 
             case "openProject": {
                 this.host.openProject(message.folder);
+                break;
+            }
+
+            case "revealProject": {
+                await this.host.revealProject(message.projectPath);
+                break;
+            }
+
+            case "projectCommand": {
+                await this.host.projectCommand(message.command,
+                    message.projectPath);
+                break;
+            }
+
+            case "projectDiagram": {
+                await this.host.projectDiagram(message.projectPath);
                 break;
             }
 

@@ -20,9 +20,13 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 
 ## What the user decided
 
-- **It opens with the view**, as the MySQL Shell's did: the first time the
-  Connections view is shown in a window - its activity bar entry opened,
-  or the window coming up with it open - and only then.
+- **It opens with the views**, as the MySQL Shell's did: the first time
+  one of the extension's three view containers (MariaDB Shell, MariaDB
+  Schema Management, MariaDB Deployments) is shown in a window - its
+  activity bar entry opened, or the window coming up with it open - and
+  only then, once a window (the user's call). A container counts as shown
+  where any of its tree views is (`containerViews` in `extension.ts`),
+  since one may be collapsed.
   `mariadb.overview.showOnStartup` (default true) turns that off; the
   view's toolbar (`$(home)`) and **MariaDB: Show MariaDB Overview**
   (`mariadb.showOverview`) open it any time.
@@ -109,33 +113,62 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   bar icon (`overview-icon-msmProject`; the `warning` codicon for a
   missing one), its color down the left edge as
   a connection's. **A click opens its MSM Project page** - see
-  [overview-project.md](overview-project.md). New MSM Project and Open
+  [overview-project.md](overview-project.md) - **and shows its row in the
+  MSM Projects view, expanded** (the user's call; `revealProject`,
+  `reveal(node, { select, focus: false, expand })`, which switches to the
+  Schema Management container while the overview keeps the focus). New MSM Project and Open
   MSM Project open their dialogs filed in the folder shown
   (`MsmCommands.newProjectInView`, `openProjectInView`). It
   lists again whenever the whole MSM Projects view is redrawn. A shell
   without the MSM Projects list says so in the section, as the view's
-  welcome content does. No hover actions on the tiles yet.
+  welcome content does.
+  **Hovering shows the actions column** (the user's call;
+  `projectActions`): More Actions, Edit MSM Project (`edit` codicon) and
+  Open Schema Diagram (`overview-icon-schemaDiagram`, the diagram rows'
+  `schemaDiagram.svg`). **More Actions is the row's own menu, kept in
+  sync**: `msmProjectCommandGroups` beside the row lists its commands by
+  group (only Remove from MSM Projects for a missing one),
+  `rowCommands.test.ts` holds it to package.json's `view/item/context`
+  entries, and the host sends them titled (`IOverviewProject.menu`); a
+  command added to the row's menu fails that test until it is added
+  there. A pick, and Edit, send `projectCommand`; the host runs it on the
+  listed row only if the row offers it now. The diagram button sends
+  `projectDiagram`: the project's first diagram as msm lists them, else
+  New Schema Diagram (its name asked for, as from the row). Edit and the
+  diagram are disabled on a missing project.
 - **Database Deployments**, a third section below the projects: the
   Deployments view's folders and sandboxes, walked the same way (its own
   breadcrumb and Back, its folder kept in the webview state too); New
   Deployment opens the wizard (`mariadb.newDeployment`). A
   sandbox's tile is `localhost:<port>` with its version and state, and its
   REST Daemon's (`REST Daemon running`; `2 REST Daemons` for more) - the
-  daemons get no tiles of their own (the user's call). Its icon is its
+  daemons get no tiles of their own (the user's call). It is sand, not
+  the other tiles' blue (the user's call): `.overview-tile-deployment`
+  sets the `--tile-*` colors, a light and a dark set; an MSM project's
+  tile is green the same way (`.overview-tile-project`, the user's call). Its icon is its
   row's (`sandboxIcon`: the extension's own `sandboxDatabaseRunning` /
   `sandboxDatabaseOutline` images, multi-color (a green or grey state
   dot), so drawn as they are, not as a mask - the light variant, the
   dark one in a dark or dark high-contrast theme; the `loading~spin`
-  codicon while busy; no codicon `vm` anywhere, the user's call). **A click opens its menu**
-  (the user's call), below the tile: the commands its row's menu has now,
-  then each REST Daemon's, a group apiece, titled as in the view (a port
-  added where a sandbox has several daemons). **The host works the menu
+  codicon while busy; no codicon `vm` anywhere, the user's call). **A click on the tile does
+  nothing** (the user's call; its cursor is the arrow): the menu is the
+  hamburger's. **The host works the menu
   out**, from `sandboxCommandIds` / `restdCommandIds` beside the rows'
   `contextValue` (`rowCommands.test.ts` holds them to package.json's
   `when` clauses) and the manifest's titles; the page only draws it. A
   pick sends `deploymentCommand` with the command id; the host finds the
   row in the same listing, runs the command only if the row offers it
   now (the page may be older than the row's state), on that row.
+  **Hovering shows the actions column, as a connection's** (the user's
+  call; `deploymentActions`, the tile's `actions` a list of buttons):
+  More Actions (Start, Stop, a separator, `Delete ...`, a separator, then
+  **REST Daemon, a submenu** (the user's call) of each REST Daemon's
+  commands its row's menu has now, a group apiece, titled as in the
+  view - a port added where a sandbox has several daemons; disabled, its
+  submenu empty, where the sandbox has no REST Daemon set up), Start
+  Sandbox (`debug-start`), Stop Sandbox (`debug-stop`). The sandbox's own
+  are disabled unless the host's first menu group offers their command
+  now, so all of them while busy.
 
 ## Sub-pages
 

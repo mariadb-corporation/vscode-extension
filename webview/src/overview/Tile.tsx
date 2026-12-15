@@ -48,12 +48,23 @@ export interface ITileProps {
         label: string;
         onClick(): void;
     };
-    /** The actions shown on hover; a connection's tile only. */
-    actions?: {
-        onMenu(anchor: HTMLElement): void;
-        onSqlEditor(): void;
-        onNotebook(): void;
-    };
+    /**
+     * The buttons shown on hover, top to bottom, the first its menu: a
+     * connection's and a sandbox's tile.
+     */
+    actions?: ITileAction[];
+}
+
+/** One of a tile's hover buttons. */
+export interface ITileAction {
+    /** Its tooltip and accessible name: `More Actions`. */
+    label: string;
+    /** Its picture's classes: `overview-icon-<file>`, or a codicon's. */
+    icon: string;
+    /** Whether it does nothing now: a running sandbox's Start. */
+    disabled?: boolean;
+    /** What a click does; handed the button, for a menu to open below it. */
+    onClick(anchor: HTMLElement): void;
 }
 
 /**
@@ -98,11 +109,11 @@ export const Tile = (props: ITileProps): preact.JSX.Element => {
                 if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
                     open(event.currentTarget);
-                } else if (event.key === "a" && actions
+                } else if (event.key === "a" && actions?.[0]
                     && actionsRef.current) {
                     // The MySQL Shell's shortcut: A opens the tile's menu.
                     event.preventDefault();
-                    actions.onMenu(actionsRef.current);
+                    actions[0].onClick(actionsRef.current);
                 }
             }}
         >
@@ -122,43 +133,25 @@ export const Tile = (props: ITileProps): preact.JSX.Element => {
                 <>
                     <div class="overview-tile-actions-background" />
                     <div class="overview-tile-actions" ref={actionsRef}>
-                        <button
-                            type="button"
-                            class="overview-tile-action"
-                            data-tooltip="More Actions"
-                            aria-label="More Actions"
-                            onClick={(event) => {
-                                event.stopPropagation();
-                                actions.onMenu(
-                                    event.currentTarget as HTMLElement);
-                            }}
-                        >
-                            <span class="overview-icon-menu" />
-                        </button>
-                        <button
-                            type="button"
-                            class="overview-tile-action"
-                            data-tooltip="New Notebook"
-                            aria-label="New Notebook"
-                            onClick={(event) => {
-                                event.stopPropagation();
-                                actions.onNotebook();
-                            }}
-                        >
-                            <span class="overview-icon-notebook" />
-                        </button>
-                        <button
-                            type="button"
-                            class="overview-tile-action"
-                            data-tooltip="New SQL Editor"
-                            aria-label="New SQL Editor"
-                            onClick={(event) => {
-                                event.stopPropagation();
-                                actions.onSqlEditor();
-                            }}
-                        >
-                            <span class="overview-icon-script" />
-                        </button>
+                        {actions.map((action) => {
+                            return (
+                                <button
+                                    key={action.label}
+                                    type="button"
+                                    class="overview-tile-action"
+                                    data-tooltip={action.label}
+                                    aria-label={action.label}
+                                    disabled={action.disabled === true}
+                                    onClick={(event) => {
+                                        event.stopPropagation();
+                                        action.onClick(
+                                            event.currentTarget as HTMLElement);
+                                    }}
+                                >
+                                    <span class={action.icon} />
+                                </button>
+                            );
+                        })}
                     </div>
                 </>
             )}

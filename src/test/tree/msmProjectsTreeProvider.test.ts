@@ -268,6 +268,9 @@ describe("the MSM Projects view", () => {
         expect(kept.contextValue).toBe("mariadbMsmProject");
         expect(kept.collapsibleState)
             .toBe(TreeItemCollapsibleState.Collapsed);
+        // MSM's project image; a warning where the folder is gone.
+        expect(kept.iconPath).toEqual(resolveIcon("msmProject.svg"));
+        expect((gone.iconPath as { id: string }).id).toBe("warning");
         expect(String(kept.tooltip)).toMatch(/LLMs have no MCP access/u);
         expect(String(kept.tooltip)).toMatch(/Development version 0\.0\.3/u);
         expect(String(fake.tree.getTreeItem(

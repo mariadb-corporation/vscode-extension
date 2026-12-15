@@ -102,6 +102,16 @@ const TITLES: Record<string, string> = {
     "mariadb.restd.openInBrowser": "Open in Browser",
     "mariadb.restd.openLog": "Open REST Daemon Log",
     "mariadb.restd.delete": "Delete REST Daemon",
+    "mariadb.msm.showProjectInformation": "Show MSM Project Information...",
+    "mariadb.msm.prepareRelease": "Prepare MSM Release...",
+    "mariadb.msm.generateDeploymentScript":
+        "Generate MSM Deployment Script...",
+    "mariadb.msm.deploySchema": "Deploy MSM Schema...",
+    "mariadb.msm.openSchemaDiagram": "Open Schema Diagram...",
+    "mariadb.msm.newSchemaDiagram": "New Schema Diagram...",
+    "mariadb.msm.editProject": "Edit MSM Project...",
+    "mariadb.msm.renameSchema": "Rename Schema...",
+    "mariadb.msm.removeFromProjects": "Remove from MSM Projects",
 };
 
 const daemon = (port: number, extra: object = {}): never => {
@@ -141,7 +151,7 @@ const PROJECTS: IOverviewProjects = {
             caption: "People", color: "green", developmentVersion: "0.0.1" }),
         listedProject({ projectPath: "/gone/old.msm.project",
             exists: false }),
-    ]),
+    ], (command) => { return TITLES[command] ?? command; }),
     customFolders: ["/Later"],
     folderColors: { "/Web": "blue" },
 };
@@ -152,13 +162,35 @@ const PROJECT_PAGE: IProjectPageRef = {
 
 describe("overviewProjects", () => {
     it("says what each project's row says, by label", () => {
-        expect(PROJECTS.projects).toEqual([
+        expect(PROJECTS.projects.map((project) => {
+            const { menu: _menu, ...rest } = project;
+
+            return rest;
+        })).toEqual([
             { projectPath: "/gone/old.msm.project", path: "/", label: "old",
                 description: "missing", missing: true },
             { projectPath: "/work/hr.msm.project", path: "/",
                 label: "People", description: "0.0.1", color: "green" },
             { projectPath: "/work/shop.msm.project", path: "/Web",
                 label: "shop", description: "1.0.1 · MCP" },
+        ]);
+    });
+
+    it("gives each its row's menu, titled, a group apiece", () => {
+        const menus = PROJECTS.projects.map((project) => {
+            return project.menu.map((group) => {
+                return group.map((entry) => { return entry.title; });
+            });
+        });
+
+        // A missing project offers only its removal.
+        expect(menus[0]).toEqual([["Remove from MSM Projects"]]);
+        expect(menus[2]).toEqual([
+            ["Show MSM Project Information...", "Prepare MSM Release...",
+                "Generate MSM Deployment Script...", "Deploy MSM Schema...",
+                "Open Schema Diagram...", "New Schema Diagram..."],
+            ["Edit MSM Project...", "Rename Schema..."],
+            ["Remove from MSM Projects"],
         ]);
     });
 });
@@ -246,9 +278,10 @@ describe("overviewSnapshot", () => {
             // The Connections view's icons, the default's marked.
             ["root@localhost:3306", "connectionMariaDBDefault", "/", true],
             ["app@db:3307/shop", "connectionMariaDB", "/Production", false],
-            ["me@old:3306", "connectionMySQL", "/Production/Legacy", false],
+            // MySQL's schemes have no pictures of their own.
+            ["me@old:3306", "connectionMariaDB", "/Production/Legacy", false],
             ["root@db:3306", "connectionMariaDBSSH", "/Production", false],
-            ["me@old:3307", "connectionMySQLSSH", "/Production/Legacy",
+            ["me@old:3307", "connectionMariaDBSSH", "/Production/Legacy",
                 false],
             ["root@localhost:3310", "connectionMariaDB", "/Sandboxes", false],
         ]);
@@ -414,6 +447,21 @@ describe("OverviewPanel", () => {
             },
             openProject: (folder) => {
                 host.calls.push(["openProject", folder]);
+            },
+            revealProject: (projectPath) => {
+                host.calls.push(["revealProject", projectPath]);
+
+                return Promise.resolve();
+            },
+            projectCommand: (command, projectPath) => {
+                host.calls.push(["projectCommand", command, projectPath]);
+
+                return Promise.resolve();
+            },
+            projectDiagram: (projectPath) => {
+                host.calls.push(["projectDiagram", projectPath]);
+
+                return Promise.resolve();
             },
             newFolder: (section, parent) => {
                 host.calls.push(["newFolder", section, parent]);
@@ -656,6 +704,13 @@ describe("OverviewPanel", () => {
         await receive({ type: "deploymentCommand",
             command: "mariadb.restd.stop", port: 3310,
             directory: "/restd/8443" });
+        await receive({ type: "revealProject",
+            projectPath: "/work/shop.msm.project" });
+        await receive({ type: "projectCommand",
+            command: "mariadb.msm.editProject",
+            projectPath: "/work/shop.msm.project" });
+        await receive({ type: "projectDiagram",
+            projectPath: "/work/shop.msm.project" });
 
         expect(host.calls).toEqual([
             ["openSqlEditor", connection],
@@ -664,6 +719,10 @@ describe("OverviewPanel", () => {
             ["closeGreeting"],
             ["newDeployment"],
             ["deploymentCommand", "mariadb.restd.stop", 3310, "/restd/8443"],
+            ["revealProject", "/work/shop.msm.project"],
+            ["projectCommand", "mariadb.msm.editProject",
+                "/work/shop.msm.project"],
+            ["projectDiagram", "/work/shop.msm.project"],
         ]);
     });
 
