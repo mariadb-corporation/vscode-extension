@@ -24,6 +24,7 @@ import type {
     IOverviewDeployment,
     IOverviewProjects,
     IOverviewSnapshot,
+    IProjectMove,
 } from "./overviewModel.js";
 import {
     pageKey,
@@ -71,6 +72,8 @@ export interface IOverviewHost {
     listProjects(): Promise<IOverviewProjects>;
     /** Fires whenever what `listProjects` answers may have changed. */
     readonly onDidChangeProjects: vscode.Event<unknown>;
+    /** Fires when a project's folder moved, before it is listed again. */
+    readonly onDidMoveProject: vscode.Event<IProjectMove>;
     /** Opens New MSM Project, the project to be filed in the folder. */
     newProject(folder: string): void;
     /** The deployments; rejects where they cannot be listed. */
@@ -151,6 +154,11 @@ export abstract class OverviewPanelBase
         this.listening = [
             host.onDidChange(() => { void this.sendConnections(); }),
             host.onDidChangeProjects(() => { void this.sendProjects(); }),
+            host.onDidMoveProject((move) => {
+                this.onProjectMoved(move);
+                // The page follows, and asks for its controller anew.
+                this.post({ type: "projectMoved", ...move });
+            }),
             host.onDidChangeCollapsed(() => { this.sendCollapsed(); }),
         ];
         this.panel.webview.html = buildWebviewHtml(this.panel.webview,
@@ -172,6 +180,15 @@ export abstract class OverviewPanelBase
      */
     protected shows(_section: PageSection): boolean {
         return true;
+    }
+
+    /**
+     * A project's folder moved: a moved out tab of its page follows it.
+     *
+     * @param _move Where it moved.
+     */
+    protected onProjectMoved(_move: IProjectMove): void {
+        // The overview's tab has its page in the webview alone.
     }
 
     /** The home page is shown again; a moved out tab closes. */

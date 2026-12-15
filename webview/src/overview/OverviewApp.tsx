@@ -20,11 +20,13 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { ROOT_FOLDER } from "../../../src/connections/connectionFolders.js";
 import {
     existingFolder,
+    movedProjects,
     type IOverviewDeployment,
     type IOverviewProjects,
     type IOverviewSnapshot,
 } from "../../../src/overview/overviewModel.js";
 import {
+    movedPage,
     pageKey,
     type IOverviewHomeTarget,
     type OverviewHostMessage,
@@ -129,7 +131,9 @@ export const OverviewApp = (props: {
     const [projectFolder, setProjectFolder] = useState(kept?.projectFolder);
     const [deploymentFolder, setDeploymentFolder] =
         useState(kept?.deploymentFolder);
-    const [page, setPage] = useState(fixedPage ?? kept?.page);
+    // A moved out tab's page as kept: it may have followed its project
+    // since the tab was made with it.
+    const [page, setPage] = useState(kept?.page ?? fixedPage);
     const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
     const [homeScroll, setHomeScroll] = useState<HomeScroll>();
     // Where the home page was scrolled to when a sub-page replaced it.
@@ -187,6 +191,20 @@ export const OverviewApp = (props: {
                 case "projects": {
                     // The message is the list, with its type on top.
                     setProjects({ data: message });
+                    break;
+                }
+
+                case "projectMoved": {
+                    // Both at once: the page is never missing from the list.
+                    setProjects((last) => {
+                        return last.data === undefined ? last
+                            : { ...last, data: movedProjects(last.data,
+                                message) };
+                    });
+                    setPage((shownPage) => {
+                        return shownPage === undefined ? undefined
+                            : movedPage(shownPage, message) ?? shownPage;
+                    });
                     break;
                 }
 

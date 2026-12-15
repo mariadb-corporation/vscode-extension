@@ -26,10 +26,12 @@ import type {
     ProjectHostMessage,
     ProjectWebviewMessage,
 } from "./project/projectProtocol.js";
-import type {
-    IOverviewDeployment,
-    IOverviewProjects,
-    IOverviewSnapshot,
+import {
+    movedLabel,
+    type IOverviewDeployment,
+    type IOverviewProjects,
+    type IOverviewSnapshot,
+    type IProjectMove,
 } from "./overviewModel.js";
 
 /**
@@ -72,6 +74,15 @@ export interface IOverviewFailedMessage {
  */
 export interface IOverviewProjectsMessage extends IOverviewProjects {
     type: "projects";
+}
+
+/**
+ * A project's folder moved (its schema renamed): its page, shown or moved
+ * out, follows it, and the listing has it at its new folder until it is
+ * listed again - sent before that listing, so the page is never gone.
+ */
+export interface IOverviewProjectMovedMessage extends IProjectMove {
+    type: "projectMoved";
 }
 
 /**
@@ -184,6 +195,24 @@ export const pageTitle = (page: OverviewPageRef): string => {
     return kindOf(page).title(page);
 };
 
+/**
+ * @param page A sub-page.
+ * @param move A project's move.
+ *
+ * @returns The page at the project's new folder where it is the moved
+ *          project's; nothing for any other page.
+ */
+export const movedPage = (
+    page: OverviewPageRef,
+    move: IProjectMove,
+): OverviewPageRef | undefined => {
+    return page.kind === "project" && page.projectPath === move.from ? {
+        ...page,
+        projectPath: move.to,
+        label: movedLabel(page.label, move),
+    } : undefined;
+};
+
 /** What a sub-page and its controller say to each other. */
 export type SubPageHostMessage = InstanceHostMessage | ProjectHostMessage;
 export type SubPageWebviewMessage =
@@ -236,6 +265,7 @@ export type OverviewHostMessage =
     | IOverviewConnectionsMessage
     | IOverviewFailedMessage
     | IOverviewProjectsMessage
+    | IOverviewProjectMovedMessage
     | IOverviewDeploymentsMessage
     | IOverviewCollapsedMessage
     | IOverviewShowHomeMessage

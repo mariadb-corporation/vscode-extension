@@ -24,6 +24,7 @@ import {
     subfoldersOf,
 } from "../connections/connectionFolders.js";
 import type { ConnectionKind, ConnectionColor } from "../mcp/types.js";
+import { schemaNameOfFolder } from "../msm/msmFields.js";
 
 /**
  * What the MariaDB Workbench overview shows: every connection and every
@@ -152,6 +153,59 @@ export interface IOverviewListings {
     snapshot?: IOverviewSnapshot;
     projects?: IOverviewProjects;
 }
+
+/**
+ * An MSM project's folder moved, its schema renamed before its first
+ * release: the `<schema>.msm.project` folder it was, and the one it is.
+ */
+export interface IProjectMove {
+    from: string;
+    to: string;
+}
+
+/**
+ * @param path A `<schema>.msm.project` folder.
+ *
+ * @returns Its schema.
+ */
+const schemaOfFolder = (path: string): string => {
+    return schemaNameOfFolder(path.split(/[\\/]/u).pop() ?? path);
+};
+
+/**
+ * @param label A moved project's label.
+ * @param move Where it moved.
+ *
+ * @returns Its label after the move: its new schema where the label was
+ *          its old one (no caption), else the same caption.
+ */
+export const movedLabel = (label: string, move: IProjectMove): string => {
+    return label === schemaOfFolder(move.from) ? schemaOfFolder(move.to)
+        : label;
+};
+
+/**
+ * @param projects The MSM Projects list, as listed.
+ * @param move A project's move.
+ *
+ * @returns The list with the project at its new folder, until it is
+ *          listed again.
+ */
+export const movedProjects = (
+    projects: IOverviewProjects,
+    move: IProjectMove,
+): IOverviewProjects => {
+    return {
+        ...projects,
+        projects: projects.projects.map((project) => {
+            return project.projectPath === move.from ? {
+                ...project,
+                projectPath: move.to,
+                label: movedLabel(project.label, move),
+            } : project;
+        }),
+    };
+};
 
 /**
  * @param folders Every folder there is.

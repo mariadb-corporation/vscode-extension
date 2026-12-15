@@ -2825,6 +2825,7 @@ export const activate = (
             }
         },
         onDidChangeProjects: projectsChanged.event,
+        onDidMoveProject: msmProjects.onDidMoveProject,
         newProject: (folder) => {
             void guard(log, async () => {
                 await msmCommands.newProjectInView(folder);

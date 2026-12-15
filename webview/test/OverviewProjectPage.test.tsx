@@ -188,6 +188,34 @@ describe("The MSM Project page", () => {
         expect(tile("Web Shop")).toBeUndefined();
     });
 
+    it("follows its project's folder as its schema is renamed, in its "
+        + "tab or moved out", async () => {
+        const STORE = { ...PAGE, projectPath: "/work/store.msm.project" };
+        for (const fixedPage of [undefined, PAGE]) {
+            render(null, host);
+            posted.length = 0;
+            saveState(undefined);
+            await mount(fixedPage);
+            if (fixedPage === undefined) {
+                await click(tile("Web Shop"));
+            }
+
+            await send({ type: "projectMoved", from: PAGE.projectPath,
+                to: STORE.projectPath });
+            // The list read again has it at its new folder only.
+            await sendProjects([{ ...SHOP, projectPath: STORE.projectPath }]);
+
+            // Still shown, its controller asked for at its new folder; a
+            // caption stays its label.
+            expect(host.querySelector(".overview-page-toolbar"))
+                .not.toBeNull();
+            expect(posted).toContainEqual({ type: "openPage", page: STORE });
+            expect(posted).not.toContainEqual({ type: "closePage" });
+            expect(host.querySelector(".page-name")?.textContent)
+                .toBe("Web Shop");
+        }
+    });
+
     it("goes home where its project is no longer listed; a moved out "
         + "tab closes", async () => {
         await mount();

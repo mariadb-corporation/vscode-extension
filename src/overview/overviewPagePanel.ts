@@ -17,8 +17,10 @@
 
 import * as vscode from "vscode";
 
+import type { IProjectMove } from "./overviewModel.js";
 import { OverviewPanelBase, type IOverviewHost } from "./overviewPanelBase.js";
 import {
+    movedPage,
     PAGE_SECTIONS,
     pageKey,
     pageTitle,
@@ -45,7 +47,7 @@ export class OverviewPagePanel extends OverviewPanelBase {
     private constructor(
         extensionUri: vscode.Uri,
         host: IOverviewHost,
-        private readonly page: OverviewPageRef,
+        private page: OverviewPageRef,
     ) {
         super(OVERVIEW_PAGE_VIEW_TYPE, pageTitle(page), extensionUri, host,
             page);
@@ -94,6 +96,17 @@ export class OverviewPagePanel extends OverviewPanelBase {
 
     protected onPageClosed(): void {
         this.close();
+    }
+
+    protected onProjectMoved(move: IProjectMove): void {
+        const moved = movedPage(this.page, move);
+        if (moved === undefined) {
+            return;
+        }
+        OverviewPagePanel.#open.delete(pageKey(this.page));
+        OverviewPagePanel.#open.set(pageKey(moved), this);
+        this.page = moved;
+        this.panel.title = pageTitle(moved);
     }
 
     protected shows(section: PageSection): boolean {

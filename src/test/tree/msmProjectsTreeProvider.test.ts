@@ -744,6 +744,27 @@ describe("the MSM Projects view", () => {
         expect(rows.has("msmProject:/w/shop.msm.project-old")).toBe(true);
     });
 
+    it("says a project moved before the view is redrawn for it",
+        async () => {
+            const fake = setUp([]);
+            const events: unknown[] = [];
+            fake.tree.onDidMoveProject((move) => {
+                events.push(["moved", move]);
+            });
+            fake.tree.onDidChangeProject((projectPath) => {
+                events.push(["changed", projectPath]);
+            });
+
+            await fake.tree.projectMoved("/w/shop.msm.project",
+                "/w/store.msm.project");
+
+            expect(events).toEqual([
+                ["moved", { from: "/w/shop.msm.project",
+                    to: "/w/store.msm.project" }],
+                ["changed", "/w/shop.msm.project"],
+            ]);
+        });
+
     it("walks up from a project to its folders, for reveal", () => {
         const fake = setUp([]);
         const node: IMsmProjectNode = {

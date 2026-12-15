@@ -430,6 +430,14 @@ export class MsmProjectsTreeProvider
     readonly #onDidChangeProject = new vscode.EventEmitter<string | undefined>();
     public readonly onDidChangeProject = this.#onDidChangeProject.event;
 
+    /**
+     * Fires when a project's folder moved (its schema renamed), before the
+     * list is read again: what is open on the project can follow it.
+     */
+    readonly #onDidMoveProject =
+        new vscode.EventEmitter<{ from: string; to: string }>();
+    public readonly onDidMoveProject = this.#onDidMoveProject.event;
+
     /** The projects the rows were drawn from, until the next refresh. */
     #listing: Promise<IMsmProjectNode[]> | undefined;
     /** Each project's diagrams and snapshot state, until the next refresh. */
@@ -508,6 +516,7 @@ export class MsmProjectsTreeProvider
      * @returns Once the view is redrawn.
      */
     public async projectMoved(from: string, to: string): Promise<void> {
+        this.#onDidMoveProject.fire({ from, to });
         await this.expandedRows.rename((id) => {
             const at = id.indexOf(":") + 1;
 
@@ -1330,6 +1339,7 @@ export class MsmProjectsTreeProvider
         this.#viewState.dispose();
         this.#onDidChangeTreeData.dispose();
         this.#onDidChangeProject.dispose();
+        this.#onDidMoveProject.dispose();
     }
 }
 

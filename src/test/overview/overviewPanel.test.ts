@@ -25,9 +25,11 @@ import {
     existingFolder,
     folderContents,
     folderTrail,
+    movedProjects,
     startingFolder,
     type IOverviewProjects,
     type IOverviewSnapshot,
+    type IProjectMove,
 } from "../../overview/overviewModel.js";
 import {
     OVERVIEW_VIEW_TYPE,
@@ -341,12 +343,35 @@ describe("overviewModel", () => {
     });
 });
 
+describe("movedProjects", () => {
+    it("moves the project to its new folder, its label with it where it "
+        + "was the schema", () => {
+        const moved = movedProjects(PROJECTS, {
+            from: "/work/shop.msm.project", to: "/work/store.msm.project" });
+        expect(moved.projects.map((project) => {
+            return [project.projectPath, project.label];
+        })).toEqual(PROJECTS.projects.map((project) => {
+            return project.projectPath === "/work/shop.msm.project"
+                ? ["/work/store.msm.project", "store"]
+                : [project.projectPath, project.label];
+        }));
+
+        // A caption stays.
+        const hr = movedProjects(PROJECTS, {
+            from: "/work/hr.msm.project", to: "/work/people.msm.project" });
+        expect(hr.projects.find((project) => {
+            return project.projectPath === "/work/people.msm.project";
+        })?.label).toBe("People");
+    });
+});
+
 describe("OverviewPanel", () => {
     let host: IOverviewHost & {
         changed: EventEmitter<void>;
         greetingChanged: EventEmitter<void>;
         deploymentsChanged: EventEmitter<void>;
         projectsChanged: EventEmitter<void>;
+        projectMoved: EventEmitter<IProjectMove>;
         greeting: boolean;
         failure?: Error;
         projectsFailure?: Error;
@@ -373,9 +398,12 @@ describe("OverviewPanel", () => {
         const deploymentsChanged = new EventEmitter<void>();
         const collapsedChanged = new EventEmitter<void>();
         const projectsChanged = new EventEmitter<void>();
+        const projectMoved = new EventEmitter<IProjectMove>();
         host = {
             changed,
             projectsChanged,
+            projectMoved,
+            onDidMoveProject: projectMoved.event as never,
             listProjects: () => {
                 return host.projectsFailure === undefined
                     ? Promise.resolve(PROJECTS)
@@ -836,6 +864,30 @@ describe("OverviewPanel", () => {
             ]);
             expect(pageKey(PROJECT_PAGE))
                 .toBe("project:/work/shop.msm.project");
+        });
+
+        it("follows its project's folder as it moves, and leaves other "
+            + "pages alone", async () => {
+            OverviewPagePanel.show(extensionUri as never, host, PROJECT_PAGE);
+            OverviewPagePanel.show(extensionUri as never, host, PAGE);
+            const [project, instance] = webviewPanels;
+            const move = { from: "/work/shop.msm.project",
+                to: "/work/store.msm.project" };
+
+            host.projectMoved.fire(move);
+
+            // Titled by its new schema, the caption having been the old.
+            expect(project!.title).toBe("MSM Project (store)");
+            expect(project!.webview.posted)
+                .toEqual([{ type: "projectMoved", ...move }]);
+            expect(instance!.title)
+                .toBe("Database Instance (dba@localhost:3311)");
+
+            // Asked for again, the page at its new folder is this tab.
+            OverviewPagePanel.show(extensionUri as never, host,
+                { ...PROJECT_PAGE, projectPath: move.to, label: "store" });
+            expect(webviewPanels).toHaveLength(2);
+            expect(project!.revealed).toBe(1);
         });
 
         it("closes every tab as the extension shuts down", () => {
