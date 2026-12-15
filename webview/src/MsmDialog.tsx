@@ -19,7 +19,6 @@ import { useEffect, useState } from "preact/hooks";
 
 import {
     copyrightField,
-    copyrightYears,
     CUSTOM_LICENSE,
     LICENSE_PLACEHOLDERS,
     currentYear,
@@ -66,6 +65,7 @@ import {
     sizeText,
 } from "../../src/tableEditor/onlineAlter.js";
 import { newestFirst } from "../../src/versionOrder.js";
+import { infoRows, ProjectInformation } from "./msm/ProjectInformation.js";
 import {
     ColorSwatches,
     Field,
@@ -1062,58 +1062,8 @@ export const MsmDialog = (): preact.JSX.Element => {
     };
 
     const info = (): preact.JSX.Element => {
-        const shown = project;
-        if (shown === undefined) {
-            return <section />;
-        }
-        const released = newestFirst(shown.releasedVersions);
-        const scripts = newestFirst(shown.deploymentScriptVersions);
-        const rows: Array<[string, string]> = [
-            ["Schema", shown.schemaName],
-            ["Project Folder", shown.projectPath],
-            ["License", shown.license],
-            ["Copyright", shown.copyrights.map((copyright) => {
-                return `${copyright.holder} (${copyrightYears(copyright)})`;
-            }).join("; ") || "None"],
-            ["Development Version", shown.currentDevelopmentVersion],
-            ["Last Release", shown.lastReleasedVersion ?? "Not released yet"],
-            ["Released Versions", released.join(", ") || "None"],
-            ["Deployment Scripts", scripts.join(", ") || "None"],
-        ];
-
-        return (
-            <section class="msm-info">
-                {infoRows(rows)}
-                <div class="row wrap">
-                    <button type="button" onClick={() => {
-                        open("developmentFile");
-                    }}>
-                        Open Development Script
-                    </button>
-                    <button type="button" onClick={() => { open("release"); }}>
-                        Prepare Release...
-                    </button>
-                    <button
-                        type="button"
-                        disabled={released.length === 0}
-                        title={released.length === 0
-                            ? "No version has been released yet." : undefined}
-                        onClick={() => { open("deploymentScript"); }}
-                    >
-                        Generate Deployment Script...
-                    </button>
-                    <button
-                        type="button"
-                        disabled={scripts.length === 0}
-                        title={scripts.length === 0
-                            ? "There is no deployment script yet." : undefined}
-                        onClick={() => { open("deploy"); }}
-                    >
-                        Deploy Schema...
-                    </button>
-                </div>
-            </section>
-        );
+        return project === undefined ? <section />
+            : <ProjectInformation project={project} onOpen={open} />;
     };
 
     const dialogProblem = shownProblem?.field === undefined
@@ -1230,26 +1180,6 @@ export const MsmDialog = (): preact.JSX.Element => {
                 )}
             </footer>
         </div>
-    );
-};
-
-/**
- * @param rows Each fact of a project, by its caption.
- *
- * @returns Them as a list of captions and values.
- */
-const infoRows = (rows: Array<[string, string]>): preact.JSX.Element => {
-    return (
-        <dl>
-            {rows.map(([caption, value]) => {
-                return (
-                    <div key={caption} class="msm-info-row">
-                        <dt>{caption}</dt>
-                        <dd>{value}</dd>
-                    </div>
-                );
-            })}
-        </dl>
     );
 };
 

@@ -75,6 +75,24 @@ const OBJECT_ACTIONS = Object.fromEntries(OBJECT_TYPES.map((type) => {
     return [type, detailsActionsOf({ connection: "", schema: "" }, type)];
 })) as Record<ObjectType, DetailsAction[]>;
 
+/**
+ * What tells the section of an MSM project's page from a server's: its
+ * schemas are the project's own and those it references, read from the
+ * project, none of them added or edited here.
+ */
+export interface IProjectSchemas {
+    /** The project's schema: opened once it is listed. */
+    schema?: string;
+}
+
+/** The buttons of an object of a schema that is only referenced: none. */
+const NO_ACTIONS: DetailsAction[] = [];
+
+/** An object's hover buttons in an MSM project: a table is edited. */
+const PROJECT_ACTIONS = Object.fromEntries(OBJECT_TYPES.map((type) => {
+    return [type, detailsActionsOf({ projectPath: "" }, type)];
+})) as Record<ObjectType, DetailsAction[]>;
+
 /** The group open when a schema is first opened. */
 const OPEN_FIRST: ObjectType = "table";
 
@@ -96,7 +114,8 @@ const groupKey = (schema: string, type: ObjectType): string => {
  * @param props `type`, what it lists; `state`, its listing, if it was
  *              listed; `open` / `onToggle`, whether it is open; `onFilter`,
  *              a new filter; `onMore`, its Load More; `onShow`, an object
- *              clicked; `onAction`, an object's hover button.
+ *              clicked, left out where a click shows nothing; `actions`,
+ *              its objects' hover buttons; `onAction`, one of them clicked.
  *
  * @returns The group.
  */
@@ -107,14 +126,15 @@ const ObjectGroup = (props: {
     onToggle(open: boolean): void;
     onFilter(filter: string): void;
     onMore(): void;
-    onShow(name: string): void;
+    onShow?(name: string): void;
+    actions: DetailsAction[];
     onAction(name: string, action: DetailsAction): void;
 }): preact.JSX.Element => {
-    const { type, open, onToggle, onFilter, onMore, onShow, onAction } = props;
+    const { type, open, onToggle, onFilter, onMore, onShow, onAction,
+        actions } = props;
     const label = OBJECT_GROUP_LABELS[type];
     const noun = label.toLowerCase();
     const state = props.state ?? loading("");
-    const actions = OBJECT_ACTIONS[type];
 
     return (
         <CollapsibleSection
@@ -137,9 +157,12 @@ const ObjectGroup = (props: {
                     {state.names.map((name) => {
                         return (
                             <li key={name} class="schema-object-row">
-                                <button type="button" class="schema-object"
+                                <button type="button"
+                                    class={"schema-object"
+                                        + (onShow === undefined
+                                            ? " plain" : "")}
                                     data-tooltip={name}
-                                    onClick={() => { onShow(name); }}>
+                                    onClick={() => { onShow?.(name); }}>
                                     <span class={"schema-object-icon "
                                         + OBJECT_ICONS[type]} />
                                     <span class="schema-object-name">
@@ -190,7 +213,9 @@ const ObjectGroup = (props: {
  * @param props `pageKey`, the page's; `reached`, what was read of the
  *              server, which a new read replaces (the schemas are listed
  *              again); `collapsed` / `onToggle`, the section's;
- *              `send`, to the page's controller.
+ *              `send`, to the page's controller; `project`, on an MSM
+ *              project's page, whose schemas are listed once the project
+ *              is read.
  *
  * @returns The section.
  */
@@ -200,9 +225,13 @@ export const SchemasSection = (props: {
     collapsed: boolean;
     onToggle(collapsed: boolean): void;
     send(message: SubPageWebviewMessage): void;
+    project?: IProjectSchemas;
 }): preact.JSX.Element => {
-    const { pageKey, reached, collapsed, onToggle, send } = props;
+    const { pageKey, reached, collapsed, onToggle, send, project } = props;
     const [opened, setOpened] = useState<string>();
+    // The schemas a project only references, as listed.
+    const [referenced, setReferenced] =
+        useState<ReadonlySet<string>>(new Set());
     const [groups, setGroups] = useState<Record<string, IListState>>({});
     // The groups opened or closed by the user, by `groupKey`.
     const [toggled, setToggled] = useState<Record<string, boolean>>({});
@@ -225,6 +254,14 @@ export const SchemasSection = (props: {
         switch (message.type) {
             case "schemas": {
                 listing.reply(message);
+                if (message.offset === 0) {
+                    setReferenced(new Set(message.referenced ?? []));
+                } else if ((message.referenced ?? []).length > 0) {
+                    setReferenced((last) => {
+                        return new Set([...last,
+                            ...message.referenced ?? []]);
+                    });
+                }
                 if (message.system.length > 0) {
                     setSystem((last) => {
                         return new Set([...last, ...message.system]);
@@ -261,6 +298,17 @@ export const SchemasSection = (props: {
             }
         }
     });
+
+    // A project's own schema is opened once it is known, the first time
+    // only: closed by the user, it stays closed.
+    const ownSchema = project?.schema;
+    const openedOwn = useRef(false);
+    useEffect(() => {
+        if (ownSchema !== undefined && !openedOwn.current) {
+            openedOwn.current = true;
+            setOpened(ownSchema);
+        }
+    }, [ownSchema]);
 
     // An opened schema the listing no longer shows closes.
     useEffect(() => {
@@ -378,10 +426,15 @@ export const SchemasSection = (props: {
                             listObjects(opened, type, group?.filter ?? "",
                                 group?.names.length ?? 0);
                         }}
-                        onShow={(name) => {
-                            send({ type: "showObject", schema: opened,
-                                objectType: type, name });
-                        }}
+                        onShow={referenced.has(opened) ? undefined
+                            : (name) => {
+                                send({ type: "showObject", schema: opened,
+                                    objectType: type, name });
+                            }}
+                        actions={project === undefined
+                            ? OBJECT_ACTIONS[type]
+                            : referenced.has(opened) ? NO_ACTIONS
+                                : PROJECT_ACTIONS[type]}
                         onAction={(name, action) => {
                             send({ type: "objectAction", action,
                                 schema: opened, name });
@@ -407,27 +460,32 @@ export const SchemasSection = (props: {
                                 onToggle(false);
                             }
                         }} />
-                    <button
-                        type="button"
-                        class={"schema-filter-button permanent codicon "
-                            + "codicon-add"}
-                        aria-label="Add Schema"
-                        data-tooltip="Add Schema…"
-                        disabled={reached === undefined}
-                        onClick={() => { send({ type: "editSchema" }); }}
-                    />
+                    {project === undefined && (
+                        <button
+                            type="button"
+                            class={"schema-filter-button permanent codicon "
+                                + "codicon-add"}
+                            aria-label="Add Schema"
+                            data-tooltip="Add Schema…"
+                            disabled={reached === undefined}
+                            onClick={() => { send({ type: "editSchema" }); }}
+                        />
+                    )}
                 </>
             }
         >
             {reached === undefined ? (
                 <div class="schema-note">
-                    The schemas are listed once the server is reached.
+                    {project === undefined
+                        ? "The schemas are listed once the server is reached."
+                        : "The schemas are listed once the project is read."}
                 </div>
             ) : (
                 <ScrollFade class="schema-scroll">
                     <div class="schema-grid" ref={grid} role="tablist">
                         {names.map((name, position) => {
                             const isOpened = name === opened;
+                            const isReferenced = referenced.has(name);
 
                             return (
                                 <Fragment key={name}>
@@ -442,18 +500,24 @@ export const SchemasSection = (props: {
                                             aria-selected={isOpened}
                                             class={"schema-icon"
                                                 + (isOpened ? " open" : "")}
-                                            data-tooltip={name}
+                                            data-tooltip={isReferenced
+                                                ? `${name} (referenced schema)`
+                                                : name}
                                             onClick={() => {
                                                 setOpened(isOpened
                                                     ? undefined : name);
                                             }}
                                         >
-                                            <span class="schema-icon-picture overview-icon-schema" />
+                                            <span class={"schema-icon-picture "
+                                                + (isReferenced
+                                                    ? "codicon codicon-link"
+                                                    : "overview-icon-schema")} />
                                             <span class="schema-icon-name">
                                                 {breakable(name)}
                                             </span>
                                         </button>
-                                        {!system.has(name) && (
+                                        {project === undefined
+                                            && !system.has(name) && (
                                             <button
                                                 type="button"
                                                 class={"schema-entry-action "

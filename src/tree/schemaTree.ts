@@ -35,7 +35,7 @@ import {
     type IObjectInfo,
     type ObjectType,
 } from "../mcp/types.js";
-import type { ISchemaDefinition } from "../modeler/modelFormat.js";
+import type { ISchemaObjects } from "../modeler/modelFormat.js";
 import { counted } from "../text.js";
 import {
     schemaObjectUri,
@@ -197,7 +197,7 @@ export const objectsOf = <P extends object>(
  *          procedure.
  */
 export const outlineObjects = (
-    definition: ISchemaDefinition,
+    definition: ISchemaObjects,
     objectType: ObjectType,
 ): IObjectInfo[] => {
     const listed: IObjectInfo[] = (() => {

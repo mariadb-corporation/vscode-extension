@@ -26,6 +26,11 @@ import {
 import type { ConnectionColor } from "../mcp/types.js";
 import type { IDeploymentFolderNode } from "../tree/deploymentsTreeProvider.js";
 import {
+    projectDescription,
+    projectLabel,
+    type IMsmProjectNode,
+} from "../tree/msmProjectsTreeProvider.js";
+import {
     restdCommandIds,
     restdState,
     type IRestdNode,
@@ -38,6 +43,7 @@ import {
 import { connectionIconFor } from "../tree/treeItems.js";
 import type {
     IOverviewDeployment,
+    IOverviewProject,
     IOverviewSnapshot,
 } from "./overviewModel.js";
 import { OverviewPanelBase, type IOverviewHost } from "./overviewPanelBase.js";
@@ -101,6 +107,35 @@ export const overviewSnapshot = (
         customFolders,
         folderColors,
     };
+};
+
+/**
+ * Turns the MSM Projects view's projects into what the overview shows:
+ * each as its row says it.
+ *
+ * @param projects The projects, as `MsmProjectsTreeProvider.projects`
+ *                 lists them.
+ *
+ * @returns Each project, filed in its folder, by label as the view sorts
+ *          them.
+ */
+export const overviewProjects = (
+    projects: IMsmProjectNode[],
+): IOverviewProject[] => {
+    return projects.map((node): IOverviewProject => {
+        const { project } = node;
+
+        return {
+            projectPath: project.projectPath,
+            path: normalizeFolder(project.folder),
+            label: projectLabel(project),
+            description: projectDescription(node),
+            ...(project.color === undefined ? {} : { color: project.color }),
+            ...(project.exists ? {} : { missing: true }),
+        };
+    }).sort((a, b) => {
+        return a.label.localeCompare(b.label);
+    });
 };
 
 /**
@@ -170,10 +205,12 @@ export const overviewDeployments = (
 
 /**
  * The MariaDB Workbench overview: a welcome text and a tile per
- * connection and folder, in an editor tab, and below them the deployments
- * as the Deployments view lists them. A click on a connection's tile
- * opens its Database Instance page in the same tab, one on a
- * deployment's its menu, one on a folder's goes into it.
+ * connection and folder, in an editor tab, below them the MSM projects as
+ * the MSM Projects view lists them, and then the deployments as the
+ * Deployments view does. A click on a connection's tile opens its
+ * Database Instance page in the same tab, one on a project's its MSM
+ * Project page, one on a deployment's its menu, one on a folder's goes
+ * into it.
  *
  * One at a time: asking again reveals the one that is up.
  */
@@ -295,7 +332,8 @@ export class OverviewPanel extends OverviewPanelBase {
             this.#pending = undefined;
         }
         // Each as soon as it is listed: neither waits on the other.
-        await Promise.all([this.sendConnections(), this.#sendDeployments()]);
+        await Promise.all([this.sendConnections(), this.sendProjects(),
+            this.#sendDeployments()]);
     }
 
     /**

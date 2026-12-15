@@ -24,6 +24,7 @@ import { posted } from "./setup.js";
 import type {
     IOverviewConnection,
     IOverviewDeployment,
+    IOverviewProject,
 } from "../../src/overview/overviewModel.js";
 import type { OverviewHostMessage }
     from "../../src/overview/overviewProtocol.js";
@@ -107,6 +108,18 @@ const click = async (element: Element): Promise<void> => {
     });
 };
 
+/**
+ * @param title A section's title.
+ *
+ * @returns The captions of that section's tiles.
+ */
+const sectionTiles = (title: string): string[] => {
+    const section = host.querySelector(`section[aria-label="${title}"]`);
+
+    return [...section?.querySelectorAll(".overview-tile-caption") ?? []]
+        .map((caption) => { return caption.textContent ?? ""; });
+};
+
 /** @returns The breadcrumb's steps. */
 const crumbs = (section = 0): string[] => {
     const breadcrumb = host.querySelectorAll(".overview-breadcrumb")[section];
@@ -154,6 +167,8 @@ describe("OverviewApp", () => {
             // Each section's heading, with its own loading line under it.
             expect(order).toEqual([
                 "overview-greeting",
+                "overview-heading",
+                "overview-message",
                 "overview-heading",
                 "overview-message",
                 "overview-heading",
@@ -438,6 +453,96 @@ describe("OverviewApp", () => {
     });
 });
 
+describe("MSM Projects", () => {
+    const SHOP_PROJECT: IOverviewProject = {
+        projectPath: "/work/shop.msm.project",
+        path: "/Web",
+        label: "shop",
+        description: "1.0.1 · MCP",
+        color: "green",
+    };
+    const OLD_PROJECT: IOverviewProject = {
+        projectPath: "/gone/old.msm.project",
+        path: "/",
+        label: "old",
+        description: "missing",
+        missing: true,
+    };
+
+    const mountProjects = async (): Promise<void> => {
+        await mount(false);
+        await send({
+            type: "projects",
+            projects: [OLD_PROJECT, SHOP_PROJECT],
+            customFolders: ["/Later"],
+            folderColors: { "/Web": "blue" },
+        });
+    };
+
+    it("is looked for between the connections and the deployments",
+        async () => {
+            await mount(false);
+
+            expect(host.textContent).toContain(
+                "Looking for MariaDB schema management projects...");
+            expect(sectionTiles("MSM Projects")).toEqual([]);
+        });
+
+    it("files the projects in their folders, as the MSM Projects view "
+        + "does, with New MSM Project", async () => {
+        await mountProjects();
+
+        expect(sectionTiles("MSM Projects"))
+            .toEqual(["Later", "Web", "old", "New MSM Project"]);
+        // A folder's color tints it; a missing project warns.
+        expect(tile("Web").style.getPropertyValue("--tile-color"))
+            .toBe("var(--vscode-charts-blue)");
+        expect(tile("old").querySelector(".codicon-warning")).not.toBeNull();
+        expect(tile("old").querySelector(".overview-tile-description")
+            ?.textContent).toBe("missing");
+
+        await click(tile("Web"));
+
+        expect(sectionTiles("MSM Projects"))
+            .toEqual(["Back", "shop", "New MSM Project"]);
+        expect(crumbs(1)).toEqual(["/", "Web /"]);
+        const shop = tile("shop");
+        expect(shop.classList.contains("overview-tile-project")).toBe(true);
+        expect(shop.classList.contains("colored")).toBe(true);
+        expect(shop.querySelector(".codicon-package")).not.toBeNull();
+        expect(shop.querySelector(".overview-tile-description")?.textContent)
+            .toBe("1.0.1 · MCP");
+        expect(shop.dataset.tooltip).toBe("/work/shop.msm.project");
+    });
+
+    it("opens a project's page on its tile, and New MSM Project in the "
+        + "folder shown", async () => {
+        await mountProjects();
+        await click(tile("Web"));
+        posted.length = 0;
+
+        await click(tile("New MSM Project"));
+        expect(posted).toEqual([{ type: "newProject", folder: "/Web" }]);
+
+        await click(tile("shop"));
+        expect(posted.at(-1)).toEqual({ type: "openPage", page: {
+            kind: "project", projectPath: "/work/shop.msm.project",
+            label: "shop" } });
+        expect(host.querySelector(".overview-page-path")?.textContent)
+            .toBe("Overview/MSM Projects/Web/MSM Project (shop)");
+    });
+
+    it("says why the projects could not be listed", async () => {
+        await mount(false);
+
+        await send({ type: "failed", section: "projects",
+            message: "no msm" });
+
+        expect(host.textContent).toContain(
+            "The schema management projects could not be listed: no msm");
+    });
+});
+
 describe("Database Deployments", () => {
     const SANDBOX: IOverviewDeployment = {
         port: 3310,
@@ -467,10 +572,7 @@ describe("Database Deployments", () => {
 
     /** @returns The captions of the Database Deployments section's tiles. */
     const deploymentTiles = (): string[] => {
-        const [, section] = host.querySelectorAll(".overview-tiles");
-
-        return [...section?.querySelectorAll(".overview-tile-caption") ?? []]
-            .map((caption) => { return caption.textContent ?? ""; });
+        return sectionTiles("Database Deployments");
     };
 
     it("is looked for below the connections, until listed", async () => {
@@ -478,7 +580,7 @@ describe("Database Deployments", () => {
 
         const titles = [...host.querySelectorAll(".overview-content-title")]
             .map((title) => { return title.textContent?.trim(); });
-        expect(titles).toEqual(["Database Connections",
+        expect(titles).toEqual(["Database Connections", "MSM Projects",
             "Database Deployments"]);
         expect(host.textContent).toContain("Looking for MariaDB deployments");
     });
@@ -494,7 +596,7 @@ describe("Database Deployments", () => {
 
             expect(deploymentTiles()).toEqual(
                 ["Back", "localhost:3310", "New Deployment"]);
-            expect(crumbs(1)).toEqual(["/", "Sandboxes /"]);
+            expect(crumbs(2)).toEqual(["/", "Sandboxes /"]);
             // The connections' section stays where it was.
             expect(crumbs(0)).toEqual(["/"]);
             const sandbox = tile("localhost:3310");
@@ -555,7 +657,7 @@ describe("Database Deployments", () => {
 
             // The first sandbox, made from the overview.
             await send({ type: "deployments", deployments: [SANDBOX] });
-            expect(crumbs(1)).toEqual(["/", "Sandboxes /"]);
+            expect(crumbs(2)).toEqual(["/", "Sandboxes /"]);
 
             await send({ type: "deployments", deployments: [
                 SANDBOX, { ...SANDBOX, port: 3311 },
@@ -570,7 +672,7 @@ describe("Database Deployments", () => {
 
         await send({ type: "deployments", deployments: [SANDBOX] });
 
-        expect(crumbs(1)).toEqual(["/"]);
+        expect(crumbs(2)).toEqual(["/"]);
     });
 
     it("opens the New Deployment wizard", async () => {

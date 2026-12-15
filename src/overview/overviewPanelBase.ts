@@ -22,6 +22,7 @@ import { DialogPanel } from "../webview/dialogPanel.js";
 import { buildWebviewHtml } from "../webview/html.js";
 import type {
     IOverviewDeployment,
+    IOverviewProjects,
     IOverviewSnapshot,
 } from "./overviewModel.js";
 import {
@@ -31,6 +32,7 @@ import {
     type OverviewConnectionAction,
     type OverviewHostMessage,
     type OverviewPageRef,
+    type OverviewSection,
     type OverviewWebviewMessage,
 } from "./overviewProtocol.js";
 import type { IOverviewSubPage, SubPageFactory } from "./overviewSubPage.js";
@@ -64,6 +66,12 @@ export interface IOverviewHost {
         action: OverviewConnectionAction,
         connection: IOverviewConnectionRef,
     ): Promise<void>;
+    /** The MSM Projects list; rejects where it cannot be listed. */
+    listProjects(): Promise<IOverviewProjects>;
+    /** Fires whenever what `listProjects` answers may have changed. */
+    readonly onDidChangeProjects: vscode.Event<unknown>;
+    /** Opens New MSM Project, the project to be filed in the folder. */
+    newProject(folder: string): void;
     /** The deployments; rejects where they cannot be listed. */
     listDeployments(): Promise<IOverviewDeployment[]>;
     /** Fires whenever what `listDeployments` answers may have changed. */
@@ -98,8 +106,9 @@ export interface IOverviewHost {
 
 /**
  * What the overview's tab and a moved out sub-page's tab share: the one
- * bundle, the connections they both walk, the collapsed sections, the
- * sub-page shown and its controller, and the clicks either can send.
+ * bundle, the connections and MSM projects they both walk, the collapsed
+ * sections, the sub-page shown and its controller, and the clicks either
+ * can send.
  */
 export abstract class OverviewPanelBase
     extends DialogPanel<OverviewHostMessage, OverviewWebviewMessage> {
@@ -107,7 +116,8 @@ export abstract class OverviewPanelBase
     /** The sub-page shown, and its controller. */
     #page?: { key: string; controller: IOverviewSubPage };
     /** Each section's listing being sent; a newer one makes it stale. */
-    readonly #sending = { connections: 0, deployments: 0 };
+    readonly #sending: Record<OverviewSection, number> =
+        { connections: 0, projects: 0, deployments: 0 };
 
     /**
      * @param viewType The panel's view type.
@@ -133,6 +143,7 @@ export abstract class OverviewPanelBase
         };
         this.listening = [
             host.onDidChange(() => { void this.sendConnections(); }),
+            host.onDidChangeProjects(() => { void this.sendProjects(); }),
             host.onDidChangeCollapsed(() => { this.sendCollapsed(); }),
         ];
         this.panel.webview.html = buildWebviewHtml(this.panel.webview,
@@ -145,6 +156,16 @@ export abstract class OverviewPanelBase
 
     /** The panel is gone: forget it. */
     protected abstract onClosed(): void;
+
+    /**
+     * @param section One of the listings both kinds of tab can show.
+     *
+     * @returns Whether this tab shows it: the overview's shows both, a
+     *          moved out page's the one its page is in.
+     */
+    protected shows(section: "connections" | "projects"): boolean {
+        return section.length > 0;
+    }
 
     /** The home page is shown again; a moved out tab closes. */
     protected onPageClosed(): void {
@@ -180,7 +201,7 @@ export abstract class OverviewPanelBase
      * @returns Nothing.
      */
     protected async sendListing(
-        section: "connections" | "deployments",
+        section: OverviewSection,
         list: () => Promise<OverviewHostMessage>,
     ): Promise<void> {
         const sending = ++this.#sending[section];
@@ -205,8 +226,25 @@ export abstract class OverviewPanelBase
      * @returns Nothing.
      */
     protected async sendConnections(): Promise<void> {
+        if (!this.shows("connections")) {
+            return;
+        }
         await this.sendListing("connections", async () => {
             return { type: "connections", ...await this.host.list() };
+        });
+    }
+
+    /**
+     * Lists the MSM projects and sends them.
+     *
+     * @returns Nothing.
+     */
+    protected async sendProjects(): Promise<void> {
+        if (!this.shows("projects")) {
+            return;
+        }
+        await this.sendListing("projects", async () => {
+            return { type: "projects", ...await this.host.listProjects() };
         });
     }
 
@@ -303,6 +341,11 @@ export abstract class OverviewPanelBase
             case "connectionAction": {
                 await this.host.connectionAction(message.action,
                     message.connection);
+                break;
+            }
+
+            case "newProject": {
+                this.host.newProject(message.folder);
                 break;
             }
 

@@ -1,7 +1,8 @@
 # MariaDB Overview
 
 The MariaDB Overview editor tab (its tab says just "Overview"): a welcome text headed "MariaDB Shell Workbench"
-and a tile per connection and folder, after the MySQL Shell for VS Code's
+and a tile per connection and folder, then the MSM projects and the
+deployments the same way, after the MySQL Shell for VS Code's
 DB Connection Overview (`gui/frontend/src/modules/db-editor/ConnectionBrowser.tsx`
 and `components/ui/ConnectionTile/` in mysql-shell-plugins).
 
@@ -9,10 +10,10 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 
 | File | Purpose |
 | --- | --- |
-| `src/overview/overviewModel.ts` | The snapshot the page shows (every connection, the folders made with New Folder) and the deployments, and walking either: `folderContents`, `existingFolder` (generic over anything with a `path`), `folderTrail`. Pure; shared by the webview and the host. |
-| `src/overview/overviewProtocol.ts` | The messages: `greeting`, `connections`, `deployments`, `failed` (with its `section`), `collapsed`, `showHome`, `showPage`, `page` to the page; `ready`, `open`, `newConnection`, `connectionAction`, `newDeployment`, `deploymentCommand`, `closeGreeting`, `openPage`, `closePage`, `movePageOut`, `showOverview`, `setCollapsed`, `page` from it. `OverviewPageRef` and `pageKey` name a sub-page. |
-| `src/overview/overviewPanelBase.ts` | `IOverviewHost`, and `OverviewPanelBase` (on `DialogPanel`): what the overview's tab and a moved out page's tab share - the bundle, the connections, the collapsed sections, the sub-page's controller and every click. |
-| `src/overview/overviewPanel.ts` | `OverviewPanel` (one at a time), and `overviewSnapshot`, which turns the stored connections into the snapshot. |
+| `src/overview/overviewModel.ts` | The snapshot the page shows (every connection, the folders made with New Folder), the MSM projects (`IOverviewProjects`) and the deployments, and walking any of them: `folderContents`, `existingFolder` (generic over anything with a `path`), `folderTrail`; `IOverviewListings`, what the sub-pages are handed of the listings. Pure; shared by the webview and the host. |
+| `src/overview/overviewProtocol.ts` | The messages: `greeting`, `connections`, `projects`, `deployments`, `failed` (with its `section`, an `OverviewSection`), `collapsed`, `showHome`, `showPage`, `page` to the page; `ready`, `open`, `newConnection`, `connectionAction`, `newProject`, `newDeployment`, `deploymentCommand`, `closeGreeting`, `openPage`, `closePage`, `movePageOut`, `showOverview`, `setCollapsed`, `page` from it. `OverviewPageRef` and `pageKey` name a sub-page; `PAGE_SECTIONS` says which listing each kind is in. |
+| `src/overview/overviewPanelBase.ts` | `IOverviewHost`, and `OverviewPanelBase` (on `DialogPanel`): what the overview's tab and a moved out page's tab share - the bundle, the connections and the MSM projects (`shows`: a moved out tab lists only the one its page is in), the collapsed sections, the sub-page's controller and every click. |
+| `src/overview/overviewPanel.ts` | `OverviewPanel` (one at a time), `overviewSnapshot`, which turns the stored connections into the snapshot, `overviewProjects` and `overviewDeployments`. |
 | `src/overview/overviewPagePanel.ts` | `OverviewPagePanel`: a sub-page moved out into a tab of its own, one per `pageKey`. |
 | `src/overview/overviewSubPage.ts` | `IOverviewSubPage`, the host's half of a sub-page, and `SubPageFactory`. |
 | `webview/src/overview/` | `OverviewApp.tsx` (the router: the state, the messages, home or a sub-page), `HomePage.tsx`, `Tile.tsx`, `Section.tsx`, `PageToolbar.tsx`, `CollapsibleSection.tsx`, `pages.tsx` (the sub-page registry) and a folder per sub-page; `subPageStyles.css`. `webview/src/overview.tsx` is the entry (not `Overview.tsx`: macOS's file system is case-insensitive), `overviewStyles.css` the home page's styles, `assets/overview/` the MySQL Shell's icons, `vite.overview.config.ts` the build. |
@@ -65,7 +66,20 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   `title`'s tooltip often does not show in a webview, so the page has
   none.
 
-- **Database Deployments**, a second section below the connections: the
+- **MSM Projects**, the section between the connections and the
+  deployments (the user's call): the MSM Projects view's list
+  (`MsmProjectsTreeProvider.projects()`, its New Folder folders and folder
+  colors), walked the same way, its folder kept in the webview state
+  (`projectFolder`). A project's tile is its row: the label, the
+  description (development version, `· MCP`; `missing`), the `package`
+  codicon (`warning` for a missing one), its color down the left edge as
+  a connection's. **A click opens its MSM Project page** - see
+  [overview-project.md](overview-project.md). New MSM Project opens the
+  dialog filed in the folder shown (`MsmCommands.newProjectInView`). It
+  lists again whenever the whole MSM Projects view is redrawn. A shell
+  without the MSM Projects list says so in the section, as the view's
+  welcome content does. No hover actions on the tiles yet.
+- **Database Deployments**, a third section below the projects: the
   Deployments view's folders and sandboxes, walked the same way (its own
   breadcrumb and Back, its folder kept in the webview state too) and a
   New Deployment tile that opens the wizard (`mariadb.newDeployment`). A
@@ -87,12 +101,16 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 ## Sub-pages
 
 A sub-page replaces the home page in the same tab, under a toolbar fixed
-at the top. The Database Instance page is the first; an MSM project's and
-a deployment's are to follow. A new kind is one more member of
-`OverviewPageRef` and of `PAGE_KINDS` (`overviewProtocol.ts`: its key and
-title, shared by the host and the webview), one more entry of `SUB_PAGES`
-(`webview/src/overview/pages.tsx`: its path, when it is gone, its page)
-and one more controller the host's `createSubPage` makes. A page gets
+at the top. The Database Instance page is the first, the MSM Project page
+([overview-project.md](overview-project.md)) the second; a deployment's is
+to follow. A new kind is one more member of
+`OverviewPageRef`, of `PAGE_KINDS` and of `PAGE_SECTIONS`
+(`overviewProtocol.ts`: its key and title, the listing it is in, shared
+by the host and the webview), one more entry of `SUB_PAGES`
+(`webview/src/overview/pages.tsx`: its path, when it is gone, its page;
+`subPageOf` finds a page's) and one more controller the host's
+`createSubPage` makes. A definition gets the listings (`IOverviewListings`)
+and is never gone before its own was listed. A page gets
 its controller's messages through `useSubPageMessages` and sends with
 its `send` prop: the `page` envelope is the router's, not the page's.
 The hook calls the latest render's handler (kept in a ref), so a
@@ -129,8 +147,9 @@ handler reads current state and needs no ref of its own.
   listed connection (`overviewSnapshot`'s last argument), relisted as a
   poll starts or stops; the mark's click is the `stopPolling` connection
   action.
-- **A sub-page whose connection is gone** (deleted, or its kind changed)
-  goes home; a moved out tab closes.
+- **A sub-page whose connection is gone** (deleted, or its kind changed),
+  or whose MSM project is no longer listed, goes home; a moved out tab
+  closes.
 - **The home page, back,** is where it was left (its scroll position kept
   while the sub-page showed), or at the place a path step named - a
   section found by its element's id (`sectionId`).

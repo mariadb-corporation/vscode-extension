@@ -22,6 +22,7 @@ import { MsmDialog } from "./MsmDialog.js";
 import "./editorStyles.css";
 import "./dialogStyles.css";
 import "./msmStyles.css";
+import "./msm/projectInformation.css";
 
 const root = document.getElementById("root");
 if (root) {

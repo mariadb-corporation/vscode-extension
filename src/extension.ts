@@ -56,7 +56,7 @@ import {
 } from "./mcp/msmApi.js";
 import {
     diagramNamed, diagramNameProblem, msmAction, msmCall, MsmCommands,
-    newDiagramName, projectPathOf,
+    newDiagramName, projectContext, projectPathOf,
 } from "./msm/msmCommands.js";
 import { projectOfScriptFile, schemaNameOfFolder } from "./msm/msmFields.js";
 import { MsmLinkHandler } from "./msm/msmLinks.js";
@@ -224,8 +224,13 @@ import { DeploymentWizardPanel } from "./deployments/deploymentWizardPanel.js";
 import {
     OverviewPanel,
     overviewDeployments,
+    overviewProjects,
     overviewSnapshot,
 } from "./overview/overviewPanel.js";
+import {
+    ProjectPageController,
+    type IProjectPageServices,
+} from "./overview/project/projectPageController.js";
 import {
     connectionKey,
     type IOverviewConnectionRef,
@@ -2575,15 +2580,23 @@ export const activate = (
     // folder opening or a connection connecting, changes nothing it shows -
     // and when the default connection changes, which redraws nothing.
     const overviewChanged = new vscode.EventEmitter<void>();
+    const projectsChanged = new vscode.EventEmitter<void>();
     const greetingChanged = new vscode.EventEmitter<void>();
     const collapsedChanged = new vscode.EventEmitter<void>();
     context.subscriptions.push(
         overviewChanged,
+        projectsChanged,
         greetingChanged,
         collapsedChanged,
         tree.onDidChangeTreeData((node) => {
             if (node === undefined) {
                 overviewChanged.fire();
+            }
+        }),
+        // The MSM projects alike: only the whole view's redraw is news.
+        msmProjects.onDidChangeTreeData((node) => {
+            if (node === undefined) {
+                projectsChanged.fire();
             }
         }),
         vscode.workspace.onDidChangeConfiguration((event) => {
@@ -2728,6 +2741,40 @@ export const activate = (
         instanceMonitors.onDidChange(() => { overviewChanged.fire(); }),
         { dispose: () => { instanceMonitors.dispose(); } });
 
+    // An MSM project's page reads the project as its dialogs do, without
+    // an action of its own, and its schemas from the snapshot the MSM
+    // Projects view keeps.
+    const projectPageServices: IProjectPageServices = {
+        readProject: async (projectPath) => {
+            return projectContext(await (await msmApi())
+                .projectInformation(projectPath), projectPath);
+        },
+        snapshot: (projectPath) => { return msmProjects.snapshot(projectPath); },
+        onDidChangeProjects: (listener) => {
+            return projectsChanged.event(listener);
+        },
+        open: async (project, what) => {
+            await guard(log, async () => {
+                if (what === "developmentFile") {
+                    await vscode.window.showTextDocument(vscode.Uri.file(
+                        project.schemaDevelopmentFilePath));
+                } else {
+                    await msmCommands.open(what, project.projectPath);
+                }
+            });
+        },
+        showObject: (projectPath, type, name) => {
+            const place = { projectPath };
+            objectDetails.show(place, { type, name });
+            objectDetails.reveal(place);
+        },
+        objectAction: (projectPath, schema, name, action) => {
+            runObjectAction(action, { projectPath }, schema, name);
+        },
+        pageSizes: { schemas: schemaPageSize, objects: objectPageSize },
+        log,
+    };
+
     const overviewHost: IOverviewHost = {
         list: async () => {
             const snapshot = overviewSnapshot(
@@ -2767,6 +2814,27 @@ export const activate = (
             });
         },
         newConnection: (folder) => { addConnectionIn(folder); },
+        listProjects: async () => {
+            try {
+                return {
+                    projects: overviewProjects(await msmProjects.projects()),
+                    customFolders: msmProjects.customFolders.list(),
+                    folderColors: msmProjects.folderColors.all(),
+                };
+            } catch (error) {
+                // As the MSM Projects view's welcome content says it.
+                throw isUnsupportedShell(error) ? new Error(
+                    "this version of the MariaDB Shell does not support "
+                    + "MSM Projects. Please update to a newer version of "
+                    + "the MariaDB Shell.") : error;
+            }
+        },
+        onDidChangeProjects: projectsChanged.event,
+        newProject: (folder) => {
+            void guard(log, async () => {
+                await msmCommands.newProjectInView(folder);
+            });
+        },
         listDeployments: async () => {
             return overviewDeployments(await deployments.listFolders(),
                 commandTitle);
@@ -2833,6 +2901,11 @@ export const activate = (
         },
         onDidChangeCollapsed: collapsedChanged.event,
         createSubPage: (page, post, holder) => {
+            if (page.kind === "project") {
+                return new ProjectPageController(page, projectPageServices,
+                    post);
+            }
+
             return new InstancePageController(page, {
                 reader: instanceReader,
                 monitors: instanceMonitors,

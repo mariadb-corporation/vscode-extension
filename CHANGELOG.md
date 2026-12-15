@@ -6,6 +6,20 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+### Added
+
+- **MSM Projects in the MariaDB Overview.** Between Database Connections
+  and Database Deployments, the Overview lists the projects of the MSM
+  Projects view, in their folders, with a New MSM Project tile. A click on
+  a project opens its page in the Overview, with the path back on the left
+  and Open in Its Own Editor Tab on the right, as a connection's page has.
+  The page shows the project's information with its buttons - Open
+  Development Script, Prepare Release, Generate Deployment Script, Deploy
+  Schema - and below it the project's schemas: its own, opened from the
+  start, and the schemas it references, marked with a link. Their tables,
+  views and other objects are listed from the project, not from a server;
+  a table of the project's own schema opens in the table editor.
+
 ## [26.12.1] - 2026-12-11
 
 ### Added

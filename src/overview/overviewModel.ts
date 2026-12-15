@@ -119,6 +119,40 @@ export interface IOverviewDeployment {
     menu: IOverviewCommand[][];
 }
 
+/** An MSM project, as its tile shows it: its row of the MSM Projects view. */
+export interface IOverviewProject {
+    /** The `<schema>.msm.project` folder, which identifies it. */
+    projectPath: string;
+    /** The folder of the MSM Projects list it is filed in; `/` for the top. */
+    path: string;
+    /** Its row's label: its caption, else its schema, else its folder's name. */
+    label: string;
+    /** Its development version, and `MCP` where LLMs may work on it. */
+    description: string;
+    color?: ConnectionColor;
+    /** Its folder is gone: the list still has it. */
+    missing?: boolean;
+}
+
+/** The MSM Projects list, as the page shows it. */
+export interface IOverviewProjects {
+    projects: IOverviewProject[];
+    /** The folders made with New Folder that hold nothing yet. */
+    customFolders: string[];
+    /** The colors the user gave folders, by path. */
+    folderColors: Record<string, ConnectionColor>;
+}
+
+/**
+ * What the sub-pages are handed of the home page's listings, each once it
+ * was listed: where a page's connection or project is filed, and whether
+ * it is still there.
+ */
+export interface IOverviewListings {
+    snapshot?: IOverviewSnapshot;
+    projects?: IOverviewProjects;
+}
+
 /**
  * @param folders Every folder there is.
  * @param folder A folder the page was showing.

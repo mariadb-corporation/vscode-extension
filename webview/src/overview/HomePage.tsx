@@ -19,6 +19,7 @@ import {
     folderContents,
     type IOverviewConnection,
     type IOverviewDeployment,
+    type IOverviewProjects,
     type IOverviewSnapshot,
 } from "../../../src/overview/overviewModel.js";
 import { STATUS_INTERVAL }
@@ -27,6 +28,7 @@ import type {
     IOverviewConnectionRef,
     OverviewConnectionAction,
     OverviewPageRef,
+    OverviewSection,
     OverviewWebviewMessage,
 } from "../../../src/overview/overviewProtocol.js";
 import { openMenuBelow, type IContextMenuItem } from "../contextMenu.js";
@@ -38,9 +40,10 @@ import { Tile } from "./Tile.js";
  * The overview's home page, as the MySQL Shell's DB Connection Overview
  * was: a welcome text that can be closed, and a tile for each connection
  * and folder of the folder shown, with a breadcrumb above to go back up;
- * below them the deployments, the same way. A connection's tile opens its
- * Database Instance page; hovering it shows its actions - its menu, a new
- * notebook and a new SQL editor.
+ * below them the MSM projects and then the deployments, the same way. A
+ * connection's tile opens its Database Instance page; hovering it shows
+ * its actions - its menu, a new notebook and a new SQL editor. A project's
+ * tile opens its MSM Project page.
  */
 
 /** The welcome text, the first line of the MySQL Shell's. */
@@ -129,7 +132,7 @@ const deploymentIcon = (deployment: IOverviewDeployment): string => {
  *
  * @returns Its element's id.
  */
-export const sectionId = (section: "connections" | "deployments"): string => {
+export const sectionId = (section: OverviewSection): string => {
     return `overview-${section}`;
 };
 
@@ -143,13 +146,16 @@ export interface IHomePageProps {
     /** The welcome text was closed. */
     onCloseGreeting(): void;
     connections: IListing<IOverviewSnapshot>;
+    projects: IListing<IOverviewProjects>;
     deployments: IListing<IOverviewDeployment[]>;
     /** The folder each section shows. */
     shown: string;
+    shownProjects: string;
     shownDeployments: string;
     setFolder(folder: string): void;
+    setProjectFolder(folder: string): void;
     setDeploymentFolder(folder: string): void;
-    /** Opens a sub-page: a connection tile's click. */
+    /** Opens a sub-page: a connection's or a project's tile's click. */
     openPage(page: OverviewPageRef): void;
 }
 
@@ -161,9 +167,11 @@ export interface IHomePageProps {
  * @returns The page.
  */
 export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
-    const { showGreeting, connections, deployments, shown, shownDeployments,
-        setFolder, setDeploymentFolder } = props;
+    const { showGreeting, connections, projects, deployments, shown,
+        shownProjects, shownDeployments, setFolder, setProjectFolder,
+        setDeploymentFolder } = props;
     const snapshot = connections.data;
+    const listed = projects.data;
 
     const openSqlEditor = (connection: IOverviewConnection): void => {
         post<OverviewWebviewMessage>({
@@ -284,6 +292,52 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                         post<OverviewWebviewMessage>({
                             type: "newConnection",
                             folder: shown,
+                        });
+                    },
+                }}
+            />
+
+            <Section
+                id={sectionId("projects")}
+                title="MSM Projects"
+                noun="schema management projects"
+                shown={shownProjects}
+                go={setProjectFolder}
+                listing={projects}
+                contents={listed === undefined ? undefined : folderContents(
+                    listed.projects, shownProjects, listed.customFolders,
+                    listed.folderColors)}
+                folderDescription="Project Folder"
+                item={(project) => {
+                    return (
+                        <Tile
+                            key={`project:${project.projectPath}`}
+                            variant="project"
+                            caption={project.label}
+                            description={project.description === ""
+                                ? "MSM Project" : project.description}
+                            icon={"codicon codicon-"
+                                + (project.missing === true
+                                    ? "warning" : "package")}
+                            color={project.color}
+                            title={project.projectPath}
+                            onOpen={() => {
+                                props.openPage({
+                                    kind: "project",
+                                    projectPath: project.projectPath,
+                                    label: project.label,
+                                });
+                            }}
+                        />
+                    );
+                }}
+                create={{
+                    caption: "New MSM Project",
+                    description: "Create a new schema project",
+                    onOpen: () => {
+                        post<OverviewWebviewMessage>({
+                            type: "newProject",
+                            folder: shownProjects,
                         });
                     },
                 }}

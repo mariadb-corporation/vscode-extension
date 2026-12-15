@@ -21,6 +21,7 @@ import { ROOT_FOLDER } from "../../../src/connections/connectionFolders.js";
 import {
     existingFolder,
     type IOverviewDeployment,
+    type IOverviewProjects,
     type IOverviewSnapshot,
 } from "../../../src/overview/overviewModel.js";
 import {
@@ -28,12 +29,13 @@ import {
     type IOverviewHomeTarget,
     type OverviewHostMessage,
     type OverviewPageRef,
+    type OverviewSection,
     type OverviewWebviewMessage,
 } from "../../../src/overview/overviewProtocol.js";
 import { loadState, post, saveState } from "../vscodeApi.js";
 import { HomePage, sectionId } from "./HomePage.js";
 import { PageToolbar } from "./PageToolbar.js";
-import { SUB_PAGES } from "./pages.js";
+import { subPageOf } from "./pages.js";
 import type { IListing } from "./Section.js";
 
 /**
@@ -50,6 +52,7 @@ import type { IListing } from "./Section.js";
  */
 interface IOverviewState {
     folder?: string;
+    projectFolder?: string;
     deploymentFolder?: string;
     page?: OverviewPageRef;
 }
@@ -118,9 +121,12 @@ export const OverviewApp = (props: {
     const [showGreeting, setShowGreeting] = useState(false);
     const [connections, setConnections] =
         useState<IListing<IOverviewSnapshot>>({});
+    const [projects, setProjects] =
+        useState<IListing<IOverviewProjects>>({});
     const [deployments, setDeployments] =
         useState<IListing<IOverviewDeployment[]>>({});
     const [folder, setFolder] = useState(kept?.folder);
+    const [projectFolder, setProjectFolder] = useState(kept?.projectFolder);
     const [deploymentFolder, setDeploymentFolder] =
         useState(kept?.deploymentFolder);
     const [page, setPage] = useState(fixedPage ?? kept?.page);
@@ -136,7 +142,11 @@ export const OverviewApp = (props: {
      */
     const goHome = (target?: IOverviewHomeTarget): void => {
         if (target?.folder !== undefined) {
-            setFolder(target.folder);
+            if (target.section === "projects") {
+                setProjectFolder(target.folder);
+            } else {
+                setFolder(target.folder);
+            }
         }
         setPage(undefined);
         setHomeScroll(target ?? "restore");
@@ -174,6 +184,12 @@ export const OverviewApp = (props: {
                     break;
                 }
 
+                case "projects": {
+                    // The message is the list, with its type on top.
+                    setProjects({ data: message });
+                    break;
+                }
+
                 case "deployments": {
                     setDeployments({ data: message.deployments });
                     break;
@@ -182,15 +198,15 @@ export const OverviewApp = (props: {
                 case "failed": {
                     // What was listed before stays, beside why it is stale.
                     const failed = message.message;
-                    if (message.section === "connections") {
-                        setConnections((listing) => {
-                            return { ...listing, failed };
-                        });
-                    } else {
-                        setDeployments((listing) => {
-                            return { ...listing, failed };
-                        });
-                    }
+                    const stale = <T,>(listing: IListing<T>): IListing<T> => {
+                        return { ...listing, failed };
+                    };
+                    const sections: Record<OverviewSection, () => void> = {
+                        connections: () => { setConnections(stale); },
+                        projects: () => { setProjects(stale); },
+                        deployments: () => { setDeployments(stale); },
+                    };
+                    sections[message.section]();
                     break;
                 }
 
@@ -235,15 +251,17 @@ export const OverviewApp = (props: {
         sentKey.current = shownKey;
     }, [shownKey]);
 
-    // A sub-page whose connection was deleted goes back home: the
-    // overview's tab shows its home page, a moved out tab closes.
+    // A sub-page whose connection was deleted, or whose project was
+    // removed from the list, goes back home: the overview's tab shows its
+    // home page, a moved out tab closes.
     const snapshot = connections.data;
+    const listings = { snapshot, projects: projects.data };
     useEffect(() => {
-        if (page !== undefined && snapshot !== undefined
-            && SUB_PAGES[page.kind].isGone(page, snapshot)) {
+        if (page !== undefined
+            && subPageOf(page).isGone(page, listings)) {
             goHome();
         }
-    }, [snapshot, shownKey]);
+    }, [snapshot, projects.data, shownKey]);
 
     // The home page, back, scrolls to where it was asked to go.
     useEffect(() => {
@@ -266,24 +284,30 @@ export const OverviewApp = (props: {
     // nearest one still there.
     const shown = shownFolder(folder, snapshot?.connections,
         snapshot?.customFolders);
+    const shownProjects = shownFolder(projectFolder, projects.data?.projects,
+        projects.data?.customFolders);
     const shownDeployments = shownFolder(deploymentFolder, deployments.data);
     useEffect(() => {
         const nextFolder = keptFolder(folder, shown);
+        const nextProjectFolder = keptFolder(projectFolder, shownProjects);
         const nextDeploymentFolder =
             keptFolder(deploymentFolder, shownDeployments);
-        if (nextFolder !== folder
+        if (nextFolder !== folder || nextProjectFolder !== projectFolder
             || nextDeploymentFolder !== deploymentFolder) {
             // Saved by the run the change brings.
             setFolder(nextFolder);
+            setProjectFolder(nextProjectFolder);
             setDeploymentFolder(nextDeploymentFolder);
 
             return;
         }
-        saveState({ folder, deploymentFolder, page } satisfies IOverviewState);
-    }, [shown, shownDeployments, folder, deploymentFolder, shownKey]);
+        saveState({ folder, projectFolder, deploymentFolder, page } satisfies
+            IOverviewState);
+    }, [shown, shownProjects, shownDeployments, folder, projectFolder,
+        deploymentFolder, shownKey]);
 
     if (page !== undefined && shownKey !== undefined) {
-        const definition = SUB_PAGES[page.kind];
+        const definition = subPageOf(page);
         // The overview's tab goes home itself, and can move the page out;
         // a moved out tab's path shows the overview's tab instead.
         const navigation = fixedPage === undefined ? {
@@ -301,7 +325,7 @@ export const OverviewApp = (props: {
         return (
             <div class="overview overview-subpage">
                 <PageToolbar
-                    steps={definition.path(page, snapshot)}
+                    steps={definition.path(page, listings)}
                     {...navigation}
                 />
                 {definition.render({
@@ -338,10 +362,13 @@ export const OverviewApp = (props: {
                 post<OverviewWebviewMessage>({ type: "closeGreeting" });
             }}
             connections={connections}
+            projects={projects}
             deployments={deployments}
             shown={shown}
+            shownProjects={shownProjects}
             shownDeployments={shownDeployments}
             setFolder={setFolder}
+            setProjectFolder={setProjectFolder}
             setDeploymentFolder={setDeploymentFolder}
             openPage={showPage}
         />

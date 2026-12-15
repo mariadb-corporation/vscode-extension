@@ -110,6 +110,11 @@ export interface ISchemasMessage extends ISchemasListing, IBatchMessage {
     type: "schemas";
     /** Those of `names` that are the server's own: not edited. */
     system: string[];
+    /**
+     * Those of `names` an MSM project only references: drawn with a link,
+     * their objects read only.
+     */
+    referenced?: string[];
 }
 
 /** The schemas could not be listed: why, and the batch asked for. */

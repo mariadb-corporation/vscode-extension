@@ -1,0 +1,93 @@
+# The MSM Project page
+
+The Overview's second sub-page: an MSM project of the MSM Projects list,
+opened by a click on its tile. How sub-pages work in general (the router,
+the path, moving a page out, collapsed sections) is in
+[overview.md](overview.md); the Schemas section it shares with the
+Database Instance page is described in
+[overview-instance.md](overview-instance.md).
+
+Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
+
+| File | Purpose |
+| --- | --- |
+| `src/overview/project/projectProtocol.ts` | `projectInfo` / `projectFailed` to the page, with the Schemas section's `schemas`, `objects`, their `...Failed` and `schemasChanged`; `retry` (Read Again), `projectOpen` (the information's buttons) and the section's `listSchemas`, `listObjects`, `showObject`, `objectAction` from it. |
+| `src/overview/project/projectSchemas.ts` | Pure: `projectSchemas` (the project's schema, then the referenced ones), `schemaObjectsOf`, `objectNames`, `batchOf` (a prefix filter, whatever its case, and a page of what is all there already). |
+| `src/overview/project/projectPageController.ts` | `ProjectPageController` and `IProjectPageServices` (built in `extension.ts`): reads, lists, and follows the MSM Projects view's redraws. |
+| `webview/src/overview/project/ProjectPage.tsx` | The page: MSM Project Information, then `SchemasSection` with its `project` prop. |
+| `webview/src/msm/ProjectInformation.tsx`, `projectInformation.css` | The project's rows and its four buttons, shared with the Project Information dialog (`MsmDialog.tsx`'s `info`); the CSS is imported by both entries (`msm.tsx`, `overview.tsx`). |
+
+## What the user asked for
+
+- The MSM projects between the connections and the deployments, as the
+  MSM Projects view lists them; a click shows a sub-page as a
+  connection's, with the path on the left and Open in Its Own Editor Tab
+  on the right.
+- First section: the MSM Project Information, as the standalone editor
+  has it, its action buttons included.
+- Below it a Schemas section reusing the Connections sub-page's UI on the
+  project's data (as the view's tree does), the project's schema
+  auto-selected, the referenced schemas shown too. **Their icon is the
+  `link` codicon for now: the user will design a referenced-schema icon.**
+
+## How it behaves
+
+- **The page's ref** is `{ kind: "project", projectPath, label }`: the
+  key is the folder alone; the label (the tile's caption when opened) is
+  only for the title, `MSM Project (<label>)`, so a caption changed later
+  leaves the path and a moved out tab's title as they were until opened
+  again. The path: `Overview / MSM Projects / <folders> / MSM Project
+  (<label>)`.
+- **The information is read quietly**: `msm.get_project_information`
+  through `projectContext`, with no action in the Actions tab (as the
+  Database Instance page's reads), once the page opens and on Read Again
+  after a failure ("The project could not be read: ..."; what was read
+  before stays under it).
+- **The buttons** send `projectOpen`: the development script opens in an
+  editor; Prepare Release, Generate Deployment Script and Deploy Schema
+  open their dialogs through `MsmCommands.open`, which reads the project
+  as an action, as from the view. Disabled as in the dialog (nothing
+  released; no deployment script).
+- **It follows the MSM Projects view**: each redraw of the whole view
+  (`projectsChanged` in `extension.ts`), settled for `PROJECT_SETTLE_MS`,
+  reads the information again and sends it only where it differs; where
+  the view has read the snapshot anew since the section listed (another
+  object than the one listed from), it sends `schemasChanged` and the
+  section lists again, its filter kept. So a release prepared from the
+  page, or a script saved, shows without a reload.
+- **The Schemas section is `SchemasSection`** (`project` prop): listed
+  once the project is read (`reached` is the page's key, constant, so a
+  later `projectInfo` lists nothing again). The data is msm's snapshot as
+  the MSM Projects view keeps it (`MsmProjectsTreeProvider.snapshot`),
+  paged and filtered here as a server's are (`schemaPageSize`,
+  `objectPageSize`). No Add Schema and no Edit Schema buttons. **The
+  project's schema is opened the first time it is known** and stays
+  closed once the user closed it.
+- **Referenced schemas** come from the snapshot's `referenced_schemas`
+  (`IReferencedSchema` in `modelFormat.ts`; msm's
+  `docs/plans/referenced-schemas.md`, mariadb-shell-plugins #196: stored
+  references and linked projects of `schemaDependencies`). The `schemas`
+  message names them in `referenced`; the section draws them with the
+  link and "(referenced schema)" in the tooltip. Their objects are
+  listed and nothing more: no hover buttons, and a click shows nothing
+  (the controller drops `showObject` / `objectAction` for any schema but
+  the project's own). A shell whose msm keeps no `referenced_schemas`
+  lists the project's schema alone.
+- **The project's own objects**: a click shows the object in Object
+  Details as selecting its row in the MSM Projects view does; a table has
+  Edit Table (the table editor on the project), nothing has Select Rows.
+- **No snapshot yet**: the schema is listed, and each group says so
+  (`NO_SNAPSHOT`, pointing at Update Schema Snapshot) in place of its
+  objects; not logged.
+
+## Known gaps
+
+- The MSM Projects view itself does not show referenced schemas yet
+  (msm's plan has that as its PR 4, with the table editor on stored
+  references and the hand-off to a linked project); Object Details and
+  the table editor read the project's own schema only, which is why a
+  referenced schema's objects do nothing here.
+- An entry's `error` (a reference that could not be read) is not shown.
+- No Project Overview command on the MSM Projects view's rows, as
+  Instance Overview is on a connection's.
+- No hover actions on a project's tile (Edit, Remove, ...).

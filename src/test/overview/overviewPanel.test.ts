@@ -26,12 +26,14 @@ import {
     folderContents,
     folderTrail,
     startingFolder,
+    type IOverviewProjects,
     type IOverviewSnapshot,
 } from "../../overview/overviewModel.js";
 import {
     OVERVIEW_VIEW_TYPE,
     OverviewPanel,
     overviewDeployments,
+    overviewProjects,
     overviewSnapshot,
 } from "../../overview/overviewPanel.js";
 import type { IOverviewHost } from "../../overview/overviewPanelBase.js";
@@ -43,6 +45,8 @@ import {
     pageKey,
     type IInstancePageRef,
     type IOverviewConnectionRef,
+    type IProjectPageRef,
+    type OverviewPageRef,
     type OverviewWebviewMessage,
     type SubPageHostMessage,
 } from "../../overview/overviewProtocol.js";
@@ -119,6 +123,43 @@ const DEPLOYMENTS = overviewDeployments([{
         },
     ],
 }], (command) => { return TITLES[command] ?? command; });
+
+const listedProject = (extra: object): never => {
+    return { kind: "project", project: {
+        projectPath: "/work/shop.msm.project", folder: "/", caption: "",
+        mcpAccess: false, exists: true, ...extra,
+    } } as never;
+};
+
+const PROJECTS: IOverviewProjects = {
+    projects: overviewProjects([
+        listedProject({ schemaName: "shop", developmentVersion: "1.0.1",
+            mcpAccess: true, folder: "Web/" }),
+        listedProject({ projectPath: "/work/hr.msm.project",
+            caption: "People", color: "green", developmentVersion: "0.0.1" }),
+        listedProject({ projectPath: "/gone/old.msm.project",
+            exists: false }),
+    ]),
+    customFolders: ["/Later"],
+    folderColors: { "/Web": "blue" },
+};
+
+const PROJECT_PAGE: IProjectPageRef = {
+    kind: "project", projectPath: "/work/shop.msm.project", label: "shop",
+};
+
+describe("overviewProjects", () => {
+    it("says what each project's row says, by label", () => {
+        expect(PROJECTS.projects).toEqual([
+            { projectPath: "/gone/old.msm.project", path: "/", label: "old",
+                description: "missing", missing: true },
+            { projectPath: "/work/hr.msm.project", path: "/",
+                label: "People", description: "0.0.1", color: "green" },
+            { projectPath: "/work/shop.msm.project", path: "/Web",
+                label: "shop", description: "1.0.1 · MCP" },
+        ]);
+    });
+});
 
 describe("overviewDeployments", () => {
     it("says what each sandbox's row says, with its icon and menu", () => {
@@ -305,14 +346,16 @@ describe("OverviewPanel", () => {
         changed: EventEmitter<void>;
         greetingChanged: EventEmitter<void>;
         deploymentsChanged: EventEmitter<void>;
+        projectsChanged: EventEmitter<void>;
         greeting: boolean;
         failure?: Error;
+        projectsFailure?: Error;
         deploymentsFailure?: Error;
         collapsedChanged: EventEmitter<void>;
         collapsed: Record<string, boolean>;
         /** Each sub-page controller made: its page, and how to post. */
         pages: Array<{
-            page: IInstancePageRef;
+            page: OverviewPageRef;
             post(message: SubPageHostMessage): void;
             /** The tab it was made for. */
             holder: object;
@@ -329,8 +372,19 @@ describe("OverviewPanel", () => {
         const greetingChanged = new EventEmitter<void>();
         const deploymentsChanged = new EventEmitter<void>();
         const collapsedChanged = new EventEmitter<void>();
+        const projectsChanged = new EventEmitter<void>();
         host = {
             changed,
+            projectsChanged,
+            listProjects: () => {
+                return host.projectsFailure === undefined
+                    ? Promise.resolve(PROJECTS)
+                    : Promise.reject(host.projectsFailure);
+            },
+            onDidChangeProjects: projectsChanged.event as never,
+            newProject: (folder) => {
+                host.calls.push(["newProject", folder]);
+            },
             greetingChanged,
             deploymentsChanged,
             collapsedChanged,
@@ -441,30 +495,35 @@ describe("OverviewPanel", () => {
             { type: "greeting", showGreeting: true },
             { type: "collapsed", sections: { "instance.status": true } },
             { type: "connections", ...SNAPSHOT },
+            { type: "projects", ...PROJECTS },
             { type: "deployments", deployments: DEPLOYMENTS },
         ]);
 
-        // Each on its own change, without listing the other.
+        // Each on its own change, without listing the others.
         host.changed.fire();
         await settle();
-        expect(currentPanel().webview.posted.slice(4))
+        expect(currentPanel().webview.posted.slice(5))
             .toEqual([{ type: "connections", ...SNAPSHOT }]);
         host.deploymentsChanged.fire();
         await settle();
-        expect(currentPanel().webview.posted.slice(5))
+        expect(currentPanel().webview.posted.slice(6))
             .toEqual([{ type: "deployments", deployments: DEPLOYMENTS }]);
+        host.projectsChanged.fire();
+        await settle();
+        expect(currentPanel().webview.posted.slice(7))
+            .toEqual([{ type: "projects", ...PROJECTS }]);
 
         // The greeting on its own, without listing again.
         host.greeting = false;
         host.greetingChanged.fire();
         await settle();
-        expect(currentPanel().webview.posted.slice(6))
+        expect(currentPanel().webview.posted.slice(8))
             .toEqual([{ type: "greeting", showGreeting: false }]);
 
         // And the collapsed sections, as another tab changed them.
         host.collapsedChanged.fire();
         await settle();
-        expect(currentPanel().webview.posted.slice(7)).toEqual([
+        expect(currentPanel().webview.posted.slice(9)).toEqual([
             { type: "collapsed", sections: { "instance.status": true } },
         ]);
     });
@@ -479,6 +538,7 @@ describe("OverviewPanel", () => {
             { type: "greeting", showGreeting: true },
             { type: "collapsed", sections: { "instance.status": true } },
             { type: "failed", section: "connections", message: "no server" },
+            { type: "projects", ...PROJECTS },
             { type: "deployments", deployments: DEPLOYMENTS },
         ]);
         expect(host.logs).toEqual(
@@ -496,6 +556,21 @@ describe("OverviewPanel", () => {
                 message: "no sandboxes" });
         expect(host.logs).toEqual(
             ["The overview could not list the deployments: no sandboxes"]);
+    });
+
+    it("says why the MSM projects could not be listed, and opens New MSM "
+        + "Project in the folder shown", async () => {
+        host.projectsFailure = new Error("no msm");
+        OverviewPanel.show(extensionUri as never, host);
+
+        await receive({ type: "ready" });
+        await receive({ type: "newProject", folder: "/Web" });
+
+        expect(currentPanel().webview.posted).toContainEqual(
+            { type: "failed", section: "projects", message: "no msm" });
+        expect(host.logs).toEqual(
+            ["The overview could not list the projects: no msm"]);
+        expect(host.calls).toContainEqual(["newProject", "/Web"]);
     });
 
     it("stops listening once closed", async () => {
@@ -727,6 +802,27 @@ describe("OverviewPanel", () => {
                 OverviewPagePanel.show(extensionUri as never, host, PAGE);
                 expect(webviewPanels).toHaveLength(2);
             });
+
+        it("shows an MSM project's page with the projects alone, titled "
+            + "by the project", async () => {
+            OverviewPagePanel.show(extensionUri as never, host, PROJECT_PAGE);
+
+            await receive({ type: "ready" });
+            expect(currentPanel().title).toBe("MSM Project (shop)");
+            expect(currentPanel().webview.posted).toEqual([
+                { type: "collapsed", sections: { "instance.status": true } },
+                { type: "projects", ...PROJECTS },
+            ]);
+
+            // Its own listing's change only.
+            host.changed.fire();
+            host.projectsChanged.fire();
+            await settle();
+            expect(currentPanel().webview.posted.slice(2))
+                .toEqual([{ type: "projects", ...PROJECTS }]);
+            expect(pageKey(PROJECT_PAGE))
+                .toBe("project:/work/shop.msm.project");
+        });
 
         it("closes every tab as the extension shuts down", () => {
             OverviewPagePanel.show(extensionUri as never, host, PAGE);

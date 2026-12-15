@@ -23,7 +23,12 @@ import type {
     InstanceWebviewMessage,
 } from "./instance/instanceProtocol.js";
 import type {
+    ProjectHostMessage,
+    ProjectWebviewMessage,
+} from "./project/projectProtocol.js";
+import type {
     IOverviewDeployment,
+    IOverviewProjects,
     IOverviewSnapshot,
 } from "./overviewModel.js";
 
@@ -48,11 +53,22 @@ export interface IOverviewGreetingMessage {
     showGreeting: boolean;
 }
 
-/** A section's listing failed: the connections, or the deployments. */
+/** The home page's sections, each a listing of its own. */
+export type OverviewSection = "connections" | "projects" | "deployments";
+
+/** A section's listing failed. */
 export interface IOverviewFailedMessage {
     type: "failed";
-    section: "connections" | "deployments";
+    section: OverviewSection;
     message: string;
+}
+
+/**
+ * The MSM Projects list, as the MSM Projects view shows it, sent on
+ * `ready` and whenever it changes - on its own, as the deployments are.
+ */
+export interface IOverviewProjectsMessage extends IOverviewProjects {
+    type: "projects";
 }
 
 /**
@@ -73,14 +89,23 @@ export interface IOverviewConnectionRef {
 
 /**
  * A sub-page of the overview: the Database Instance page of a connection.
- * The MSM project and deployment pages are to join it.
+ * A deployment's page is to join it and the MSM project's.
  */
 export interface IInstancePageRef {
     kind: "instance";
     connection: IOverviewConnectionRef;
 }
 
-export type OverviewPageRef = IInstancePageRef;
+/** The MSM Project page of a project of the MSM Projects list. */
+export interface IProjectPageRef {
+    kind: "project";
+    /** The `<schema>.msm.project` folder, which identifies it. */
+    projectPath: string;
+    /** Its tile's caption when the page was opened, for its title. */
+    label: string;
+}
+
+export type OverviewPageRef = IInstancePageRef | IProjectPageRef;
 
 /**
  * @param connection A connection.
@@ -109,6 +134,33 @@ const PAGE_KINDS: {
                 connectionLabel(page.connection.uri)})`;
         },
     },
+    project: {
+        key: (page) => { return page.projectPath; },
+        title: (page) => { return `MSM Project (${page.label})`; },
+    },
+};
+
+/** Which of the home page's listings a sub-page of each kind is in. */
+export const PAGE_SECTIONS: Record<OverviewPageRef["kind"],
+    Exclude<OverviewSection, "deployments">> = {
+    instance: "connections",
+    project: "projects",
+};
+
+/**
+ * @param page A sub-page.
+ *
+ * @returns What its kind is: found by the page's kind, it is that page's
+ *          own.
+ */
+const kindOf = <P extends OverviewPageRef>(page: P): {
+    key(page: P): string;
+    title(page: P): string;
+} => {
+    return PAGE_KINDS[page.kind] as unknown as {
+        key(page: P): string;
+        title(page: P): string;
+    };
 };
 
 /**
@@ -118,7 +170,7 @@ const PAGE_KINDS: {
  *          moved out page has a tab per key.
  */
 export const pageKey = (page: OverviewPageRef): string => {
-    return `${page.kind}:${PAGE_KINDS[page.kind].key(page)}`;
+    return `${page.kind}:${kindOf(page).key(page)}`;
 };
 
 /**
@@ -127,17 +179,19 @@ export const pageKey = (page: OverviewPageRef): string => {
  * @returns Its title: `Database Instance (root@localhost:3306)`.
  */
 export const pageTitle = (page: OverviewPageRef): string => {
-    return PAGE_KINDS[page.kind].title(page);
+    return kindOf(page).title(page);
 };
 
 /** What a sub-page and its controller say to each other. */
-export type SubPageHostMessage = InstanceHostMessage;
-export type SubPageWebviewMessage = InstanceWebviewMessage;
+export type SubPageHostMessage = InstanceHostMessage | ProjectHostMessage;
+export type SubPageWebviewMessage =
+    | InstanceWebviewMessage
+    | ProjectWebviewMessage;
 
 /** Where on the home page to go back to; its top where nothing is said. */
 export interface IOverviewHomeTarget {
     /** The section to scroll to. */
-    section?: "connections";
+    section?: Exclude<OverviewSection, "deployments">;
     /** The folder the section is to show. */
     folder?: string;
 }
@@ -179,6 +233,7 @@ export type OverviewHostMessage =
     | IOverviewGreetingMessage
     | IOverviewConnectionsMessage
     | IOverviewFailedMessage
+    | IOverviewProjectsMessage
     | IOverviewDeploymentsMessage
     | IOverviewCollapsedMessage
     | IOverviewShowHomeMessage
@@ -211,6 +266,12 @@ export interface IOverviewConnectionActionMessage {
     type: "connectionAction";
     action: OverviewConnectionAction;
     connection: IOverviewConnectionRef;
+}
+
+/** Open New MSM Project, to be filed in the folder the page shows. */
+export interface IOverviewNewProjectMessage {
+    type: "newProject";
+    folder: string;
 }
 
 /** Open the New Deployment wizard. */
@@ -290,6 +351,7 @@ export type OverviewWebviewMessage =
     | IOverviewOpenMessage
     | IOverviewNewConnectionMessage
     | IOverviewConnectionActionMessage
+    | IOverviewNewProjectMessage
     | IOverviewNewDeploymentMessage
     | IOverviewDeploymentCommandMessage
     | IOverviewCloseGreetingMessage;

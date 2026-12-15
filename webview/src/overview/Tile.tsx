@@ -24,7 +24,8 @@ const CLICK_GUARD_MS = 200;
 
 /** One tile: what it is, and what a click on it does. */
 export interface ITileProps {
-    variant: "connection" | "deployment" | "folder" | "back" | "createNew";
+    variant: "connection" | "project" | "deployment" | "folder" | "back"
+        | "createNew";
     caption: string;
     description: string;
     /**
@@ -33,8 +34,8 @@ export interface ITileProps {
      */
     icon: string;
     /**
-     * Its color, as `--tile-color`: down a connection's left edge, over a
-     * folder's whole tile.
+     * Its color, as `--tile-color`: down a connection's or a project's
+     * left edge, over a folder's whole tile.
      */
     color?: string;
     /** Its icon's color, a theme color's CSS variable. */

@@ -698,6 +698,18 @@ body.vscode-light .status-card {
     height: 18px;
 }
 
+/*
+ * A schema an MSM project only references: a link, not the schema icon -
+ * a codicon, a glyph of its own color and no mask.
+ */
+.schema-icon-picture.codicon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: transparent;
+    font-size: 16px;
+}
+
 /* Two lines at most, broken after `_`, `-` or a space where it can. */
 .schema-icon-name,
 .account-user {
@@ -969,5 +981,56 @@ body.vscode-light .status-card {
 
 .schema-more:disabled {
     opacity: 0.6;
+    cursor: default;
+}
+
+/* --- The MSM Project page ------------------------------------------------ */
+
+/* What the project's files say about it, selectable as a server's is. */
+.overview-project .msm-info dd {
+    font-weight: 600;
+    user-select: text;
+}
+
+.overview-project .msm-info-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+}
+
+/* The Project Information dialog's buttons, which the page has no styles for. */
+.overview-project .msm-info-actions button {
+    padding: 4px 12px;
+    border: 1px solid var(--vscode-button-border, transparent);
+    border-radius: 2px;
+    color: var(--vscode-button-secondaryForeground,
+        var(--vscode-button-foreground));
+    background: var(--vscode-button-secondaryBackground,
+        var(--vscode-button-background));
+    font: inherit;
+    cursor: pointer;
+}
+
+.overview-project .msm-info-actions button:hover:enabled {
+    background: var(--vscode-button-secondaryHoverBackground,
+        var(--vscode-button-hoverBackground));
+}
+
+.overview-project .msm-info-actions button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+/* Not read: why, and the button that reads it again. */
+.project-failed {
+    margin-bottom: 16px;
+}
+
+.project-failed .schema-note {
+    margin: 0 0 8px;
+}
+
+/* An object of a referenced schema: listed, nothing to show on a click. */
+.schema-object.plain {
     cursor: default;
 }

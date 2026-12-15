@@ -354,8 +354,9 @@ body.vscode-light .overview-title-workbench {
     cursor: pointer;
 }
 
-/* A connection's color, down its left edge. */
-.overview-tile-connection.colored {
+/* A connection's color, and an MSM project's, down its left edge. */
+.overview-tile-connection.colored,
+.overview-tile-project.colored {
     border-left-width: 6px;
     border-left-color: var(--tile-color);
     padding-left: 16px;
