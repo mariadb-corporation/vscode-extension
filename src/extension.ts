@@ -657,7 +657,7 @@ export const activate = (
         },
         { schemas: schemaPageSize, objects: objectPageSize },
     );
-    // The REST Daemon a tree row's URL goes to; the REST Daemons view
+    // The REST Daemon a tree row's URL goes to; the REST Daemons' provider
     // keeps the list, and is defined further down.
     let restdUrl: (uri: string, schema?: string) => Promise<string | undefined>
         = () => { return Promise.resolve(undefined); };
@@ -711,14 +711,14 @@ export const activate = (
     const sandboxStore = new SandboxStore(sandboxApi);
     const resolveIcon = createIconResolver(context.extensionUri);
     const sandboxes =
-        new SandboxesTreeProvider(sandboxStore, resolveIcon, log, starter);
+        new SandboxesTreeProvider(sandboxStore, resolveIcon, log);
     // The REST Daemons: a sandbox's, set up with it, and any connection's.
     const restdApi = (): Promise<IRestdApi> => {
         return serverApi(() => { return session.restdApi; });
     };
     const restdTree = new RestdTreeProvider(async () => {
         return (await restdApi()).getStatus();
-    }, resolveIcon, log, starter);
+    }, resolveIcon, log);
     // Every deployment, drawn from the two lists above: the sandboxes,
     // each with its REST Daemons.
     const deployments = new DeploymentsTreeProvider(
@@ -750,8 +750,8 @@ export const activate = (
         put: putAction,
         deployments: () => { return restdTree.deployments(); },
     };
-    // A sandbox's change, its daemon following; the REST Daemons view
-    // lists again however it went.
+    // A sandbox's change, its daemon following; the REST Daemons are
+    // listed again however it went.
     const follow = async (
         node: ISandboxNode,
         change: SandboxChange,

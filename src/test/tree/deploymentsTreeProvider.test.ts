@@ -59,7 +59,7 @@ const daemon: IRestdNode = {
     sandbox_port: 3310,
 };
 
-/** A source of rows, as the Sandboxes and REST Daemons views are. */
+/** A source of rows, as the sandboxes' and REST Daemons' providers are. */
 interface IFakeSource<T> {
     rows: T[];
     /** Makes the listing reject. */

@@ -68,19 +68,6 @@ const filterTooltip = (filter: string): string => {
 export { createIconResolver, type IconResolver } from "./schemaTree.js";
 
 /**
- * The icon shown for a connection, by the scheme of its URI, without its
- * extension. MySQL's schemes (`mysql`, `mysql+ssh`, `mysqlx`) have no
- * pictures of their own any more: they get MariaDB's.
- */
-const CONNECTION_ICONS: Record<string, string> = {
-    "mariadb": "connectionMariaDB",
-    "mariadb+ssh": "connectionMariaDBSSH",
-    "mysql": "connectionMariaDB",
-    "mysql+ssh": "connectionMariaDBSSH",
-    "mysqlx": "connectionMariaDB",
-};
-
-/**
  * @param uri The connection's URI.
  * @param isDefault Whether it is the default connection.
  * @param open Whether it is open.
@@ -94,7 +81,10 @@ export const connectionIconFor = (
     isDefault: boolean,
     open = false,
 ): string => {
-    const base = CONNECTION_ICONS[schemeOf(uri)] ?? "connectionMariaDB";
+    // One picture per transport: MySQL's schemes, `mysqlx` too, have none
+    // of their own any more and get MariaDB's.
+    const base = schemeOf(uri).endsWith("+ssh")
+        ? "connectionMariaDBSSH" : "connectionMariaDB";
 
     return `${base}${isDefault ? "Default" : ""}${open ? "Open" : ""}.svg`;
 };

@@ -116,9 +116,6 @@ export class RestdCommands {
         };
 
         return [
-            vscode.commands.registerCommand("mariadb.restd.refresh", () => {
-                this.host.tree.refresh();
-            }),
             command<IConnectionNode>("mariadb.restd.setUp", (node) => {
                 return this.setUp(node);
             }),

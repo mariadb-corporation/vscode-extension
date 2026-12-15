@@ -23,6 +23,7 @@ import {
     deploymentTreeItem,
     type IDeploymentSandboxNode,
     type IDeploymentSources,
+    sandboxesWithDaemons,
 } from "./deploymentsTreeProvider.js";
 import type { IRestdNode } from "./restdTreeProvider.js";
 import type { IconResolver } from "./schemaTree.js";
@@ -131,42 +132,19 @@ export class SandboxesAndDaemonsTreeProvider
      *          where the sandboxes cannot be listed.
      */
     public async rows(): Promise<SandboxOrDaemonNode[]> {
-        // Both at once. A failed listing of the daemons comes back empty:
-        // the sandboxes are still worth showing without them.
-        const daemons = this.#daemons();
-        const sandboxes = await this.sources.sandboxes.nodes();
-        const listed = await daemons;
+        const { sandboxes, daemons } = await sandboxesWithDaemons(
+            this.sources, this.log, "Failed to list the REST Daemons");
         const ports = new Set(sandboxes.map((sandbox) => {
             return sandbox.port;
         }));
 
         return [
-            ...sandboxes.map((sandbox): IDeploymentSandboxNode => {
-                return {
-                    ...sandbox,
-                    daemons: listed.filter((daemon) => {
-                        return daemon.sandbox_port === sandbox.port;
-                    }),
-                };
-            }),
-            ...listed.filter((daemon) => {
+            ...sandboxes,
+            ...daemons.filter((daemon) => {
                 return daemon.sandbox_port === null
                     || !ports.has(daemon.sandbox_port);
             }),
         ];
-    }
-
-    /**
-     * @returns The REST Daemons, or none where they cannot be listed.
-     */
-    async #daemons(): Promise<IRestdNode[]> {
-        try {
-            return await this.sources.daemons.nodes();
-        } catch (error) {
-            this.log(`Failed to list the REST Daemons: ${errorText(error)}`);
-
-            return [];
-        }
     }
 
     /** @returns What the view should say while it has no rows. */

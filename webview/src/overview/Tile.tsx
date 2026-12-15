@@ -38,8 +38,11 @@ export interface ITileProps {
      */
     color?: string;
     title?: string;
-    /** What a click does; handed the tile, for a menu to open below it. */
-    onOpen(tile: HTMLElement): void;
+    /**
+     * What a click does, handed the tile; left out where a click does
+     * nothing.
+     */
+    onOpen?(tile: HTMLElement): void;
     /**
      * A mark over its icon's corner, which does something of its own on a
      * click: a connection's live status being polled, and stopping it.
@@ -88,7 +91,7 @@ export const Tile = (props: ITileProps): preact.JSX.Element => {
             return;
         }
         guard.current = now;
-        props.onOpen(tile);
+        props.onOpen?.(tile);
     };
 
     return (

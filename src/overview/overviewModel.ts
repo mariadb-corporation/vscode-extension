@@ -27,6 +27,12 @@ import type { ConnectionKind, ConnectionColor } from "../mcp/types.js";
 import { schemaNameOfFolder } from "../msm/msmFields.js";
 
 /**
+ * Edit MSM Project, which a project's tile and its page run through
+ * `projectCommand`, as its row's menu has it.
+ */
+export const PROJECT_EDIT_COMMAND = "mariadb.msm.editProject";
+
+/**
  * What the MariaDB Workbench overview shows: every connection and every
  * folder at once, so the page walks the folders without asking the host
  * again. Pure; shared by the webview and the host.

@@ -18,6 +18,8 @@
 import { useState } from "preact/hooks";
 
 import type { IMsmProjectContext } from "../../../../src/msm/msmFields.js";
+import { PROJECT_EDIT_COMMAND }
+    from "../../../../src/overview/overviewModel.js";
 import type {
     IProjectPageRef,
     OverviewWebviewMessage,
@@ -93,7 +95,7 @@ export const ProjectPage = (
     const editProject = (): void => {
         post<OverviewWebviewMessage>({
             type: "projectCommand",
-            command: "mariadb.msm.editProject",
+            command: PROJECT_EDIT_COMMAND,
             projectPath: page.projectPath,
         });
     };

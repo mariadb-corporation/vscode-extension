@@ -481,7 +481,6 @@ describe("activate", () => {
             "mariadb.restd.newDaemon",
             "mariadb.restd.openInBrowser",
             "mariadb.restd.openLog",
-            "mariadb.restd.refresh",
             "mariadb.restd.setUp",
             "mariadb.restd.start",
             "mariadb.restd.stop",

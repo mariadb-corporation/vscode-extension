@@ -738,12 +738,6 @@
         "icon": "$(trash)"
       },
       {
-        "command": "mariadb.restd.refresh",
-        "title": "Refresh REST Daemons",
-        "category": "MariaDB",
-        "icon": "$(refresh)"
-      },
-      {
         "command": "mariadb.restd.setUp",
         "title": "Set Up MariaDB REST Daemon…",
         "category": "MariaDB"
@@ -3383,10 +3377,6 @@
         },
         {
           "command": "mariadb.restd.openInBrowser",
-          "when": "false"
-        },
-        {
-          "command": "mariadb.restd.refresh",
           "when": "false"
         },
         {

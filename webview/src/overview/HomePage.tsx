@@ -23,6 +23,7 @@ import {
     type IOverviewProject,
     type IOverviewProjects,
     type IOverviewSnapshot,
+    PROJECT_EDIT_COMMAND,
 } from "../../../src/overview/overviewModel.js";
 import { STATUS_INTERVAL }
     from "../../../src/overview/instance/instanceStatus.js";
@@ -112,9 +113,6 @@ const commandMenu = <T extends IOverviewCommand>(
         });
 };
 
-/** The command a project tile's Edit button runs, from its row's menu. */
-const PROJECT_EDIT = "mariadb.msm.editProject";
-
 /**
  * @param project An MSM project.
  *
@@ -132,7 +130,9 @@ const projectActions = (project: IOverviewProject): ITileAction[] => {
         });
     };
     const offers = project.menu.some((group) => {
-        return group.some((entry) => { return entry.command === PROJECT_EDIT; });
+        return group.some((entry) => {
+            return entry.command === PROJECT_EDIT_COMMAND;
+        });
     });
 
     return [{
@@ -147,7 +147,7 @@ const projectActions = (project: IOverviewProject): ITileAction[] => {
         label: "Edit MSM Project",
         icon: "codicon codicon-edit",
         disabled: !offers,
-        onClick: () => { run(PROJECT_EDIT); },
+        onClick: () => { run(PROJECT_EDIT_COMMAND); },
     }, {
         label: "Open Schema Diagram",
         icon: "overview-icon-schemaDiagram",
@@ -181,11 +181,13 @@ const deploymentActions = (deployment: IOverviewDeployment): ITileAction[] => {
     const offered = new Set((deployment.menu[0] ?? []).map((entry) => {
         return entry.command;
     }));
-    const run = (command: string): void => {
+    // On the sandbox, or on one of its REST Daemons by its directory.
+    const run = (command: string, directory?: string): void => {
         post<OverviewWebviewMessage>({
             type: "deploymentCommand",
             command,
             port: deployment.port,
+            ...(directory === undefined ? {} : { directory }),
         });
     };
     const item = (label: string, command: string): IContextMenuItem => {
@@ -201,15 +203,7 @@ const deploymentActions = (deployment: IOverviewDeployment): ITileAction[] => {
         icon: "overview-icon-menu",
         onClick: (anchor) => {
             const daemons = commandMenu(deployment.menu.slice(1),
-                (entry) => {
-                    post<OverviewWebviewMessage>({
-                        type: "deploymentCommand",
-                        command: entry.command,
-                        port: deployment.port,
-                        ...(entry.directory === undefined
-                            ? {} : { directory: entry.directory }),
-                    });
-                });
+                (entry) => { run(entry.command, entry.directory); });
             openMenuBelow(anchor, [
                 item("Start", SANDBOX_START),
                 item("Stop", SANDBOX_STOP),
@@ -566,7 +560,6 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                             title={`Sandbox on port ${String(deployment.port)}`}
                             // A click does nothing of its own: the menu is
                             // the hamburger's (the user's call).
-                            onOpen={() => { /* nothing */ }}
                             actions={deploymentActions(deployment)}
                         />
                     );

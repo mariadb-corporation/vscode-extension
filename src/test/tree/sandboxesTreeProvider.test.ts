@@ -21,17 +21,14 @@ import type {
     ISandboxApi,
     ISandboxInstance,
 } from "../../mcp/sandboxApi.js";
-import type { IServerStatus, ServerPhase } from "../../mcp/serverStarter.js";
 import { SandboxStore } from "../../sandboxes/sandboxStore.js";
 import {
     SandboxesTreeProvider,
     SandboxTreeItem,
-    SANDBOXES_VIEW_STATE_CONTEXT_KEY,
     type ISandboxNode,
 } from "../../tree/sandboxesTreeProvider.js";
 import type { IconResolver } from "../../tree/schemaTree.js";
 import {
-    contextKeys,
     resetVscodeMock,
     ThemeIcon,
 } from "../mocks/vscode.js";
@@ -86,27 +83,6 @@ const createApi = (instances: ISandboxInstance[] = []): IFakeSandboxApi => {
     return api;
 };
 
-/** A server startup whose phase a test moves by hand. */
-const createStatus = (): IServerStatus & { set(phase: ServerPhase): void } => {
-    const listeners = new Set<(phase: ServerPhase) => void>();
-    const status = {
-        phase: "stopped" as ServerPhase,
-        onDidChangePhase: (listener: (phase: ServerPhase) => void) => {
-            listeners.add(listener);
-
-            return () => { listeners.delete(listener); };
-        },
-        set: (phase: ServerPhase) => {
-            status.phase = phase;
-            for (const listener of listeners) {
-                listener(phase);
-            }
-        },
-    };
-
-    return status;
-};
-
 const running: ISandboxInstance = {
     port: 3310, version: "12.3.2", status: "running",
 };
@@ -126,15 +102,11 @@ describe("SandboxesTreeProvider", () => {
         logs = [];
     });
 
-    const create = (
-        api: IFakeSandboxApi,
-        status?: IServerStatus,
-    ): SandboxesTreeProvider => {
+    const create = (api: IFakeSandboxApi): SandboxesTreeProvider => {
         return new SandboxesTreeProvider(
             new SandboxStore(() => { return Promise.resolve(api); }),
             resolveIcon,
             (message) => { logs.push(message); },
-            status,
         );
     };
 
@@ -224,45 +196,14 @@ describe("SandboxesTreeProvider", () => {
             ]);
         });
 
-    it("says it is looking until the list comes back", async () => {
-        const provider = create(createApi());
-        expect(contextKeys.get(SANDBOXES_VIEW_STATE_CONTEXT_KEY))
-            .toBe("looking");
-
-        await provider.getChildren();
-
-        expect(contextKeys.get(SANDBOXES_VIEW_STATE_CONTEXT_KEY))
-            .toBe("listed");
-    });
-
-    it("says the listing failed, logging why, and tries again on a new "
-        + "start", async () => {
+    it("logs why the listing failed", async () => {
         const api = createApi();
         api.failing = "list";
-        const status = createStatus();
-        const provider = create(api, status);
+        const provider = create(api);
 
         expect(await provider.getChildren()).toEqual([]);
 
-        expect(provider.state).toBe("failed");
-        expect(contextKeys.get(SANDBOXES_VIEW_STATE_CONTEXT_KEY))
-            .toBe("failed");
         expect(logs).toEqual(["Failed to list the sandboxes: Unknown tool"]);
-
-        status.set("locating");
-        expect(provider.state).toBe("looking");
-    });
-
-    it("follows the server's startup while it has no rows", () => {
-        const status = createStatus();
-        const provider = create(createApi(), status);
-
-        status.set("installing");
-        expect(contextKeys.get(SANDBOXES_VIEW_STATE_CONTEXT_KEY))
-            .toBe("installing");
-
-        status.set("failed");
-        expect(provider.state).toBe("failed");
     });
 
     it("shows a start on the row while it runs", async () => {

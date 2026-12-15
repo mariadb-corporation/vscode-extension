@@ -22,24 +22,12 @@ import type {
     ISandboxDeployOptions,
     ISandboxInstance,
 } from "../mcp/sandboxApi.js";
-import type { IServerStatus } from "../mcp/serverStarter.js";
 import type { ISandboxStore } from "../sandboxes/sandboxStore.js";
 import { errorText } from "../text.js";
 import type { IconResolver } from "./schemaTree.js";
-import { ViewStateTracker, type ViewState } from "./viewState.js";
 
 /** The id the Sandboxes view is contributed under. */
 export const SANDBOXES_VIEW_ID = "mariadb.sandboxes";
-
-/**
- * The context key the Sandboxes view's welcome content switches on, for
- * the same reason the Connections view has one: an empty list means
- * "not asked yet" for as long as the server takes to come up.
- */
-export const SANDBOXES_VIEW_STATE_CONTEXT_KEY = "mariadb.sandboxesView";
-
-/** What the Sandboxes view is showing when it has no rows. */
-export type SandboxesViewState = ViewState;
 
 /** What is being done to a sandbox while its row shows a spinner. */
 export type SandboxAction = "deploying" | "starting" | "stopping" | "deleting";
@@ -178,7 +166,6 @@ export class SandboxesTreeProvider
     readonly #onDidChangeTreeData =
         new vscode.EventEmitter<ISandboxNode | undefined>();
     /** What the view says while it has no rows. */
-    readonly #viewState: ViewStateTracker;
     /** The actions under way, by port. */
     readonly #actions = new Map<number, SandboxAction>();
     /**
@@ -194,18 +181,12 @@ export class SandboxesTreeProvider
      * @param store The sandboxes, kept, and the calls that change them.
      * @param resolveIcon Finds the extension's images, the rows' icons.
      * @param log Where to write a failure.
-     * @param status How the server's startup is going, which is what the
-     *               view says while it has nothing to list yet.
      */
     public constructor(
         private readonly store: ISandboxStore,
         private readonly resolveIcon: IconResolver,
         private readonly log: (message: string) => void,
-        status?: IServerStatus,
-    ) {
-        this.#viewState =
-            new ViewStateTracker(SANDBOXES_VIEW_STATE_CONTEXT_KEY, status);
-    }
+    ) { }
 
     /**
      * Redraws the view from the sandboxes kept.
@@ -246,18 +227,13 @@ export class SandboxesTreeProvider
         }
 
         try {
-            const nodes = await this.nodes();
-            this.#viewState.listed();
-
-            return nodes;
+            return await this.nodes();
         } catch (error) {
-            // Logged, not notified: the view's welcome content says the
-            // listing failed and offers the log, and the Connections view
-            // has already put up a notification when the server itself
-            // could not be started.
+            // Logged, not notified: the Connections view has already put
+            // up a notification when the server itself could not be
+            // started.
             this.log("Failed to list the sandboxes: "
                 + errorText(error));
-            this.#viewState.failed();
 
             return [];
         }
@@ -328,13 +304,6 @@ export class SandboxesTreeProvider
                 this.#deploying.delete(options.port);
             }
         });
-    }
-
-    /**
-     * @returns What the view should say while it has no rows.
-     */
-    public get state(): SandboxesViewState {
-        return this.#viewState.state;
     }
 
     /**
@@ -436,12 +405,9 @@ export class SandboxesTreeProvider
     }
 
     /**
-     * Stops listening to the server's startup.
-     *
      * @returns Nothing.
      */
     public dispose(): void {
-        this.#viewState.dispose();
         this.#onDidChangeTreeData.dispose();
     }
 }

@@ -157,7 +157,7 @@ const setup = async (
         open?: boolean;
         toolAnswers?: Record<string, IToolResult>;
         uris?: string[];
-        /** The REST Daemons view's lookup of a connection's daemon. */
+        /** The REST Daemons' provider's lookup of a connection's daemon. */
         restdUrl?: (uri: string, metadataSchema?: string)
             => Promise<string | undefined>;
         /** An MSM project as the dialogs' source. */
