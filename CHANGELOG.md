@@ -16,9 +16,10 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   The page shows the project's information with its buttons - Open
   Development Script, Prepare Release, Generate Deployment Script, Deploy
   Schema - and below it the project's schemas: its own, opened from the
-  start, and the schemas it references, marked with a link. Their tables,
-  views and other objects are listed from the project, not from a server;
-  a table of the project's own schema opens in the table editor.
+  start, and the schemas it references, marked with a link (they cannot be
+  opened yet). The tables, views and other objects are listed from the
+  project, not from a server; a table opens in the table editor. The page
+  follows the project when its schema is renamed.
 
 ## [26.12.1] - 2026-12-11
 

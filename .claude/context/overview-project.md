@@ -29,6 +29,8 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   project's data (as the view's tree does), the project's schema
   auto-selected, the referenced schemas shown too. **Their icon is the
   `link` codicon for now: the user will design a referenced-schema icon.**
+- **Referenced schemas cannot be selected for now** (the user's call):
+  their objects would do nothing yet.
 
 ## How it behaves
 
@@ -87,14 +89,28 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   `docs/plans/referenced-schemas.md`, mariadb-shell-plugins #196: stored
   references and linked projects of `schemaDependencies`). The `schemas`
   message names them in `referenced`; the section draws them with the
-  link and "(referenced schema)" in the tooltip. Their objects are
-  listed and nothing more: no hover buttons, and a click shows nothing
-  (the controller drops `showObject` / `objectAction` for any schema but
-  the project's own). A shell whose msm keeps no `referenced_schemas`
+  link and "(referenced schema, not browsable yet)" in the tooltip, and
+  **does not open them**: `aria-disabled` (not `disabled`, which would
+  lose the tooltip), dimmed, a click a no-op. The panel's branches for an
+  opened referenced schema (no hover buttons, `onShow` undefined) and the
+  controller's dropping `showObject` / `objectAction` for any schema but
+  the project's own stay, so allowing the selection again is the click
+  handler alone. A shell whose msm keeps no `referenced_schemas`
   lists the project's schema alone.
 - **The project's own objects**: a click shows the object in Object
   Details as selecting its row in the MSM Projects view does; a table has
   Edit Table (the table editor on the project), nothing has Select Rows.
+- **A schema rename follows the project**: renaming before the first
+  release moves the folder (`MsmProjectsTreeProvider.projectMoved`),
+  which fires `onDidMoveProject` before it lists again. Each overview
+  tab posts `projectMoved`; the webview moves its page (`movedPage`) and
+  the project in its listing (`movedProjects`) in one update, so the
+  page is never missing from the list and does not go home, and asks
+  for its controller at the new folder (the page remounts and reads
+  anew). A moved out tab re-keys itself and takes the new title, and
+  after a webview reload starts from its kept page, not the page it was
+  made with. A label that was the old schema (no caption) becomes the
+  new one.
 - **No snapshot yet**: the schema is listed, and each group says so
   (`NO_SNAPSHOT`, pointing at Update Schema Snapshot) in place of its
   objects; not logged.
@@ -110,7 +126,3 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 - No Project Overview command on the MSM Projects view's rows, as
   Instance Overview is on a connection's.
 - No hover actions on a project's tile (Edit, Remove, ...).
-- Renaming a project's schema before its first release moves its
-  folder (`projectMoved`), and the open page, keyed by `projectPath`,
-  counts as gone: the overview goes home, a moved-out tab closes. The
-  page ref should follow the move instead.

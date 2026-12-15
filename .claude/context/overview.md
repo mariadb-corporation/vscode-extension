@@ -157,7 +157,8 @@ handler reads current state and needs no ref of its own.
   action.
 - **A sub-page whose connection is gone** (deleted, or its kind changed),
   or whose MSM project is no longer listed, goes home; a moved out tab
-  closes.
+  closes. A project page follows its project's folder when its schema is
+  renamed (`projectMoved`, see `overview-project.md`).
 - **The home page, back,** is where it was left (its scroll position kept
   while the sub-page showed), or at the place a path step named - a
   section found by its element's id (`sectionId`).
