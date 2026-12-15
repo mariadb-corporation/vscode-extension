@@ -309,11 +309,15 @@ body.vscode-light .overview-title-workbench {
     font-size: 110%;
 }
 
-/* The section's activity bar icon, left of its title. */
+/*
+ * The section's activity bar icon, left of its title: 2px in, as the tiles
+ * below are by their margin.
+ */
 .overview-section-icon {
     flex: none;
     width: 20px;
     height: 20px;
+    margin-left: 2px;
 }
 
 .overview-breadcrumb {
