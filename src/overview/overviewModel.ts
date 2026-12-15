@@ -24,6 +24,13 @@ import {
     subfoldersOf,
 } from "../connections/connectionFolders.js";
 import type { ConnectionKind, ConnectionColor } from "../mcp/types.js";
+import { schemaNameOfFolder } from "../msm/msmFields.js";
+
+/**
+ * Edit MSM Project, which a project's tile and its page run through
+ * `projectCommand`, as its row's menu has it.
+ */
+export const PROJECT_EDIT_COMMAND = "mariadb.msm.editProject";
 
 /**
  * What the MariaDB Workbench overview shows: every connection and every
@@ -108,16 +115,110 @@ export interface IOverviewDeployment {
     path: string;
     /** Its version and state, and its REST Daemons'. */
     description: string;
-    /** Its row's codicon, `vm-running`, with `~spin` while busy. */
-    icon: string;
-    /** The theme color its icon is drawn in, if any: `testing.iconPassed`. */
-    iconColor?: string;
+    /**
+     * Its row's icon (`sandboxIcon`): the extension's image, under
+     * `images/light` without the extension, `sandboxDatabaseRunning`; or a
+     * codicon, `loading~spin` while busy.
+     */
+    icon: { codicon: string } | { image: string };
     /**
      * What its menu offers now: the sandbox's commands, then each REST
      * Daemon's, a group apiece.
      */
     menu: IOverviewCommand[][];
 }
+
+/** An MSM project, as its tile shows it: its row of the MSM Projects view. */
+export interface IOverviewProject {
+    /** The `<schema>.msm.project` folder, which identifies it. */
+    projectPath: string;
+    /** The folder of the MSM Projects list it is filed in; `/` for the top. */
+    path: string;
+    /** Its row's label: its caption, else its schema, else its folder's name. */
+    label: string;
+    /** Its development version, and `MCP` where LLMs may work on it. */
+    description: string;
+    color?: ConnectionColor;
+    /** Its folder is gone: the list still has it. */
+    missing?: boolean;
+    /**
+     * What its menu offers: its MSM Projects row's commands
+     * (`msmProjectCommandGroups`), a group apiece.
+     */
+    menu: IOverviewCommand[][];
+}
+
+/** The MSM Projects list, as the page shows it. */
+export interface IOverviewProjects {
+    projects: IOverviewProject[];
+    /** The folders made with New Folder that hold nothing yet. */
+    customFolders: string[];
+    /** The colors the user gave folders, by path. */
+    folderColors: Record<string, ConnectionColor>;
+}
+
+/**
+ * What the sub-pages are handed of the home page's listings, each once it
+ * was listed: where a page's connection or project is filed, and whether
+ * it is still there.
+ */
+export interface IOverviewListings {
+    snapshot?: IOverviewSnapshot;
+    projects?: IOverviewProjects;
+}
+
+/**
+ * An MSM project's folder moved, its schema renamed before its first
+ * release: the `<schema>.msm.project` folder it was, and the one it is.
+ */
+export interface IProjectMove {
+    from: string;
+    to: string;
+}
+
+/**
+ * @param path A `<schema>.msm.project` folder.
+ *
+ * @returns Its schema.
+ */
+const schemaOfFolder = (path: string): string => {
+    return schemaNameOfFolder(path.split(/[\\/]/u).pop() ?? path);
+};
+
+/**
+ * @param label A moved project's label.
+ * @param move Where it moved.
+ *
+ * @returns Its label after the move: its new schema where the label was
+ *          its old one (no caption), else the same caption.
+ */
+export const movedLabel = (label: string, move: IProjectMove): string => {
+    return label === schemaOfFolder(move.from) ? schemaOfFolder(move.to)
+        : label;
+};
+
+/**
+ * @param projects The MSM Projects list, as listed.
+ * @param move A project's move.
+ *
+ * @returns The list with the project at its new folder, until it is
+ *          listed again.
+ */
+export const movedProjects = (
+    projects: IOverviewProjects,
+    move: IProjectMove,
+): IOverviewProjects => {
+    return {
+        ...projects,
+        projects: projects.projects.map((project) => {
+            return project.projectPath === move.from ? {
+                ...project,
+                projectPath: move.to,
+                label: movedLabel(project.label, move),
+            } : project;
+        }),
+    };
+};
 
 /**
  * @param folders Every folder there is.

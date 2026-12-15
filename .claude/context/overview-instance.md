@@ -17,7 +17,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 | `src/overview/instance/instanceProtocol.ts` | `instanceInfo`, `instanceFailed`, `statusHistory`, `statusPoint`, `statusFailed`, `statusDenied`, `statusStopped`, `schemas` / `schemasFailed`, `objects` / `objectsFailed` (a batch and its `offset`), `accounts` / `accountsFailed` (all on `IBatchMessage` / `IFailedBatchMessage`) to the page; `retry` (Connect), `pauseStatus`, `resumeStatus`, `listSchemas`, `listObjects`, `listAccounts`, `showObject`, `objectAction`, `editSchema` from it; `schemasChanged` to it - inside the overview's `page` messages. |
 | `src/overview/instance/instanceCatalog.ts` | `IInstanceCatalog`, what the Schemas section lists and does (built in `extension.ts`: `db.list_schemas` / `db.list_objects` on the UI Backend session, Object Details' `show` and `reveal`, `runObjectAction`, `editSchema` and `onDidChangeSchemas` - see [schema-editor.md](schema-editor.md) - the view's page sizes: the accounts' is `schemaPageSize`); `listBatch`, a batch and whether more come (asks for one more than the page size); `IBatch<T>`, names or accounts. |
 | `webview/src/overview/instance/InstancePage.tsx` | The page: the Server Status section - the header, the cards, the features and directories - the Schemas section and the User Accounts section. |
-| `webview/src/overview/instance/SchemasSection.tsx` | The Schemas section: the schema grid, the opened schema's panel placed after its row (columns measured from `gridTemplateColumns`), and the groups (`ObjectGroup`). |
+| `webview/src/overview/instance/SchemasSection.tsx` | The Schemas section: the schema grid, the opened schema's panel placed after its row (columns measured from `gridTemplateColumns`), and the groups (`ObjectGroup`). With its `project` prop it is the MSM Project page's too (see [overview-project.md](overview-project.md)): no Add / Edit Schema, the project's schema opened, referenced schemas with a link. |
 | `webview/src/overview/instance/listing.tsx` | What the Schemas and User Accounts listings share: `useListing` (listed once shown and reached, again for a new read or after a failure; a filter typed before kept), `IListState`, `loading`, `withReply` (merges a batch, drops stale ones), `breakable`, `LoadMore`, `ListingNotes`, `FilterBox`. |
 | `webview/src/overview/instance/UsersSection.tsx` | The User Accounts section: `AccountEntry`, the denied note. |
 | `webview/src/overview/ScrollFade.tsx` | A box that scrolls past its height, faded at an edge with more beyond it (`useScrollFades` from `dialogParts.tsx`); the fades let clicks through. |
@@ -34,11 +34,17 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   edge as the lists below: Host, Socket, Port, Version (`version` and
   `version_comment`), Compiled For and Running Since (from `Uptime`, as a
   date and a duration) - `n/a` where the server says nothing.
+  Its title and facts are the shared `page-title` / `page-facts` classes
+  of `webview/src/pageHeader.css`, which the MSM project's information
+  (page and dialog) uses too: restyling one restyles both.
+  **A small edit button right of the "Connection" label** (the user's
+  call; `EditButton`, `page-label-edit`, the `edit` codicon) opens the
+  connection's editor: `connectionAction` `edit`, as the tile's menu.
 - **Server Directories and Available Server Features** are sections of
   their own inside Server Status (`CollapsibleSection` with `minor`:
   `instance.directories`, `instance.features`), collapsed per workspace
   as the rest, and **collapsed until the user expands them** (the user's
-  call: `toggle`'s `startCollapsed`).
+  call: `sectionToggle`'s `startCollapsed`).
 - **Not Reachable** puts a Connect button (the `retry` message) under
   the title; the error is only the state's tooltip. No error text is
   shown in red, neither the server's nor a failed poll's (`statusFailed`
@@ -211,7 +217,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   shown: 32px tall always, they overflowed a section of one short row,
   which then counted as scrolling and stayed faded.
 - **The User Accounts section**, under Schemas (`instance.users`),
-  **collapsed until the user expands it** (`toggle`'s `startCollapsed`,
+  **collapsed until the user expands it** (`sectionToggle`'s `startCollapsed`,
   the user's call) and listed only then - once the server is reached,
   and again after each new read - a spinner (the shared `spinner.css`)
   beside Loading... while the first batch is under way, and in Load

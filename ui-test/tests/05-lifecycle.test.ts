@@ -26,6 +26,7 @@ import {
     openSection,
     runCommand,
     SANDBOX_ROW,
+    SANDBOXES_VIEW,
     SERVER_TIMEOUT,
     treeItem,
     waitFor,
@@ -38,7 +39,7 @@ import {
  */
 describe("Sandbox lifecycle and the MCP server", () => {
     it("stops the sandbox and starts it again", async () => {
-        const sandboxes = await openSection("Sandboxes");
+        const sandboxes = await openSection(SANDBOXES_VIEW);
         const state = async (): Promise<string> => {
             return await (await treeItem(sandboxes, [SANDBOX_ROW]))
                 .getDescription() ?? "";
@@ -57,7 +58,7 @@ describe("Sandbox lifecycle and the MCP server", () => {
         await waitFor(async () => {
             return (await state()).includes("running");
         }, "the sandbox to start", SERVER_TIMEOUT);
-        await runCommand("MariaDB: Refresh Sandboxes");
+        await runCommand("MariaDB: Refresh Sandboxes & REST Daemons");
         assert.match(await state(), /running/);
     });
 

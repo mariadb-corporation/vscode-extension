@@ -81,13 +81,17 @@ dba@localhost:3310/world      connection (icon by scheme; "default" if default)
 - **A connection row is labelled `connectionLabel(uri)`**: the URI without
   its scheme and without its `?options`, so `user@host:port/schema`. The
   scheme is shown by the icon instead - `connectionMariaDB`,
-  `connectionMariaDBSSH`, `connectionMySQL`, `connectionMySQLSSH` (`mysqlx`
-  borrows the MySQL one) - and the whole URI is the tooltip and what
+  `connectionMariaDBSSH` (MySQL's schemes, `mysqlx` too, get the same:
+  their own pictures were removed, the user's call) - and the whole URI
+  is the tooltip and what
   Copy Connection URI puts on the clipboard. Two connections differing only
   in scheme or options can therefore share a label; it is a caption, never
   a key - everything still goes by `node.uri`. The DEFAULT connection
   gets the `...Default.svg` variant of its scheme's icon
-  (`connectionIconFor`), as well as "default" in its description.
+  (`connectionIconFor`), as well as "default" in its description. An open
+  connection gets the `...Open.svg` one (`connectionMariaDBSSHDefaultOpen`
+  for both; a green dot, so multi-color). The overview's tiles keep the
+  closed ones: they do not know which connections are open.
   `mariadbConnection.svg` is gone; the Connections and Results views'
   own icons in `package.json` are `connectionMariaDB.svg`.
 - Icons are the MySQL Shell extension's, copied into `images/light` and

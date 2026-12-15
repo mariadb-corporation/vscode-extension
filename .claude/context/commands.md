@@ -34,13 +34,13 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 | `mariadb.clearDefaultConnection` | Clear Default Connection | Connection context menu |
 | `mariadb.newDeployment` | New Deployment… | MariaDB Deployments view title (`+`); its welcome content (as Create or Import a Deployment...); the palette. Opens the New Deployment wizard (see [deployments.md](deployments.md)) |
 | `mariadb.refreshDeployments` | Refresh Deployments | MariaDB Deployments view title; Retry in its failed welcome content. Reads the sandboxes and REST Daemons again. Hidden from the palette |
-| `mariadb.addSandbox` | New Sandbox… | Sandboxes view title (`+`); the view's welcome content; the wizard's MariaDB Sandbox Instance |
-| `mariadb.refreshSandboxes` | Refresh Sandboxes | Sandboxes view title; Retry in its failed welcome content |
+| `mariadb.addSandbox` | New Sandbox… | Sandboxes & REST Daemons view title (`sandboxDatabaseAdd.svg`); the view's welcome content; the wizard's MariaDB Sandbox Instance |
+| `mariadb.restd.newDaemon` | New REST Daemon… | Sandboxes & REST Daemons view title (`restDaemonAdd.svg`); the view's welcome content. Asks which stored connection, then opens Set Up MariaDB REST Daemon on it |
+| `mariadb.refreshSandboxes` | Refresh Sandboxes & REST Daemons | Sandboxes & REST Daemons view title; Retry in its failed welcome content. Reads both lists again |
 | `mariadb.startSandbox` | Start Sandbox | Inline on, and context menu of, a STOPPED sandbox. The sandbox and REST Daemon row commands show in the Deployments view too |
 | `mariadb.stopSandbox` | Stop Sandbox | Inline on, and context menu of, a RUNNING sandbox |
 | `mariadb.deleteSandbox` | Delete Sandbox | Inline on, and context menu of, every sandbox not busy. Asks first; stops a running one before deleting |
 | `mariadb.restd.setUp` | Set Up MariaDB REST Daemon… | Context menu of a CONNECTED connection (`7_mrs`). Opens the `restd` MRS dialog (see [restd.md](restd.md)) |
-| `mariadb.restd.refresh` | Refresh REST Daemons | REST Daemons view title; Retry in its failed welcome content |
 | `mariadb.restd.start` | Start REST Daemon | Inline on, and context menu of, a STOPPED daemon |
 | `mariadb.restd.stop` | Stop REST Daemon | Inline on, and context menu of, a RUNNING daemon |
 | `mariadb.restd.openInBrowser` | Open in Browser | Context menu of a RUNNING daemon: its `https://localhost:<port>` |

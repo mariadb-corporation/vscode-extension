@@ -24,6 +24,7 @@ import { posted } from "./setup.js";
 import type {
     IOverviewConnection,
     IOverviewDeployment,
+    IOverviewProject,
 } from "../../src/overview/overviewModel.js";
 import type { OverviewHostMessage }
     from "../../src/overview/overviewProtocol.js";
@@ -107,6 +108,32 @@ const click = async (element: Element): Promise<void> => {
     });
 };
 
+/**
+ * @param title A section's title.
+ *
+ * @returns The captions of that section's tiles.
+ */
+const sectionTiles = (title: string): string[] => {
+    const section = host.querySelector(`section[aria-label="${title}"]`);
+
+    return [...section?.querySelectorAll(".overview-tile-caption") ?? []]
+        .map((caption) => { return caption.textContent ?? ""; });
+};
+
+/**
+ * @param label A section heading's button's tooltip.
+ *
+ * @returns The button.
+ */
+const action = (label: string): Element => {
+    const found = host.querySelector(`button[aria-label="${label}"]`);
+    if (!found) {
+        throw new Error(`No button '${label}'.`);
+    }
+
+    return found;
+};
+
 /** @returns The breadcrumb's steps. */
 const crumbs = (section = 0): string[] => {
     const breadcrumb = host.querySelectorAll(".overview-breadcrumb")[section];
@@ -158,6 +185,8 @@ describe("OverviewApp", () => {
                 "overview-message",
                 "overview-heading",
                 "overview-message",
+                "overview-heading",
+                "overview-message",
             ]);
             expect(host.querySelector(".overview-content-title")?.textContent
                 ?.trim()).toBe("Database Connections");
@@ -187,7 +216,7 @@ describe("OverviewApp", () => {
         expect(tiles()).toContain("connection: root@localhost:3306");
     });
 
-    it("shows folders first, then connections, then New Connection",
+    it("shows folders first, then connections",
         async () => {
             await mount();
 
@@ -195,7 +224,6 @@ describe("OverviewApp", () => {
                 "folder: Empty",
                 "folder: Production",
                 "connection: root@localhost:3306",
-                "createNew: New Connection",
             ]);
             expect(tile("root@localhost:3306")
                 .querySelector(".overview-tile-description")?.textContent)
@@ -233,7 +261,6 @@ describe("OverviewApp", () => {
             expect(tiles()).toEqual([
                 "back: Back",
                 "connection: Shop",
-                "createNew: New Connection",
             ]);
             expect(tile("Shop").querySelector(".overview-tile-description")
                 ?.textContent).toBe("app@db:3307/shop · MCP");
@@ -295,7 +322,7 @@ describe("OverviewApp", () => {
         await mount();
         await click(tile("Production"));
 
-        await click(tile("New Connection"));
+        await click(action("New Connection..."));
 
         expect(posted).toContainEqual(
             { type: "newConnection", folder: "/Production" });
@@ -371,7 +398,6 @@ describe("OverviewApp", () => {
             expect(crumbs()).toEqual(["/"]);
             expect(tiles()).toEqual([
                 "connection: root@localhost:3306",
-                "createNew: New Connection",
             ]);
         });
 
@@ -393,7 +419,6 @@ describe("OverviewApp", () => {
         expect(tiles()).toEqual([
             "back: Back",
             "connection: Shop",
-            "createNew: New Connection",
         ]);
     });
 
@@ -438,13 +463,176 @@ describe("OverviewApp", () => {
     });
 });
 
+describe("MSM Projects", () => {
+    const SHOP_PROJECT: IOverviewProject = {
+        projectPath: "/work/shop.msm.project",
+        path: "/Web",
+        label: "shop",
+        description: "1.0.1 · MCP",
+        color: "green",
+        // What the host worked out its row's menu offers.
+        menu: [
+            [
+                { command: "mariadb.msm.showProjectInformation",
+                    title: "Show MSM Project Information..." },
+                { command: "mariadb.msm.openSchemaDiagram",
+                    title: "Open Schema Diagram..." },
+            ],
+            [{ command: "mariadb.msm.editProject",
+                title: "Edit MSM Project..." }],
+            [{ command: "mariadb.msm.removeFromProjects",
+                title: "Remove from MSM Projects" }],
+        ],
+    };
+    const OLD_PROJECT: IOverviewProject = {
+        projectPath: "/gone/old.msm.project",
+        path: "/",
+        label: "old",
+        description: "missing",
+        missing: true,
+        menu: [[{ command: "mariadb.msm.removeFromProjects",
+            title: "Remove from MSM Projects" }]],
+    };
+
+    const mountProjects = async (): Promise<void> => {
+        await mount(false);
+        await send({
+            type: "projects",
+            projects: [OLD_PROJECT, SHOP_PROJECT],
+            customFolders: ["/Later"],
+            folderColors: { "/Web": "blue" },
+        });
+    };
+
+    it("is looked for between the connections and the deployments",
+        async () => {
+            await mount(false);
+
+            expect(host.textContent).toContain(
+                "Looking for MariaDB schema management projects...");
+            expect(sectionTiles("MSM Projects")).toEqual([]);
+        });
+
+    it("files the projects in their folders, as the MSM Projects view "
+        + "does", async () => {
+        await mountProjects();
+
+        expect(sectionTiles("MSM Projects"))
+            .toEqual(["Later", "Web", "old"]);
+        // A folder's color tints it; a missing project warns.
+        expect(tile("Web").style.getPropertyValue("--tile-color"))
+            .toBe("var(--vscode-charts-blue)");
+        expect(tile("old").querySelector(".codicon-warning")).not.toBeNull();
+        expect(tile("old").querySelector(".overview-tile-description")
+            ?.textContent).toBe("missing");
+
+        await click(tile("Web"));
+
+        expect(sectionTiles("MSM Projects"))
+            .toEqual(["Back", "shop"]);
+        expect(crumbs(1)).toEqual(["/", "Web /"]);
+        const shop = tile("shop");
+        expect(shop.classList.contains("overview-tile-project")).toBe(true);
+        expect(shop.classList.contains("colored")).toBe(true);
+        expect(shop.querySelector(".overview-icon-msmProject")).not.toBeNull();
+        expect(shop.querySelector(".overview-tile-description")?.textContent)
+            .toBe("1.0.1 · MCP");
+        expect(shop.dataset.tooltip).toBe("/work/shop.msm.project");
+    });
+
+    it("opens a project's page on its tile, and New MSM Project in the "
+        + "folder shown", async () => {
+        await mountProjects();
+        await click(tile("Web"));
+        posted.length = 0;
+
+        await click(action("New MSM Project..."));
+        expect(posted).toEqual([{ type: "newProject", folder: "/Web" }]);
+
+        await click(tile("shop"));
+        // Its page, and its row shown in the MSM Projects view.
+        expect(posted.slice(-2)).toEqual([
+            { type: "revealProject", projectPath: "/work/shop.msm.project" },
+            { type: "openPage", page: { kind: "project",
+                projectPath: "/work/shop.msm.project", label: "shop" } },
+        ]);
+        expect(host.querySelector(".overview-page-path")?.textContent)
+            .toBe("Overview/MSM Projects/Web/MSM Project (shop)");
+    });
+
+    it("offers its row's commands over a project's tile", async () => {
+        await mountProjects();
+        await click(tile("Web"));
+        posted.length = 0;
+        const buttons = (caption: string): Array<[string | null, boolean]> => {
+            return [...tile(caption).querySelectorAll<HTMLButtonElement>(
+                ".overview-tile-action")].map((button) => {
+                return [button.getAttribute("aria-label"), button.disabled];
+            });
+        };
+
+        expect(buttons("shop")).toEqual([
+            ["More Actions", false],
+            ["Edit MSM Project", false],
+            ["Open Schema Diagram", false],
+        ]);
+        expect(tile("shop").querySelector(".overview-icon-schemaDiagram"))
+            .not.toBeNull();
+
+        await click(tile("shop")
+            .querySelector("[aria-label='More Actions']")!);
+        const menu = [...document.querySelectorAll(
+            ".copyMenuItem, .copyMenuSeparator")];
+        expect(menu.map((item) => { return item.textContent; })).toEqual([
+            "Show MSM Project Information...", "Open Schema Diagram...", "",
+            "Edit MSM Project...", "",
+            "Remove from MSM Projects",
+        ]);
+        // The menu and the buttons open no page.
+        expect(posted).toEqual([]);
+
+        await click(menu[5]!);
+        await click(tile("shop")
+            .querySelector("[aria-label='Edit MSM Project']")!);
+        await click(tile("shop")
+            .querySelector("[aria-label='Open Schema Diagram']")!);
+        expect(posted).toEqual([
+            { type: "projectCommand",
+                command: "mariadb.msm.removeFromProjects",
+                projectPath: "/work/shop.msm.project" },
+            { type: "projectCommand", command: "mariadb.msm.editProject",
+                projectPath: "/work/shop.msm.project" },
+            { type: "projectDiagram",
+                projectPath: "/work/shop.msm.project" },
+        ]);
+    });
+
+    it("offers a missing project's tile only its removal", async () => {
+        await mountProjects();
+
+        expect([...tile("old").querySelectorAll<HTMLButtonElement>(
+            ".overview-tile-action")].map((button) => {
+            return button.disabled;
+        })).toEqual([false, true, true]);
+    });
+
+    it("says why the projects could not be listed", async () => {
+        await mount(false);
+
+        await send({ type: "failed", section: "projects",
+            message: "no msm" });
+
+        expect(host.textContent).toContain(
+            "The schema management projects could not be listed: no msm");
+    });
+});
+
 describe("Database Deployments", () => {
     const SANDBOX: IOverviewDeployment = {
         port: 3310,
         path: "/Sandboxes",
         description: "13.1.1 · running · REST Daemon running",
-        icon: "vm-running",
-        iconColor: "testing.iconPassed",
+        icon: { image: "sandboxDatabaseRunning" },
         // What the host worked out the sandbox and its daemon offer now.
         menu: [
             [
@@ -467,10 +655,7 @@ describe("Database Deployments", () => {
 
     /** @returns The captions of the Database Deployments section's tiles. */
     const deploymentTiles = (): string[] => {
-        const [, section] = host.querySelectorAll(".overview-tiles");
-
-        return [...section?.querySelectorAll(".overview-tile-caption") ?? []]
-            .map((caption) => { return caption.textContent ?? ""; });
+        return sectionTiles("Database Deployments");
     };
 
     it("is looked for below the connections, until listed", async () => {
@@ -478,90 +663,161 @@ describe("Database Deployments", () => {
 
         const titles = [...host.querySelectorAll(".overview-content-title")]
             .map((title) => { return title.textContent?.trim(); });
-        expect(titles).toEqual(["Database Connections",
+        expect(titles).toEqual(["Database Connections", "MSM Projects",
             "Database Deployments"]);
         expect(host.textContent).toContain("Looking for MariaDB deployments");
     });
 
-    it("files the sandboxes in their folder, with New Deployment",
+    it("files the sandboxes in their folder",
         async () => {
             await mountDeployments();
             await click(tile("Back"));
 
-            expect(deploymentTiles()).toEqual(["Sandboxes", "New Deployment"]);
+            expect(deploymentTiles()).toEqual(["Sandboxes"]);
 
             await click(tile("Sandboxes"));
 
             expect(deploymentTiles()).toEqual(
-                ["Back", "localhost:3310", "New Deployment"]);
-            expect(crumbs(1)).toEqual(["/", "Sandboxes /"]);
+                ["Back", "localhost:3310"]);
+            expect(crumbs(2)).toEqual(["/", "Sandboxes /"]);
             // The connections' section stays where it was.
             expect(crumbs(0)).toEqual(["/"]);
             const sandbox = tile("localhost:3310");
             expect(sandbox.querySelector(".overview-tile-description")
                 ?.textContent).toBe("13.1.1 · running · REST Daemon running");
-            // Its row's codicon, in its row's color.
-            const icon = sandbox.querySelector<HTMLElement>(
-                ".codicon-vm-running")!;
-            expect(icon.style.color).toBe("var(--vscode-testing-iconPassed)");
+            // Its row's image, drawn as a mask.
+            expect(sandbox.querySelector(
+                ".overview-tile-icon.overview-icon-sandboxDatabaseRunning"))
+                .not.toBeNull();
         });
 
-    it("opens a sandbox's menu on its tile: what the host sent, by group",
+    it("opens no menu on a click on its tile, only from its hamburger",
         async () => {
             await mountDeployments();
             posted.length = 0;
 
             await click(tile("localhost:3310"));
-            const menu = [...document.querySelectorAll(
-                ".copyMenuItem, .copyMenuSeparator")];
 
-            expect(menu.map((item) => { return item.textContent; })).toEqual([
-                "Stop Sandbox",
-                "Delete Sandbox",
-                "",
-                "Stop REST Daemon",
-                "Open REST Daemon Log",
+            expect(document.querySelectorAll(".copyMenuItem")).toHaveLength(0);
+            expect(posted).toEqual([]);
+        });
+
+    it("offers a sandbox's own commands over its tile, as the host does",
+        async () => {
+            await mountDeployments();
+            posted.length = 0;
+            const buttons = (): Array<[string | null, boolean]> => {
+                return [...tile("localhost:3310").querySelectorAll<
+                    HTMLButtonElement>(".overview-tile-action")]
+                    .map((button) => {
+                        return [button.getAttribute("aria-label"),
+                            button.disabled];
+                    });
+            };
+
+            // Running: Stop, not Start.
+            expect(buttons()).toEqual([
+                ["More Actions", false],
+                ["Start Sandbox", true],
+                ["Stop Sandbox", false],
+            ]);
+
+            await click(tile("localhost:3310")
+                .querySelector("[aria-label='More Actions']")!);
+            const menu = [...document.querySelectorAll<HTMLButtonElement>(
+                ".copyMenuItem, .copyMenuSeparator")];
+            // The sandbox's own, then its REST Daemon's in a submenu.
+            expect(menu.map((item) => {
+                return [item.textContent, item.disabled ?? false];
+            })).toEqual([
+                ["Start", true], ["Stop", false], ["", false],
+                ["Delete ...", false], ["", false],
+                ["REST Daemon", false],
             ]);
             expect(posted).toEqual([]);
 
-            await click(menu[3]!);
-            expect(posted).toEqual([{
-                type: "deploymentCommand",
-                command: "mariadb.restd.stop",
-                port: 3310,
-                directory: "/restd/8443",
-            }]);
+            // Its commands as the host sent them.
+            await click(menu[5]!);
+            expect(posted).toEqual([]);
+            const daemon = [...document.querySelectorAll<HTMLButtonElement>(
+                ".copySubmenu .copyMenuItem")];
+            expect(daemon.map((item) => { return item.textContent; }))
+                .toEqual(["Stop REST Daemon", "Open REST Daemon Log"]);
+
+            await click(daemon[0]!);
+            expect(posted).toEqual([{ type: "deploymentCommand",
+                command: "mariadb.restd.stop", port: 3310,
+                directory: "/restd/8443" }]);
+            posted.length = 0;
+
+            await click(tile("localhost:3310")
+                .querySelector("[aria-label='More Actions']")!);
+            await click(document.querySelectorAll(".copyMenuItem")[2]!);
+            await click(tile("localhost:3310")
+                .querySelector("[aria-label='Stop Sandbox']")!);
+            expect(posted).toEqual([
+                { type: "deploymentCommand",
+                    command: "mariadb.deleteSandbox", port: 3310 },
+                { type: "deploymentCommand",
+                    command: "mariadb.stopSandbox", port: 3310 },
+            ]);
+
+            // Busy: nothing.
+            await send({ type: "deployments", deployments: [
+                { ...SANDBOX, icon: { codicon: "loading~spin" },
+                    menu: [[]] },
+            ] });
+            expect(buttons()).toEqual([
+                ["More Actions", false],
+                ["Start Sandbox", true],
+                ["Stop Sandbox", true],
+            ]);
         });
 
-    it("opens no menu where nothing applies, and spins while busy",
+    it("disables REST Daemon for a sandbox with none set up",
         async () => {
             await mount(false);
             await send({ type: "deployments", deployments: [
-                { ...SANDBOX, icon: "loading~spin", menu: [[]] },
+                { ...SANDBOX, description: "13.1.1 · running",
+                    menu: [SANDBOX.menu[0]!] },
             ] });
 
-            await click(tile("localhost:3310"));
-
-            expect(document.querySelectorAll(".copyMenuItem")).toHaveLength(0);
-            expect(tile("localhost:3310").querySelector(
-                ".codicon-loading.codicon-modifier-spin")).not.toBeNull();
+            await click(tile("localhost:3310")
+                .querySelector("[aria-label='More Actions']")!);
+            const daemon = [...document.querySelectorAll<HTMLButtonElement>(
+                ".copyMenuItem")].find((item) => {
+                return item.textContent === "REST Daemon";
+            });
+            expect(daemon?.disabled).toBe(true);
+            await click(daemon!);
+            expect(document.querySelector(".copySubmenu")).toBeNull();
         });
+
+    it("spins while busy", async () => {
+        await mount(false);
+        await send({ type: "deployments", deployments: [
+            { ...SANDBOX, icon: { codicon: "loading~spin" }, menu: [[]] },
+        ] });
+
+        expect(tile("localhost:3310").querySelector(
+            ".codicon-loading.codicon-modifier-spin")).not.toBeNull();
+    });
 
     it("starts in the folder of its one sandbox, and stays there",
         async () => {
             await mount(false);
             await send({ type: "deployments", deployments: [] });
-            expect(deploymentTiles()).toEqual(["New Deployment"]);
+            expect(deploymentTiles()).toEqual([]);
 
             // The first sandbox, made from the overview.
             await send({ type: "deployments", deployments: [SANDBOX] });
-            expect(crumbs(1)).toEqual(["/", "Sandboxes /"]);
+            expect(crumbs(2)).toEqual(["/", "Sandboxes /"]);
 
             await send({ type: "deployments", deployments: [
                 SANDBOX, { ...SANDBOX, port: 3311 },
             ] });
             expect(deploymentTiles()).toEqual(
-                ["Back", "localhost:3310", "localhost:3311", "New Deployment"]);
+                ["Back", "localhost:3310", "localhost:3311"]);
         });
 
     it("stays at the top level once the user went back to it", async () => {
@@ -570,14 +826,14 @@ describe("Database Deployments", () => {
 
         await send({ type: "deployments", deployments: [SANDBOX] });
 
-        expect(crumbs(1)).toEqual(["/"]);
+        expect(crumbs(2)).toEqual(["/"]);
     });
 
     it("opens the New Deployment wizard", async () => {
         await mountDeployments();
         posted.length = 0;
 
-        await click(tile("New Deployment"));
+        await click(action("New Deployment..."));
 
         expect(posted).toEqual([{ type: "newDeployment" }]);
     });
@@ -591,4 +847,175 @@ describe("Database Deployments", () => {
         expect(host.textContent)
             .toContain("The deployments could not be listed: no sandboxes");
     });
+});
+
+describe("The home page's sections", () => {
+    /**
+     * @param title A section's title.
+     *
+     * @returns Its heading's button, which collapses and expands it.
+     */
+    const toggle = (title: string): HTMLButtonElement => {
+        return host.querySelector<HTMLButtonElement>(
+            `section[aria-label="${title}"] .overview-content-title`)!;
+    };
+
+    it("collapse and expand by their title, the twistie left of their "
+        + "icon, kept by the host", async () => {
+        await mount(false);
+        const connections = toggle("Database Connections");
+        expect(connections.getAttribute("aria-expanded")).toBe("true");
+        expect([...connections.children].map((child) => {
+            return child.className;
+        })).toEqual([
+            "overview-section-twistie codicon codicon-chevron-down",
+            "overview-section-icon overview-section-icon-connections",
+        ]);
+
+        posted.length = 0;
+        await click(connections);
+
+        expect(posted).toEqual([{ type: "setCollapsed",
+            section: "home.connections", collapsed: true }]);
+        expect(connections.getAttribute("aria-expanded")).toBe("false");
+        expect(connections.firstElementChild?.classList
+            .contains("codicon-chevron-right")).toBe(true);
+        // Its tiles and its folder trail go; the others' stay.
+        expect(sectionTiles("Database Connections")).toEqual([]);
+        expect(host.querySelector(
+            "section[aria-label='Database Connections'] .overview-breadcrumb"))
+            .toBeNull();
+        expect(host.querySelector(
+            "section[aria-label='Database Connections']")?.classList
+            .contains("collapsed")).toBe(true);
+
+        // As another tab collapsed them: the host's state.
+        await send({ type: "collapsed", sections: {
+            "home.connections": false, "home.deployments": true } });
+        expect(sectionTiles("Database Connections")).not.toEqual([]);
+        expect(toggle("Database Deployments").getAttribute("aria-expanded"))
+            .toBe("false");
+    });
+
+    it("opens the section a sub-page's path goes to", async () => {
+        await mount(false);
+        await send({ type: "collapsed",
+            sections: { "home.connections": true } });
+        await send({ type: "showHome",
+            target: { section: "connections", folder: "/" } });
+
+        expect(toggle("Database Connections").getAttribute("aria-expanded"))
+            .toBe("true");
+        expect(posted).toContainEqual({ type: "setCollapsed",
+            section: "home.connections", collapsed: false });
+    });
+});
+
+describe("The home page's section headings", () => {
+    /**
+     * @param title A section's title.
+     *
+     * @returns The tooltips of the buttons at its heading's right end.
+     */
+    const actions = (title: string): string[] => {
+        return [...host.querySelectorAll(`section[aria-label="${title}"] `
+            + ".overview-heading-actions > button")].map((button) => {
+            return button.getAttribute("aria-label") ?? "";
+        });
+    };
+
+    /**
+     * @param title A section's title.
+     * @param label One of its heading's buttons.
+     *
+     * @returns The button.
+     */
+    const actionIn = (title: string, label: string): Element => {
+        return host.querySelector(`section[aria-label="${title}"] `
+            + `.overview-heading-actions > [aria-label="${label}"]`)!;
+    };
+
+    it("have New, Open and New Folder, then the filter last, in place of "
+        + "a New tile", async () => {
+        await mount(false);
+
+        expect(actions("Database Connections")).toEqual([
+            "New Connection...", "New Folder...", "Filter the connections"]);
+        expect(actions("MSM Projects")).toEqual([
+            "New MSM Project...", "Open MSM Project...", "New Folder...",
+            "Filter the schema management projects"]);
+        // The deployments' folders are the view's own.
+        expect(actions("Database Deployments")).toEqual([
+            "New Deployment...", "Filter the deployments"]);
+        // Dimmed as a view's actions are: their icons, by the stylesheet.
+        expect(host.querySelector(".overview-heading-actions .codicon"))
+            .not.toBeNull();
+        expect(host.querySelector(".overview-tile-createNew")).toBeNull();
+
+        await click(tile("Production"));
+        posted.length = 0;
+        await click(actionIn("Database Connections", "New Folder..."));
+        await click(actionIn("MSM Projects", "New Folder..."));
+        await click(actionIn("MSM Projects", "Open MSM Project..."));
+        expect(posted).toEqual([
+            { type: "newFolder", section: "connections",
+                folder: "/Production" },
+            { type: "newFolder", section: "projects", folder: "/" },
+            { type: "openProject", folder: "/" },
+        ]);
+    });
+
+    it("filter the folder shown by the start of the names, whatever their "
+        + "case", async () => {
+        await mount(false);
+        posted.length = 0;
+        await click(actionIn("Database Connections",
+            "Filter the connections"));
+        const filter = host.querySelector<HTMLInputElement>(
+            "section[aria-label='Database Connections'] .schema-filter")!;
+        const type = async (text: string): Promise<void> => {
+            await act(async () => {
+                filter.value = text;
+                filter.dispatchEvent(new Event("input", { bubbles: true }));
+                await Promise.resolve();
+            });
+            await act(async () => {
+                await new Promise((resolve) => { setTimeout(resolve, 300); });
+            });
+        };
+
+        await type("pro");
+        expect(sectionTiles("Database Connections")).toEqual(["Production"]);
+
+        await type("ROOT");
+        expect(sectionTiles("Database Connections"))
+            .toEqual(["root@localhost:3306"]);
+
+        await type("x");
+        expect(sectionTiles("Database Connections")).toEqual([]);
+        expect(host.querySelector("section[aria-label='Database Connections']")
+            ?.textContent).toContain("No name here starts with \"x\".");
+        // Nothing is asked of the host: the page has every connection.
+        expect(posted.filter((message) => {
+            return (message as { type: string }).type !== "setCollapsed";
+        })).toEqual([]);
+    });
+
+    it("say so where there is nothing, and where a folder is empty",
+        async () => {
+            await mount(false);
+            await send({ type: "projects", projects: [],
+                customFolders: ["/Later"], folderColors: {} });
+
+            expect(sectionTiles("MSM Projects")).toEqual(["Later"]);
+            await click(tile("Later"));
+            expect(sectionTiles("MSM Projects")).toEqual(["Back"]);
+            expect(host.querySelector("section[aria-label='MSM Projects']")
+                ?.textContent).toContain("This folder is empty.");
+
+            await send({ type: "deployments", deployments: [] });
+            expect(host.querySelector(
+                "section[aria-label='Database Deployments']")?.textContent)
+                .toContain("No deployments yet.");
+        });
 });

@@ -87,6 +87,7 @@ import {
 import type { ITaskStarted, ITaskState } from "../mcp/taskApi.js";
 import type { IFollowOptions } from "../util/taskMonitor.js";
 import { pickFolder } from "../webview/dialogPanel.js";
+import type { IMsmOpenMessage } from "./msmProtocol.js";
 import {
     msmFolderOf,
     type MsmProjectsNode,
@@ -1179,6 +1180,24 @@ export class MsmCommands {
     }
 
     /**
+     * What a Project Information button opens, on the project it shows.
+     *
+     * @param what The development script, or one of the project's dialogs.
+     * @param project The project, as read.
+     */
+    public async openFrom(
+        what: IMsmOpenMessage["what"],
+        project: IMsmProjectContext,
+    ): Promise<void> {
+        if (what === "developmentFile") {
+            await this.#showFile(project.schemaDevelopmentFilePath);
+        } else {
+            // In its place, on the project as read.
+            await this.#show(what, project);
+        }
+    }
+
+    /**
      * Opens a dialog on a project read already.
      *
      * @param kind The dialog.
@@ -1208,15 +1227,7 @@ export class MsmCommands {
         switch (kind) {
             case "info": {
                 show({ kind, values: {} }, {
-                    open: async (what) => {
-                        if (what === "developmentFile") {
-                            await this.#showFile(
-                                project.schemaDevelopmentFilePath);
-                        } else {
-                            // In its place, on the project as read.
-                            await this.#show(what, project);
-                        }
-                    },
+                    open: (what) => { return this.openFrom(what, project); },
                 });
                 break;
             }

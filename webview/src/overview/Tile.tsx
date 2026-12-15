@@ -24,7 +24,7 @@ const CLICK_GUARD_MS = 200;
 
 /** One tile: what it is, and what a click on it does. */
 export interface ITileProps {
-    variant: "connection" | "deployment" | "folder" | "back" | "createNew";
+    variant: "connection" | "project" | "deployment" | "folder" | "back";
     caption: string;
     description: string;
     /**
@@ -33,15 +33,16 @@ export interface ITileProps {
      */
     icon: string;
     /**
-     * Its color, as `--tile-color`: down a connection's left edge, over a
-     * folder's whole tile.
+     * Its color, as `--tile-color`: down a connection's or a project's
+     * left edge, over a folder's whole tile.
      */
     color?: string;
-    /** Its icon's color, a theme color's CSS variable. */
-    iconColor?: string;
     title?: string;
-    /** What a click does; handed the tile, for a menu to open below it. */
-    onOpen(tile: HTMLElement): void;
+    /**
+     * What a click does, handed the tile; left out where a click does
+     * nothing.
+     */
+    onOpen?(tile: HTMLElement): void;
     /**
      * A mark over its icon's corner, which does something of its own on a
      * click: a connection's live status being polled, and stopping it.
@@ -50,12 +51,23 @@ export interface ITileProps {
         label: string;
         onClick(): void;
     };
-    /** The actions shown on hover; a connection's tile only. */
-    actions?: {
-        onMenu(anchor: HTMLElement): void;
-        onSqlEditor(): void;
-        onNotebook(): void;
-    };
+    /**
+     * The buttons shown on hover, top to bottom, the first its menu: a
+     * connection's and a sandbox's tile.
+     */
+    actions?: ITileAction[];
+}
+
+/** One of a tile's hover buttons. */
+export interface ITileAction {
+    /** Its tooltip and accessible name: `More Actions`. */
+    label: string;
+    /** Its picture's classes: `overview-icon-<file>`, or a codicon's. */
+    icon: string;
+    /** Whether it does nothing now: a running sandbox's Start. */
+    disabled?: boolean;
+    /** What a click does; handed the button, for a menu to open below it. */
+    onClick(anchor: HTMLElement): void;
 }
 
 /**
@@ -67,8 +79,8 @@ export interface ITileProps {
  * @returns The tile.
  */
 export const Tile = (props: ITileProps): preact.JSX.Element => {
-    const { variant, caption, description, icon, color, iconColor, badge,
-        actions } = props;
+    const { variant, caption, description, icon, color, badge, actions } =
+        props;
     const guard = useRef(0);
     const actionsRef = useRef<HTMLDivElement>(null);
 
@@ -79,7 +91,7 @@ export const Tile = (props: ITileProps): preact.JSX.Element => {
             return;
         }
         guard.current = now;
-        props.onOpen(tile);
+        props.onOpen?.(tile);
     };
 
     return (
@@ -100,20 +112,15 @@ export const Tile = (props: ITileProps): preact.JSX.Element => {
                 if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
                     open(event.currentTarget);
-                } else if (event.key === "a" && actions
+                } else if (event.key === "a" && actions?.[0]
                     && actionsRef.current) {
                     // The MySQL Shell's shortcut: A opens the tile's menu.
                     event.preventDefault();
-                    actions.onMenu(actionsRef.current);
+                    actions[0].onClick(actionsRef.current);
                 }
             }}
         >
-            <span
-                class={`overview-tile-icon ${icon}`}
-                style={iconColor === undefined ? undefined : {
-                    color: `var(--vscode-${iconColor.replaceAll(".", "-")})`,
-                }}
-            />
+            <span class={`overview-tile-icon ${icon}`} />
             {badge && (
                 <PollMark
                     class="overview-tile-badge"
@@ -129,43 +136,25 @@ export const Tile = (props: ITileProps): preact.JSX.Element => {
                 <>
                     <div class="overview-tile-actions-background" />
                     <div class="overview-tile-actions" ref={actionsRef}>
-                        <button
-                            type="button"
-                            class="overview-tile-action"
-                            data-tooltip="More Actions"
-                            aria-label="More Actions"
-                            onClick={(event) => {
-                                event.stopPropagation();
-                                actions.onMenu(
-                                    event.currentTarget as HTMLElement);
-                            }}
-                        >
-                            <span class="overview-icon-menu" />
-                        </button>
-                        <button
-                            type="button"
-                            class="overview-tile-action"
-                            data-tooltip="New Notebook"
-                            aria-label="New Notebook"
-                            onClick={(event) => {
-                                event.stopPropagation();
-                                actions.onNotebook();
-                            }}
-                        >
-                            <span class="overview-icon-notebook" />
-                        </button>
-                        <button
-                            type="button"
-                            class="overview-tile-action"
-                            data-tooltip="New SQL Editor"
-                            aria-label="New SQL Editor"
-                            onClick={(event) => {
-                                event.stopPropagation();
-                                actions.onSqlEditor();
-                            }}
-                        >
-                            <span class="overview-icon-script" />
-                        </button>
+                        {actions.map((action) => {
+                            return (
+                                <button
+                                    key={action.label}
+                                    type="button"
+                                    class="overview-tile-action"
+                                    data-tooltip={action.label}
+                                    aria-label={action.label}
+                                    disabled={action.disabled === true}
+                                    onClick={(event) => {
+                                        event.stopPropagation();
+                                        action.onClick(
+                                            event.currentTarget as HTMLElement);
+                                    }}
+                                >
+                                    <span class={action.icon} />
+                                </button>
+                            );
+                        })}
                     </div>
                 </>
             )}

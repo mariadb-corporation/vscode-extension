@@ -52,6 +52,7 @@
 }
 
 .copyMenuItem:hover:not(:disabled),
+.copyMenuItem.open,
 .copyMenuItem:focus-visible {
     outline: none;
     background: var(--vscode-menu-selectionBackground,
@@ -65,6 +66,17 @@
     content: "\2713";
     position: absolute;
     left: 6px;
+}
+
+/* An item with a submenu: room for its chevron at the right. */
+.copyMenuItem.hasSubmenu {
+    padding-right: 32px;
+}
+
+.copyMenuItem.hasSubmenu::after {
+    content: "\203A";
+    position: absolute;
+    right: 10px;
 }
 
 .copyMenuSeparator {

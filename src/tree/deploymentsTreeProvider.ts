@@ -21,6 +21,7 @@ import type { IServerStatus } from "../mcp/serverStarter.js";
 import { errorText } from "../text.js";
 import { RestdTreeItem, type IRestdNode } from "./restdTreeProvider.js";
 import { SandboxTreeItem, type ISandboxNode } from "./sandboxesTreeProvider.js";
+import type { IconResolver } from "./schemaTree.js";
 import { ViewStateTracker, type ViewState } from "./viewState.js";
 
 /** The id the Deployments view is contributed under. */
@@ -62,7 +63,7 @@ export interface IDeploymentSources {
         nodes(): Promise<ISandboxNode[]>;
         onDidChangeTreeData: vscode.Event<unknown>;
     };
-    /** The REST Daemons, as the REST Daemons view shows them. */
+    /** The REST Daemons, as their provider keeps them. */
     daemons: {
         nodes(): Promise<IRestdNode[]>;
         onDidChangeTreeData: vscode.Event<unknown>;
@@ -70,14 +71,84 @@ export interface IDeploymentSources {
 }
 
 /**
+ * @param node A sandbox with its REST Daemons, or a REST Daemon.
+ * @param resolveIcon Finds the extension's images, the rows' icons.
+ *
+ * @returns Its row, as the Deployments view and the Sandboxes & REST
+ *          Daemons view draw it: a sandbox open on its daemons.
+ */
+export const deploymentTreeItem = (
+    node: IDeploymentSandboxNode | IRestdNode,
+    resolveIcon: IconResolver,
+): vscode.TreeItem => {
+    if (node.kind === "restd") {
+        return new RestdTreeItem(node, resolveIcon);
+    }
+    if (node.daemons.length === 0) {
+        return new SandboxTreeItem(node, resolveIcon);
+    }
+
+    const item = new SandboxTreeItem(node, resolveIcon,
+        vscode.TreeItemCollapsibleState.Expanded);
+    // VS Code keeps a row's state by its id and ignores the one given for a
+    // row it has drawn: a sandbox drawn with no daemon while it deployed
+    // would stay closed once its daemon came. A row of its own, from the
+    // first daemon on, opens; one the user closes stays closed after that.
+    item.id = `${item.id!}:restd`;
+
+    return item;
+};
+
+/**
+ * Lists the sandboxes and the REST Daemons at once, and puts each daemon
+ * under the sandbox it serves (`sandbox_port`) - what the Deployments and
+ * the Sandboxes & REST Daemons views both show.
+ *
+ * @param sources Where the lists come from.
+ * @param log Where to write a failed daemon listing.
+ * @param failure What that failure means to the caller, the log line's
+ *                start.
+ *
+ * @returns The sandboxes, by port as they are listed, each with its
+ *          daemons, and every daemon listed - none where they cannot be
+ *          listed: the sandboxes are still worth showing without them.
+ *          Rejects where the sandboxes cannot be listed.
+ */
+export const sandboxesWithDaemons = async (
+    sources: IDeploymentSources,
+    log: (message: string) => void,
+    failure: string,
+): Promise<{ sandboxes: IDeploymentSandboxNode[]; daemons: IRestdNode[] }> => {
+    const listing = sources.daemons.nodes().catch((error: unknown) => {
+        log(`${failure}: ${errorText(error)}`);
+
+        return [] as IRestdNode[];
+    });
+    const sandboxes = await sources.sandboxes.nodes();
+    const daemons = await listing;
+
+    return {
+        sandboxes: sandboxes.map((sandbox): IDeploymentSandboxNode => {
+            return {
+                ...sandbox,
+                daemons: daemons.filter((daemon) => {
+                    return daemon.sandbox_port === sandbox.port;
+                }),
+            };
+        }),
+        daemons,
+    };
+};
+
+/**
  * Feeds the Deployments view: every MariaDB deployment the user manages,
  * grouped by kind. Sandboxes are the one kind so far, each with the REST
  * Daemons that serve it under it.
  *
- * It lists nothing of its own: the Sandboxes and REST Daemons views keep
- * their lists and know what is being done to each row, so this draws from
- * them and redraws whenever either does - a start, a stop or a deploy
- * shows here as it does there.
+ * It lists nothing of its own: the sandboxes' and the REST Daemons'
+ * providers keep their lists and know what is being done to each row, so
+ * this draws from them and redraws whenever either does - a start, a stop
+ * or a deploy shows here as it does in the Sandboxes & REST Daemons view.
  */
 export class DeploymentsTreeProvider
     implements vscode.TreeDataProvider<DeploymentNode>, vscode.Disposable {
@@ -91,11 +162,13 @@ export class DeploymentsTreeProvider
 
     /**
      * @param sources Where the rows come from.
+     * @param resolveIcon Finds the extension's images, a sandbox's icon.
      * @param log Where to write a failure.
      * @param status How the server's startup is going.
      */
     public constructor(
         private readonly sources: IDeploymentSources,
+        private readonly resolveIcon: IconResolver,
         private readonly log: (message: string) => void,
         status?: IServerStatus,
     ) {
@@ -132,25 +205,8 @@ export class DeploymentsTreeProvider
                 return item;
             }
 
-            case "sandbox": {
-                if (node.daemons.length === 0) {
-                    return new SandboxTreeItem(node);
-                }
-
-                const item = new SandboxTreeItem(node,
-                    vscode.TreeItemCollapsibleState.Expanded);
-                // VS Code keeps a row's state by its id and ignores the one
-                // given for a row it has drawn: a sandbox drawn with no
-                // daemon while it deployed would stay closed once its
-                // daemon came. A row of its own, from the first daemon on,
-                // opens; one the user closes stays closed after that.
-                item.id = `${item.id!}:restd`;
-
-                return item;
-            }
-
             default: {
-                return new RestdTreeItem(node);
+                return deploymentTreeItem(node, this.resolveIcon);
             }
         }
     }
@@ -192,7 +248,7 @@ export class DeploymentsTreeProvider
 
             return folders;
         } catch (error) {
-            // Logged, not notified, as in the Sandboxes view.
+            // Logged, not notified, as in the other views.
             this.log(`Failed to list the deployments: ${errorText(error)}`);
             this.#viewState.failed();
 
@@ -209,46 +265,14 @@ export class DeploymentsTreeProvider
      *          listed.
      */
     public async listFolders(): Promise<IDeploymentFolderNode[]> {
-        // Both at once: the daemons are wanted whenever there are sandboxes,
-        // and their listing is kept for the request URLs anyway. A failed
-        // listing of them comes back empty, never as a rejection.
-        const daemons = this.#daemons();
-        const sandboxes = await this.sources.sandboxes.nodes();
-        if (sandboxes.length === 0) {
-            return [];
-        }
+        const { sandboxes } = await sandboxesWithDaemons(this.sources,
+            this.log, "The deployments are listed without their REST Daemons");
 
-        const listed = await daemons;
-
-        return [{
+        return sandboxes.length === 0 ? [] : [{
             kind: "deploymentFolder",
             label: "Sandboxes",
-            children: sandboxes.map((sandbox): IDeploymentSandboxNode => {
-                return {
-                    ...sandbox,
-                    daemons: listed.filter((daemon) => {
-                        return daemon.sandbox_port === sandbox.port;
-                    }),
-                };
-            }),
+            children: sandboxes,
         }];
-    }
-
-    /**
-     * @returns The REST Daemons, or none where they cannot be listed: the
-     *          sandboxes are still worth showing without them.
-     */
-    async #daemons(): Promise<IRestdNode[]> {
-        try {
-            return await this.sources.daemons.nodes();
-        } catch (error) {
-            // Said as what it means here - the REST Daemons view logs the
-            // failure as its own, from the same listing.
-            this.log("The deployments are listed without their REST "
-                + `Daemons: ${errorText(error)}`);
-
-            return [];
-        }
     }
 
     /** @returns What the view should say while it has no rows. */

@@ -26,6 +26,7 @@ import {
     waitFor,
     waitGone,
     SANDBOX_ROW,
+    SANDBOXES_VIEW,
 } from "../lib/ui";
 
 /**
@@ -34,7 +35,7 @@ import {
  */
 describe("Cleaning up", () => {
     it("deletes the sandbox, and its connection with it", async () => {
-        const sandboxes = await openSection("Sandboxes");
+        const sandboxes = await openSection(SANDBOXES_VIEW);
         assert.match(await menuConfirm(sandboxes, [SANDBOX_ROW],
             ["Delete Sandbox"], "Delete"), /localhost:\d+|sandbox/i);
         await waitFor(async () => {

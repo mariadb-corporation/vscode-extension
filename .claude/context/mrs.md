@@ -232,7 +232,7 @@ path to `/openApiUi`.
 
 - **The REST Daemon is in.** Setting up,
   starting, stopping and deleting mariadb-restd deployments is the MCP
-  `restd` group and the REST Daemons view; see [restd.md](restd.md).
+  `restd` group and the Sandboxes & REST Daemons view; see [restd.md](restd.md).
 
 - Old features left out: MySQL Router bootstrap/start/stop/kill and service
   debug, JSON dump/load of schemas/objects (plugin functions

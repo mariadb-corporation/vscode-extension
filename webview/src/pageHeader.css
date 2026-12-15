@@ -1,0 +1,79 @@
+/*
+ * Copyright (c) 2026, MariaDB plc.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License, version 2.0,
+ * as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See
+ * the GNU General Public License, version 2.0, for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software Foundation, Inc.,
+ * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
+ */
+
+/*
+ * The title of what a page shows and the facts under it: a Database
+ * Instance page's connection, an MSM project on its page and in its
+ * Project Information dialog. Both the overview and the MSM dialog
+ * bundles import it.
+ */
+
+/* The icon as tall as the label and the name beside it. */
+.page-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* A black shape drawn as a mask in the text color; its class names it. */
+.page-icon {
+    display: block;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    background-color: currentColor;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    mask-size: contain;
+}
+
+.page-identity {
+    flex: 1;
+    min-width: 0;
+}
+
+.page-label {
+    line-height: 16px;
+    opacity: 0.8;
+}
+
+.page-name {
+    overflow: hidden;
+    font-size: 160%;
+    line-height: 28px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* Captions and values, a pair a line. */
+.page-facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px 24px;
+    margin: 0;
+}
+
+.page-facts dt {
+    opacity: 0.8;
+}
+
+.page-facts dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    user-select: text;
+}

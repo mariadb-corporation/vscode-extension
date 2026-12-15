@@ -26,6 +26,12 @@ import {
 import type { ConnectionColor } from "../mcp/types.js";
 import type { IDeploymentFolderNode } from "../tree/deploymentsTreeProvider.js";
 import {
+    projectDescription,
+    msmProjectCommandGroups,
+    projectLabel,
+    type IMsmProjectNode,
+} from "../tree/msmProjectsTreeProvider.js";
+import {
     restdCommandIds,
     restdState,
     type IRestdNode,
@@ -38,6 +44,7 @@ import {
 import { connectionIconFor } from "../tree/treeItems.js";
 import type {
     IOverviewDeployment,
+    IOverviewProject,
     IOverviewSnapshot,
 } from "./overviewModel.js";
 import { OverviewPanelBase, type IOverviewHost } from "./overviewPanelBase.js";
@@ -104,6 +111,42 @@ export const overviewSnapshot = (
 };
 
 /**
+ * Turns the MSM Projects view's projects into what the overview shows:
+ * each as its row says it.
+ *
+ * @param projects The projects, as `MsmProjectsTreeProvider.projects`
+ *                 lists them.
+ * @param titleOf A command's title, as the manifest gives it.
+ *
+ * @returns Each project, filed in its folder, by label as the view sorts
+ *          them, with its row's menu.
+ */
+export const overviewProjects = (
+    projects: IMsmProjectNode[],
+    titleOf: (command: string) => string,
+): IOverviewProject[] => {
+    return projects.map((node): IOverviewProject => {
+        const { project } = node;
+
+        return {
+            projectPath: project.projectPath,
+            path: normalizeFolder(project.folder),
+            label: projectLabel(project),
+            description: projectDescription(node),
+            ...(project.color === undefined ? {} : { color: project.color }),
+            ...(project.exists ? {} : { missing: true }),
+            menu: msmProjectCommandGroups(project).map((group) => {
+                return group.map((command) => {
+                    return { command, title: titleOf(command) };
+                });
+            }),
+        };
+    }).sort((a, b) => {
+        return a.label.localeCompare(b.label);
+    });
+};
+
+/**
  * @param daemons A sandbox's REST Daemons.
  *
  * @returns What its tile says of them: the one's state, or how many.
@@ -135,7 +178,6 @@ export const overviewDeployments = (
     return folders.flatMap((folder) => {
         return folder.children.map((sandbox): IOverviewDeployment => {
             const summary = daemonSummary(sandbox.daemons);
-            const icon = sandboxIcon(sandbox);
             // Which daemon an entry is for, where there is more than one.
             const which = (daemon: IRestdNode): string => {
                 return sandbox.daemons.length > 1
@@ -147,8 +189,7 @@ export const overviewDeployments = (
                 path: normalizeFolder(folder.label),
                 description: [sandboxDescription(sandbox),
                     ...(summary === undefined ? [] : [summary])].join(" · "),
-                icon: icon.id,
-                ...(icon.color === undefined ? {} : { iconColor: icon.color }),
+                icon: sandboxIcon(sandbox),
                 menu: [
                     sandboxCommandIds(sandbox).map((command) => {
                         return { command, title: titleOf(command) };
@@ -170,10 +211,12 @@ export const overviewDeployments = (
 
 /**
  * The MariaDB Workbench overview: a welcome text and a tile per
- * connection and folder, in an editor tab, and below them the deployments
- * as the Deployments view lists them. A click on a connection's tile
- * opens its Database Instance page in the same tab, one on a
- * deployment's its menu, one on a folder's goes into it.
+ * connection and folder, in an editor tab, below them the MSM projects as
+ * the MSM Projects view lists them, and then the deployments as the
+ * Deployments view does. A click on a connection's tile opens its
+ * Database Instance page in the same tab, one on a project's its MSM
+ * Project page, one on a deployment's its menu, one on a folder's goes
+ * into it.
  *
  * One at a time: asking again reveals the one that is up.
  */
@@ -295,7 +338,8 @@ export class OverviewPanel extends OverviewPanelBase {
             this.#pending = undefined;
         }
         // Each as soon as it is listed: neither waits on the other.
-        await Promise.all([this.sendConnections(), this.#sendDeployments()]);
+        await Promise.all([this.sendConnections(), this.sendProjects(),
+            this.#sendDeployments()]);
     }
 
     /**

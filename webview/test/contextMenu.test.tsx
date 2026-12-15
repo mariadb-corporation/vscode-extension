@@ -22,6 +22,8 @@ import {
     closeCopyMenu,
     menuPosition,
     openCopyMenu,
+    openMenuAt,
+    submenuPosition,
 } from "../src/contextMenu.js";
 
 /** A right-click at the given point, as the grid hands it over. */
@@ -140,5 +142,96 @@ describe("openCopyMenu", () => {
         document.dispatchEvent(new Event("scroll"));
 
         expect(second.isConnected).toBe(false);
+    });
+});
+
+describe("submenuPosition", () => {
+    const size = { width: 120, height: 60 };
+    const viewport = { width: 800, height: 400 };
+
+    it("opens at the menu's right, its first item level with its own",
+        () => {
+            expect(submenuPosition({ left: 100, right: 250, top: 80 }, size,
+                viewport)).toEqual({ left: 250, top: 75 });
+        });
+
+    it("opens at the menu's left where the right has no room", () => {
+        expect(submenuPosition({ left: 600, right: 750, top: 80 }, size,
+            viewport)).toEqual({ left: 480, top: 75 });
+    });
+
+    it("moves up from the bottom edge", () => {
+        expect(submenuPosition({ left: 100, right: 250, top: 390 }, size,
+            viewport)).toEqual({ left: 250, top: 336 });
+    });
+});
+
+describe("submenus", () => {
+    const items = (onClick = vi.fn()): Parameters<typeof openMenuAt>[1] => {
+        return [
+            { label: "Delete", onClick: vi.fn() },
+            { label: "More", submenu: [{ label: "Inner", onClick }] },
+            { label: "Empty", submenu: [] },
+        ];
+    };
+    const item = (label: string): HTMLButtonElement => {
+        return [...document.querySelectorAll<HTMLButtonElement>(
+            ".copyMenuItem")].find((button) => {
+            return button.textContent === label;
+        })!;
+    };
+    const submenu = (): HTMLElement | null => {
+        return document.querySelector(".copySubmenu");
+    };
+
+    it("opens on hover, and closes on hovering another item", () => {
+        openMenuAt({ x: 10, y: 10 }, items());
+        expect(submenu()).toBeNull();
+        expect(item("More").getAttribute("aria-haspopup")).toBe("menu");
+
+        item("More").dispatchEvent(new MouseEvent("mouseenter"));
+        expect(submenu()?.textContent).toBe("Inner");
+        expect(item("More").getAttribute("aria-expanded")).toBe("true");
+
+        item("Delete").dispatchEvent(new MouseEvent("mouseenter"));
+        expect(submenu()).toBeNull();
+        expect(item("More").getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("opens on a click without closing, and runs a pick in it", () => {
+        const onClick = vi.fn();
+        openMenuAt({ x: 10, y: 10 }, items(onClick));
+
+        item("More").click();
+        expect(menu()).not.toBeNull();
+        expect(document.activeElement).toBe(item("Inner"));
+        // A click in it is not one outside the menu.
+        item("Inner").dispatchEvent(new MouseEvent("mousedown",
+            { bubbles: true }));
+        expect(menu()).not.toBeNull();
+
+        item("Inner").click();
+        expect(onClick).toHaveBeenCalledOnce();
+        expect(menu()).toBeNull();
+    });
+
+    it("opens on the right arrow, and the left arrow goes back", () => {
+        openMenuAt({ x: 10, y: 10 }, items());
+
+        item("More").dispatchEvent(new KeyboardEvent("keydown",
+            { key: "ArrowRight", bubbles: true }));
+        expect(document.activeElement).toBe(item("Inner"));
+
+        item("Inner").dispatchEvent(new KeyboardEvent("keydown",
+            { key: "ArrowLeft", bubbles: true }));
+        expect(submenu()).toBeNull();
+        expect(document.activeElement).toBe(item("More"));
+    });
+
+    it("is disabled with nothing in it", () => {
+        openMenuAt({ x: 10, y: 10 }, items());
+
+        expect(item("Empty").disabled).toBe(true);
+        expect(item("More").disabled).toBe(false);
     });
 });

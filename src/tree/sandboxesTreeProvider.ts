@@ -22,23 +22,12 @@ import type {
     ISandboxDeployOptions,
     ISandboxInstance,
 } from "../mcp/sandboxApi.js";
-import type { IServerStatus } from "../mcp/serverStarter.js";
 import type { ISandboxStore } from "../sandboxes/sandboxStore.js";
 import { errorText } from "../text.js";
-import { ViewStateTracker, type ViewState } from "./viewState.js";
+import type { IconResolver } from "./schemaTree.js";
 
 /** The id the Sandboxes view is contributed under. */
 export const SANDBOXES_VIEW_ID = "mariadb.sandboxes";
-
-/**
- * The context key the Sandboxes view's welcome content switches on, for
- * the same reason the Connections view has one: an empty list means
- * "not asked yet" for as long as the server takes to come up.
- */
-export const SANDBOXES_VIEW_STATE_CONTEXT_KEY = "mariadb.sandboxesView";
-
-/** What the Sandboxes view is showing when it has no rows. */
-export type SandboxesViewState = ViewState;
 
 /** What is being done to a sandbox while its row shows a spinner. */
 export type SandboxAction = "deploying" | "starting" | "stopping" | "deleting";
@@ -80,20 +69,22 @@ export const sandboxDescription = (node: ISandboxNode): string => {
 /**
  * @param node A sandbox.
  *
- * @returns Its codicon, with `~spin` while something is done to it, and
- *          the theme color it is drawn in, if any: its row's icon, and
- *          its overview tile's.
+ * @returns Its icon, its row's and its overview tile's: the extension's
+ *          own image, `sandboxDatabaseRunning` or `sandboxDatabaseOutline`
+ *          (light and dark variants under `images/`), or the `loading~spin`
+ *          codicon while something is done to it.
  */
 export const sandboxIcon = (
     node: ISandboxNode,
-): { id: string; color?: string } => {
+): { codicon: string } | { image: string } => {
     if (node.action !== undefined) {
-        return { id: "loading~spin" };
+        return { codicon: "loading~spin" };
     }
 
-    return node.status === "running"
-        ? { id: "vm-running", color: "testing.iconPassed" }
-        : { id: "vm-outline" };
+    return {
+        image: node.status === "running"
+            ? "sandboxDatabaseRunning" : "sandboxDatabaseOutline",
+    };
 };
 
 /**
@@ -129,11 +120,13 @@ export const sandboxCommandIds = (node: ISandboxNode): string[] => {
 export class SandboxTreeItem extends vscode.TreeItem {
     /**
      * @param node The sandbox.
+     * @param resolveIcon Finds the extension's images, its icon among them.
      * @param collapsibleState Whether it has rows under it: the
      *                         Deployments view hangs its REST Daemons there.
      */
     public constructor(
         public readonly node: ISandboxNode,
+        resolveIcon: IconResolver,
         collapsibleState = vscode.TreeItemCollapsibleState.None,
     ) {
         super(`localhost:${node.port}`, collapsibleState);
@@ -149,8 +142,9 @@ export class SandboxTreeItem extends vscode.TreeItem {
             : "mariadbSandbox.busy";
 
         const icon = sandboxIcon(node);
-        this.iconPath = new vscode.ThemeIcon(icon.id, icon.color === undefined
-            ? undefined : new vscode.ThemeColor(icon.color));
+        this.iconPath = "codicon" in icon
+            ? new vscode.ThemeIcon(icon.codicon)
+            : resolveIcon(`${icon.image}.svg`);
 
         // A port names one sandbox, so it tells rows apart across refreshes.
         this.id = `sandbox:${node.port}`;
@@ -172,7 +166,6 @@ export class SandboxesTreeProvider
     readonly #onDidChangeTreeData =
         new vscode.EventEmitter<ISandboxNode | undefined>();
     /** What the view says while it has no rows. */
-    readonly #viewState: ViewStateTracker;
     /** The actions under way, by port. */
     readonly #actions = new Map<number, SandboxAction>();
     /**
@@ -186,18 +179,14 @@ export class SandboxesTreeProvider
 
     /**
      * @param store The sandboxes, kept, and the calls that change them.
+     * @param resolveIcon Finds the extension's images, the rows' icons.
      * @param log Where to write a failure.
-     * @param status How the server's startup is going, which is what the
-     *               view says while it has nothing to list yet.
      */
     public constructor(
         private readonly store: ISandboxStore,
+        private readonly resolveIcon: IconResolver,
         private readonly log: (message: string) => void,
-        status?: IServerStatus,
-    ) {
-        this.#viewState =
-            new ViewStateTracker(SANDBOXES_VIEW_STATE_CONTEXT_KEY, status);
-    }
+    ) { }
 
     /**
      * Redraws the view from the sandboxes kept.
@@ -224,7 +213,7 @@ export class SandboxesTreeProvider
      * @returns The item VS Code should draw for it.
      */
     public getTreeItem(node: ISandboxNode): vscode.TreeItem {
-        return new SandboxTreeItem(node);
+        return new SandboxTreeItem(node, this.resolveIcon);
     }
 
     /**
@@ -238,18 +227,13 @@ export class SandboxesTreeProvider
         }
 
         try {
-            const nodes = await this.nodes();
-            this.#viewState.listed();
-
-            return nodes;
+            return await this.nodes();
         } catch (error) {
-            // Logged, not notified: the view's welcome content says the
-            // listing failed and offers the log, and the Connections view
-            // has already put up a notification when the server itself
-            // could not be started.
+            // Logged, not notified: the Connections view has already put
+            // up a notification when the server itself could not be
+            // started.
             this.log("Failed to list the sandboxes: "
                 + errorText(error));
-            this.#viewState.failed();
 
             return [];
         }
@@ -320,13 +304,6 @@ export class SandboxesTreeProvider
                 this.#deploying.delete(options.port);
             }
         });
-    }
-
-    /**
-     * @returns What the view should say while it has no rows.
-     */
-    public get state(): SandboxesViewState {
-        return this.#viewState.state;
     }
 
     /**
@@ -428,12 +405,9 @@ export class SandboxesTreeProvider
     }
 
     /**
-     * Stops listening to the server's startup.
-     *
      * @returns Nothing.
      */
     public dispose(): void {
-        this.#viewState.dispose();
         this.#onDidChangeTreeData.dispose();
     }
 }

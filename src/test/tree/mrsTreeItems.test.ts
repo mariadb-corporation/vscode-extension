@@ -546,7 +546,7 @@ describe("MrsTreeItem for REST Daemons", () => {
 
         expect(daemon.label).toBe("host1:8443");
         expect(daemon.description).toBe("26.10.0");
-        expect(iconOf(daemon)).toBe("restDaemon.svg");
+        expect(iconOf(daemon)).toBe("restDaemonRunning.svg");
         expect(daemon.contextValue).toBe("mariadbMrsDaemon");
         expect(daemon.tooltip)
             .toBe("MariaDB REST Daemon 26.10.0 - host1:8443");

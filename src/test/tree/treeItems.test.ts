@@ -92,10 +92,11 @@ describe("createTreeItem for a connection", () => {
             for (const [scheme, icon] of [
                 ["mariadb", "connectionMariaDB.svg"],
                 ["mariadb+ssh", "connectionMariaDBSSH.svg"],
-                ["mysql", "connectionMySQL.svg"],
-                ["mysql+ssh", "connectionMySQLSSH.svg"],
-                ["mysqlx", "connectionMySQL.svg"],
-                ["MySQL+SSH", "connectionMySQLSSH.svg"],
+                // MySQL's schemes have no pictures of their own.
+                ["mysql", "connectionMariaDB.svg"],
+                ["mysql+ssh", "connectionMariaDBSSH.svg"],
+                ["mysqlx", "connectionMariaDB.svg"],
+                ["MySQL+SSH", "connectionMariaDBSSH.svg"],
             ]) {
                 const item = createTreeItem(
                     connection({ uri: `${scheme}://dba@localhost:3310` }),
@@ -206,9 +207,9 @@ describe("createTreeItem for a connection", () => {
         for (const [scheme, icon] of [
             ["mariadb", "connectionMariaDBDefault.svg"],
             ["mariadb+ssh", "connectionMariaDBSSHDefault.svg"],
-            ["mysql", "connectionMySQLDefault.svg"],
-            ["mysql+ssh", "connectionMySQLSSHDefault.svg"],
-            ["mysqlx", "connectionMySQLDefault.svg"],
+            ["mysql", "connectionMariaDBDefault.svg"],
+            ["mysql+ssh", "connectionMariaDBSSHDefault.svg"],
+            ["mysqlx", "connectionMariaDBDefault.svg"],
         ]) {
             const item = createTreeItem(connection({
                 uri: `${scheme}://dba@localhost:3310`,
@@ -227,13 +228,34 @@ describe("createTreeItem for a connection", () => {
             "mysqlx", "unknown"];
         for (const scheme of schemes) {
             for (const isDefault of [false, true]) {
-                const file = connectionIconFor(
-                    `${scheme}://dba@h`, isDefault);
-                for (const theme of ["light", "dark"]) {
-                    expect(existsSync(join(EXTENSION_ROOT, "images", theme,
-                        file)), `${theme}/${file}`).toBe(true);
+                for (const open of [false, true]) {
+                    const file = connectionIconFor(
+                        `${scheme}://dba@h`, isDefault, open);
+                    for (const theme of ["light", "dark"]) {
+                        expect(existsSync(join(EXTENSION_ROOT, "images",
+                            theme, file)), `${theme}/${file}`).toBe(true);
+                    }
                 }
             }
+        }
+    });
+
+    it("shows an open connection with the open variant", () => {
+        for (const [uri, isDefault, icon] of [
+            ["mariadb://dba@h", false, "connectionMariaDBOpen.svg"],
+            ["mariadb://dba@h", true, "connectionMariaDBDefaultOpen.svg"],
+            ["mariadb+ssh://dba@h", false, "connectionMariaDBSSHOpen.svg"],
+            ["mysql+ssh://dba@h", true,
+                "connectionMariaDBSSHDefaultOpen.svg"],
+        ] as const) {
+            const item = createTreeItem(connection({
+                uri, isDefault, connected: true, expandable: true,
+            }), resolveIcon);
+
+            expect(item.iconPath).toEqual({
+                light: Uri.file(`/ext/images/light/${icon}`),
+                dark: Uri.file(`/ext/images/dark/${icon}`),
+            });
         }
     });
 

@@ -15,6 +15,8 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+import { useState } from "preact/hooks";
+
 import {
     parentFolder,
 } from "../../../src/connections/connectionFolders.js";
@@ -22,6 +24,9 @@ import {
     folderTrail,
     type IOverviewContents,
 } from "../../../src/overview/overviewModel.js";
+import type { OverviewSection }
+    from "../../../src/overview/overviewProtocol.js";
+import { FilterBox } from "./instance/listing.js";
 import { Tile } from "./Tile.js";
 
 /** What a section is filled from: its listing, or why there is none. */
@@ -31,9 +36,23 @@ export interface IListing<T> {
 }
 
 /**
- * One section of the page: its title and the way to the folder it shows,
- * then its tiles - Back, the folders, what the folder holds, and the one
- * that adds something - or what it says while it has none.
+ * @param name A folder's or an item's name.
+ * @param filter What the section is filtered by; empty for nothing.
+ *
+ * @returns Whether the name starts with it, whatever its case.
+ */
+const matches = (name: string, filter: string): boolean => {
+    return name.toLowerCase().startsWith(filter.toLowerCase());
+};
+
+/**
+ * One section of the page, headed as a view of the primary side bar is: a
+ * line above it, and its title collapses and expands it, the twistie left
+ * of it. Then the way to the folder it shows, and at the heading's right
+ * end the buttons that add something and its filter last, as a view's
+ * actions are drawn. Then its tiles - Back, and the
+ * folders and items of the folder shown whose names start with the
+ * filter - or what it says while it has none.
  *
  * @param props What it shows.
  *
@@ -43,6 +62,14 @@ export const Section = <T,>(props: {
     /** Its element's id, a path step's way to scroll to it. */
     id: string;
     title: string;
+    /**
+     * The picture left of its title: the activity bar icon of the view
+     * container it mirrors, as an `overview-section-icon-<name>` class.
+     */
+    icon: OverviewSection;
+    /** Whether it is collapsed, and what collapses or expands it. */
+    collapsed: boolean;
+    onToggle(collapsed: boolean): void;
     /** What it lists, in the plural: `connections`. */
     noun: string;
     shown: string;
@@ -51,50 +78,112 @@ export const Section = <T,>(props: {
     contents?: IOverviewContents<T>;
     folderDescription: string;
     item(item: T): preact.JSX.Element;
-    create: { caption: string; description: string; onOpen(): void };
+    /** An item's name, as its tile's caption: what the filter matches. */
+    nameOf(item: T): string;
+    /**
+     * The heading's buttons, left of its filter: each one's tooltip
+     * (`New Connection...`), its codicon (`add`), and what it does.
+     */
+    actions: Array<{ label: string; codicon: string; onClick(): void }>;
 }): preact.JSX.Element => {
-    const { title, noun, shown, go, listing, contents, create } = props;
+    const { title, noun, shown, go, listing, contents, actions, collapsed,
+        onToggle } = props;
+    // Kept while the user walks the folders; not across a reload.
+    const [filter, setFilter] = useState("");
+    const folders = contents?.folders.filter((entry) => {
+        return matches(entry.name, filter);
+    }) ?? [];
+    const items = contents?.items.filter((item) => {
+        return matches(props.nameOf(item), filter);
+    }) ?? [];
 
     return (
-        <section class="overview-section" id={props.id} aria-label={title}>
+        <section
+            class={"overview-section" + (collapsed ? " collapsed" : "")}
+            id={props.id}
+            aria-label={title}
+        >
             <div class="overview-heading">
-                <span class="overview-content-title">{title}</span>
-                <nav class="overview-breadcrumb" aria-label={`${title} folder`}>
-                    <button
-                        type="button"
-                        class={"overview-crumb"
-                            + (shown === "/" ? " current" : "")}
-                        onClick={() => { go("/"); }}
+                <button
+                    type="button"
+                    class="overview-content-title"
+                    aria-expanded={!collapsed}
+                    onClick={() => { onToggle(!collapsed); }}
+                >
+                    <span class={"overview-section-twistie codicon "
+                        + `codicon-chevron-${collapsed ? "right" : "down"}`}
+                    aria-hidden="true" />
+                    <span class={"overview-section-icon "
+                        + `overview-section-icon-${props.icon}`}
+                    aria-hidden="true" />
+                    {title}
+                </button>
+                {!collapsed && (
+                    <nav
+                        class="overview-breadcrumb"
+                        aria-label={`${title} folder`}
                     >
-                        /
-                    </button>
-                    {folderTrail(shown).map((step) => {
+                        <button
+                            type="button"
+                            class={"overview-crumb"
+                                + (shown === "/" ? " current" : "")}
+                            onClick={() => { go("/"); }}
+                        >
+                            /
+                        </button>
+                        {folderTrail(shown).map((step) => {
+                            return (
+                                <button
+                                    type="button"
+                                    key={step.path}
+                                    class={"overview-crumb"
+                                        + (step.path === shown
+                                            ? " current" : "")}
+                                    onClick={() => { go(step.path); }}
+                                >
+                                    {`${step.name} /`}
+                                </button>
+                            );
+                        })}
+                    </nav>
+                )}
+                <span class="overview-heading-actions">
+                    {actions.map((action) => {
                         return (
                             <button
                                 type="button"
-                                key={step.path}
-                                class={"overview-crumb"
-                                    + (step.path === shown ? " current" : "")}
-                                onClick={() => { go(step.path); }}
-                            >
-                                {`${step.name} /`}
-                            </button>
+                                key={action.label}
+                                class={"schema-filter-button permanent "
+                                    + `codicon codicon-${action.codicon}`}
+                                aria-label={action.label}
+                                data-tooltip={action.label}
+                                onClick={action.onClick}
+                            />
                         );
                     })}
-                </nav>
+                    <FilterBox noun={noun} applied={filter} permanent
+                        onFilter={setFilter}
+                        onOpen={() => {
+                            if (collapsed) {
+                                onToggle(false);
+                            }
+                        }} />
+                </span>
             </div>
 
-            {listing.failed !== undefined && (
+            {!collapsed && listing.failed !== undefined && (
                 <p class="overview-message overview-failed">
                     The {noun} could not be listed: {listing.failed}
                 </p>
             )}
-            {contents === undefined && listing.failed === undefined && (
+            {!collapsed && contents === undefined
+                && listing.failed === undefined && (
                 <p class="overview-message">
                     Looking for MariaDB {noun}...
                 </p>
             )}
-            {contents !== undefined && (
+            {!collapsed && contents !== undefined && (shown !== "/"
+                || folders.length > 0 || items.length > 0) && (
                 <div class="overview-tiles">
                     {shown !== "/" && (
                         <Tile
@@ -105,7 +194,7 @@ export const Section = <T,>(props: {
                             onOpen={() => { go(parentFolder(shown)); }}
                         />
                     )}
-                    {contents.folders.map((entry) => {
+                    {folders.map((entry) => {
                         return (
                             <Tile
                                 key={`folder:${entry.path}`}
@@ -119,15 +208,17 @@ export const Section = <T,>(props: {
                             />
                         );
                     })}
-                    {contents.items.map(props.item)}
-                    <Tile
-                        variant="createNew"
-                        caption={create.caption}
-                        description={create.description}
-                        icon="overview-icon-plus"
-                        onOpen={create.onOpen}
-                    />
+                    {items.map(props.item)}
                 </div>
+            )}
+            {!collapsed && contents !== undefined && folders.length === 0
+                && items.length === 0 && (
+                <p class="overview-message">
+                    {filter !== ""
+                        ? `No name here starts with "${filter}".`
+                        : shown === "/" ? `No ${noun} yet.`
+                            : "This folder is empty."}
+                </p>
             )}
         </section>
     );

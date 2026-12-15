@@ -29,6 +29,7 @@ import {
     SANDBOX_PASSWORD,
     SANDBOX_PORT,
     SANDBOX_ROW,
+    SANDBOXES_VIEW,
     screenshot,
     DEPLOY_TIMEOUT,
     submitDialog,
@@ -74,7 +75,7 @@ describe("A sandbox to test with", () => {
     });
 
     it("deploys a sandbox with the New Sandbox dialog", async () => {
-        await openSection("Sandboxes");
+        await openSection(SANDBOXES_VIEW);
         await runCommand("MariaDB: New Sandbox…");
         await inSandboxDialog(async (view) => {
             await setFieldByCaption(view, "Port", String(SANDBOX_PORT));
@@ -96,7 +97,7 @@ describe("A sandbox to test with", () => {
             new RegExp(`^Created Sandbox on port ${String(SANDBOX_PORT)}`),
             DEPLOY_TIMEOUT);
 
-        const sandboxes = await openSection("Sandboxes");
+        const sandboxes = await openSection(SANDBOXES_VIEW);
         const row = await treeItem(sandboxes, [SANDBOX_ROW]);
         await waitFor(async () => {
             return (await row.getDescription())?.includes("running");

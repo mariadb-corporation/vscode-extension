@@ -85,6 +85,12 @@ export interface IContextMenuItem {
     /** Set for one of a set of choices: a check shows the one picked. */
     checked?: boolean;
     onClick?(): void;
+    /**
+     * Its own items, in a menu that opens at its right on hover, a click or
+     * the right arrow, as VS Code's submenus do. The item runs nothing
+     * itself, and is disabled when none of them has a label.
+     */
+    submenu?: IContextMenuItem[];
 }
 
 /**
@@ -164,6 +170,127 @@ export const openMenuAt = (
     const element = document.createElement("div");
     element.className = "copyMenu";
     element.setAttribute("role", "menu");
+    const first = fillMenu(element, items);
+
+    document.body.append(element);
+    const position = menuPosition(
+        point,
+        { width: element.offsetWidth, height: element.offsetHeight },
+        { width: window.innerWidth, height: window.innerHeight },
+    );
+    element.style.left = `${position.left}px`;
+    element.style.top = `${position.top}px`;
+    menu = element;
+    (first ?? element).focus();
+
+    // Whatever else happens next closes it: a click elsewhere, a key, the
+    // grid scrolling out from under it, the window going away. A submenu is
+    // inside the menu's element, so a click on it is not one elsewhere.
+    stopListening = dismissOnOutside(element, closeCopyMenu,
+        { scroll: true, resize: true });
+
+    return element;
+};
+
+/**
+ * How far a submenu sits above its item, so that its first item lines up
+ * with it: the menu's top padding and border.
+ */
+const SUBMENU_LIFT = 5;
+
+/**
+ * Where a submenu goes: against the right edge of the menu it opens from,
+ * level with its item, or against the left edge where the window has no
+ * room at the right; moved in from an edge it would still run past.
+ *
+ * @param parent The left and right edges of the menu it opens from, and
+ *               the top of the item it opens for, in viewport pixels.
+ * @param size The submenu's size.
+ * @param viewport The window's size.
+ *
+ * @returns The submenu's top-left corner.
+ */
+export const submenuPosition = (
+    parent: { left: number; right: number; top: number },
+    size: { width: number; height: number },
+    viewport: { width: number; height: number },
+): { left: number; top: number } => {
+    const fits = parent.right + size.width + VIEWPORT_MARGIN
+        <= viewport.width;
+
+    return clampToViewport({
+        left: fits ? parent.right : parent.left - size.width,
+        top: parent.top - SUBMENU_LIFT,
+    }, size, viewport, VIEWPORT_MARGIN);
+};
+
+/**
+ * Puts the items into a menu's element, and opens and closes their
+ * submenus, one at a time.
+ *
+ * @param element The menu's element.
+ * @param items What it offers, in order; one with no label divides.
+ *
+ * @returns Its first item that can be picked, for the focus.
+ */
+const fillMenu = (
+    element: HTMLElement,
+    items: IContextMenuItem[],
+): HTMLButtonElement | undefined => {
+    let open: {
+        owner: HTMLButtonElement;
+        element: HTMLElement;
+        first?: HTMLButtonElement;
+    } | undefined;
+
+    const closeSubmenu = (): void => {
+        if (open) {
+            open.owner.classList.remove("open");
+            open.owner.setAttribute("aria-expanded", "false");
+            open.element.remove();
+            open = undefined;
+        }
+    };
+
+    const openSubmenu = (
+        owner: HTMLButtonElement,
+        entries: IContextMenuItem[],
+    ): HTMLButtonElement | undefined => {
+        if (open?.owner === owner) {
+            return open.first;
+        }
+        closeSubmenu();
+
+        const submenu = document.createElement("div");
+        submenu.className = "copyMenu copySubmenu";
+        submenu.setAttribute("role", "menu");
+        const first = fillMenu(submenu, entries);
+        // The left arrow goes back to the item it opened for.
+        submenu.addEventListener("keydown", (event) => {
+            if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                event.stopPropagation();
+                owner.focus();
+                closeSubmenu();
+            }
+        });
+        element.append(submenu);
+
+        const menuRect = element.getBoundingClientRect();
+        const position = submenuPosition(
+            { left: menuRect.left, right: menuRect.right,
+                top: owner.getBoundingClientRect().top },
+            { width: submenu.offsetWidth, height: submenu.offsetHeight },
+            { width: window.innerWidth, height: window.innerHeight },
+        );
+        submenu.style.left = `${position.left}px`;
+        submenu.style.top = `${position.top}px`;
+        owner.classList.add("open");
+        owner.setAttribute("aria-expanded", "true");
+        open = { owner, element: submenu, first };
+
+        return first;
+    };
 
     let first: HTMLButtonElement | undefined;
     for (const entry of items) {
@@ -186,33 +313,45 @@ export const openMenuAt = (
             item.setAttribute("aria-checked", String(entry.checked));
         }
         item.textContent = entry.label;
-        item.disabled = entry.disabled ?? false;
-        item.addEventListener("click", () => {
-            closeCopyMenu();
-            entry.onClick?.();
-        });
+
+        const entries = entry.submenu;
+        if (entries === undefined) {
+            item.disabled = entry.disabled ?? false;
+            item.addEventListener("mouseenter", closeSubmenu);
+            item.addEventListener("click", () => {
+                closeCopyMenu();
+                entry.onClick?.();
+            });
+        } else {
+            item.classList.add("hasSubmenu");
+            item.setAttribute("aria-haspopup", "menu");
+            item.setAttribute("aria-expanded", "false");
+            item.disabled = entry.disabled ?? !entries.some((sub) => {
+                return sub.label !== undefined;
+            });
+            item.addEventListener("mouseenter", () => {
+                // A disabled button still gets the hover: it opens nothing.
+                if (item.disabled) {
+                    closeSubmenu();
+                } else {
+                    openSubmenu(item, entries);
+                }
+            });
+            item.addEventListener("click", () => {
+                openSubmenu(item, entries)?.focus();
+            });
+            item.addEventListener("keydown", (event) => {
+                if (event.key === "ArrowRight") {
+                    event.preventDefault();
+                    openSubmenu(item, entries)?.focus();
+                }
+            });
+        }
         element.append(item);
         if (!first && !item.disabled) {
             first = item;
         }
     }
-    const item = first ?? element;
 
-    document.body.append(element);
-    const position = menuPosition(
-        point,
-        { width: element.offsetWidth, height: element.offsetHeight },
-        { width: window.innerWidth, height: window.innerHeight },
-    );
-    element.style.left = `${position.left}px`;
-    element.style.top = `${position.top}px`;
-    menu = element;
-    item.focus();
-
-    // Whatever else happens next closes it: a click elsewhere, a key, the
-    // grid scrolling out from under it, the window going away.
-    stopListening = dismissOnOutside(element, closeCopyMenu,
-        { scroll: true, resize: true });
-
-    return element;
+    return first;
 };

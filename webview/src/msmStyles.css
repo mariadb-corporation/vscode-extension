@@ -30,7 +30,7 @@
     overflow-wrap: anywhere;
 }
 
-/* --- the project's information ------------------------------------------ */
+/* --- the list Edit MSM Project shows (`.msm-info-row`: projectInformation.css) */
 
 .msm-info {
     display: flex;
@@ -43,11 +43,6 @@
     grid-template-columns: max-content minmax(0, 1fr);
     gap: 0.4rem 1.25rem;
     margin: 0;
-}
-
-/* Each caption and value a row of the list's grid. */
-.msm-info-row {
-    display: contents;
 }
 
 .msm-info dt {

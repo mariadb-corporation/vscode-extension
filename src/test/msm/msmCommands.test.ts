@@ -479,7 +479,7 @@ describe("New MSM Project", () => {
                 copyrightHolder: "Ada", license: "MIT",
                 allowSpecialChars: false, overwriteExisting: false,
                 enforceTargetPath: false, yearOfCreation: "2024",
-                mcpAccess: false,
+                mcpAccess: true,
             }]);
             expect(panel().disposed).toBe(true);
             expect(shownDocuments.map((document) => {
@@ -1170,7 +1170,7 @@ describe("the MSM Projects list", () => {
         expect(load.kind).toBe("create");
         expect(load.values).toMatchObject({
             schemaName: "shop", targetPath: "/work", folder: "/Shop",
-            mcpAccess: false,
+            mcpAccess: true,
         });
         expect(load.folders).toEqual(["/Shop"]);
 
@@ -1621,7 +1621,7 @@ describe("New MSM Project from Schema", () => {
             targetPath: "/work", copyrightHolder: "Ada", license: "MIT",
             overwriteExisting: false, enforceTargetPath: false,
             yearOfCreation: (load.values as IMsmImportValues).yearOfCreation,
-            mcpAccess: false,
+            mcpAccess: true,
             folder: "/Shop",
         }]);
         expect(panel().disposed).toBe(true);
