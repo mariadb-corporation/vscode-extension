@@ -62,8 +62,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   Connections, `activityBar-msm.svg` for MSM Projects,
   `activityBar-dba.svg` for Database Deployments - `Section`'s `icon`,
   drawn as a mask (`overview-section-icon-<section>`, 20px) in the title's
-  color, 2px in from the left so it lines up with the tiles below (their
-  margin).
+  color, 2px right of the twistie (below).
 - **The sections are headed as the primary side bar's views** (the
   user's call, measured on a screenshot of the side bar): a 1px line above
   each but the first (`--vscode-sideBarSectionHeader-border`, else the

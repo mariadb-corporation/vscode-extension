@@ -125,6 +125,9 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   the table editor read the project's own schema only, which is why a
   referenced schema's objects do nothing here.
 - An entry's `error` (a reference that could not be read) is not shown.
+- A snapshot read that fails (`services.snapshot` rejecting) counts as a
+  changed snapshot: `schemasChanged` is sent and the open groups are
+  listed again. Whether a failure should count as unchanged is open.
 - No Project Overview command on the MSM Projects view's rows, as
   Instance Overview is on a connection's.
 - No hover actions on a project's tile (Edit, Remove, ...).
