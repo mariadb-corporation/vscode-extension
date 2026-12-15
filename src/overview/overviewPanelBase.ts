@@ -156,6 +156,10 @@ export abstract class OverviewPanelBase
             host.onDidChangeProjects(() => { void this.sendProjects(); }),
             host.onDidMoveProject((move) => {
                 this.onProjectMoved(move);
+                // A listing under way has the project at its old folder:
+                // sent after the move, it would take the page away. The
+                // list read again after the move replaces it.
+                ++this.#sending.projects;
                 // The page follows, and asks for its controller anew.
                 this.post({ type: "projectMoved", ...move });
             }),

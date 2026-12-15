@@ -890,6 +890,32 @@ describe("OverviewPanel", () => {
             expect(project!.revealed).toBe(1);
         });
 
+        it("drops a projects listing under way when a project moves",
+            async () => {
+                OverviewPagePanel.show(extensionUri as never, host,
+                    PROJECT_PAGE);
+                await receive({ type: "ready" });
+                const posted = currentPanel().webview.posted;
+                const before = posted.length;
+                // Listed before the move: the project at its old folder.
+                let resolve = (_projects: IOverviewProjects): void => {
+                    // Set below.
+                };
+                host.listProjects = () => {
+                    return new Promise((done) => { resolve = done; });
+                };
+                host.projectsChanged.fire();
+                const move = { from: "/work/shop.msm.project",
+                    to: "/work/store.msm.project" };
+
+                host.projectMoved.fire(move);
+                resolve({ ...PROJECTS, customFolders: [] });
+                await settle();
+
+                expect(posted.slice(before))
+                    .toEqual([{ type: "projectMoved", ...move }]);
+            });
+
         it("closes every tab as the extension shuts down", () => {
             OverviewPagePanel.show(extensionUri as never, host, PAGE);
             OverviewPagePanel.show(extensionUri as never, host, OTHER);
