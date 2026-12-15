@@ -110,3 +110,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 - No Project Overview command on the MSM Projects view's rows, as
   Instance Overview is on a connection's.
 - No hover actions on a project's tile (Edit, Remove, ...).
+- Renaming a project's schema before its first release moves its
+  folder (`projectMoved`), and the open page, keyed by `projectPath`,
+  counts as gone: the overview goes home, a moved-out tab closes. The
+  page ref should follow the move instead.

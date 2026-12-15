@@ -34,6 +34,9 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   edge as the lists below: Host, Socket, Port, Version (`version` and
   `version_comment`), Compiled For and Running Since (from `Uptime`, as a
   date and a duration) - `n/a` where the server says nothing.
+  Its title and facts are the shared `page-title` / `page-facts` classes
+  of `webview/src/pageHeader.css`, which the MSM project's information
+  (page and dialog) uses too: restyling one restyles both.
 - **Server Directories and Available Server Features** are sections of
   their own inside Server Status (`CollapsibleSection` with `minor`:
   `instance.directories`, `instance.features`), collapsed per workspace
