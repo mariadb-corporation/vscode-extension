@@ -293,20 +293,66 @@ body.vscode-light .overview-title-workbench {
     height: 16px;
 }
 
+/*
+ * Each section headed as a view of the primary side bar is: a 1px line
+ * across the whole page above it, in the side bar's section header border
+ * color, its heading close under it.
+ */
+.overview-section {
+    margin: 20px calc(-1 * var(--overview-padding)) 0;
+    padding: 0 var(--overview-padding);
+    border-top: 1px solid var(--vscode-sideBarSectionHeader-border,
+        var(--vscode-panel-border, transparent));
+}
+
+/* Collapsed, the sections stack as collapsed views do. */
+.overview-section.collapsed {
+    padding-bottom: 4px;
+}
+
+.overview-section.collapsed + .overview-section {
+    margin-top: 0;
+}
+
 /* The title and the folder trail above the tiles. */
 .overview-heading {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 12px;
-    padding: 20px 0 0px;
+    padding: 4px 0 0;
 }
 
+/*
+ * The twistie, the icon and the title, which collapse and expand the
+ * section. The twistie hangs in the page's left padding, from its edge
+ * with a view's spacing (2px, the 16px chevron, 2px), so the icon and the
+ * title stay where the tiles start.
+ */
 .overview-content-title {
     display: flex;
     align-items: center;
-    gap: 8px;
+    margin-left: calc(-1 * var(--overview-padding));
+    padding: 0;
+    border: none;
+    color: inherit;
+    background: none;
+    font: inherit;
     font-size: 110%;
+    text-align: left;
+    cursor: pointer;
+}
+
+.overview-content-title:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: -1px;
+}
+
+.overview-section-twistie.codicon {
+    flex: none;
+    width: 16px;
+    margin: 0 2px;
+    font-size: 16px;
 }
 
 /*
@@ -317,7 +363,7 @@ body.vscode-light .overview-title-workbench {
     flex: none;
     width: 20px;
     height: 20px;
-    margin-left: 2px;
+    margin: 0 8px 0 2px;
 }
 
 .overview-breadcrumb {

@@ -67,6 +67,17 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   drawn as a mask (`overview-section-icon-<section>`, 20px) in the title's
   color, 2px in from the left so it lines up with the tiles below (their
   margin).
+- **The sections are headed as the primary side bar's views** (the
+  user's call): a 1px line across the whole page above each
+  (`--vscode-sideBarSectionHeader-border`, else the panel border), the
+  heading close under it, and a twistie (`codicon-chevron-down` /
+  `-right`) that collapses and expands it. The twistie hangs in the
+  page's left padding with a view's spacing (2px from the edge, 16px,
+  2px), so the icon and the title stay where they were, in line with the
+  tiles. The twistie, icon and title are one button; collapsed, the
+  folder trail and the tiles go and the sections stack without the gap.
+  Kept per workspace as `home.<section>` (`homeSectionKey`), as the
+  sub-pages' sections are; a path step that goes to a section opens it.
 - **Tooltips are the page's own** (`data-tooltip` and `Tooltips` from
   `dialogParts.tsx`, the table editor's): a tile's (its URI, a folder's
   path, a sandbox's port), the hover actions' and Close Greeting's. A
@@ -162,7 +173,8 @@ handler reads current state and needs no ref of its own.
 - **The home page, back,** is where it was left (its scroll position kept
   while the sub-page showed), or at the place a path step named - a
   section found by its element's id (`sectionId`).
-- **Collapsed sections** (`CollapsibleSection`) are kept per workspace in
+- **Collapsed sections** (`CollapsibleSection`, and the home page's
+  `Section`) are kept per workspace in
   `workspaceState` (`OVERVIEW_COLLAPSED_KEY`), by section id, shared by
   every tab: a change is sent to them all as `collapsed`. A section's
   `actions` sit at its heading's right end, outside the toggle button

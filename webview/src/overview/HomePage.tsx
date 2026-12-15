@@ -136,6 +136,15 @@ export const sectionId = (section: OverviewSection): string => {
     return `overview-${section}`;
 };
 
+/**
+ * @param section One of the home page's sections.
+ *
+ * @returns The id its collapsed state is kept under.
+ */
+export const homeSectionKey = (section: OverviewSection): string => {
+    return `home.${section}`;
+};
+
 /** What the mark on a polled connection's tile says. */
 const POLLING_LABEL = "Polling the server's status every "
     + `${String(STATUS_INTERVAL / 1000)} seconds. Click to stop.`;
@@ -157,6 +166,9 @@ export interface IHomePageProps {
     setDeploymentFolder(folder: string): void;
     /** Opens a sub-page: a connection's or a project's tile's click. */
     openPage(page: OverviewPageRef): void;
+    /** Which sections are collapsed, by id (`homeSectionKey`). */
+    collapsed: Record<string, boolean>;
+    setCollapsed(section: string, collapsed: boolean): void;
 }
 
 /**
@@ -172,6 +184,23 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
         setDeploymentFolder } = props;
     const snapshot = connections.data;
     const listed = projects.data;
+
+    /**
+     * @param section A section.
+     *
+     * @returns Whether it is collapsed, and what collapses it.
+     */
+    const toggle = (section: OverviewSection): {
+        collapsed: boolean;
+        onToggle(collapsed: boolean): void;
+    } => {
+        const key = homeSectionKey(section);
+
+        return {
+            collapsed: props.collapsed[key] ?? false,
+            onToggle: (collapsed) => { props.setCollapsed(key, collapsed); },
+        };
+    };
 
     const openSqlEditor = (connection: IOverviewConnection): void => {
         post<OverviewWebviewMessage>({
@@ -238,6 +267,7 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                 id={sectionId("connections")}
                 title="Database Connections"
                 icon="connections"
+                {...toggle("connections")}
                 noun="connections"
                 shown={shown}
                 go={setFolder}
@@ -302,6 +332,7 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                 id={sectionId("projects")}
                 title="MSM Projects"
                 icon="projects"
+                {...toggle("projects")}
                 noun="schema management projects"
                 shown={shownProjects}
                 go={setProjectFolder}
@@ -351,6 +382,7 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                 id={sectionId("deployments")}
                 title="Database Deployments"
                 icon="deployments"
+                {...toggle("deployments")}
                 noun="deployments"
                 shown={shownDeployments}
                 go={setDeploymentFolder}

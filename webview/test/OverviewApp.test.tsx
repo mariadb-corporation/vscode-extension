@@ -694,3 +694,65 @@ describe("Database Deployments", () => {
             .toContain("The deployments could not be listed: no sandboxes");
     });
 });
+
+describe("The home page's sections", () => {
+    /**
+     * @param title A section's title.
+     *
+     * @returns Its heading's button, which collapses and expands it.
+     */
+    const toggle = (title: string): HTMLButtonElement => {
+        return host.querySelector<HTMLButtonElement>(
+            `section[aria-label="${title}"] .overview-content-title`)!;
+    };
+
+    it("collapse and expand by their title, the twistie left of their "
+        + "icon, kept by the host", async () => {
+        await mount(false);
+        const connections = toggle("Database Connections");
+        expect(connections.getAttribute("aria-expanded")).toBe("true");
+        expect([...connections.children].map((child) => {
+            return child.className;
+        })).toEqual([
+            "overview-section-twistie codicon codicon-chevron-down",
+            "overview-section-icon overview-section-icon-connections",
+        ]);
+
+        posted.length = 0;
+        await click(connections);
+
+        expect(posted).toEqual([{ type: "setCollapsed",
+            section: "home.connections", collapsed: true }]);
+        expect(connections.getAttribute("aria-expanded")).toBe("false");
+        expect(connections.firstElementChild?.classList
+            .contains("codicon-chevron-right")).toBe(true);
+        // Its tiles and its folder trail go; the others' stay.
+        expect(sectionTiles("Database Connections")).toEqual([]);
+        expect(host.querySelector(
+            "section[aria-label='Database Connections'] .overview-breadcrumb"))
+            .toBeNull();
+        expect(host.querySelector(
+            "section[aria-label='Database Connections']")?.classList
+            .contains("collapsed")).toBe(true);
+
+        // As another tab collapsed them: the host's state.
+        await send({ type: "collapsed", sections: {
+            "home.connections": false, "home.deployments": true } });
+        expect(sectionTiles("Database Connections")).not.toEqual([]);
+        expect(toggle("Database Deployments").getAttribute("aria-expanded"))
+            .toBe("false");
+    });
+
+    it("opens the section a sub-page's path goes to", async () => {
+        await mount(false);
+        await send({ type: "collapsed",
+            sections: { "home.connections": true } });
+        await send({ type: "showHome",
+            target: { section: "connections", folder: "/" } });
+
+        expect(toggle("Database Connections").getAttribute("aria-expanded"))
+            .toBe("true");
+        expect(posted).toContainEqual({ type: "setCollapsed",
+            section: "home.connections", collapsed: false });
+    });
+});

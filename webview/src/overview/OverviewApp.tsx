@@ -35,7 +35,7 @@ import {
     type OverviewWebviewMessage,
 } from "../../../src/overview/overviewProtocol.js";
 import { loadState, post, saveState } from "../vscodeApi.js";
-import { HomePage, sectionId } from "./HomePage.js";
+import { HomePage, homeSectionKey, sectionId } from "./HomePage.js";
 import { PageToolbar } from "./PageToolbar.js";
 import { subPageOf } from "./pages.js";
 import type { IListing } from "./Section.js";
@@ -135,9 +135,34 @@ export const OverviewApp = (props: {
     // since the tab was made with it.
     const [page, setPage] = useState(kept?.page ?? fixedPage);
     const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+    // As rendered last: the host's messages are handled by the first
+    // render's functions.
+    const collapsedNow = useRef(collapsed);
+    collapsedNow.current = collapsed;
     const [homeScroll, setHomeScroll] = useState<HomeScroll>();
     // Where the home page was scrolled to when a sub-page replaced it.
     const homeTop = useRef(0);
+
+    /**
+     * Collapses or expands a section, kept by the host per workspace.
+     *
+     * @param section The section's id.
+     * @param isCollapsed Whether it is to be collapsed.
+     */
+    const setSectionCollapsed = (
+        section: string,
+        isCollapsed: boolean,
+    ): void => {
+        // At once, not when the host's echo comes back.
+        setCollapsed((sections) => {
+            return { ...sections, [section]: isCollapsed };
+        });
+        post<OverviewWebviewMessage>({
+            type: "setCollapsed",
+            section,
+            collapsed: isCollapsed,
+        });
+    };
 
     /**
      * Shows the home page, at the place named, or where it was left.
@@ -145,6 +170,11 @@ export const OverviewApp = (props: {
      * @param target The place; none to go back where it was.
      */
     const goHome = (target?: IOverviewHomeTarget): void => {
+        // A section a path step goes to is shown open.
+        if (target?.section !== undefined
+            && collapsedNow.current[homeSectionKey(target.section)] === true) {
+            setSectionCollapsed(homeSectionKey(target.section), false);
+        }
         if (target?.folder !== undefined) {
             if (target.section === "projects") {
                 setProjectFolder(target.folder);
@@ -352,17 +382,7 @@ export const OverviewApp = (props: {
                     snapshot,
                     projects: projects.data,
                     collapsed,
-                    setCollapsed: (section, isCollapsed) => {
-                        // At once, not when the host's echo comes back.
-                        setCollapsed((sections) => {
-                            return { ...sections, [section]: isCollapsed };
-                        });
-                        post<OverviewWebviewMessage>({
-                            type: "setCollapsed",
-                            section,
-                            collapsed: isCollapsed,
-                        });
-                    },
+                    setCollapsed: setSectionCollapsed,
                 })}
             </div>
         );
@@ -390,6 +410,8 @@ export const OverviewApp = (props: {
             setProjectFolder={setProjectFolder}
             setDeploymentFolder={setDeploymentFolder}
             openPage={showPage}
+            collapsed={collapsed}
+            setCollapsed={setSectionCollapsed}
         />
     );
 };

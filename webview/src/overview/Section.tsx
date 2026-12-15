@@ -33,9 +33,11 @@ export interface IListing<T> {
 }
 
 /**
- * One section of the page: its title and the way to the folder it shows,
- * then its tiles - Back, the folders, what the folder holds, and the one
- * that adds something - or what it says while it has none.
+ * One section of the page, headed as a view of the primary side bar is: a
+ * line above it, and its title collapses and expands it, the twistie left
+ * of it. Then the way to the folder it shows, and its tiles - Back, the
+ * folders, what the folder holds, and the one that adds something - or
+ * what it says while it has none.
  *
  * @param props What it shows.
  *
@@ -50,6 +52,9 @@ export const Section = <T,>(props: {
      * container it mirrors, as an `overview-section-icon-<name>` class.
      */
     icon: OverviewSection;
+    /** Whether it is collapsed, and what collapses or expands it. */
+    collapsed: boolean;
+    onToggle(collapsed: boolean): void;
     /** What it lists, in the plural: `connections`. */
     noun: string;
     shown: string;
@@ -60,53 +65,73 @@ export const Section = <T,>(props: {
     item(item: T): preact.JSX.Element;
     create: { caption: string; description: string; onOpen(): void };
 }): preact.JSX.Element => {
-    const { title, noun, shown, go, listing, contents, create } = props;
+    const { title, noun, shown, go, listing, contents, create, collapsed,
+        onToggle } = props;
 
     return (
-        <section class="overview-section" id={props.id} aria-label={title}>
+        <section
+            class={"overview-section" + (collapsed ? " collapsed" : "")}
+            id={props.id}
+            aria-label={title}
+        >
             <div class="overview-heading">
-                <span class="overview-content-title">
+                <button
+                    type="button"
+                    class="overview-content-title"
+                    aria-expanded={!collapsed}
+                    onClick={() => { onToggle(!collapsed); }}
+                >
+                    <span class={"overview-section-twistie codicon "
+                        + `codicon-chevron-${collapsed ? "right" : "down"}`}
+                    aria-hidden="true" />
                     <span class={"overview-section-icon "
                         + `overview-section-icon-${props.icon}`}
                     aria-hidden="true" />
                     {title}
-                </span>
-                <nav class="overview-breadcrumb" aria-label={`${title} folder`}>
-                    <button
-                        type="button"
-                        class={"overview-crumb"
-                            + (shown === "/" ? " current" : "")}
-                        onClick={() => { go("/"); }}
+                </button>
+                {!collapsed && (
+                    <nav
+                        class="overview-breadcrumb"
+                        aria-label={`${title} folder`}
                     >
-                        /
-                    </button>
-                    {folderTrail(shown).map((step) => {
-                        return (
-                            <button
-                                type="button"
-                                key={step.path}
-                                class={"overview-crumb"
-                                    + (step.path === shown ? " current" : "")}
-                                onClick={() => { go(step.path); }}
-                            >
-                                {`${step.name} /`}
-                            </button>
-                        );
-                    })}
-                </nav>
+                        <button
+                            type="button"
+                            class={"overview-crumb"
+                                + (shown === "/" ? " current" : "")}
+                            onClick={() => { go("/"); }}
+                        >
+                            /
+                        </button>
+                        {folderTrail(shown).map((step) => {
+                            return (
+                                <button
+                                    type="button"
+                                    key={step.path}
+                                    class={"overview-crumb"
+                                        + (step.path === shown
+                                            ? " current" : "")}
+                                    onClick={() => { go(step.path); }}
+                                >
+                                    {`${step.name} /`}
+                                </button>
+                            );
+                        })}
+                    </nav>
+                )}
             </div>
 
-            {listing.failed !== undefined && (
+            {!collapsed && listing.failed !== undefined && (
                 <p class="overview-message overview-failed">
                     The {noun} could not be listed: {listing.failed}
                 </p>
             )}
-            {contents === undefined && listing.failed === undefined && (
+            {!collapsed && contents === undefined
+                && listing.failed === undefined && (
                 <p class="overview-message">
                     Looking for MariaDB {noun}...
                 </p>
             )}
-            {contents !== undefined && (
+            {!collapsed && contents !== undefined && (
                 <div class="overview-tiles">
                     {shown !== "/" && (
                         <Tile
