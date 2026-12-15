@@ -516,6 +516,9 @@ export class MsmProjectsTreeProvider
      * @returns Once the view is redrawn.
      */
     public async projectMoved(from: string, to: string): Promise<void> {
+        // The list is dropped first: one asked for once the move is told
+        // is read anew, never the one with the project at its old folder.
+        this.#listing = undefined;
         this.#onDidMoveProject.fire({ from, to });
         await this.expandedRows.rename((id) => {
             const at = id.indexOf(":") + 1;
@@ -523,8 +526,7 @@ export class MsmProjectsTreeProvider
             return isRowOf(id, from)
                 ? id.slice(0, at) + to + id.slice(at + from.length) : id;
         });
-        // The list, and the moved project's reads; the others' stay.
-        this.#listing = undefined;
+        // The moved project's reads; the others' stay.
         this.refreshProject(from);
     }
 

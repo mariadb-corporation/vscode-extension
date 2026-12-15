@@ -765,6 +765,27 @@ describe("the MSM Projects view", () => {
             ]);
         });
 
+    it("lists anew for whoever asks once a project's move is told",
+        async () => {
+            const projects = [listed("/w/shop.msm.project")];
+            const fake = setUp(projects);
+            await fake.tree.projects();
+            let asked: Promise<unknown[]> | undefined;
+            fake.tree.onDidMoveProject(() => {
+                // msm has moved it: the list says so.
+                projects[0] = listed("/w/store.msm.project",
+                    { schemaName: "store" });
+                asked = fake.tree.projects();
+            });
+
+            await fake.tree.projectMoved("/w/shop.msm.project",
+                "/w/store.msm.project");
+
+            expect((await asked!).map((node) => {
+                return (node as IMsmProjectNode).project.projectPath;
+            })).toEqual(["/w/store.msm.project"]);
+        });
+
     it("walks up from a project to its folders, for reveal", () => {
         const fake = setUp([]);
         const node: IMsmProjectNode = {
