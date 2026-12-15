@@ -112,8 +112,13 @@ MCP plugin's own `context/sandbox.md`.
   (looking / installing / failed / listed; the merged view's provider
   owns it), worked out as the Connections view's is - by the same
   `ViewStateTracker` (`src/tree/viewState.ts`), one instance per view.
-  The listed text offers New Sandbox… and New REST Daemon…. A failed
-  listing is the sandboxes'; a failed daemon listing is only logged.
+  The listed text offers New Sandbox… and New REST Daemon…. Each list
+  that fails is logged and the other shown where it has rows; the view
+  says it failed only where nothing could be listed (the sandboxes failed
+  and no daemon came, or the daemons failed and there is no sandbox), so
+  it never claims none has been set up. Shown again, the view lists the
+  daemons afresh (`redrawWhenShown` on `RestdTreeProvider.refresh`), as
+  the old REST Daemons view did after a deploy made while it was hidden.
   A failed listing is LOGGED, not notified: the welcome content says so
   with Show Log and Retry, and the Connections view has already notified
   when the server itself failed. Both views show the startup busy bar.

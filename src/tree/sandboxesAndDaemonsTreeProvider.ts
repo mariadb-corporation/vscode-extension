@@ -23,9 +23,9 @@ import {
     deploymentTreeItem,
     type IDeploymentSandboxNode,
     type IDeploymentSources,
-    sandboxesWithDaemons,
 } from "./deploymentsTreeProvider.js";
 import type { IRestdNode } from "./restdTreeProvider.js";
+import type { ISandboxNode } from "./sandboxesTreeProvider.js";
 import type { IconResolver } from "./schemaTree.js";
 import { ViewStateTracker, type ViewState } from "./viewState.js";
 
@@ -115,9 +115,8 @@ export class SandboxesAndDaemonsTreeProvider
             this.#viewState.listed();
 
             return rows;
-        } catch (error) {
-            // Logged, not notified, as in the other views.
-            this.log(`Failed to list the sandboxes: ${errorText(error)}`);
+        } catch {
+            // Logged by rows(), not notified, as in the other views.
             this.#viewState.failed();
 
             return [];
@@ -125,15 +124,50 @@ export class SandboxesAndDaemonsTreeProvider
     }
 
     /**
-     * The view's top-level rows.
+     * The view's top-level rows. Each list that fails is logged; the other
+     * is still shown where it has rows.
      *
      * @returns The sandboxes, by port as they are listed, each with its
      *          daemons; then the daemons of no sandbox listed. Rejects
-     *          where the sandboxes cannot be listed.
+     *          where nothing could be listed: the sandboxes failed and no
+     *          daemon was listed, or the daemons failed and there is no
+     *          sandbox - the view must not say none has been set up.
      */
     public async rows(): Promise<SandboxOrDaemonNode[]> {
-        const { sandboxes, daemons } = await sandboxesWithDaemons(
-            this.sources, this.log, "Failed to list the REST Daemons");
+        let daemonsFailed: unknown;
+        const listing = this.sources.daemons.nodes().catch((error: unknown) => {
+            daemonsFailed = error ?? new Error("unknown error");
+            this.log(`Failed to list the REST Daemons: ${errorText(error)}`);
+
+            return [] as IRestdNode[];
+        });
+
+        let listed: ISandboxNode[];
+        try {
+            listed = await this.sources.sandboxes.nodes();
+        } catch (error) {
+            this.log(`Failed to list the sandboxes: ${errorText(error)}`);
+            // Any connection's REST Daemons are still worth showing.
+            const daemons = await listing;
+            if (daemons.length === 0) {
+                throw error;
+            }
+
+            return daemons;
+        }
+
+        const daemons = await listing;
+        if (daemonsFailed !== undefined && listed.length === 0) {
+            throw daemonsFailed;
+        }
+        const sandboxes = listed.map((sandbox): IDeploymentSandboxNode => {
+            return {
+                ...sandbox,
+                daemons: daemons.filter((daemon) => {
+                    return daemon.sandbox_port === sandbox.port;
+                }),
+            };
+        });
         const ports = new Set(sandboxes.map((sandbox) => {
             return sandbox.port;
         }));

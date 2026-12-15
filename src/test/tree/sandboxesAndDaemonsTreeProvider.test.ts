@@ -199,6 +199,30 @@ describe("SandboxesAndDaemonsTreeProvider", () => {
                 ["Failed to list the REST Daemons: Unknown tool"]);
         });
 
+    it("shows any server's daemons where the sandboxes cannot be listed",
+        async () => {
+            const sandboxes = createSource([running]);
+            sandboxes.failing = true;
+            const provider = create(sandboxes, createSource([serverDaemon]));
+
+            expect(await provider.getChildren()).toEqual([serverDaemon]);
+            expect(provider.state).toBe("listed");
+            expect(logs).toEqual(
+                ["Failed to list the sandboxes: Unknown tool"]);
+        });
+
+    it("says the listing failed where the daemons fail and there is no "
+        + "sandbox", async () => {
+        const daemons = createSource([serverDaemon]);
+        daemons.failing = true;
+        const provider = create(createSource([]), daemons);
+
+        expect(await provider.getChildren()).toEqual([]);
+        expect(provider.state).toBe("failed");
+        expect(logs).toEqual(
+            ["Failed to list the REST Daemons: Unknown tool"]);
+    });
+
     it("says the listing failed, logging why", async () => {
         const sandboxes = createSource([running]);
         sandboxes.failing = true;

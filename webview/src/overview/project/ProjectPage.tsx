@@ -90,15 +90,17 @@ export const ProjectPage = (
 
     const { project, failed } = state;
     // As its tile has it: the caption, else the schema, else the folder.
-    const name = pageProject(page, { projects })?.label ?? page.label;
-    // Edit MSM Project, as from the project's row and tile.
-    const editProject = (): void => {
+    const listed = pageProject(page, { projects });
+    const name = listed?.label ?? page.label;
+    // Edit MSM Project, as from the project's row and tile - only where
+    // its row offers it: not for a project whose folder is gone.
+    const editProject = listed?.missing !== true ? (): void => {
         post<OverviewWebviewMessage>({
             type: "projectCommand",
             command: PROJECT_EDIT_COMMAND,
             projectPath: page.projectPath,
         });
-    };
+    } : undefined;
     // Why it could not be read (again), and the button that reads it.
     const notes = failed !== undefined && (
         <div class="project-failed">

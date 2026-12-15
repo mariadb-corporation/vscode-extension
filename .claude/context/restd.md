@@ -56,7 +56,10 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   `restd.get_restd_status` lists - any connection's, from
   `~/.mariadb-restd`, or a sandbox's whose sandbox is not listed - at the
   top level. Its welcome key is `mariadb.sandboxesAndDaemonsView`. A
-  failed daemon listing is logged and the sandboxes shown without them.
+  failed daemon listing is logged and the sandboxes shown without them; a
+  failed sandbox listing still shows the daemons (see
+  [sandboxes.md](sandboxes.md)). New REST Daemon with no stored
+  connection says to add one first.
   Its toolbar: New Sandbox (`sandboxDatabaseAdd.svg`), **New REST Daemon**
   (`mariadb.restd.newDaemon`, `restDaemonAdd.svg`: asks which stored
   connection, any server's, then opens Set Up MariaDB REST Daemon on it),

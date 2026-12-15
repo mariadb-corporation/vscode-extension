@@ -330,7 +330,12 @@ const fillMenu = (
                 return sub.label !== undefined;
             });
             item.addEventListener("mouseenter", () => {
-                openSubmenu(item, entries);
+                // A disabled button still gets the hover: it opens nothing.
+                if (item.disabled) {
+                    closeSubmenu();
+                } else {
+                    openSubmenu(item, entries);
+                }
             });
             item.addEventListener("click", () => {
                 openSubmenu(item, entries)?.focus();

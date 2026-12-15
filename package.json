@@ -263,7 +263,7 @@
       },
       {
         "view": "mariadb.sandboxes",
-        "contents": "The sandboxes could not be listed. The log says why.\n[Show Log](command:mariadb.showMcpServerLog)\n[Retry](command:mariadb.refreshSandboxes)",
+        "contents": "The sandboxes and REST Daemons could not be listed. The log says why.\n[Show Log](command:mariadb.showMcpServerLog)\n[Retry](command:mariadb.refreshSandboxes)",
         "when": "mariadb.sandboxesAndDaemonsView == failed"
       },
       {

@@ -1244,6 +1244,14 @@ export const activate = (
                 .listStoredConnections()).map((connection) => {
                 return [connection.uri, connection] as const;
             })).values()];
+            if (stored.length === 0) {
+                void vscode.window.showInformationMessage("A REST Daemon "
+                    + "serves a connection's server, and there is no "
+                    + "connection yet: add one in the Connections view "
+                    + "first.");
+
+                return undefined;
+            }
             const picked = await vscode.window.showQuickPick(
                 stored.map((connection) => {
                     return {
@@ -1269,7 +1277,12 @@ export const activate = (
     context.subscriptions.push(restdTree, sandboxesAndDaemons,
         ...restdCommands.register(),
         // The two containers' views follow each other while one is hidden.
-        redrawWhenShown(sandboxesView, sandboxesAndDaemons),
+        // Shown again, the REST Daemons are listed afresh, as the old REST
+        // Daemons view's redraw did; that redraws this view too.
+        redrawWhenShown(sandboxesView, {
+            onDidChangeTreeData: sandboxesAndDaemons.onDidChangeTreeData,
+            refresh: () => { restdTree.refresh(); },
+        }),
         redrawWhenShown(deploymentsView, deployments),
         // Changed from the Explorer's MSM submenu while its container is
         // closed.
