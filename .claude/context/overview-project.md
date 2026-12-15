@@ -46,15 +46,17 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 - **The information is laid out as the Server Status section** (the
   user's call), in the page and in the Project Information dialog alike
   (one `ProjectInformation`, its own `msm-project-*` styles in
-  `projectInformation.css`, so the dialog's bundle has them): the
-  MSM activity bar icon (`activityBar-msm.svg`, a mask) at 44px with "MSM Project" over the project's name
-  (`ProjectTitle`; on the page the tile's label from the listing, else the
-  ref's; in the dialog, which has no listing, the schema), then Schema,
-  Project Folder, License and Copyright; Development Version, Last
-  Release, Released Versions and Deployment Scripts in a second column
-  (a third of the width: versions are short), level with them (one column under 600px); the buttons below both. The
-  page shows the title at once, "Reading the project..." or why it could
-  not be read under it.
+  `projectInformation.css`, so the dialog's bundle has them): MSM's
+  activity bar icon (`activityBar-msm.svg`, a mask) at 44px with "MSM
+  Project" over the project's name (`ProjectTitle`; on the page the
+  tile's label from the listing, else the ref's; in the dialog, which has
+  no listing, the schema), then Schema, Project Folder, License and
+  Copyright; Development Version, Last Release, Released Versions and
+  Deployment Scripts in a second column, level with them. The first
+  column gets two thirds of the width, the versions being short (one
+  column under 600px). Each label ends in `:`, as a connection's details
+  do. The buttons sit below both columns. The page shows the title at
+  once, "Reading the project..." or why it could not be read under it.
 - **The buttons** send `projectOpen`: the development script opens in an
   editor; Prepare Release, Generate Deployment Script and Deploy Schema
   open their dialogs through `MsmCommands.open`, which reads the project

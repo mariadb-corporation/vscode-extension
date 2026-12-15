@@ -65,7 +65,8 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   Connections, `activityBar-msm.svg` for MSM Projects,
   `activityBar-dba.svg` for Database Deployments - `Section`'s `icon`,
   drawn as a mask (`overview-section-icon-<section>`, 20px) in the title's
-  color.
+  color, 2px in from the left so it lines up with the tiles below (their
+  margin).
 - **Tooltips are the page's own** (`data-tooltip` and `Tooltips` from
   `dialogParts.tsx`, the table editor's): a tile's (its URI, a folder's
   path, a sandbox's port), the hover actions' and Close Greeting's. A
