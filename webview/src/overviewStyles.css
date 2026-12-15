@@ -412,7 +412,7 @@ body.vscode-light .overview-title-workbench {
     display: flex;
     flex-wrap: wrap;
     gap: 20px;
-    padding-top: 6px;
+    padding-top: 12px;
 }
 
 .overview-tile {
