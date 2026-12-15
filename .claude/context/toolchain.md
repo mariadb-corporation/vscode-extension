@@ -200,6 +200,13 @@ tag and release. The rules it rests on:
   `v<version>` works only for an account that may bypass it (GitHub
   reports "Bypassed rule violations"); anyone else releasing needs that
   bypass first.
+- **The fork `MariaDB/vscode-extension` is a mirror.** Its `main`, tags
+  and GitHub releases follow `origin` and nothing is developed there, so
+  its `main` only ever fast-forwards, never a merge, reset or force push. It
+  is updated after the Marketplace lists the release, so it never offers
+  a version users cannot install yet. Its releases carry the same notes
+  and `.vsix` as `origin`'s. A checkout without the `fork` remote gets it
+  from `/release`.
 - **A Marketplace version is used once**, even after an unpublish, and must
   be a bare `X.Y.Z` (vsce refuses `-rc` suffixes).
 - **Pre-release by default.** A release is stable only with `--stable`,
