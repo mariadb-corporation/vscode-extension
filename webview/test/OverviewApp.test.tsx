@@ -509,7 +509,7 @@ describe("MSM Projects", () => {
         const shop = tile("shop");
         expect(shop.classList.contains("overview-tile-project")).toBe(true);
         expect(shop.classList.contains("colored")).toBe(true);
-        expect(shop.querySelector(".codicon-package")).not.toBeNull();
+        expect(shop.querySelector(".overview-icon-msmProject")).not.toBeNull();
         expect(shop.querySelector(".overview-tile-description")?.textContent)
             .toBe("1.0.1 · MCP");
         expect(shop.dataset.tooltip).toBe("/work/shop.msm.project");

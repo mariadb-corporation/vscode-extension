@@ -77,8 +77,9 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   (`MsmProjectsTreeProvider.projects()`, its New Folder folders and folder
   colors), walked the same way, its folder kept in the webview state
   (`projectFolder`). A project's tile is its row: the label, the
-  description (development version, `· MCP`; `missing`), the `package`
-  codicon (`warning` for a missing one), its color down the left edge as
+  description (development version, `· MCP`; `missing`), MSM's activity
+  bar icon (`overview-icon-msmProject`; the `warning` codicon for a
+  missing one), its color down the left edge as
   a connection's. **A click opens its MSM Project page** - see
   [overview-project.md](overview-project.md). New MSM Project opens the
   dialog filed in the folder shown (`MsmCommands.newProjectInView`). It

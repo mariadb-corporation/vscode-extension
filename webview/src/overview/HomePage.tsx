@@ -318,9 +318,11 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                             caption={project.label}
                             description={project.description === ""
                                 ? "MSM Project" : project.description}
-                            icon={"codicon codicon-"
-                                + (project.missing === true
-                                    ? "warning" : "package")}
+                            // MSM's activity bar icon; a warning for a
+                            // project whose folder is gone.
+                            icon={project.missing === true
+                                ? "codicon codicon-warning"
+                                : "overview-icon-msmProject"}
                             color={project.color}
                             title={project.projectPath}
                             onOpen={() => {
