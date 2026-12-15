@@ -402,4 +402,18 @@ describe("The MSM Project page's Schemas section", () => {
         expect(sent()).toEqual(
             [{ type: "listSchemas", filter: "", offset: 0 }]);
     });
+    it("lists the opened schema's objects again when the host says its "
+        + "schemas changed", async () => {
+        await mount();
+        await openProjectPage();
+        await listSchemas();
+
+        posted.length = 0;
+        await sendPage({ type: "schemasChanged" });
+        expect(sent()).toEqual([
+            { type: "listSchemas", filter: "", offset: 0 },
+            { type: "listObjects", schema: "shop", objectType: "table",
+                filter: "", offset: 0 },
+        ]);
+    });
 });

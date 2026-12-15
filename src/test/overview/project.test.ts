@@ -308,6 +308,28 @@ describe("ProjectPageController", () => {
         ]);
     });
 
+    it("says the schemas changed on Read Again after a failed read",
+        async () => {
+            controller.start();
+            await settle();
+            await controller.onMessage(
+                { type: "listSchemas", filter: "", offset: 0 });
+
+            // The read fails while the view reads the snapshot anew.
+            failure = new Error("busy");
+            definition = { ...DEFINITION };
+            listeners[0]!(PAGE.projectPath);
+            await settle(PROJECT_SETTLE_MS);
+            failure = undefined;
+            posted.length = 0;
+            await controller.onMessage({ type: "retry" });
+
+            expect(posted).toEqual([
+                { type: "projectInfo", project },
+                { type: "schemasChanged" },
+            ]);
+        });
+
     it("sends nothing once closed", async () => {
         controller.start();
         const [listener] = listeners;

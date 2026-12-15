@@ -70,8 +70,9 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   diagram or REST SQL saved or a folder), settled for
   `PROJECT_SETTLE_MS`, it reads the information again and sends it only where it differs; where
   the view has read the snapshot anew since the section listed (another
-  object than the one listed from), it sends `schemasChanged` and the
-  section lists again, its filter kept. So a release prepared from the
+  object than the one listed from), it sends `schemasChanged` (on Read Again
+  too, a failed read having skipped the check) and the section lists
+  again, its filter kept, and the opened schema's objects with it. So a release prepared from the
   page, or a script saved, shows without a reload.
 - **The Schemas section is `SchemasSection`** (`project` prop): listed
   once the project is read (`reached` is the page's key, constant, so a

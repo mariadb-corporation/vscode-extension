@@ -278,6 +278,13 @@ export const SchemasSection = (props: {
             case "schemasChanged": {
                 // One was made or changed: listed again, the filter kept.
                 listing.filter(schemas.filter);
+                if (project !== undefined) {
+                    // A project's snapshot read anew: its objects may have
+                    // changed too, so the opened schema's groups are
+                    // listed again.
+                    setGroups({});
+                    setGeneration((last) => { return last + 1; });
+                }
                 break;
             }
 

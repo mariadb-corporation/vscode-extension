@@ -351,7 +351,9 @@ export class ProjectPageController implements IOverviewSubPage {
 
             return;
         }
-        if (asked || this.#listed === undefined) {
+        // Nothing listed yet (the page just opened): nothing to list again.
+        // A Read Again checks too: a failed read skipped the check.
+        if (this.#listed === undefined) {
             return;
         }
         // Read by the view since the section listed: its objects may
