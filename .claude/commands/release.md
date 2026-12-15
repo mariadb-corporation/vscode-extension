@@ -1,5 +1,5 @@
 ---
-description: Cut a release of the extension, suggesting its next YY.MM.x version and moving the MariaDB Shell floor, the ai-plugins skills release and the mariadb-restd pin to newer releases where there are any, PR it, tag it, attach the .vsix to a GitHub release, and hand it over for upload to the VS Code Marketplace. Usage: /release [version|-] [shell-version|-] [ai-plugins-version|-] [restd-version|-] [--stable]
+description: Cut a release of the extension, suggesting its next YY.MM.x version and moving the MariaDB Shell floor, the ai-plugins skills release and the mariadb-restd pin to newer releases where there are any, PR it, tag it, attach the .vsix to a GitHub release, hand it over for upload to the VS Code Marketplace, and update the MariaDB/vscode-extension fork. Usage: /release [version|-] [shell-version|-] [ai-plugins-version|-] [restd-version|-] [--stable]
 ---
 
 # Release Command
@@ -69,16 +69,21 @@ Read `.claude/PROJECT_CONTEXT.md`, then `.claude/context/toolchain.md` and
 section says which features need which shell, and that matters when the
 floor moves.
 
-The remote is `origin` = `mariadb-corporation/vscode-extension`. Check
-`git remote -v`. If it is missing, stop and report it.
+The remotes are `origin` = `mariadb-corporation/vscode-extension`, where
+the PR goes, and `fork` = `MariaDB/vscode-extension`, the public fork that
+step 10 updates. Check `git remote -v`. If `origin` is missing, stop and
+report it. If `fork` is missing, add it
+(`git remote add fork git@github.com:MariaDB/vscode-extension.git`) and say
+so.
 
 ## 1. Preconditions
 
 - `git status --short` must be clean and the current branch must be `main`,
   level with `origin/main` after `git fetch --tags origin`. If not, stop and
   report. Do not stash or reset anything.
-- `v<version>` must not exist as a tag, locally or on `origin`
-  (`git ls-remote --tags origin v<version>`). If it does, stop. When the
+- `v<version>` must not exist as a tag, locally, on `origin` or on `fork`
+  (`git ls-remote --tags origin v<version>`, then the same for `fork`:
+  `ls-remote` takes one remote at a time). If it does, stop. When the
   version is suggested, check this in step 2, once it is known.
 - `gh auth status` must succeed. If it fails, stop: every later step needs
   it.
@@ -459,7 +464,42 @@ release-build`, so a reviewer approves every publish. Do not set up a PAT
 or an Azure identity in the meantime: the PATs that publish are retired on
 December 1, 2026, and `--oidc` makes the Azure route unnecessary.
 
-## 10. Clean up and report
+## 10. Update the fork
+
+`MariaDB/vscode-extension` is a public fork that tracks this repository, as
+`MariaDB/ai-plugins` tracks ai-plugins. Its `main`, its tags and its GitHub
+releases follow `origin`, and nothing is developed there. Update it only
+after step 9, once the Marketplace lists the release, so that the fork
+never offers a release that users cannot install yet.
+
+```bash
+git fetch origin
+git fetch fork
+git switch -c sync/fork-<version> fork/main
+git merge --ff-only origin/main
+git diff --exit-code origin/main HEAD
+git push fork HEAD:main
+git push fork v<version>
+git ls-remote --tags fork v<version>        # the same tag object as on origin
+git tag -l --format='%(contents:body)' v<version> > <scratch>/notes.md
+gh release create v<version> mariadb-shell-<version>.vsix --repo MariaDB/vscode-extension --title v<version> --notes-file <scratch>/notes.md --verify-tag
+```
+
+Add `--prerelease` unless the release is `--stable`, as in step 8. The fork's
+release carries the same notes and the same `.vsix` as the one on `origin`.
+
+- **Only ever a fast-forward.** If `git merge --ff-only` fails, someone
+  committed to the fork directly. Stop and show the fork's own commits
+  (`git log origin/main..fork/main`). Never reset or force push the fork.
+- If `git push fork HEAD:main` is refused because the fork moved meanwhile,
+  fetch and merge again. Do not force.
+- `origin/main` may have moved past the merge commit since step 7. The fork
+  takes `main` as it stands, but the tag and the release name the merge
+  commit, as on `origin`.
+
+Then return to `main` and delete the local `sync/fork-<version>` branch.
+
+## 11. Clean up and report
 
 Delete the local `wip/release-<version>` branch. Delete it on `origin` too,
 once its remote head matches the PR's `headRefOid`. Then tell the user the
@@ -468,6 +508,7 @@ release is published, with:
 - the merged PR and its merge commit;
 - the tag `v<version>` and its tag object;
 - the GitHub release URL;
+- the fork's release URL and the commit its `main` now points at;
 - the Marketplace page,
   `https://marketplace.visualstudio.com/items?itemName=MariaDB.mariadb-shell`,
   and the channel;
