@@ -6,6 +6,8 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+## [26.12.2] - 2026-12-15
+
 ### Added
 
 - **MSM Projects in the MariaDB Overview.** Between Database Connections
