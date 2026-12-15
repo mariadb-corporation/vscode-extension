@@ -22,6 +22,8 @@ import {
     folderTrail,
     type IOverviewContents,
 } from "../../../src/overview/overviewModel.js";
+import type { OverviewSection }
+    from "../../../src/overview/overviewProtocol.js";
 import { Tile } from "./Tile.js";
 
 /** What a section is filled from: its listing, or why there is none. */
@@ -47,7 +49,7 @@ export const Section = <T,>(props: {
      * The picture left of its title: the activity bar icon of the view
      * container it mirrors, as an `overview-section-icon-<name>` class.
      */
-    icon: "connections" | "projects" | "deployments";
+    icon: OverviewSection;
     /** What it lists, in the plural: `connections`. */
     noun: string;
     shown: string;

@@ -16,6 +16,7 @@
  */
 
 import type { IMsmProjectContext } from "../../msm/msmFields.js";
+import type { IMsmOpenMessage } from "../../msm/msmProtocol.js";
 import type {
     IInstanceRetryMessage,
     IListObjectsMessage,
@@ -56,12 +57,8 @@ export type ProjectHostMessage =
     | IObjectsFailedMessage
     | ISchemasChangedMessage;
 
-/** What the information section's buttons open. */
-export type ProjectOpenTarget =
-    | "developmentFile"
-    | "release"
-    | "deploymentScript"
-    | "deploy";
+/** What the information section's buttons open: the dialog's. */
+export type ProjectOpenTarget = IMsmOpenMessage["what"];
 
 /**
  * One of the information section's buttons: the development script to

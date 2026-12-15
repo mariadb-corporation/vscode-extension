@@ -23,6 +23,7 @@ import { Tooltips } from "./dialogParts.js";
 import { OverviewApp } from "./overview/OverviewApp.js";
 import { SUB_PAGES } from "./overview/pages.js";
 import "./overviewStyles.css";
+import "./pageHeader.css";
 import "./msm/projectInformation.css";
 import "./overview/subPageStyles.css";
 

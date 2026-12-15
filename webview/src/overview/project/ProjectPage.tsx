@@ -28,6 +28,7 @@ import { CollapsibleSection } from "../CollapsibleSection.js";
 import { SchemasSection } from "../instance/SchemasSection.js";
 import {
     pageProject,
+    sectionToggle,
     useSubPageMessages,
     type ISubPageProps,
 } from "../pages.js";
@@ -59,7 +60,7 @@ interface IProjectState {
 export const ProjectPage = (
     props: ISubPageProps<IProjectPageRef>,
 ): preact.JSX.Element => {
-    const { page, pageKey, projects, collapsed, setCollapsed, send } = props;
+    const { page, pageKey, projects, send } = props;
     const [state, setState] = useState<IProjectState>({});
     useSubPageMessages(pageKey, (message) => {
         switch (message.type) {
@@ -81,21 +82,6 @@ export const ProjectPage = (
             }
         }
     });
-
-    /**
-     * @param section A section's id.
-     *
-     * @returns Whether it is collapsed, and what collapses it.
-     */
-    const toggle = (section: string): {
-        collapsed: boolean;
-        onToggle(isCollapsed: boolean): void;
-    } => {
-        return {
-            collapsed: collapsed[section] ?? false,
-            onToggle: (isCollapsed) => { setCollapsed(section, isCollapsed); },
-        };
-    };
 
     const { project, failed } = state;
     // As its tile has it: the caption, else the schema, else the folder.
@@ -123,7 +109,7 @@ export const ProjectPage = (
         <div class="overview-project">
             <CollapsibleSection
                 title="MSM Project Information"
-                {...toggle(INFORMATION_SECTION)}
+                {...sectionToggle(props, INFORMATION_SECTION)}
             >
                 {/* Titled at once, by the project's tile; what was read
                     follows, or why it could not be. */}
@@ -152,7 +138,7 @@ export const ProjectPage = (
             <SchemasSection
                 pageKey={pageKey}
                 reached={project === undefined ? undefined : pageKey}
-                {...toggle(SCHEMAS_SECTION)}
+                {...sectionToggle(props, SCHEMAS_SECTION)}
                 send={send}
                 project={{ schema: project?.schemaName }}
             />

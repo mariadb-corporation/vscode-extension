@@ -116,7 +116,7 @@ describe("ProjectPageController", () => {
     let posted: ProjectHostMessage[];
     let calls: unknown[][];
     let logs: string[];
-    let listeners: Array<() => void>;
+    let listeners: Array<(projectPath: string | undefined) => void>;
     let project: IMsmProjectContext;
     let definition: ISchemaDefinition | undefined;
     let failure: Error | undefined;
@@ -280,16 +280,18 @@ describe("ProjectPageController", () => {
     });
 
     it("reads again once the MSM Projects view settled, and sends only "
-        + "what changed", async () => {
+        + "what changed, for its own project", async () => {
         controller.start();
         await settle();
         await controller.onMessage(
             { type: "listSchemas", filter: "", offset: 0 });
         expect(listeners).toHaveLength(1);
 
-        // Redrawn twice in a row, nothing changed: one read, nothing sent.
-        listeners[0]!();
-        listeners[0]!();
+        // Read again twice in a row, nothing changed: one read, nothing
+        // sent; another project's reads are not news.
+        listeners[0]!(undefined);
+        listeners[0]!(PAGE.projectPath);
+        listeners[0]!("/work/other.msm.project");
         await settle(PROJECT_SETTLE_MS);
         expect(calls).toEqual([["readProject", PAGE.projectPath],
             ["readProject", PAGE.projectPath]]);
@@ -298,7 +300,7 @@ describe("ProjectPageController", () => {
         // A release was prepared, and the view read the snapshot anew.
         project = { ...PROJECT, currentDevelopmentVersion: "1.0.2" };
         definition = { ...DEFINITION };
-        listeners[0]!();
+        listeners[0]!(PAGE.projectPath);
         await settle(PROJECT_SETTLE_MS);
         expect(posted.slice(2)).toEqual([
             { type: "projectInfo", project },
@@ -310,7 +312,7 @@ describe("ProjectPageController", () => {
         controller.start();
         const [listener] = listeners;
         controller.dispose();
-        listener!();
+        listener!(undefined);
         await settle(PROJECT_SETTLE_MS);
         await controller.onMessage(
             { type: "listSchemas", filter: "", offset: 0 });

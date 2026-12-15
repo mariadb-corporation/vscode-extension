@@ -23,6 +23,7 @@ import {
     pageKey,
     pageTitle,
     type OverviewPageRef,
+    type PageSection,
 } from "./overviewProtocol.js";
 
 /** The view type a moved out sub-page's panel is registered under. */
@@ -95,7 +96,7 @@ export class OverviewPagePanel extends OverviewPanelBase {
         this.close();
     }
 
-    protected shows(section: "connections" | "projects"): boolean {
+    protected shows(section: PageSection): boolean {
         return PAGE_SECTIONS[this.page.kind] === section;
     }
 

@@ -142,69 +142,24 @@
 }
 
 /*
- * The Database Instance page's title: the connection's icon as tall as
- * its label and name beside it, the server's state at the label's right.
+ * The Database Instance page's title (`pageHeader.css`): the server's
+ * state at the label's right.
  */
-.instance-title {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.instance-icon {
-    flex: none;
-    width: 44px;
-    height: 44px;
-}
-
-.instance-identity {
-    flex: 1;
-    min-width: 0;
-}
-
 .instance-label-line {
     display: flex;
     align-items: center;
     gap: 8px;
-    line-height: 16px;
 }
 
-.instance-label {
+.instance-label-line .page-label {
     flex: 1;
     min-width: 0;
-    opacity: 0.8;
-}
-
-.instance-name {
-    font-size: 160%;
-    line-height: 28px;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
 }
 
 /* What was read of the server, from the left edge as the lists below. */
-.instance-title + .instance-info,
-.instance-unreachable + .instance-info {
+.page-title + .page-facts,
+.instance-unreachable + .page-facts {
     margin-top: 16px;
-}
-
-.instance-info {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 4px 24px;
-    margin: 0;
-}
-
-.instance-info dt {
-    opacity: 0.8;
-}
-
-.instance-info dd {
-    margin: 0;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-    user-select: text;
 }
 
 /* The server's state: its label, then its dot. */
@@ -985,35 +940,6 @@ body.vscode-light .status-card {
 }
 
 /* --- The MSM Project page ------------------------------------------------ */
-
-.overview-project .msm-info-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 12px;
-}
-
-/* The Project Information dialog's buttons, which the page has no styles for. */
-.overview-project .msm-info-actions button {
-    padding: 4px 12px;
-    border: 1px solid var(--vscode-button-border, transparent);
-    border-radius: 2px;
-    color: var(--vscode-button-secondaryForeground,
-        var(--vscode-button-foreground));
-    background: var(--vscode-button-secondaryBackground,
-        var(--vscode-button-background));
-    font: inherit;
-    cursor: pointer;
-}
-
-.overview-project .msm-info-actions button:hover:enabled {
-    background: var(--vscode-button-secondaryHoverBackground,
-        var(--vscode-button-hoverBackground));
-}
-
-.overview-project .msm-info-actions button:disabled {
-    opacity: 0.6;
-    cursor: default;
-}
 
 /* Being read, under the title. */
 .project-reading {

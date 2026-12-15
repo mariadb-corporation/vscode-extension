@@ -2751,16 +2751,11 @@ export const activate = (
         },
         snapshot: (projectPath) => { return msmProjects.snapshot(projectPath); },
         onDidChangeProjects: (listener) => {
-            return projectsChanged.event(listener);
+            return msmProjects.onDidChangeProject(listener);
         },
         open: async (project, what) => {
             await guard(log, async () => {
-                if (what === "developmentFile") {
-                    await vscode.window.showTextDocument(vscode.Uri.file(
-                        project.schemaDevelopmentFilePath));
-                } else {
-                    await msmCommands.open(what, project.projectPath);
-                }
+                await msmCommands.openFrom(what, project);
             });
         },
         showObject: (projectPath, type, name) => {

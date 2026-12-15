@@ -33,6 +33,7 @@ import {
     type OverviewHostMessage,
     type OverviewPageRef,
     type OverviewSection,
+    type PageSection,
     type OverviewWebviewMessage,
 } from "./overviewProtocol.js";
 import type { IOverviewSubPage, SubPageFactory } from "./overviewSubPage.js";
@@ -118,6 +119,12 @@ export abstract class OverviewPanelBase
     /** Each section's listing being sent; a newer one makes it stale. */
     readonly #sending: Record<OverviewSection, number> =
         { connections: 0, projects: 0, deployments: 0 };
+    /**
+     * Each section's listing as the page has it, as text: one that is the
+     * same again is not sent (the MSM Projects view redraws as a whole
+     * for a diagram saved).
+     */
+    #sent: Partial<Record<OverviewSection, string>> = {};
 
     /**
      * @param viewType The panel's view type.
@@ -163,8 +170,8 @@ export abstract class OverviewPanelBase
      * @returns Whether this tab shows it: the overview's shows both, a
      *          moved out page's the one its page is in.
      */
-    protected shows(section: "connections" | "projects"): boolean {
-        return section.length > 0;
+    protected shows(_section: PageSection): boolean {
+        return true;
     }
 
     /** The home page is shown again; a moved out tab closes. */
@@ -207,13 +214,18 @@ export abstract class OverviewPanelBase
         const sending = ++this.#sending[section];
         try {
             const message = await list();
-            if (sending === this.#sending[section]) {
+            const text = JSON.stringify(message);
+            if (sending === this.#sending[section]
+                && text !== this.#sent[section]) {
+                this.#sent[section] = text;
                 this.post(message);
             }
         } catch (error) {
             this.host.log(`The overview could not list the ${section}: ${
                 errorText(error)}`);
             if (sending === this.#sending[section]) {
+                // The next listing is news again, even the one before.
+                this.#sent[section] = undefined;
                 this.post({ type: "failed", section,
                     message: errorText(error) });
             }
@@ -286,6 +298,8 @@ export abstract class OverviewPanelBase
                 // A reloaded webview (a tab moved to another window) asks
                 // for its restored page again: it needs a fresh read.
                 this.#closePage();
+                // It has none of the listings any more.
+                this.#sent = {};
                 await this.onReady();
                 break;
             }

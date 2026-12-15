@@ -28,11 +28,11 @@ import {
 import {
     pageTitle,
     type IInstancePageRef,
-    type IOverviewHomeTarget,
     type IProjectPageRef,
     type OverviewHostMessage,
     type OverviewPageRef,
     type OverviewWebviewMessage,
+    type PageSection,
     type SubPageHostMessage,
     type SubPageWebviewMessage,
 } from "../../../src/overview/overviewProtocol.js";
@@ -155,7 +155,7 @@ export const pageProject = (
  * @returns The page's path: home, its section, its folders, itself.
  */
 const pathOf = (
-    section: NonNullable<IOverviewHomeTarget["section"]>,
+    section: PageSection,
     title: string,
     folder: string,
     page: string,
@@ -168,6 +168,27 @@ const pathOf = (
         }),
         { label: page },
     ];
+};
+
+/**
+ * @param props The page's collapsed sections and what collapses one.
+ * @param section A section's id.
+ * @param startCollapsed Whether it starts collapsed, until the user
+ *        expands it.
+ *
+ * @returns Whether it is collapsed, and what collapses it.
+ */
+export const sectionToggle = (
+    props: Pick<ISubPageProps<OverviewPageRef>, "collapsed" | "setCollapsed">,
+    section: string,
+    startCollapsed = false,
+): { collapsed: boolean; onToggle(isCollapsed: boolean): void } => {
+    return {
+        collapsed: props.collapsed[section] ?? startCollapsed,
+        onToggle: (isCollapsed) => {
+            props.setCollapsed(section, isCollapsed);
+        },
+    };
 };
 
 export const SUB_PAGES: {

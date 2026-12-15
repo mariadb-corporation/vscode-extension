@@ -421,6 +421,15 @@ export class MsmProjectsTreeProvider
         new vscode.EventEmitter<MsmProjectsNode | undefined>();
     public readonly onDidChangeTreeData = this.#onDidChangeTreeData.event;
 
+    /**
+     * Fires when what is read of projects is read again: a project's
+     * folder where only its reads were dropped, nothing where the list
+     * itself was. Not for a redraw that reads nothing again (a diagram or
+     * REST SQL saved, a folder made, removed or colored).
+     */
+    readonly #onDidChangeProject = new vscode.EventEmitter<string | undefined>();
+    public readonly onDidChangeProject = this.#onDidChangeProject.event;
+
     /** The projects the rows were drawn from, until the next refresh. */
     #listing: Promise<IMsmProjectNode[]> | undefined;
     /** Each project's diagrams and snapshot state, until the next refresh. */
@@ -485,6 +494,7 @@ export class MsmProjectsTreeProvider
     public relist(): void {
         this.#listing = undefined;
         this.#onDidChangeTreeData.fire(undefined);
+        this.#onDidChangeProject.fire(undefined);
     }
 
     /**
@@ -527,6 +537,7 @@ export class MsmProjectsTreeProvider
             }
         }
         this.#onDidChangeTreeData.fire(undefined);
+        this.#onDidChangeProject.fire(projectPath);
     }
 
     /**
@@ -1318,6 +1329,7 @@ export class MsmProjectsTreeProvider
     public dispose(): void {
         this.#viewState.dispose();
         this.#onDidChangeTreeData.dispose();
+        this.#onDidChangeProject.dispose();
     }
 }
 

@@ -499,19 +499,30 @@ describe("OverviewPanel", () => {
             { type: "deployments", deployments: DEPLOYMENTS },
         ]);
 
-        // Each on its own change, without listing the others.
+        // A listing the page has already is not sent again.
         host.changed.fire();
-        await settle();
-        expect(currentPanel().webview.posted.slice(5))
-            .toEqual([{ type: "connections", ...SNAPSHOT }]);
         host.deploymentsChanged.fire();
-        await settle();
-        expect(currentPanel().webview.posted.slice(6))
-            .toEqual([{ type: "deployments", deployments: DEPLOYMENTS }]);
         host.projectsChanged.fire();
         await settle();
-        expect(currentPanel().webview.posted.slice(7))
-            .toEqual([{ type: "projects", ...PROJECTS }]);
+        expect(currentPanel().webview.posted).toHaveLength(5);
+
+        // Each on its own change, without listing the others; after a
+        // failure, the same listing is news again.
+        host.failure = new Error("no server");
+        host.changed.fire();
+        await settle();
+        host.failure = undefined;
+        host.changed.fire();
+        await settle();
+        host.projectsFailure = new Error("no msm");
+        host.projectsChanged.fire();
+        await settle();
+        host.projectsFailure = undefined;
+        expect(currentPanel().webview.posted.slice(5)).toEqual([
+            { type: "failed", section: "connections", message: "no server" },
+            { type: "connections", ...SNAPSHOT },
+            { type: "failed", section: "projects", message: "no msm" },
+        ]);
 
         // The greeting on its own, without listing again.
         host.greeting = false;
@@ -815,11 +826,14 @@ describe("OverviewPanel", () => {
             ]);
 
             // Its own listing's change only.
+            host.projectsFailure = new Error("no msm");
             host.changed.fire();
             host.projectsChanged.fire();
             await settle();
-            expect(currentPanel().webview.posted.slice(2))
-                .toEqual([{ type: "projects", ...PROJECTS }]);
+            host.projectsFailure = undefined;
+            expect(currentPanel().webview.posted.slice(2)).toEqual([
+                { type: "failed", section: "projects", message: "no msm" },
+            ]);
             expect(pageKey(PROJECT_PAGE))
                 .toBe("project:/work/shop.msm.project");
         });

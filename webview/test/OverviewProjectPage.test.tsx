@@ -221,15 +221,15 @@ describe("The MSM Project page", () => {
             ["Deployment Scripts:", "None"],
         ]);
         // Titled as a connection is: the label over the tile's caption.
-        expect(information.querySelector(".msm-project-icon"))
+        expect(information.querySelector(".page-icon"))
             .not.toBeNull();
-        expect(information.querySelector(".msm-project-label")?.textContent)
+        expect(information.querySelector(".page-label")?.textContent)
             .toBe("MSM Project");
-        expect(information.querySelector(".msm-project-name")?.textContent)
+        expect(information.querySelector(".page-name")?.textContent)
             .toBe("Web Shop");
         // What it is on the left, its versions in a second column.
         const columns = [...information.querySelectorAll(
-            ".msm-project-column")].map((column) => {
+            ".msm-project-columns > .page-facts")].map((column) => {
             return [...column.querySelectorAll("dt")]
                 .map((caption) => { return caption.textContent; });
         });
@@ -263,7 +263,7 @@ describe("The MSM Project page", () => {
             expect(host.textContent).toContain(
                 "The project could not be read: no such folder");
             // Under the title its tile gave it.
-            expect(host.querySelector(".msm-project-name")?.textContent)
+            expect(host.querySelector(".page-name")?.textContent)
                 .toBe("Web Shop");
             // Not read: its schemas wait for it.
             expect(host.textContent).toContain(

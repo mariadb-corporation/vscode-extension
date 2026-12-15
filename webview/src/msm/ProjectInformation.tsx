@@ -28,35 +28,16 @@ import { newestFirst } from "../../../src/versionOrder.js";
  * section of the project's page in the MariaDB Overview, laid out as that
  * page's Database Instance sibling lays out a server - its icon and name,
  * what it is under them, and its versions in a second column. Styled by
- * `projectInformation.css`, which both bundles import.
+ * `pageHeader.css` and `projectInformation.css`, which both bundles
+ * import.
  */
-
-/**
- * @param rows Each fact of a project, by its caption.
- *
- * @returns Them as a list of captions and values.
- */
-export const infoRows = (rows: Array<[string, string]>): preact.JSX.Element => {
-    return (
-        <dl>
-            {rows.map(([caption, value]) => {
-                return (
-                    <div key={caption} class="msm-info-row">
-                        <dt>{caption}</dt>
-                        <dd>{value}</dd>
-                    </div>
-                );
-            })}
-        </dl>
-    );
-};
 
 /**
  * @param project A project, as read.
  *
  * @returns What it is, under its name: a caption and a value each.
  */
-export const projectIdentityRows = (
+const projectIdentityRows = (
     project: IMsmProjectContext,
 ): Array<[string, string]> => {
     return [
@@ -75,7 +56,7 @@ export const projectIdentityRows = (
  * @returns Where its versions stand, the second column: a caption and a
  *          value each.
  */
-export const projectVersionRows = (
+const projectVersionRows = (
     project: IMsmProjectContext,
 ): Array<[string, string]> => {
     return [
@@ -96,7 +77,7 @@ export const projectVersionRows = (
  */
 const factList = (rows: Array<[string, string]>): preact.JSX.Element => {
     return (
-        <dl class="msm-project-facts">
+        <dl class="page-facts">
             {rows.map(([caption, value]) => {
                 return (
                     <div key={caption} class="msm-info-row">
@@ -132,18 +113,19 @@ export const ProjectInformation = (props: {
 
     return (
         <section class="msm-project">
-            {/* What it is on the left, where its versions stand on the right. */}
+            {/*
+              * The title across the top; under it what the project is on
+              * the left, where its versions stand on the right.
+              */}
             <div class="msm-project-columns">
-                <div class="msm-project-column">
+                <div class="msm-project-head">
                     <ProjectTitle name={name} />
                     {props.notes}
-                    {factList(projectIdentityRows(project))}
                 </div>
-                <div class="msm-project-column msm-project-versions">
-                    {factList(projectVersionRows(project))}
-                </div>
+                {factList(projectIdentityRows(project))}
+                {factList(projectVersionRows(project))}
             </div>
-            <div class="row wrap msm-info-actions">
+            <div class="msm-info-actions">
                 <button type="button" onClick={() => {
                     onOpen("developmentFile");
                 }}>
@@ -186,11 +168,11 @@ export const ProjectInformation = (props: {
  */
 export const ProjectTitle = (props: { name: string }): preact.JSX.Element => {
     return (
-        <div class="msm-project-title">
-            <span class="msm-project-icon" aria-hidden="true" />
-            <div class="msm-project-identity">
-                <div class="msm-project-label">MSM Project</div>
-                <div class="msm-project-name" data-tooltip={props.name}>
+        <div class="page-title">
+            <span class="page-icon msm-project-icon" aria-hidden="true" />
+            <div class="page-identity">
+                <div class="page-label">MSM Project</div>
+                <div class="page-name" data-tooltip={props.name}>
                     {props.name}
                 </div>
             </div>

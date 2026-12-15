@@ -184,8 +184,10 @@ handler reads current state and needs no ref of its own.
   `overviewDeployments`. The host sends `deployments` on `ready`, beside
   the connections and not after them, and whenever the Deployments view
   redraws; `failed` with `section: "deployments"` says why it could not.
-  One routine (`#sendListing`) lists and sends either section, a newer
-  listing of it winning. On the page both are one `Section` component
+  One routine (`sendListing`) lists and sends each section, a newer
+  listing of it winning; a listing the same as the one the page has (as
+  JSON) is not sent again - the MSM Projects view redraws as a whole for
+  a diagram saved - until a failure or a reloaded webview's `ready`. On the page both are one `Section` component
   (heading and breadcrumb, messages, Back, folders, the items, the "New"
   tile), a `<section aria-label>` the UI test finds by name.
 - **The page walks the folders itself.** The host sends every connection

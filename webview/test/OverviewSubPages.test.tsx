@@ -263,13 +263,13 @@ describe("A sub-page of the overview", () => {
 
         expect(posted).toContainEqual({ type: "setCollapsed",
             section: "instance.status", collapsed: true });
-        expect(host.querySelector(".instance-title")).toBeNull();
+        expect(host.querySelector(".page-title")).toBeNull();
         expect(toggle?.getAttribute("aria-expanded")).toBe("false");
 
         // As another tab of the workspace changed it.
         await send({ type: "collapsed",
             sections: { "instance.status": false } });
-        expect(host.querySelector(".instance-title")).not.toBeNull();
+        expect(host.querySelector(".page-title")).not.toBeNull();
     });
 
     it("starts the server's directories and features collapsed, and "
@@ -334,7 +334,7 @@ describe("The Database Instance page", () => {
 
         expect(host.querySelector(".instance-status")?.textContent)
             .toContain("Connecting...");
-        expect(host.querySelector(".instance-name")?.textContent)
+        expect(host.querySelector(".page-name")?.textContent)
             .toBe("dba@localhost:3311");
         // The state at the right of the label: its text, then its dot.
         expect(host.querySelector(".instance-label-line")?.textContent)
@@ -345,18 +345,18 @@ describe("The Database Instance page", () => {
         // Another page's message is not this one's.
         await send({ type: "page", key: "instance:gui:other",
             message: { type: "instanceInfo", info: INFO } });
-        expect(host.querySelector(".instance-info")).toBeNull();
+        expect(host.querySelector(".page-facts")).toBeNull();
 
         await send({ type: "page", key,
             message: { type: "instanceInfo", info: INFO } });
         expect(host.querySelector(".instance-status")?.textContent)
             .toContain("Running");
         const labels = [...host.querySelectorAll(
-            ".instance-title + .instance-info dt")]
+            ".page-title + .page-facts dt")]
             .map((node) => { return node.textContent; });
         expect(labels).toEqual(["Host:", "Socket:", "Port:", "Version:",
             "Compiled For:", "Running Since:"]);
-        expect(host.querySelector(".instance-info")?.textContent)
+        expect(host.querySelector(".page-facts")?.textContent)
             .toContain("11.8.2-MariaDB (MariaDB Server)");
 
         // The directories first, then the features, under the header,

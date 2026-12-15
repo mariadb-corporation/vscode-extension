@@ -30,6 +30,30 @@
     overflow-wrap: anywhere;
 }
 
+/* --- the list Edit MSM Project shows (`.msm-info-row`: projectInformation.css) */
+
+.msm-info {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.msm-info dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.4rem 1.25rem;
+    margin: 0;
+}
+
+.msm-info dt {
+    color: var(--vscode-descriptionForeground);
+}
+
+.msm-info dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
 /* --- New MSM Project's wizard ------------------------------------------ */
 
 /* A step already done, which goes back to its page. */

@@ -77,7 +77,6 @@ body.vscode-light .overview {
 .overview-logo,
 .overview-section-icon,
 .overview-tile-icon,
-.instance-icon,
 .schema-icon-picture,
 .schema-object-icon,
 .account-picture.overview-icon-user,
@@ -90,26 +89,22 @@ body.vscode-light .overview {
     mask-size: contain;
 }
 
-.overview-logo {
-    mask-image: url("../../images/activityBar-shell.svg");
-}
-
-/* Each home page section's: its view container's activity bar icon. */
+/*
+ * The logo, and each home page section's: its view container's activity
+ * bar icon; an MSM project's tile has MSM's.
+ */
+.overview-logo,
 .overview-section-icon-connections {
     mask-image: url("../../images/activityBar-shell.svg");
 }
 
-.overview-section-icon-projects {
+.overview-section-icon-projects,
+.overview-icon-msmProject {
     mask-image: url("../../images/activityBar-msm.svg");
 }
 
 .overview-section-icon-deployments {
     mask-image: url("../../images/activityBar-dba.svg");
-}
-
-/* An MSM project's tile: MSM's activity bar icon. */
-.overview-icon-msmProject {
-    mask-image: url("../../images/activityBar-msm.svg");
 }
 
 /* A connection's: the Connections view's icon for it (`connectionIconFor`). */

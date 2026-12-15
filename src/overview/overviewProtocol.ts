@@ -56,6 +56,9 @@ export interface IOverviewGreetingMessage {
 /** The home page's sections, each a listing of its own. */
 export type OverviewSection = "connections" | "projects" | "deployments";
 
+/** The sections a sub-page can be listed in. */
+export type PageSection = Exclude<OverviewSection, "deployments">;
+
 /** A section's listing failed. */
 export interface IOverviewFailedMessage {
     type: "failed";
@@ -141,8 +144,7 @@ const PAGE_KINDS: {
 };
 
 /** Which of the home page's listings a sub-page of each kind is in. */
-export const PAGE_SECTIONS: Record<OverviewPageRef["kind"],
-    Exclude<OverviewSection, "deployments">> = {
+export const PAGE_SECTIONS: Record<OverviewPageRef["kind"], PageSection> = {
     instance: "connections",
     project: "projects",
 };
@@ -191,7 +193,7 @@ export type SubPageWebviewMessage =
 /** Where on the home page to go back to; its top where nothing is said. */
 export interface IOverviewHomeTarget {
     /** The section to scroll to. */
-    section?: Exclude<OverviewSection, "deployments">;
+    section?: PageSection;
     /** The folder the section is to show. */
     folder?: string;
 }

@@ -65,7 +65,7 @@ import {
     sizeText,
 } from "../../src/tableEditor/onlineAlter.js";
 import { newestFirst } from "../../src/versionOrder.js";
-import { infoRows, ProjectInformation } from "./msm/ProjectInformation.js";
+import { ProjectInformation } from "./msm/ProjectInformation.js";
 import {
     ColorSwatches,
     Field,
@@ -1180,6 +1180,26 @@ export const MsmDialog = (): preact.JSX.Element => {
                 )}
             </footer>
         </div>
+    );
+};
+
+/**
+ * @param rows Each fact of a project, by its caption.
+ *
+ * @returns Them as a list of captions and values.
+ */
+const infoRows = (rows: Array<[string, string]>): preact.JSX.Element => {
+    return (
+        <dl>
+            {rows.map(([caption, value]) => {
+                return (
+                    <div key={caption} class="msm-info-row">
+                        <dt>{caption}</dt>
+                        <dd>{value}</dd>
+                    </div>
+                );
+            })}
+        </dl>
     );
 };
 

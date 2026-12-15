@@ -65,12 +65,15 @@ export interface IProjectPageServices {
      */
     snapshot(projectPath: string): Promise<ISchemaDefinition | undefined>;
     /**
-     * @param listener Called whenever the MSM Projects view was redrawn
-     *                 as a whole: a project may have changed.
+     * @param listener Called whenever the MSM Projects view reads projects
+     *                 again: with a project's folder where only its reads
+     *                 were dropped, with nothing where the list itself was.
      *
      * @returns What stops the listening.
      */
-    onDidChangeProjects(listener: () => void): { dispose(): void };
+    onDidChangeProjects(
+        listener: (projectPath: string | undefined) => void,
+    ): { dispose(): void };
     /**
      * Opens the development script, or one of the project's dialogs, as
      * the project information's buttons do.
@@ -142,7 +145,11 @@ export class ProjectPageController implements IOverviewSubPage {
     ) { }
 
     public start(): void {
-        this.#listening = this.services.onDidChangeProjects(() => {
+        this.#listening = this.services.onDidChangeProjects((changed) => {
+            // Another project's reads say nothing of this one.
+            if (changed !== undefined && changed !== this.page.projectPath) {
+                return;
+            }
             clearTimeout(this.#settling);
             this.#settling = setTimeout(() => {
                 void this.#read(false);

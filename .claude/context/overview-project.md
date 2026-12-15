@@ -15,7 +15,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 | `src/overview/project/projectSchemas.ts` | Pure: `projectSchemas` (the project's schema, then the referenced ones), `schemaObjectsOf`, `objectNames`, `batchOf` (a prefix filter, whatever its case, and a page of what is all there already). |
 | `src/overview/project/projectPageController.ts` | `ProjectPageController` and `IProjectPageServices` (built in `extension.ts`): reads, lists, and follows the MSM Projects view's redraws. |
 | `webview/src/overview/project/ProjectPage.tsx` | The page: MSM Project Information, then `SchemasSection` with its `project` prop. |
-| `webview/src/msm/ProjectInformation.tsx`, `projectInformation.css` | `ProjectInformation` (the title, the two columns - `projectIdentityRows`, `projectVersionRows` - and the four buttons) and `ProjectTitle`, shared with the Project Information dialog (`MsmDialog.tsx`'s `info`); `infoRows`, Edit MSM Project's list. The CSS is imported by both entries (`msm.tsx`, `overview.tsx`). |
+| `webview/src/msm/ProjectInformation.tsx`, `projectInformation.css` | `ProjectInformation` (the title, the two columns and the four buttons) and `ProjectTitle`, shared with the Project Information dialog (`MsmDialog.tsx`'s `info`). The CSS, with `webview/src/pageHeader.css` (the `page-title` / `page-facts` classes the Database Instance page's title uses too), is imported by both entries (`msm.tsx`, `overview.tsx`). |
 
 ## What the user asked for
 
@@ -45,26 +45,30 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   before stays under it).
 - **The information is laid out as the Server Status section** (the
   user's call), in the page and in the Project Information dialog alike
-  (one `ProjectInformation`, its own `msm-project-*` styles in
-  `projectInformation.css`, so the dialog's bundle has them): MSM's
+  (one `ProjectInformation`, the Database Instance title's `page-*`
+  classes from `pageHeader.css`, which the dialog's bundle imports too;
+  the buttons styled in `projectInformation.css` as the dialog's): MSM's
   activity bar icon (`activityBar-msm.svg`, a mask) at 44px with "MSM
   Project" over the project's name (`ProjectTitle`; on the page the
   tile's label from the listing, else the ref's; in the dialog, which has
   no listing, the schema), then Schema, Project Folder, License and
   Copyright; Development Version, Last Release, Released Versions and
-  Deployment Scripts in a second column, level with them. The first
+  Deployment Scripts in a second column, level with them (the title
+  and any failure note span both columns of one grid, no offset). The first
   column gets two thirds of the width, the versions being short (one
   column under 600px). Each label ends in `:`, as a connection's details
   do. The buttons sit below both columns. The page shows the title at
   once, "Reading the project..." or why it could not be read under it.
 - **The buttons** send `projectOpen`: the development script opens in an
   editor; Prepare Release, Generate Deployment Script and Deploy Schema
-  open their dialogs through `MsmCommands.open`, which reads the project
-  as an action, as from the view. Disabled as in the dialog (nothing
+  open their dialogs on the project as read, through
+  `MsmCommands.openFrom`, as the dialog's own buttons do. Disabled as in the dialog (nothing
   released; no deployment script).
-- **It follows the MSM Projects view**: each redraw of the whole view
-  (`projectsChanged` in `extension.ts`), settled for `PROJECT_SETTLE_MS`,
-  reads the information again and sends it only where it differs; where
+- **It follows the MSM Projects view**: each time the view reads its
+  projects again (`MsmProjectsTreeProvider.onDidChangeProject`: the list,
+  or this project's reads - not another project's, nor a redraw for a
+  diagram or REST SQL saved or a folder), settled for
+  `PROJECT_SETTLE_MS`, it reads the information again and sends it only where it differs; where
   the view has read the snapshot anew since the section listed (another
   object than the one listed from), it sends `schemasChanged` and the
   section lists again, its filter kept. So a release prepared from the

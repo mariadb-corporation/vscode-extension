@@ -38,7 +38,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   their own inside Server Status (`CollapsibleSection` with `minor`:
   `instance.directories`, `instance.features`), collapsed per workspace
   as the rest, and **collapsed until the user expands them** (the user's
-  call: `toggle`'s `startCollapsed`).
+  call: `sectionToggle`'s `startCollapsed`).
 - **Not Reachable** puts a Connect button (the `retry` message) under
   the title; the error is only the state's tooltip. No error text is
   shown in red, neither the server's nor a failed poll's (`statusFailed`
@@ -211,7 +211,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   shown: 32px tall always, they overflowed a section of one short row,
   which then counted as scrolling and stayed faded.
 - **The User Accounts section**, under Schemas (`instance.users`),
-  **collapsed until the user expands it** (`toggle`'s `startCollapsed`,
+  **collapsed until the user expands it** (`sectionToggle`'s `startCollapsed`,
   the user's call) and listed only then - once the server is reached,
   and again after each new read - a spinner (the shared `spinner.css`)
   beside Loading... while the first batch is under way, and in Load
