@@ -100,7 +100,8 @@ const factList = (rows: Array<[string, string]>): preact.JSX.Element => {
             {rows.map(([caption, value]) => {
                 return (
                     <div key={caption} class="msm-info-row">
-                        <dt>{caption}</dt>
+                        {/* As a connection's details are labelled. */}
+                        <dt>{caption}:</dt>
                         <dd>{value}</dd>
                     </div>
                 );

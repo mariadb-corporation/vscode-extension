@@ -211,14 +211,14 @@ describe("The MSM Project page", () => {
                     row.querySelector("dd")?.textContent];
             });
         expect(rows).toEqual([
-            ["Schema", "shop"],
-            ["Project Folder", "/work/shop.msm.project"],
-            ["License", "GPL-2.0"],
-            ["Copyright", "Ada (2024, 2026)"],
-            ["Development Version", "1.0.1"],
-            ["Last Release", "1.0.0"],
-            ["Released Versions", "1.0.0, 0.9.0"],
-            ["Deployment Scripts", "None"],
+            ["Schema:", "shop"],
+            ["Project Folder:", "/work/shop.msm.project"],
+            ["License:", "GPL-2.0"],
+            ["Copyright:", "Ada (2024, 2026)"],
+            ["Development Version:", "1.0.1"],
+            ["Last Release:", "1.0.0"],
+            ["Released Versions:", "1.0.0, 0.9.0"],
+            ["Deployment Scripts:", "None"],
         ]);
         // Titled as a connection is: the label over the tile's caption.
         expect(information.querySelector(".msm-project-icon.codicon-package"))
@@ -234,9 +234,9 @@ describe("The MSM Project page", () => {
                 .map((caption) => { return caption.textContent; });
         });
         expect(columns).toEqual([
-            ["Schema", "Project Folder", "License", "Copyright"],
-            ["Development Version", "Last Release", "Released Versions",
-                "Deployment Scripts"],
+            ["Schema:", "Project Folder:", "License:", "Copyright:"],
+            ["Development Version:", "Last Release:", "Released Versions:",
+                "Deployment Scripts:"],
         ]);
         // No deployment script yet: nothing to deploy.
         expect(button("Deploy Schema...")!.disabled).toBe(true);

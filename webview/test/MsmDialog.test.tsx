@@ -372,14 +372,14 @@ describe("MSM Project Information", () => {
                 row.querySelector("dd")?.textContent];
         });
         expect(rows).toEqual([
-            ["Schema", "sakila"],
-            ["Project Folder", "/work/sakila.msm.project"],
-            ["License", "MIT"],
-            ["Copyright", "Ada (2024, 2026); Bob (2025)"],
-            ["Development Version", "1.0.1"],
-            ["Last Release", "1.0.0"],
-            ["Released Versions", "1.0.0, 0.9.0"],
-            ["Deployment Scripts", "0.9.0"],
+            ["Schema:", "sakila"],
+            ["Project Folder:", "/work/sakila.msm.project"],
+            ["License:", "MIT"],
+            ["Copyright:", "Ada (2024, 2026); Bob (2025)"],
+            ["Development Version:", "1.0.1"],
+            ["Last Release:", "1.0.0"],
+            ["Released Versions:", "1.0.0, 0.9.0"],
+            ["Deployment Scripts:", "0.9.0"],
         ]);
     });
 
