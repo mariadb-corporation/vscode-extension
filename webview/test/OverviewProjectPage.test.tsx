@@ -220,6 +220,24 @@ describe("The MSM Project page", () => {
             ["Released Versions", "1.0.0, 0.9.0"],
             ["Deployment Scripts", "None"],
         ]);
+        // Titled as a connection is: the label over the tile's caption.
+        expect(information.querySelector(".msm-project-icon.codicon-package"))
+            .not.toBeNull();
+        expect(information.querySelector(".msm-project-label")?.textContent)
+            .toBe("MSM Project");
+        expect(information.querySelector(".msm-project-name")?.textContent)
+            .toBe("Web Shop");
+        // What it is on the left, its versions in a second column.
+        const columns = [...information.querySelectorAll(
+            ".msm-project-column")].map((column) => {
+            return [...column.querySelectorAll("dt")]
+                .map((caption) => { return caption.textContent; });
+        });
+        expect(columns).toEqual([
+            ["Schema", "Project Folder", "License", "Copyright"],
+            ["Development Version", "Last Release", "Released Versions",
+                "Deployment Scripts"],
+        ]);
         // No deployment script yet: nothing to deploy.
         expect(button("Deploy Schema...")!.disabled).toBe(true);
         expect(button("Generate Deployment Script...")!.disabled).toBe(false);
@@ -244,6 +262,9 @@ describe("The MSM Project page", () => {
 
             expect(host.textContent).toContain(
                 "The project could not be read: no such folder");
+            // Under the title its tile gave it.
+            expect(host.querySelector(".msm-project-name")?.textContent)
+                .toBe("Web Shop");
             // Not read: its schemas wait for it.
             expect(host.textContent).toContain(
                 "The schemas are listed once the project is read.");

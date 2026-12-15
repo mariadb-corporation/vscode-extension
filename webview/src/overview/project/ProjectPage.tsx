@@ -20,10 +20,17 @@ import { useState } from "preact/hooks";
 import type { IMsmProjectContext } from "../../../../src/msm/msmFields.js";
 import type { IProjectPageRef }
     from "../../../../src/overview/overviewProtocol.js";
-import { ProjectInformation } from "../../msm/ProjectInformation.js";
+import {
+    ProjectInformation,
+    ProjectTitle,
+} from "../../msm/ProjectInformation.js";
 import { CollapsibleSection } from "../CollapsibleSection.js";
 import { SchemasSection } from "../instance/SchemasSection.js";
-import { useSubPageMessages, type ISubPageProps } from "../pages.js";
+import {
+    pageProject,
+    useSubPageMessages,
+    type ISubPageProps,
+} from "../pages.js";
 
 /**
  * The MSM Project page: what the project's files say about it, with the
@@ -52,7 +59,7 @@ interface IProjectState {
 export const ProjectPage = (
     props: ISubPageProps<IProjectPageRef>,
 ): preact.JSX.Element => {
-    const { pageKey, collapsed, setCollapsed, send } = props;
+    const { page, pageKey, projects, collapsed, setCollapsed, send } = props;
     const [state, setState] = useState<IProjectState>({});
     useSubPageMessages(pageKey, (message) => {
         switch (message.type) {
@@ -91,6 +98,26 @@ export const ProjectPage = (
     };
 
     const { project, failed } = state;
+    // As its tile has it: the caption, else the schema, else the folder.
+    const name = pageProject(page, { projects })?.label ?? page.label;
+    // Why it could not be read (again), and the button that reads it.
+    const notes = failed !== undefined && (
+        <div class="project-failed">
+            <p class="schema-note schema-error">
+                The project could not be read: {failed}
+            </p>
+            <button
+                type="button"
+                class="instance-connect"
+                onClick={() => {
+                    setState({ project });
+                    send({ type: "retry" });
+                }}
+            >
+                Read Again
+            </button>
+        </div>
+    );
 
     return (
         <div class="overview-project">
@@ -98,29 +125,22 @@ export const ProjectPage = (
                 title="MSM Project Information"
                 {...toggle(INFORMATION_SECTION)}
             >
-                {failed !== undefined && (
-                    <div class="project-failed">
-                        <p class="schema-note schema-error">
-                            The project could not be read: {failed}
-                        </p>
-                        <button
-                            type="button"
-                            class="instance-connect"
-                            onClick={() => {
-                                setState({ project });
-                                send({ type: "retry" });
-                            }}
-                        >
-                            Read Again
-                        </button>
-                    </div>
-                )}
-                {project === undefined && failed === undefined && (
-                    <div class="schema-note">Reading the project...</div>
-                )}
-                {project !== undefined && (
+                {/* Titled at once, by the project's tile; what was read
+                    follows, or why it could not be. */}
+                {project === undefined ? (
+                    <>
+                        <ProjectTitle name={name} />
+                        {failed === undefined ? (
+                            <div class="schema-note project-reading">
+                                Reading the project...
+                            </div>
+                        ) : notes}
+                    </>
+                ) : (
                     <ProjectInformation
                         project={project}
+                        name={name}
+                        notes={notes}
                         onOpen={(what) => {
                             send({ type: "projectOpen", what });
                         }}

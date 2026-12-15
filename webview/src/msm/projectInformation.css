@@ -18,7 +18,8 @@
 /*
  * An MSM project's information (`ProjectInformation.tsx`): the Project
  * Information dialog's body, and the first section of the project's page
- * in the MariaDB Overview.
+ * in the MariaDB Overview, laid out as the Database Instance page's Server
+ * Status; and `.msm-info`, the list Edit MSM Project shows.
  */
 
 .msm-info {
@@ -46,4 +47,89 @@
 .msm-info dd {
     margin: 0;
     overflow-wrap: anywhere;
+}
+
+/* The title and what the project is on the left, its versions on the right. */
+.msm-project {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.msm-project-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+}
+
+/* The icon and its label over the name, as a connection's title. */
+.msm-project-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* The codicon at the size of a connection's icon: over `.codicon`'s 16px. */
+.msm-project-icon.codicon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    font-size: 40px;
+}
+
+.msm-project-identity {
+    flex: 1;
+    min-width: 0;
+}
+
+.msm-project-label {
+    line-height: 16px;
+    opacity: 0.8;
+}
+
+.msm-project-name {
+    overflow: hidden;
+    font-size: 160%;
+    line-height: 28px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.msm-project-facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px 24px;
+    margin: 16px 0 0;
+}
+
+.msm-project-facts dt {
+    opacity: 0.8;
+}
+
+.msm-project-facts dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+/* The versions start level with the facts under the title. */
+.msm-project-versions .msm-project-facts {
+    margin-top: 60px;
+}
+
+/* One column where it is narrow, the versions under the facts. */
+@media (max-width: 600px) {
+    .msm-project-columns {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+    }
+
+    .msm-project-versions .msm-project-facts {
+        margin-top: 4px;
+    }
 }

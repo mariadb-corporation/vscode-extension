@@ -15,7 +15,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 | `src/overview/project/projectSchemas.ts` | Pure: `projectSchemas` (the project's schema, then the referenced ones), `schemaObjectsOf`, `objectNames`, `batchOf` (a prefix filter, whatever its case, and a page of what is all there already). |
 | `src/overview/project/projectPageController.ts` | `ProjectPageController` and `IProjectPageServices` (built in `extension.ts`): reads, lists, and follows the MSM Projects view's redraws. |
 | `webview/src/overview/project/ProjectPage.tsx` | The page: MSM Project Information, then `SchemasSection` with its `project` prop. |
-| `webview/src/msm/ProjectInformation.tsx`, `projectInformation.css` | The project's rows and its four buttons, shared with the Project Information dialog (`MsmDialog.tsx`'s `info`); the CSS is imported by both entries (`msm.tsx`, `overview.tsx`). |
+| `webview/src/msm/ProjectInformation.tsx`, `projectInformation.css` | `ProjectInformation` (the title, the two columns - `projectIdentityRows`, `projectVersionRows` - and the four buttons) and `ProjectTitle`, shared with the Project Information dialog (`MsmDialog.tsx`'s `info`); `infoRows`, Edit MSM Project's list. The CSS is imported by both entries (`msm.tsx`, `overview.tsx`). |
 
 ## What the user asked for
 
@@ -43,6 +43,18 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   Database Instance page's reads), once the page opens and on Read Again
   after a failure ("The project could not be read: ..."; what was read
   before stays under it).
+- **The information is laid out as the Server Status section** (the
+  user's call), in the page and in the Project Information dialog alike
+  (one `ProjectInformation`, its own `msm-project-*` styles in
+  `projectInformation.css`, so the dialog's bundle has them): the
+  `package` codicon at 44px with "MSM Project" over the project's name
+  (`ProjectTitle`; on the page the tile's label from the listing, else the
+  ref's; in the dialog, which has no listing, the schema), then Schema,
+  Project Folder, License and Copyright; Development Version, Last
+  Release, Released Versions and Deployment Scripts in a second column,
+  level with them (one column under 600px); the buttons below both. The
+  page shows the title at once, "Reading the project..." or why it could
+  not be read under it.
 - **The buttons** send `projectOpen`: the development script opens in an
   editor; Prepare Release, Generate Deployment Script and Deploy Schema
   open their dialogs through `MsmCommands.open`, which reads the project

@@ -332,6 +332,7 @@ export const OverviewApp = (props: {
                     page,
                     pageKey: shownKey,
                     snapshot,
+                    projects: projects.data,
                     collapsed,
                     setCollapsed: (section, isCollapsed) => {
                         // At once, not when the host's echo comes back.

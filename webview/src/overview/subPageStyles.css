@@ -986,12 +986,6 @@ body.vscode-light .status-card {
 
 /* --- The MSM Project page ------------------------------------------------ */
 
-/* What the project's files say about it, selectable as a server's is. */
-.overview-project .msm-info dd {
-    font-weight: 600;
-    user-select: text;
-}
-
 .overview-project .msm-info-actions {
     display: flex;
     flex-wrap: wrap;
@@ -1021,9 +1015,14 @@ body.vscode-light .status-card {
     cursor: default;
 }
 
-/* Not read: why, and the button that reads it again. */
+/* Being read, under the title. */
+.project-reading {
+    margin-top: 12px;
+}
+
+/* Not read again: why, under the title, and the button that reads it. */
 .project-failed {
-    margin-bottom: 16px;
+    margin-top: 12px;
 }
 
 .project-failed .schema-note {

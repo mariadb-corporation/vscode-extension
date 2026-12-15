@@ -25,7 +25,9 @@ import { newestFirst } from "../../../src/versionOrder.js";
 /**
  * What an MSM project's files say about it, with the buttons that go on
  * from there: the Project Information dialog's body, and the first
- * section of the project's page in the MariaDB Overview. Styled by
+ * section of the project's page in the MariaDB Overview, laid out as that
+ * page's Database Instance sibling lays out a server - its icon and name,
+ * what it is under them, and its versions in a second column. Styled by
  * `projectInformation.css`, which both bundles import.
  */
 
@@ -52,9 +54,9 @@ export const infoRows = (rows: Array<[string, string]>): preact.JSX.Element => {
 /**
  * @param project A project, as read.
  *
- * @returns What is said of it, a caption and a value each.
+ * @returns What it is, under its name: a caption and a value each.
  */
-export const projectInfoRows = (
+export const projectIdentityRows = (
     project: IMsmProjectContext,
 ): Array<[string, string]> => {
     return [
@@ -64,6 +66,19 @@ export const projectInfoRows = (
         ["Copyright", project.copyrights.map((copyright) => {
             return `${copyright.holder} (${copyrightYears(copyright)})`;
         }).join("; ") || "None"],
+    ];
+};
+
+/**
+ * @param project A project, as read.
+ *
+ * @returns Where its versions stand, the second column: a caption and a
+ *          value each.
+ */
+export const projectVersionRows = (
+    project: IMsmProjectContext,
+): Array<[string, string]> => {
+    return [
         ["Development Version", project.currentDevelopmentVersion],
         ["Last Release", project.lastReleasedVersion ?? "Not released yet"],
         ["Released Versions",
@@ -75,22 +90,58 @@ export const projectInfoRows = (
 };
 
 /**
- * @param props `project`, as read; `onOpen`, what a button does: the
- *              development script, or one of the project's dialogs.
+ * @param rows Facts of a project, by caption.
+ *
+ * @returns Them as a list, a caption and its value a line.
+ */
+const factList = (rows: Array<[string, string]>): preact.JSX.Element => {
+    return (
+        <dl class="msm-project-facts">
+            {rows.map(([caption, value]) => {
+                return (
+                    <div key={caption} class="msm-info-row">
+                        <dt>{caption}</dt>
+                        <dd>{value}</dd>
+                    </div>
+                );
+            })}
+        </dl>
+    );
+};
+
+/**
+ * @param props `project`, as read; `name`, what it is called (its caption
+ *              in the MSM Projects list), its schema where left out;
+ *              `onOpen`, what a button does: the development script, or
+ *              one of the project's dialogs; `notes`, said under its name
+ *              before its facts (why it could not be read again).
  *
  * @returns The project's information and its buttons.
  */
 export const ProjectInformation = (props: {
     project: IMsmProjectContext;
+    name?: string;
     onOpen(what: IMsmOpenMessage["what"]): void;
+    notes?: preact.ComponentChildren;
 }): preact.JSX.Element => {
     const { project, onOpen } = props;
+    const name = props.name ?? project.schemaName;
     const released = project.releasedVersions.length > 0;
     const scripts = project.deploymentScriptVersions.length > 0;
 
     return (
-        <section class="msm-info">
-            {infoRows(projectInfoRows(project))}
+        <section class="msm-project">
+            {/* What it is on the left, where its versions stand on the right. */}
+            <div class="msm-project-columns">
+                <div class="msm-project-column">
+                    <ProjectTitle name={name} />
+                    {props.notes}
+                    {factList(projectIdentityRows(project))}
+                </div>
+                <div class="msm-project-column msm-project-versions">
+                    {factList(projectVersionRows(project))}
+                </div>
+            </div>
             <div class="row wrap msm-info-actions">
                 <button type="button" onClick={() => {
                     onOpen("developmentFile");
@@ -120,5 +171,28 @@ export const ProjectInformation = (props: {
                 </button>
             </div>
         </section>
+    );
+};
+
+/**
+ * The project's title, as a connection's on its Database Instance page:
+ * the MSM project icon, and beside it its label over its name.
+ *
+ * @param props `name`, what the project is called.
+ *
+ * @returns The title.
+ */
+export const ProjectTitle = (props: { name: string }): preact.JSX.Element => {
+    return (
+        <div class="msm-project-title">
+            <span class="msm-project-icon codicon codicon-package"
+                aria-hidden="true" />
+            <div class="msm-project-identity">
+                <div class="msm-project-label">MSM Project</div>
+                <div class="msm-project-name" data-tooltip={props.name}>
+                    {props.name}
+                </div>
+            </div>
+        </div>
     );
 };

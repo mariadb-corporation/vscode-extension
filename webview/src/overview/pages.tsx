@@ -22,6 +22,7 @@ import {
     type IOverviewConnection,
     type IOverviewListings,
     type IOverviewProject,
+    type IOverviewProjects,
     type IOverviewSnapshot,
 } from "../../../src/overview/overviewModel.js";
 import {
@@ -55,6 +56,8 @@ export interface ISubPageProps<P extends OverviewPageRef> {
     send(message: SubPageWebviewMessage): void;
     /** The connections, once listed. */
     snapshot?: IOverviewSnapshot;
+    /** The MSM projects, once listed. */
+    projects?: IOverviewProjects;
     /** Which sections are collapsed, by id. */
     collapsed: Record<string, boolean>;
     setCollapsed(section: string, collapsed: boolean): void;
