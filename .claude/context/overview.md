@@ -70,7 +70,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 - **The sections are headed as the primary side bar's views** (the
   user's call): a 1px line across the whole page above each
   (`--vscode-sideBarSectionHeader-border`, else the panel border), the
-  heading close under it, and a twistie (`codicon-chevron-down` /
+  heading 6px under it, and a twistie (`codicon-chevron-down` /
   `-right`) that collapses and expands it. The twistie hangs in the
   page's left padding with a view's spacing (2px from the edge, 16px,
   2px), so the icon and the title stay where they were, in line with the
