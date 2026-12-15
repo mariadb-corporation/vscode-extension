@@ -430,17 +430,35 @@ describe("The MSM Project page's Schemas section", () => {
             [{ type: "listSchemas", filter: "", offset: 0 }]);
     });
     it("lists the opened schema's objects again when the host says its "
-        + "schemas changed", async () => {
+        + "schemas changed, each group with its filter", async () => {
         await mount();
         await openProjectPage();
         await listSchemas();
+
+        // The tables filtered by the user.
+        const panel = host.querySelector(".schema-panel")!;
+        await click(panel.querySelector("[aria-label='Filter the tables']"));
+        const filter = panel.querySelector<HTMLInputElement>(
+            ".schema-filter");
+        await act(async () => {
+            filter!.value = "ord";
+            filter!.dispatchEvent(new Event("input", { bubbles: true }));
+            await Promise.resolve();
+        });
+        await act(async () => {
+            await new Promise((resolve) => { setTimeout(resolve, 300); });
+        });
 
         posted.length = 0;
         await sendPage({ type: "schemasChanged" });
         expect(sent()).toEqual([
             { type: "listSchemas", filter: "", offset: 0 },
             { type: "listObjects", schema: "shop", objectType: "table",
-                filter: "", offset: 0 },
+                filter: "ord", offset: 0 },
         ]);
+        // Listed again, the tables' filter box shows it.
+        await listSchemas();
+        expect(host.querySelector<HTMLInputElement>(
+            ".schema-panel .schema-filter")?.value).toBe("ord");
     });
 });

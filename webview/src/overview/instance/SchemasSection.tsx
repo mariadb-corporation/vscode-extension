@@ -233,6 +233,10 @@ export const SchemasSection = (props: {
     const [referenced, setReferenced] =
         useState<ReadonlySet<string>>(new Set());
     const [groups, setGroups] = useState<Record<string, IListState>>({});
+    // The filter each group was last listed with, by `groupKey`: a
+    // project's groups are listed with it again after its snapshot is
+    // read anew. A new read of a server drops them with the groups.
+    const filters = useRef<Record<string, string>>({});
     // The groups opened or closed by the user, by `groupKey`.
     const [toggled, setToggled] = useState<Record<string, boolean>>({});
     const grid = useRef<HTMLDivElement>(null);
@@ -247,6 +251,7 @@ export const SchemasSection = (props: {
         (filter, offset) => { send({ type: "listSchemas", filter, offset }); },
         () => {
             setGroups({});
+            filters.current = {};
             setGeneration((last) => { return last + 1; });
         });
     const schemas = listing.state;
@@ -281,7 +286,7 @@ export const SchemasSection = (props: {
                 if (project !== undefined) {
                     // A project's snapshot read anew: its objects may have
                     // changed too, so the opened schema's groups are
-                    // listed again.
+                    // listed again, each with its filter.
                     setGroups({});
                     setGeneration((last) => { return last + 1; });
                 }
@@ -359,6 +364,16 @@ export const SchemasSection = (props: {
     /**
      * @param schema A schema.
      * @param type One of its groups.
+     *
+     * @returns The filter it was last listed with; empty for none.
+     */
+    const filterOf = (schema: string, type: ObjectType): string => {
+        return filters.current[groupKey(schema, type)] ?? "";
+    };
+
+    /**
+     * @param schema A schema.
+     * @param type One of its groups.
      * @param filter The start of the names to list; empty, all of them.
      * @param offset How many to skip: 0 for the first batch, else as many
      *               as are shown (Load More).
@@ -366,6 +381,7 @@ export const SchemasSection = (props: {
     const listObjects = (schema: string, type: ObjectType, filter: string,
         offset: number): void => {
         const key = groupKey(schema, type);
+        filters.current[key] = filter;
         setGroups((last) => {
             const group = last[key];
 
@@ -387,7 +403,7 @@ export const SchemasSection = (props: {
             const group = groups[groupKey(opened, type)];
             if (isOpen(opened, type)
                 && (group === undefined || group.error !== undefined)) {
-                listObjects(opened, type, group?.filter ?? "", 0);
+                listObjects(opened, type, filterOf(opened, type), 0);
             }
         }
     }, [opened, generation]);
@@ -414,7 +430,8 @@ export const SchemasSection = (props: {
                     <ObjectGroup
                         key={key}
                         type={type}
-                        state={group}
+                        // Not listed (again) yet: its filter kept.
+                        state={group ?? loading(filterOf(opened, type))}
                         open={isOpen(opened, type)}
                         onToggle={(open) => {
                             setToggled({ ...toggled, [key]: open });
@@ -423,7 +440,7 @@ export const SchemasSection = (props: {
                             if (open && (group === undefined
                                 || group.error !== undefined)) {
                                 listObjects(opened, type,
-                                    group?.filter ?? "", 0);
+                                    filterOf(opened, type), 0);
                             }
                         }}
                         onFilter={(filter) => {
