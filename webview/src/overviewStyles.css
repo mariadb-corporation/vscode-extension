@@ -112,6 +112,15 @@ body.vscode-light .overview {
     mask-image: url("../../images/activityBar-dba.svg");
 }
 
+/* A sandbox's: the Deployments view's icon for it (`sandboxIcon`). */
+.overview-icon-sandboxDatabaseRunning {
+    mask-image: url("../../images/light/sandboxDatabaseRunning.svg");
+}
+
+.overview-icon-sandboxDatabaseOutline {
+    mask-image: url("../../images/light/sandboxDatabaseOutline.svg");
+}
+
 /* A connection's: the Connections view's icon for it (`connectionIconFor`). */
 .overview-icon-connectionMariaDB {
     mask-image: url("../../images/light/connectionMariaDB.svg");

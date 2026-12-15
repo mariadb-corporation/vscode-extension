@@ -558,8 +558,7 @@ describe("Database Deployments", () => {
         port: 3310,
         path: "/Sandboxes",
         description: "13.1.1 · running · REST Daemon running",
-        icon: "vm-running",
-        iconColor: "testing.iconPassed",
+        icon: { image: "sandboxDatabaseRunning" },
         // What the host worked out the sandbox and its daemon offer now.
         menu: [
             [
@@ -612,10 +611,10 @@ describe("Database Deployments", () => {
             const sandbox = tile("localhost:3310");
             expect(sandbox.querySelector(".overview-tile-description")
                 ?.textContent).toBe("13.1.1 · running · REST Daemon running");
-            // Its row's codicon, in its row's color.
-            const icon = sandbox.querySelector<HTMLElement>(
-                ".codicon-vm-running")!;
-            expect(icon.style.color).toBe("var(--vscode-testing-iconPassed)");
+            // Its row's image, drawn as a mask.
+            expect(sandbox.querySelector(
+                ".overview-tile-icon.overview-icon-sandboxDatabaseRunning"))
+                .not.toBeNull();
         });
 
     it("opens a sandbox's menu on its tile: what the host sent, by group",
@@ -649,7 +648,8 @@ describe("Database Deployments", () => {
         async () => {
             await mount(false);
             await send({ type: "deployments", deployments: [
-                { ...SANDBOX, icon: "loading~spin", menu: [[]] },
+                { ...SANDBOX, icon: { codicon: "loading~spin" },
+                    menu: [[]] },
             ] });
 
             await click(tile("localhost:3310"));

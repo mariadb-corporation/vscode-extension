@@ -86,7 +86,9 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   folder is its own, so no New Folder there) - then the Schemas
   section's filter (`FilterBox`, `schema-filter-button`), all in the
   folder shown. Their icons are at 70% of the text's color
-  (`color-mix`), as a view's actions (measured on a screenshot). The filter is the page's
+  (`color-mix`), as a view's actions (measured on a screenshot); a
+  sub-page's section headings (`overview-subsection-actions`) draw theirs
+  the same, all but the poll mark, which keeps its state's color. The filter is the page's
   alone (every item is listed already): the folder shown's folders and
   items whose names start with it, whatever their case, kept while the
   user walks the folders. An empty section says `No <noun> yet.`, an
@@ -120,8 +122,10 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   sandbox's tile is `localhost:<port>` with its version and state, and its
   REST Daemon's (`REST Daemon running`; `2 REST Daemons` for more) - the
   daemons get no tiles of their own (the user's call). Its icon is its
-  row's (`sandboxIcon`: `vm-running` in `testing.iconPassed`,
-  `vm-outline`, `loading~spin` while busy). **A click opens its menu**
+  row's (`sandboxIcon`: the extension's own `sandboxDatabaseRunning` /
+  `sandboxDatabaseOutline` images, a mask in the text color as a
+  connection's is, the row a light and dark pair; the `loading~spin`
+  codicon while busy; no codicon `vm` anywhere, the user's call). **A click opens its menu**
   (the user's call), below the tile: the commands its row's menu has now,
   then each REST Daemon's, a group apiece, titled as in the view (a port
   added where a sandbox has several daemons). **The host works the menu

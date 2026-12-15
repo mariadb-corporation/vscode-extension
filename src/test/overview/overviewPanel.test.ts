@@ -170,8 +170,7 @@ describe("overviewDeployments", () => {
                 port: 3310,
                 path: "/Sandboxes",
                 description: "13.1.1 · running · REST Daemon running",
-                icon: "vm-running",
-                iconColor: "testing.iconPassed",
+                icon: { image: "sandboxDatabaseRunning" },
                 menu: [
                     [
                         { command: "mariadb.stopSandbox",
@@ -192,7 +191,7 @@ describe("overviewDeployments", () => {
                 port: 3311,
                 path: "/Sandboxes",
                 description: "unknown version · starting…",
-                icon: "loading~spin",
+                icon: { codicon: "loading~spin" },
                 // Nothing while something is done to it.
                 menu: [[]],
             },
@@ -213,7 +212,7 @@ describe("overviewDeployments", () => {
 
         expect(sandbox!.description)
             .toBe("13.1.1 · stopped · 2 REST Daemons");
-        expect(sandbox!.icon).toBe("vm-outline");
+        expect(sandbox!.icon).toEqual({ image: "sandboxDatabaseOutline" });
         // A busy daemon keeps its log; a stopped one starts.
         expect(sandbox!.menu.map((group) => {
             return group.map((entry) => { return entry.title; });

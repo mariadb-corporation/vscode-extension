@@ -708,7 +708,9 @@ export const activate = (
         return loggedSandboxApi.logging;
     };
     const sandboxStore = new SandboxStore(sandboxApi);
-    const sandboxes = new SandboxesTreeProvider(sandboxStore, log, starter);
+    const resolveIcon = createIconResolver(context.extensionUri);
+    const sandboxes =
+        new SandboxesTreeProvider(sandboxStore, resolveIcon, log, starter);
     // The REST Daemons: a sandbox's, set up with it, and any connection's.
     const restdApi = (): Promise<IRestdApi> => {
         return serverApi(() => { return session.restdApi; });
@@ -719,7 +721,7 @@ export const activate = (
     // Every deployment, drawn from the two views above: the sandboxes,
     // each with its REST Daemons.
     const deployments = new DeploymentsTreeProvider(
-        { sandboxes, daemons: restdTree }, log, starter);
+        { sandboxes, daemons: restdTree }, resolveIcon, log, starter);
     // A failed setup's full text, for its row to open; kept beside the
     // task logs.
     restdUrl = async (uri, schema) => {

@@ -25,6 +25,7 @@ import type {
 import type { IServerStatus } from "../mcp/serverStarter.js";
 import type { ISandboxStore } from "../sandboxes/sandboxStore.js";
 import { errorText } from "../text.js";
+import type { IconResolver } from "./schemaTree.js";
 import { ViewStateTracker, type ViewState } from "./viewState.js";
 
 /** The id the Sandboxes view is contributed under. */
@@ -80,20 +81,22 @@ export const sandboxDescription = (node: ISandboxNode): string => {
 /**
  * @param node A sandbox.
  *
- * @returns Its codicon, with `~spin` while something is done to it, and
- *          the theme color it is drawn in, if any: its row's icon, and
- *          its overview tile's.
+ * @returns Its icon, its row's and its overview tile's: the extension's
+ *          own image, `sandboxDatabaseRunning` or `sandboxDatabaseOutline`
+ *          (light and dark variants under `images/`), or the `loading~spin`
+ *          codicon while something is done to it.
  */
 export const sandboxIcon = (
     node: ISandboxNode,
-): { id: string; color?: string } => {
+): { codicon: string } | { image: string } => {
     if (node.action !== undefined) {
-        return { id: "loading~spin" };
+        return { codicon: "loading~spin" };
     }
 
-    return node.status === "running"
-        ? { id: "vm-running", color: "testing.iconPassed" }
-        : { id: "vm-outline" };
+    return {
+        image: node.status === "running"
+            ? "sandboxDatabaseRunning" : "sandboxDatabaseOutline",
+    };
 };
 
 /**
@@ -129,11 +132,13 @@ export const sandboxCommandIds = (node: ISandboxNode): string[] => {
 export class SandboxTreeItem extends vscode.TreeItem {
     /**
      * @param node The sandbox.
+     * @param resolveIcon Finds the extension's images, its icon among them.
      * @param collapsibleState Whether it has rows under it: the
      *                         Deployments view hangs its REST Daemons there.
      */
     public constructor(
         public readonly node: ISandboxNode,
+        resolveIcon: IconResolver,
         collapsibleState = vscode.TreeItemCollapsibleState.None,
     ) {
         super(`localhost:${node.port}`, collapsibleState);
@@ -149,8 +154,9 @@ export class SandboxTreeItem extends vscode.TreeItem {
             : "mariadbSandbox.busy";
 
         const icon = sandboxIcon(node);
-        this.iconPath = new vscode.ThemeIcon(icon.id, icon.color === undefined
-            ? undefined : new vscode.ThemeColor(icon.color));
+        this.iconPath = "codicon" in icon
+            ? new vscode.ThemeIcon(icon.codicon)
+            : resolveIcon(`${icon.image}.svg`);
 
         // A port names one sandbox, so it tells rows apart across refreshes.
         this.id = `sandbox:${node.port}`;
@@ -186,12 +192,14 @@ export class SandboxesTreeProvider
 
     /**
      * @param store The sandboxes, kept, and the calls that change them.
+     * @param resolveIcon Finds the extension's images, the rows' icons.
      * @param log Where to write a failure.
      * @param status How the server's startup is going, which is what the
      *               view says while it has nothing to list yet.
      */
     public constructor(
         private readonly store: ISandboxStore,
+        private readonly resolveIcon: IconResolver,
         private readonly log: (message: string) => void,
         status?: IServerStatus,
     ) {
@@ -224,7 +232,7 @@ export class SandboxesTreeProvider
      * @returns The item VS Code should draw for it.
      */
     public getTreeItem(node: ISandboxNode): vscode.TreeItem {
-        return new SandboxTreeItem(node);
+        return new SandboxTreeItem(node, this.resolveIcon);
     }
 
     /**

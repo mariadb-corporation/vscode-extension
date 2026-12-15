@@ -28,8 +28,8 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   serving it (`sandbox_port`) as child rows. Standalone instances and
   clusters are to come.
 - **The `+` opens a wizard.** Page 1: Create a New Deployment, or Import
-  an Existing Deployment. Page 2 of a new one: MariaDB Sandbox Instance,
-  MariaDB Standalone Instance (`images/light/connectionMariaDB.svg`), or
+  an Existing Deployment. Page 2 of a new one: MariaDB Sandbox Instance
+  (`images/light/sandboxDatabase.svg`), MariaDB Standalone Instance (`images/light/connectionMariaDB.svg`), or
   MariaDB Cluster (`images/light/cluster.svg`), the images drawn as CSS
   masks in the text color. The step list above the page reads 1. Start,
   2. Deployment Type, 3. Deploy; Deploy is never a wizard page, it is the

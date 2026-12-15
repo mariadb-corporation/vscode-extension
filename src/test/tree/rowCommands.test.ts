@@ -104,7 +104,9 @@ describe("a sandbox's commands", () => {
     ];
 
     it.each(states)("are its row's menu: $status, $action", (node) => {
-        const viewItem = new SandboxTreeItem(node).contextValue!;
+        const viewItem = new SandboxTreeItem(node, () => {
+            return { light: "", dark: "" } as never;
+        }).contextValue!;
 
         expect(sandboxCommandIds(node))
             .toEqual(menuOf(viewItem, /Sandbox$/u));

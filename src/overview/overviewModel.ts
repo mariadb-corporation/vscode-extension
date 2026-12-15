@@ -109,10 +109,12 @@ export interface IOverviewDeployment {
     path: string;
     /** Its version and state, and its REST Daemons'. */
     description: string;
-    /** Its row's codicon, `vm-running`, with `~spin` while busy. */
-    icon: string;
-    /** The theme color its icon is drawn in, if any: `testing.iconPassed`. */
-    iconColor?: string;
+    /**
+     * Its row's icon (`sandboxIcon`): the extension's image, under
+     * `images/light` without the extension, `sandboxDatabaseRunning`; or a
+     * codicon, `loading~spin` while busy.
+     */
+    icon: { codicon: string } | { image: string };
     /**
      * What its menu offers now: the sandbox's commands, then each REST
      * Daemon's, a group apiece.

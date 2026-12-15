@@ -117,11 +117,15 @@ const deploymentMenu = (deployment: IOverviewDeployment): IContextMenuItem[] => 
 /**
  * @param deployment A sandbox.
  *
- * @returns Its icon's classes: its row's codicon, `~spin` made the
- *          codicon modifier.
+ * @returns Its icon's classes: its row's image as a mask, or its codicon,
+ *          `~spin` made the codicon modifier.
  */
 const deploymentIcon = (deployment: IOverviewDeployment): string => {
-    const [id, modifier] = deployment.icon.split("~");
+    const { icon } = deployment;
+    if ("image" in icon) {
+        return `overview-icon-${icon.image}`;
+    }
+    const [id, modifier] = icon.codicon.split("~");
 
     return `codicon codicon-${id ?? ""}`
         + (modifier === undefined ? "" : ` codicon-modifier-${modifier}`);
@@ -430,7 +434,6 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                             caption={caption}
                             description={deployment.description}
                             icon={deploymentIcon(deployment)}
-                            iconColor={deployment.iconColor}
                             title={`Sandbox on port ${String(deployment.port)}`}
                             onOpen={(tile) => {
                                 const items = deploymentMenu(deployment);

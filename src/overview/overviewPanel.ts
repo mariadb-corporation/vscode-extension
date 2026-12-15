@@ -170,7 +170,6 @@ export const overviewDeployments = (
     return folders.flatMap((folder) => {
         return folder.children.map((sandbox): IOverviewDeployment => {
             const summary = daemonSummary(sandbox.daemons);
-            const icon = sandboxIcon(sandbox);
             // Which daemon an entry is for, where there is more than one.
             const which = (daemon: IRestdNode): string => {
                 return sandbox.daemons.length > 1
@@ -182,8 +181,7 @@ export const overviewDeployments = (
                 path: normalizeFolder(folder.label),
                 description: [sandboxDescription(sandbox),
                     ...(summary === undefined ? [] : [summary])].join(" · "),
-                icon: icon.id,
-                ...(icon.color === undefined ? {} : { iconColor: icon.color }),
+                icon: sandboxIcon(sandbox),
                 menu: [
                     sandboxCommandIds(sandbox).map((command) => {
                         return { command, title: titleOf(command) };

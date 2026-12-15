@@ -29,11 +29,17 @@ import {
     SANDBOXES_VIEW_STATE_CONTEXT_KEY,
     type ISandboxNode,
 } from "../../tree/sandboxesTreeProvider.js";
+import type { IconResolver } from "../../tree/schemaTree.js";
 import {
     contextKeys,
     resetVscodeMock,
     ThemeIcon,
 } from "../mocks/vscode.js";
+
+/** Resolves an icon to its file name, which is what the tests compare. */
+const resolveIcon: IconResolver = (name: string) => {
+    return { light: `light/${name}`, dark: `dark/${name}` } as never;
+};
 
 interface IFakeSandboxApi extends ISandboxApi {
     instances: ISandboxInstance[];
@@ -126,6 +132,7 @@ describe("SandboxesTreeProvider", () => {
     ): SandboxesTreeProvider => {
         return new SandboxesTreeProvider(
             new SandboxStore(() => { return Promise.resolve(api); }),
+            resolveIcon,
             (message) => { logs.push(message); },
             status,
         );
@@ -197,9 +204,9 @@ describe("SandboxesTreeProvider", () => {
                     status: "stopped", action: "deploying",
                 },
             ]);
-            expect(new SandboxTreeItem(during[1]!).description)
+            expect(new SandboxTreeItem(during[1]!, resolveIcon).description)
                 .toBe("11.8 · deploying…");
-            expect(new SandboxTreeItem(during[1]!).contextValue)
+            expect(new SandboxTreeItem(during[1]!, resolveIcon).contextValue)
                 .toBe("mariadbSandbox.busy");
             // A second deploy on the same port is refused.
             await expect(provider.deploying(
@@ -271,7 +278,7 @@ describe("SandboxesTreeProvider", () => {
 
         const [row] = await provider.getChildren();
         expect(row?.action).toBe("starting");
-        const item = new SandboxTreeItem(row!);
+        const item = new SandboxTreeItem(row!, resolveIcon);
         expect(item.contextValue).toBe("mariadbSandbox.busy");
         expect(item.description).toBe("11.8.9 · starting…");
         expect((item.iconPath as ThemeIcon).id).toBe("loading~spin");
@@ -320,23 +327,29 @@ describe("SandboxesTreeProvider", () => {
 
 describe("SandboxTreeItem", () => {
     it("draws a running sandbox with its version and state", () => {
-        const item = new SandboxTreeItem(nodeOf(running));
+        const item = new SandboxTreeItem(nodeOf(running), resolveIcon);
 
         expect(item.label).toBe("localhost:3310");
         expect(item.description).toBe("12.3.2 · running");
         expect(item.contextValue).toBe("mariadbSandbox.running");
-        expect((item.iconPath as ThemeIcon).id).toBe("vm-running");
+        expect(item.iconPath).toEqual({
+            light: "light/sandboxDatabaseRunning.svg",
+            dark: "dark/sandboxDatabaseRunning.svg",
+        });
         expect(item.id).toBe("sandbox:3310");
     });
 
     it("draws a stopped one, and one whose version is unknown", () => {
         const item = new SandboxTreeItem(nodeOf({
             port: 3330, version: null, status: "stopped",
-        }));
+        }), resolveIcon);
 
         expect(item.description).toBe("unknown version · stopped");
         expect(item.contextValue).toBe("mariadbSandbox.stopped");
-        expect((item.iconPath as ThemeIcon).id).toBe("vm-outline");
+        expect(item.iconPath).toEqual({
+            light: "light/sandboxDatabaseOutline.svg",
+            dark: "dark/sandboxDatabaseOutline.svg",
+        });
         expect(item.tooltip).toContain("Server version: unknown version");
     });
 });

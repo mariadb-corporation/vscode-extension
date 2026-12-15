@@ -25,12 +25,18 @@ import {
 } from "../../tree/deploymentsTreeProvider.js";
 import type { IRestdNode } from "../../tree/restdTreeProvider.js";
 import type { ISandboxNode } from "../../tree/sandboxesTreeProvider.js";
+import type { IconResolver } from "../../tree/schemaTree.js";
 import {
     contextKeys,
     EventEmitter,
     resetVscodeMock,
     TreeItemCollapsibleState,
 } from "../mocks/vscode.js";
+
+/** Resolves an icon to its file name, which is what the tests compare. */
+const resolveIcon: IconResolver = (name: string) => {
+    return { light: `light/${name}`, dark: `dark/${name}` } as never;
+};
 
 const running: ISandboxNode = {
     kind: "sandbox", port: 3310, version: "12.3.2", status: "running",
@@ -94,6 +100,7 @@ describe("DeploymentsTreeProvider", () => {
     ): DeploymentsTreeProvider => {
         return new DeploymentsTreeProvider(
             { sandboxes, daemons } as never,
+            resolveIcon,
             (message) => { logs.push(message); },
         );
     };

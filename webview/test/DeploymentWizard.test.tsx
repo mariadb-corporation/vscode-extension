@@ -101,7 +101,7 @@ describe("DeploymentWizard", () => {
             ]);
             expect([...host.querySelectorAll(".wizard-choice > span:first-of-type")]
                 .map((icon) => { return icon.className; })).toEqual([
-                "codicon codicon-vm",
+                "wizard-image wizard-image-sandbox",
                 "wizard-image wizard-image-standalone",
                 "wizard-image wizard-image-cluster",
             ]);

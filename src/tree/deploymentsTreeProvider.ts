@@ -21,6 +21,7 @@ import type { IServerStatus } from "../mcp/serverStarter.js";
 import { errorText } from "../text.js";
 import { RestdTreeItem, type IRestdNode } from "./restdTreeProvider.js";
 import { SandboxTreeItem, type ISandboxNode } from "./sandboxesTreeProvider.js";
+import type { IconResolver } from "./schemaTree.js";
 import { ViewStateTracker, type ViewState } from "./viewState.js";
 
 /** The id the Deployments view is contributed under. */
@@ -91,11 +92,13 @@ export class DeploymentsTreeProvider
 
     /**
      * @param sources Where the rows come from.
+     * @param resolveIcon Finds the extension's images, a sandbox's icon.
      * @param log Where to write a failure.
      * @param status How the server's startup is going.
      */
     public constructor(
         private readonly sources: IDeploymentSources,
+        private readonly resolveIcon: IconResolver,
         private readonly log: (message: string) => void,
         status?: IServerStatus,
     ) {
@@ -134,10 +137,10 @@ export class DeploymentsTreeProvider
 
             case "sandbox": {
                 if (node.daemons.length === 0) {
-                    return new SandboxTreeItem(node);
+                    return new SandboxTreeItem(node, this.resolveIcon);
                 }
 
-                const item = new SandboxTreeItem(node,
+                const item = new SandboxTreeItem(node, this.resolveIcon,
                     vscode.TreeItemCollapsibleState.Expanded);
                 // VS Code keeps a row's state by its id and ignores the one
                 // given for a row it has drawn: a sandbox drawn with no

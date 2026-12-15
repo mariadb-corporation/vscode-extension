@@ -37,8 +37,6 @@ export interface ITileProps {
      * left edge, over a folder's whole tile.
      */
     color?: string;
-    /** Its icon's color, a theme color's CSS variable. */
-    iconColor?: string;
     title?: string;
     /** What a click does; handed the tile, for a menu to open below it. */
     onOpen(tile: HTMLElement): void;
@@ -67,8 +65,8 @@ export interface ITileProps {
  * @returns The tile.
  */
 export const Tile = (props: ITileProps): preact.JSX.Element => {
-    const { variant, caption, description, icon, color, iconColor, badge,
-        actions } = props;
+    const { variant, caption, description, icon, color, badge, actions } =
+        props;
     const guard = useRef(0);
     const actionsRef = useRef<HTMLDivElement>(null);
 
@@ -108,12 +106,7 @@ export const Tile = (props: ITileProps): preact.JSX.Element => {
                 }
             }}
         >
-            <span
-                class={`overview-tile-icon ${icon}`}
-                style={iconColor === undefined ? undefined : {
-                    color: `var(--vscode-${iconColor.replaceAll(".", "-")})`,
-                }}
-            />
+            <span class={`overview-tile-icon ${icon}`} />
             {badge && (
                 <PollMark
                     class="overview-tile-badge"

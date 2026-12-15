@@ -137,6 +137,15 @@
     gap: 4px;
 }
 
+/*
+ * Its buttons' icons at 70% of the text's color, as the home page's
+ * headings draw theirs (`.overview-heading-actions`); the poll mark keeps
+ * its state's color.
+ */
+.overview-subsection-actions .codicon:not(.overview-poll-mark .codicon) {
+    color: color-mix(in srgb, currentColor 70%, transparent);
+}
+
 .overview-subsection.minor .overview-subsection-body {
     padding: 6px 0 0;
 }
