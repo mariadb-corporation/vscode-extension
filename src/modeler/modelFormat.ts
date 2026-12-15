@@ -268,6 +268,13 @@ export interface IModelFigure {
     elevation?: number;
     /** A TableFigure's table. */
     table?: string;
+    /**
+     * The schema of a TableFigure's table, a ViewFigure's view or a
+     * SequenceFigure's sequence where it is another one the project
+     * references (the snapshot's `referenced_schemas`, msm.project.json's
+     * `schemaDependencies`); left out for the project's own schema.
+     */
+    schema?: string;
     /** A ViewFigure's view. */
     view?: string;
     /** A RoutineGroupFigure's routines, by name. */
@@ -384,8 +391,53 @@ export interface ISchemaModel {
      * object figures show: none for a live schema.
      */
     restObjects?: IRestObjectDefinition[];
+    /**
+     * The tables of the schemas the project references, as the snapshot's
+     * `referenced_schemas` has them; none for a server's catalog, which
+     * leaves them out.
+     */
+    referencedSchemas?: IReferencedTables[];
     diagrams: IModelDiagram[];
 }
+
+/**
+ * The tables of another schema a project references, from an entry of the
+ * snapshot's `referenced_schemas`: what the figures of that schema show
+ * and their connections follow.
+ */
+export interface IReferencedTables {
+    name: string;
+    tables: IOutlineTable[];
+    /**
+     * Why msm could not read the schema's objects: its figures and the
+     * connections from them are kept as they are.
+     */
+    error?: string;
+}
+
+/**
+ * @param definition The snapshot.
+ *
+ * @returns The tables of the schemas it references, the entries that have
+ *          a name and a list of tables.
+ */
+const referencedTables = (definition: ISchemaDefinition): IReferencedTables[] => {
+    const entries = (definition as { referenced_schemas?: unknown })
+        .referenced_schemas;
+    if (!Array.isArray(entries)) {
+        return [];
+    }
+
+    return entries.filter((entry): entry is IReferencedTables => {
+        const candidate = entry as Partial<IReferencedTables> | null;
+
+        return typeof candidate?.name === "string"
+            && Array.isArray(candidate.tables);
+    }).map((entry) => {
+        return { name: entry.name, tables: entry.tables,
+            ...(typeof entry.error === "string" ? { error: entry.error } : {}) };
+    });
+};
 
 /** A REST object as a project's MSM Section 180 creates it. */
 export interface IRestObjectDefinition {
@@ -835,6 +887,7 @@ export const assembleSchemaModel = (
         throw new Error(`The ${DIAGRAMS_VIEW} view has no diagram `
             + `(${DIAGRAM_FORMAT}).`);
     }
+    const referenced = referencedTables(definition);
 
     return {
         schema: definition.schema,
@@ -848,6 +901,7 @@ export const assembleSchemaModel = (
         triggers: definition.triggers ?? [],
         events: definition.events ?? [],
         sequences: definition.sequences ?? [],
+        ...(referenced.length === 0 ? {} : { referencedSchemas: referenced }),
         diagrams,
     };
 };

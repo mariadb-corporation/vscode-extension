@@ -23,8 +23,9 @@ import {
     type IModelFigure,
     type IOutlineForeignKey,
     type IOutlineTable,
+    type IReferencedTables,
 } from "../../../src/modeler/modelFormat.js";
-import { sameName } from "./catalog.js";
+import { otherSchemaOf, sameName } from "./catalog.js";
 import { tableOf } from "./tableCard.js";
 
 /**
@@ -38,32 +39,52 @@ import { tableOf } from "./tableCard.js";
  *
  * The rule, agreed with msm's `reconcile_diagram`:
  * 1. A connection belongs to its start figure's table (the child, which
- *    holds the key) and its end figure's table (the parent).
+ *    holds the key) and its end figure's table (the parent). A table is
+ *    one of the project's schema, or, where its figure has a `schema`,
+ *    of a schema the project references; a key's `references.schema`
+ *    left out is the schema of the table holding it.
  * 2. It is the child's key of its name, case-insensitive, where that key
  *    references the parent; else a key of the child referencing the parent
  *    that no other connection between the same two figures has, the first
  *    in the order they are defined, the connections taken in diagram order
  *    once every name has been matched. A key is had per pair of figures, so
- *    two figures of one table each keep their line. A key onto another
- *    schema's table matches nothing (as msm's `_add_connections`).
+ *    two figures of one table each keep their line.
  * 3. Matched, it takes the key's current name (and the table's); with no
- *    key left to match, or a figure gone, it goes.
+ *    key left to match, or a figure gone, it goes. A connection from a
+ *    figure of a referenced schema msm could not read (`error`), or that
+ *    the viewer has no tables of (a server's catalog), is kept as it is.
  * 4. Each foreign key between two table figures shown that has no
  *    connection gets one.
  */
 
+/** The project's own schema in a table key. */
+const OWN = "";
+
+/**
+ * @param schema A schema, lower case; OWN for the project's.
+ * @param table A table's name.
+ *
+ * @returns The key of the table across the project's schema and the ones
+ *          it references.
+ */
+const tableKey = (schema: string, table: string): string => {
+    return `${schema}\u0000${table.toLowerCase()}`;
+};
+
 /**
  * @param diagram A diagram.
+ * @param schema The project's schema, where known.
  *
- * @returns Its table figures by their table's name, lower case: the first
- *          one of a table, the one its connections go to.
+ * @returns Its table figures by their table's key: the first one of a
+ *          table, the one its connections go to.
  */
-const tableFigures = (diagram: IModelDiagram): Map<string, IModelFigure> => {
+const tableFigures = (diagram: IModelDiagram,
+    schema: string | undefined): Map<string, IModelFigure> => {
     const figures = new Map<string, IModelFigure>();
     for (const figure of diagram.figures) {
-        const name = tableOf(figure).toLowerCase();
-        if (figureType(figure) === TABLE_FIGURE && !figures.has(name)) {
-            figures.set(name, figure);
+        const key = tableKey(otherSchemaOf(figure, schema) ?? OWN, tableOf(figure));
+        if (figureType(figure) === TABLE_FIGURE && !figures.has(key)) {
+            figures.set(key, figure);
         }
     }
 
@@ -77,8 +98,8 @@ const tableFigures = (diagram: IModelDiagram): Map<string, IModelFigure> => {
  * @param diagram The diagram.
  * @param tables The schema's tables.
  * @param newId Makes a new connection's id.
- * @param schema The snapshot's schema, where known: keys onto another
- *               schema's tables are left out.
+ * @param schema The snapshot's schema, where known.
+ * @param referenced The tables of the schemas the project references.
  *
  * @returns Whether the diagram changed.
  */
@@ -87,25 +108,53 @@ export const syncConnections = (
     tables: readonly IOutlineTable[],
     newId: () => string,
     schema?: string,
+    referenced: readonly IReferencedTables[] = [],
 ): boolean => {
-    // By lower-case name: looked up for both ends of every connection.
-    const byName = new Map(tables.map((table) => {
-        return [table.name.toLowerCase(), table] as const;
-    }));
+    // By key: looked up for both ends of every connection.
+    const byKey = new Map<string, IOutlineTable>();
+    for (const table of tables) {
+        byKey.set(tableKey(OWN, table.name), table);
+    }
+    // The referenced schemas whose tables are known; a figure of any other
+    // is taken as it is.
+    const known = new Set<string>();
+    for (const entry of referenced) {
+        const name = entry.name.toLowerCase();
+        if (sameName(name, schema) || known.has(name)) {
+            continue;
+        }
+        if (entry.error === undefined) {
+            known.add(name);
+        }
+        for (const table of entry.tables) {
+            const key = tableKey(name, table.name);
+            if (!byKey.has(key)) {
+                byKey.set(key, table);
+            }
+        }
+    }
     const figureById = new Map(diagram.figures.map((figure) => {
         return [figure.id, figure] as const;
     }));
-    const tableAt = (id: string): IOutlineTable | undefined => {
+    // A table figure's schema (OWN for the project's) and its table's key.
+    const endOf = (id: string): { holder: string; key: string } | undefined => {
         const figure = figureById.get(id);
+        if (figure === undefined || figureType(figure) !== TABLE_FIGURE) {
+            return undefined;
+        }
+        const holder = otherSchemaOf(figure, schema) ?? OWN;
 
-        return figure === undefined || figureType(figure) !== TABLE_FIGURE
-            ? undefined : byName.get(tableOf(figure).toLowerCase());
+        return { holder, key: tableKey(holder, tableOf(figure)) };
     };
-    const ownSchema = (key: IOutlineForeignKey): boolean => {
-        const other = key.references.schema;
+    // The key of the table a foreign key references.
+    const parentKey = (foreignKey: IOutlineForeignKey, holder: string): string => {
+        const other = foreignKey.references.schema;
+        let target = holder;
+        if (other !== null && other !== undefined && other !== "") {
+            target = sameName(other, schema) ? OWN : other.toLowerCase();
+        }
 
-        return other === null || other === undefined || schema === undefined
-            || sameName(other, schema);
+        return tableKey(target, foreignKey.references.table);
     };
     // Which keys have a line, per pair of figures.
     const taken = new Set<string>();
@@ -114,28 +163,36 @@ export const syncConnections = (
         return `${start}\u0000${end}\u0000${key.name.toLowerCase()}`;
     };
     const matched = new Map<IModelConnection, IOutlineForeignKey>();
+    const asIs = new Set<IModelConnection>();
     let changed = false;
 
     const pairs = diagram.connections.map((connection) => {
+        const start = endOf(connection.startFigure);
+        const end = endOf(connection.endFigure);
+        if (start !== undefined && end !== undefined && start.holder !== OWN
+            && !known.has(start.holder)) {
+            asIs.add(connection);
+        }
+
         return {
             connection,
-            child: tableAt(connection.startFigure),
-            parent: tableAt(connection.endFigure),
+            holder: start?.holder ?? OWN,
+            child: start === undefined ? undefined : byKey.get(start.key),
+            parent: end?.key,
         };
     });
     // Gives each connection not matched yet the first of its child's keys
     // onto its parent, free between its figures, that a test also takes.
     const claim = (test: (key: IOutlineForeignKey,
         connection: IModelConnection) => boolean): void => {
-        for (const { connection, child, parent } of pairs) {
-            if (matched.has(connection) || child === undefined
-                || parent === undefined) {
+        for (const { connection, holder, child, parent } of pairs) {
+            if (matched.has(connection) || asIs.has(connection)
+                || child === undefined || parent === undefined) {
                 continue;
             }
             const { startFigure, endFigure } = connection;
             const key = (child.foreign_keys ?? []).find((candidate) => {
-                return ownSchema(candidate)
-                    && sameName(candidate.references.table, parent.name)
+                return parentKey(candidate, holder) === parent
                     && !taken.has(pairKey(startFigure, endFigure, candidate))
                     && test(candidate, connection);
             });
@@ -154,6 +211,10 @@ export const syncConnections = (
 
     const kept: IModelConnection[] = [];
     for (const { connection, child } of pairs) {
+        if (asIs.has(connection)) {
+            kept.push(connection);
+            continue;
+        }
         const key = matched.get(connection);
         if (key === undefined || child === undefined) {
             changed = true;
@@ -169,15 +230,16 @@ export const syncConnections = (
     }
 
     // Every key between two tables shown has its line.
-    const figures = tableFigures(diagram);
-    for (const table of tables) {
-        const child = figures.get(table.name.toLowerCase());
-        if (child === undefined) {
+    const figures = tableFigures(diagram, schema);
+    for (const [childKey, child] of figures) {
+        const table = byKey.get(childKey);
+        if (table === undefined) {
             continue;
         }
+        const holder = otherSchemaOf(child, schema) ?? OWN;
         for (const key of table.foreign_keys ?? []) {
-            const parent = figures.get(key.references.table.toLowerCase());
-            if (parent === undefined || !ownSchema(key)
+            const parent = figures.get(parentKey(key, holder));
+            if (parent === undefined
                 || taken.has(pairKey(child.id, parent.id, key))) {
                 continue;
             }
