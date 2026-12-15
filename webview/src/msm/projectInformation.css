@@ -56,9 +56,10 @@
     gap: 20px;
 }
 
+/* The versions are short: two thirds of the width go to the left column. */
 .msm-project-columns {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     gap: 32px;
     align-items: start;
 }

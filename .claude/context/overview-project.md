@@ -51,8 +51,8 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   (`ProjectTitle`; on the page the tile's label from the listing, else the
   ref's; in the dialog, which has no listing, the schema), then Schema,
   Project Folder, License and Copyright; Development Version, Last
-  Release, Released Versions and Deployment Scripts in a second column,
-  level with them (one column under 600px); the buttons below both. The
+  Release, Released Versions and Deployment Scripts in a second column
+  (a third of the width: versions are short), level with them (one column under 600px); the buttons below both. The
   page shows the title at once, "Reading the project..." or why it could
   not be read under it.
 - **The buttons** send `projectOpen`: the development script opens in an
