@@ -60,6 +60,12 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   Notebook on the connection - see [notebooks.md](notebooks.md)) and New
   SQL Editor. More Actions has Edit Connection…, Copy Connection URI
   and Delete Connection…, the Connections view's own commands.
+- **Each section's heading starts with its view container's activity
+  bar icon** (the user's call): `activityBar-shell.svg` for Database
+  Connections, `activityBar-msm.svg` for MSM Projects,
+  `activityBar-dba.svg` for Database Deployments - `Section`'s `icon`,
+  drawn as a mask (`overview-section-icon-<section>`, 20px) in the title's
+  color.
 - **Tooltips are the page's own** (`data-tooltip` and `Tooltips` from
   `dialogParts.tsx`, the table editor's): a tile's (its URI, a folder's
   path, a sandbox's port), the hover actions' and Close Greeting's. A

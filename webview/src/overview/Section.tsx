@@ -43,6 +43,11 @@ export const Section = <T,>(props: {
     /** Its element's id, a path step's way to scroll to it. */
     id: string;
     title: string;
+    /**
+     * The picture left of its title: the activity bar icon of the view
+     * container it mirrors, as an `overview-section-icon-<name>` class.
+     */
+    icon: "connections" | "projects" | "deployments";
     /** What it lists, in the plural: `connections`. */
     noun: string;
     shown: string;
@@ -58,7 +63,12 @@ export const Section = <T,>(props: {
     return (
         <section class="overview-section" id={props.id} aria-label={title}>
             <div class="overview-heading">
-                <span class="overview-content-title">{title}</span>
+                <span class="overview-content-title">
+                    <span class={"overview-section-icon "
+                        + `overview-section-icon-${props.icon}`}
+                    aria-hidden="true" />
+                    {title}
+                </span>
                 <nav class="overview-breadcrumb" aria-label={`${title} folder`}>
                     <button
                         type="button"

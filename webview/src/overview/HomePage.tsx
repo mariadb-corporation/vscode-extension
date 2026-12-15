@@ -237,6 +237,7 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
             <Section
                 id={sectionId("connections")}
                 title="Database Connections"
+                icon="connections"
                 noun="connections"
                 shown={shown}
                 go={setFolder}
@@ -300,6 +301,7 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
             <Section
                 id={sectionId("projects")}
                 title="MSM Projects"
+                icon="projects"
                 noun="schema management projects"
                 shown={shownProjects}
                 go={setProjectFolder}
@@ -346,6 +348,7 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
             <Section
                 id={sectionId("deployments")}
                 title="Database Deployments"
+                icon="deployments"
                 noun="deployments"
                 shown={shownDeployments}
                 go={setDeploymentFolder}
