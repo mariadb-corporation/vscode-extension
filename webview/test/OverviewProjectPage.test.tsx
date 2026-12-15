@@ -345,8 +345,8 @@ describe("The MSM Project page's Schemas section", () => {
             ?.getAttribute("aria-label")).toBe("shop");
     });
 
-    it("draws a referenced schema with a link, and the project's as a "
-        + "schema", async () => {
+    it("draws a referenced schema with a link, not to be opened for now, "
+        + "and the project's as a schema", async () => {
         await mount();
         await openProjectPage();
         await listSchemas();
@@ -358,8 +358,19 @@ describe("The MSM Project page's Schemas section", () => {
             expect(icon.querySelector(".codicon-link")).not.toBeNull();
             expect(icon.querySelector(".overview-icon-schema")).toBeNull();
             expect((icon as HTMLElement).dataset.tooltip)
-                .toBe(`${name} (referenced schema)`);
+                .toBe(`${name} (referenced schema, not browsable yet)`);
+            expect(icon.getAttribute("aria-disabled")).toBe("true");
         }
+        expect(iconOf("shop")!.hasAttribute("aria-disabled")).toBe(false);
+
+        // A click opens nothing, and the project's schema stays open.
+        posted.length = 0;
+        await click(iconOf("sakila"));
+        expect(sent()).toEqual([]);
+        expect(iconOf("sakila")!.getAttribute("aria-selected"))
+            .toBe("false");
+        expect(host.querySelector(".schema-panel")
+            ?.getAttribute("aria-label")).toBe("shop");
     });
 
     it("adds and edits no schema: they are the project's", async () => {
@@ -375,8 +386,7 @@ describe("The MSM Project page's Schemas section", () => {
             .not.toBeNull();
     });
 
-    it("shows and edits a table of the project's schema, not a "
-        + "referenced one's", async () => {
+    it("shows and edits a table of the project's schema", async () => {
         await mount();
         await openProjectPage();
         await listSchemas();
@@ -398,17 +408,6 @@ describe("The MSM Project page's Schemas section", () => {
             { type: "objectAction", action: "editTable", schema: "shop",
                 name: "orders" },
         ]);
-
-        // A referenced schema's tables are listed, and no more.
-        await click(iconOf("sakila"));
-        await sendPage({ type: "objects", schema: "sakila",
-            objectType: "table", filter: "", offset: 0, names: ["film"],
-            more: false, pageSize: 50 });
-        const film = objectOf("film")!;
-        expect(film.querySelector(".schema-object-action")).toBeNull();
-        posted.length = 0;
-        await click(film.querySelector(".schema-object"));
-        expect(sent()).toEqual([]);
     });
 
     it("keeps the project's schema closed once the user closed it, and "

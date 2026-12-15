@@ -501,18 +501,29 @@ export const SchemasSection = (props: {
                                         Edit Schema button: a button
                                         cannot hold another. */}
                                     <span class="schema-entry">
+                                        {/* A referenced schema is not
+                                            opened for now: what the panel
+                                            would show of it does nothing
+                                            yet. `aria-disabled`, not
+                                            `disabled`, keeps its tooltip. */}
                                         <button
                                             type="button"
                                             role="tab"
                                             aria-selected={isOpened}
+                                            aria-disabled={isReferenced
+                                                || undefined}
                                             class={"schema-icon"
                                                 + (isOpened ? " open" : "")}
                                             data-tooltip={isReferenced
-                                                ? `${name} (referenced schema)`
+                                                ? `${name} (referenced `
+                                                    + "schema, not browsable "
+                                                    + "yet)"
                                                 : name}
                                             onClick={() => {
-                                                setOpened(isOpened
-                                                    ? undefined : name);
+                                                if (!isReferenced) {
+                                                    setOpened(isOpened
+                                                        ? undefined : name);
+                                                }
                                             }}
                                         >
                                             <span class={"schema-icon-picture "
