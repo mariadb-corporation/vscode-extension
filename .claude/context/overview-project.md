@@ -47,7 +47,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   user's call), in the page and in the Project Information dialog alike
   (one `ProjectInformation`, its own `msm-project-*` styles in
   `projectInformation.css`, so the dialog's bundle has them): the
-  `package` codicon at 44px with "MSM Project" over the project's name
+  MSM activity bar icon (`activityBar-msm.svg`, a mask) at 44px with "MSM Project" over the project's name
   (`ProjectTitle`; on the page the tile's label from the listing, else the
   ref's; in the dialog, which has no listing, the schema), then Schema,
   Project Folder, License and Copyright; Development Version, Last

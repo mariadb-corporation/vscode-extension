@@ -221,7 +221,7 @@ describe("The MSM Project page", () => {
             ["Deployment Scripts:", "None"],
         ]);
         // Titled as a connection is: the label over the tile's caption.
-        expect(information.querySelector(".msm-project-icon.codicon-package"))
+        expect(information.querySelector(".msm-project-icon"))
             .not.toBeNull();
         expect(information.querySelector(".msm-project-label")?.textContent)
             .toBe("MSM Project");

@@ -177,7 +177,8 @@ export const ProjectInformation = (props: {
 
 /**
  * The project's title, as a connection's on its Database Instance page:
- * the MSM project icon, and beside it its label over its name.
+ * the MSM Schema Management activity bar icon, and beside it its label
+ * over its name.
  *
  * @param props `name`, what the project is called.
  *
@@ -186,8 +187,7 @@ export const ProjectInformation = (props: {
 export const ProjectTitle = (props: { name: string }): preact.JSX.Element => {
     return (
         <div class="msm-project-title">
-            <span class="msm-project-icon codicon codicon-package"
-                aria-hidden="true" />
+            <span class="msm-project-icon" aria-hidden="true" />
             <div class="msm-project-identity">
                 <div class="msm-project-label">MSM Project</div>
                 <div class="msm-project-name" data-tooltip={props.name}>

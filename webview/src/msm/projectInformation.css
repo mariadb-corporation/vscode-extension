@@ -71,15 +71,19 @@
     gap: 12px;
 }
 
-/* The codicon at the size of a connection's icon: over `.codicon`'s 16px. */
-.msm-project-icon.codicon {
-    display: flex;
+/*
+ * MSM's activity bar icon at the size of a connection's icon: a mask, in
+ * the text color.
+ */
+.msm-project-icon {
     flex: none;
-    align-items: center;
-    justify-content: center;
     width: 44px;
     height: 44px;
-    font-size: 40px;
+    background-color: currentColor;
+    mask-image: url("../../../images/activityBar-msm.svg");
+    mask-repeat: no-repeat;
+    mask-position: center;
+    mask-size: contain;
 }
 
 .msm-project-identity {
