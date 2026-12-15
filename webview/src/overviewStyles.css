@@ -310,6 +310,14 @@ body.vscode-light .overview-title-workbench {
         var(--vscode-panel-border, transparent));
 }
 
+/*
+ * The first has none, as the side bar's first view has none: the greeting
+ * may be above it, a section never is.
+ */
+.overview-section:not(.overview-section ~ .overview-section) {
+    border-top: none;
+}
+
 /* Collapsed, the sections stack as collapsed views do. */
 .overview-section.collapsed {
     padding-bottom: 4px;

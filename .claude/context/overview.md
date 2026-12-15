@@ -69,7 +69,8 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   margin).
 - **The sections are headed as the primary side bar's views** (the
   user's call, measured on a screenshot of the side bar): a 1px line above
-  each (`--vscode-sideBarSectionHeader-border`, else the panel border),
+  each but the first (`--vscode-sideBarSectionHeader-border`, else the
+  panel border),
   10px short of the page's left and right edges (`--overview-rule-inset`;
   the user asked for both ends, though the side bar's own line reaches
   its right border), the heading 6px under it, and a twistie
