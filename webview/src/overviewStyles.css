@@ -51,6 +51,11 @@ body {
     --tile-plain-active-border: #3D3D3D;
     /* The page's side padding; the sub-page toolbar reaches past it. */
     --overview-padding: 20px;
+    /*
+     * How far in from the page's edges the line above each home page
+     * section stops, as a side bar view's does from the side bar's.
+     */
+    --overview-rule-inset: 10px;
 
     position: relative;
     box-sizing: border-box;
@@ -295,12 +300,12 @@ body.vscode-light .overview-title-workbench {
 
 /*
  * Each section headed as a view of the primary side bar is: a 1px line
- * across the whole page above it, in the side bar's section header border
- * color, its heading close under it.
+ * above it, in the side bar's section header border color, 10px short of
+ * the page's edges, its heading 6px under it.
  */
 .overview-section {
-    margin: 20px calc(-1 * var(--overview-padding)) 0;
-    padding: 0 var(--overview-padding);
+    margin: 20px calc(var(--overview-rule-inset) - var(--overview-padding)) 0;
+    padding: 0 calc(var(--overview-padding) - var(--overview-rule-inset));
     border-top: 1px solid var(--vscode-sideBarSectionHeader-border,
         var(--vscode-panel-border, transparent));
 }
@@ -325,14 +330,14 @@ body.vscode-light .overview-title-workbench {
 
 /*
  * The twistie, the icon and the title, which collapse and expand the
- * section. The twistie hangs in the page's left padding, from its edge
- * with a view's spacing (2px, the 16px chevron, 2px), so the icon and the
- * title stay where the tiles start.
+ * section. The twistie starts at the line's left end with a view's
+ * spacing (2px, the 16px chevron, 2px), in the page's left padding: the
+ * icon and the title start 8px right of the tiles.
  */
 .overview-content-title {
     display: flex;
     align-items: center;
-    margin-left: calc(-1 * var(--overview-padding));
+    margin-left: calc(var(--overview-rule-inset) - var(--overview-padding));
     padding: 0;
     border: none;
     color: inherit;

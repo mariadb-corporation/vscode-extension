@@ -68,16 +68,18 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   color, 2px in from the left so it lines up with the tiles below (their
   margin).
 - **The sections are headed as the primary side bar's views** (the
-  user's call): a 1px line across the whole page above each
-  (`--vscode-sideBarSectionHeader-border`, else the panel border), the
-  heading 6px under it, and a twistie (`codicon-chevron-down` /
-  `-right`) that collapses and expands it. The twistie hangs in the
-  page's left padding with a view's spacing (2px from the edge, 16px,
-  2px), so the icon and the title stay where they were, in line with the
-  tiles. The twistie, icon and title are one button; collapsed, the
-  folder trail and the tiles go and the sections stack without the gap.
-  Kept per workspace as `home.<section>` (`homeSectionKey`), as the
-  sub-pages' sections are; a path step that goes to a section opens it.
+  user's call, measured on a screenshot of the side bar): a 1px line above
+  each (`--vscode-sideBarSectionHeader-border`, else the panel border),
+  10px short of the page's left and right edges (`--overview-rule-inset`;
+  the user asked for both ends, though the side bar's own line reaches
+  its right border), the heading 6px under it, and a twistie
+  (`codicon-chevron-down` / `-right`) that collapses and expands it. The
+  twistie starts at the line's left end with a view's spacing (2px, 16px,
+  2px), so the icon and the title sit 8px right of the tiles. The
+  twistie, icon and title are one button; collapsed, the folder trail and
+  the tiles go and the sections stack without the gap. Kept per
+  workspace as `home.<section>` (`homeSectionKey`), as the sub-pages'
+  sections are; a path step that goes to a section opens it.
 - **Tooltips are the page's own** (`data-tooltip` and `Tooltips` from
   `dialogParts.tsx`, the table editor's): a tile's (its URI, a folder's
   path, a sandbox's port), the hover actions' and Close Greeting's. A
