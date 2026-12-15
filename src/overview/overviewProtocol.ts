@@ -306,6 +306,19 @@ export interface IOverviewNewProjectMessage {
     folder: string;
 }
 
+/** New Folder, made in the folder the section shows. */
+export interface IOverviewNewFolderMessage {
+    type: "newFolder";
+    section: PageSection;
+    folder: string;
+}
+
+/** Open MSM Project, the project opened to be filed in the folder shown. */
+export interface IOverviewOpenProjectMessage {
+    type: "openProject";
+    folder: string;
+}
+
 /** Open the New Deployment wizard. */
 export interface IOverviewNewDeploymentMessage {
     type: "newDeployment";
@@ -384,6 +397,8 @@ export type OverviewWebviewMessage =
     | IOverviewNewConnectionMessage
     | IOverviewConnectionActionMessage
     | IOverviewNewProjectMessage
+    | IOverviewOpenProjectMessage
+    | IOverviewNewFolderMessage
     | IOverviewNewDeploymentMessage
     | IOverviewDeploymentCommandMessage
     | IOverviewCloseGreetingMessage;

@@ -76,6 +76,13 @@ export interface IOverviewHost {
     readonly onDidMoveProject: vscode.Event<IProjectMove>;
     /** Opens New MSM Project, the project to be filed in the folder. */
     newProject(folder: string): void;
+    /** Opens Open MSM Project, the project to be filed in the folder. */
+    openProject(folder: string): void;
+    /**
+     * Asks for a new folder in the folder, as the section's view's New
+     * Folder does.
+     */
+    newFolder(section: PageSection, parent: string): void;
     /** The deployments; rejects where they cannot be listed. */
     listDeployments(): Promise<IOverviewDeployment[]>;
     /** Fires whenever what `listDeployments` answers may have changed. */
@@ -381,6 +388,16 @@ export abstract class OverviewPanelBase
 
             case "newProject": {
                 this.host.newProject(message.folder);
+                break;
+            }
+
+            case "openProject": {
+                this.host.openProject(message.folder);
+                break;
+            }
+
+            case "newFolder": {
+                this.host.newFolder(message.section, message.folder);
                 break;
             }
 

@@ -187,10 +187,6 @@ body.vscode-light .overview {
     mask-image: url("./assets/overview/folder.svg");
 }
 
-.overview-icon-plus {
-    mask-image: url("./assets/overview/plus.svg");
-}
-
 .overview-icon-back {
     mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M10.5 2.5L5 8l5.5 5.5' fill='none' stroke='black' stroke-width='1.4'/></svg>");
 }
@@ -325,6 +321,19 @@ body.vscode-light .overview-title-workbench {
 
 .overview-section.collapsed + .overview-section {
     margin-top: 0;
+}
+
+/*
+ * The filter and the add button at the heading's right end, the Schemas
+ * section's own (`schema-filter-button`, `FilterBox`).
+ */
+.overview-heading-actions {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    margin-left: auto;
 }
 
 /* The title and the folder trail above the tiles. */
@@ -555,29 +564,6 @@ body.vscode-light .overview-title-workbench {
 .overview-tile-folder:active {
     border-color: var(--tile-plain-active-border);
     background-color: var(--tile-plain-active-background);
-}
-
-/*
- * New Connection: an outline more than a tile - dashed, its grey faint
- * over the window's background, so it reads as the place a connection
- * would go rather than as one more of them.
- */
-.overview-tile-createNew {
-    border-style: dashed;
-    border-color: var(--tile-plain-border);
-    background-color: color-mix(in srgb, var(--tile-plain-background) 25%,
-            transparent);
-}
-
-.overview-tile-createNew:hover {
-    background-color: color-mix(in srgb, var(--tile-plain-hover-background)
-            50%, transparent);
-}
-
-.overview-tile-createNew:active {
-    border-color: var(--tile-plain-active-border);
-    background-color: color-mix(in srgb, var(--tile-plain-active-background)
-            60%, transparent);
 }
 
 /*

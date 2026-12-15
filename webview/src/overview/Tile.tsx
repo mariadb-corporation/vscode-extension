@@ -24,8 +24,7 @@ const CLICK_GUARD_MS = 200;
 
 /** One tile: what it is, and what a click on it does. */
 export interface ITileProps {
-    variant: "connection" | "project" | "deployment" | "folder" | "back"
-        | "createNew";
+    variant: "connection" | "project" | "deployment" | "folder" | "back";
     caption: string;
     description: string;
     /**

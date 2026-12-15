@@ -15,6 +15,8 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+import { useState } from "preact/hooks";
+
 import {
     parentFolder,
 } from "../../../src/connections/connectionFolders.js";
@@ -24,6 +26,7 @@ import {
 } from "../../../src/overview/overviewModel.js";
 import type { OverviewSection }
     from "../../../src/overview/overviewProtocol.js";
+import { FilterBox } from "./instance/listing.js";
 import { Tile } from "./Tile.js";
 
 /** What a section is filled from: its listing, or why there is none. */
@@ -33,11 +36,23 @@ export interface IListing<T> {
 }
 
 /**
+ * @param name A folder's or an item's name.
+ * @param filter What the section is filtered by; empty for nothing.
+ *
+ * @returns Whether the name starts with it, whatever its case.
+ */
+const matches = (name: string, filter: string): boolean => {
+    return name.toLowerCase().startsWith(filter.toLowerCase());
+};
+
+/**
  * One section of the page, headed as a view of the primary side bar is: a
  * line above it, and its title collapses and expands it, the twistie left
- * of it. Then the way to the folder it shows, and its tiles - Back, the
- * folders, what the folder holds, and the one that adds something - or
- * what it says while it has none.
+ * of it. Then the way to the folder it shows, and at the heading's right
+ * end its filter and the button that adds something, as the Database
+ * Instance page's Schemas section has them. Then its tiles - Back, and the
+ * folders and items of the folder shown whose names start with the
+ * filter - or what it says while it has none.
  *
  * @param props What it shows.
  *
@@ -63,10 +78,24 @@ export const Section = <T,>(props: {
     contents?: IOverviewContents<T>;
     folderDescription: string;
     item(item: T): preact.JSX.Element;
-    create: { caption: string; description: string; onOpen(): void };
+    /** An item's name, as its tile's caption: what the filter matches. */
+    nameOf(item: T): string;
+    /**
+     * The heading's buttons right of its filter: each one's tooltip
+     * (`New Connection...`), its codicon (`add`), and what it does.
+     */
+    actions: Array<{ label: string; codicon: string; onClick(): void }>;
 }): preact.JSX.Element => {
-    const { title, noun, shown, go, listing, contents, create, collapsed,
+    const { title, noun, shown, go, listing, contents, actions, collapsed,
         onToggle } = props;
+    // Kept while the user walks the folders; not across a reload.
+    const [filter, setFilter] = useState("");
+    const folders = contents?.folders.filter((entry) => {
+        return matches(entry.name, filter);
+    }) ?? [];
+    const items = contents?.items.filter((item) => {
+        return matches(props.nameOf(item), filter);
+    }) ?? [];
 
     return (
         <section
@@ -118,6 +147,28 @@ export const Section = <T,>(props: {
                         })}
                     </nav>
                 )}
+                <span class="overview-heading-actions">
+                    <FilterBox noun={noun} applied={filter} permanent
+                        onFilter={setFilter}
+                        onOpen={() => {
+                            if (collapsed) {
+                                onToggle(false);
+                            }
+                        }} />
+                    {actions.map((action) => {
+                        return (
+                            <button
+                                type="button"
+                                key={action.label}
+                                class={"schema-filter-button permanent "
+                                    + `codicon codicon-${action.codicon}`}
+                                aria-label={action.label}
+                                data-tooltip={action.label}
+                                onClick={action.onClick}
+                            />
+                        );
+                    })}
+                </span>
             </div>
 
             {!collapsed && listing.failed !== undefined && (
@@ -131,7 +182,8 @@ export const Section = <T,>(props: {
                     Looking for MariaDB {noun}...
                 </p>
             )}
-            {!collapsed && contents !== undefined && (
+            {!collapsed && contents !== undefined && (shown !== "/"
+                || folders.length > 0 || items.length > 0) && (
                 <div class="overview-tiles">
                     {shown !== "/" && (
                         <Tile
@@ -142,7 +194,7 @@ export const Section = <T,>(props: {
                             onOpen={() => { go(parentFolder(shown)); }}
                         />
                     )}
-                    {contents.folders.map((entry) => {
+                    {folders.map((entry) => {
                         return (
                             <Tile
                                 key={`folder:${entry.path}`}
@@ -156,15 +208,17 @@ export const Section = <T,>(props: {
                             />
                         );
                     })}
-                    {contents.items.map(props.item)}
-                    <Tile
-                        variant="createNew"
-                        caption={create.caption}
-                        description={create.description}
-                        icon="overview-icon-plus"
-                        onOpen={create.onOpen}
-                    />
+                    {items.map(props.item)}
                 </div>
+            )}
+            {!collapsed && contents !== undefined && folders.length === 0
+                && items.length === 0 && (
+                <p class="overview-message">
+                    {filter !== ""
+                        ? `No name here starts with "${filter}".`
+                        : shown === "/" ? `No ${noun} yet.`
+                            : "This folder is empty."}
+                </p>
             )}
         </section>
     );

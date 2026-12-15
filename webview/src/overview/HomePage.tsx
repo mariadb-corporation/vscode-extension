@@ -276,6 +276,9 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                     snapshot.connections, shown, snapshot.customFolders,
                     snapshot.folderColors)}
                 folderDescription="Connection Folder"
+                nameOf={(connection) => {
+                    return connection.caption ?? connection.address;
+                }}
                 item={(connection) => {
                     return (
                         <Tile
@@ -316,16 +319,23 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                         />
                     );
                 }}
-                create={{
-                    caption: "New Connection",
-                    description: "Add a new database connection",
-                    onOpen: () => {
+                actions={[{
+                    label: "New Folder...",
+                    codicon: "new-folder",
+                    onClick: () => {
+                        post<OverviewWebviewMessage>({ type: "newFolder",
+                            section: "connections", folder: shown });
+                    },
+                }, {
+                    label: "New Connection...",
+                    codicon: "add",
+                    onClick: () => {
                         post<OverviewWebviewMessage>({
                             type: "newConnection",
                             folder: shown,
                         });
                     },
-                }}
+                }]}
             />
 
             <Section
@@ -341,6 +351,7 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                     listed.projects, shownProjects, listed.customFolders,
                     listed.folderColors)}
                 folderDescription="Project Folder"
+                nameOf={(project) => { return project.label; }}
                 item={(project) => {
                     return (
                         <Tile
@@ -366,16 +377,32 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                         />
                     );
                 }}
-                create={{
-                    caption: "New MSM Project",
-                    description: "Create a new schema project",
-                    onOpen: () => {
+                actions={[{
+                    label: "New Folder...",
+                    codicon: "new-folder",
+                    onClick: () => {
+                        post<OverviewWebviewMessage>({ type: "newFolder",
+                            section: "projects", folder: shownProjects });
+                    },
+                }, {
+                    label: "Open MSM Project...",
+                    codicon: "folder-opened",
+                    onClick: () => {
+                        post<OverviewWebviewMessage>({
+                            type: "openProject",
+                            folder: shownProjects,
+                        });
+                    },
+                }, {
+                    label: "New MSM Project...",
+                    codicon: "add",
+                    onClick: () => {
                         post<OverviewWebviewMessage>({
                             type: "newProject",
                             folder: shownProjects,
                         });
                     },
-                }}
+                }]}
             />
 
             <Section
@@ -390,6 +417,9 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                 contents={deployments.data === undefined ? undefined
                     : folderContents(deployments.data, shownDeployments)}
                 folderDescription="Deployment Folder"
+                nameOf={(deployment) => {
+                    return `localhost:${String(deployment.port)}`;
+                }}
                 item={(deployment) => {
                     const caption = `localhost:${String(deployment.port)}`;
 
@@ -411,15 +441,15 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                         />
                     );
                 }}
-                create={{
-                    caption: "New Deployment",
-                    description: "Deploy a new MariaDB server",
-                    onOpen: () => {
+                actions={[{
+                    label: "New Deployment...",
+                    codicon: "add",
+                    onClick: () => {
                         post<OverviewWebviewMessage>({
                             type: "newDeployment",
                         });
                     },
-                }}
+                }]}
             />
         </div>
     );

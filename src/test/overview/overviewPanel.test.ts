@@ -413,6 +413,12 @@ describe("OverviewPanel", () => {
             newProject: (folder) => {
                 host.calls.push(["newProject", folder]);
             },
+            openProject: (folder) => {
+                host.calls.push(["openProject", folder]);
+            },
+            newFolder: (section, parent) => {
+                host.calls.push(["newFolder", section, parent]);
+            },
             greetingChanged,
             deploymentsChanged,
             collapsedChanged,
@@ -611,6 +617,21 @@ describe("OverviewPanel", () => {
             ["The overview could not list the projects: no msm"]);
         expect(host.calls).toContainEqual(["newProject", "/Web"]);
     });
+
+    it("opens Open MSM Project and New Folder in the folder shown",
+        async () => {
+            OverviewPanel.show(extensionUri as never, host);
+
+            await receive({ type: "openProject", folder: "/Web" });
+            await receive({ type: "newFolder", section: "connections",
+                folder: "/Production" });
+            await receive({ type: "newFolder", section: "projects",
+                folder: "/" });
+
+            expect(host.calls).toEqual([["openProject", "/Web"],
+                ["newFolder", "connections", "/Production"],
+                ["newFolder", "projects", "/"]]);
+        });
 
     it("stops listening once closed", async () => {
         OverviewPanel.show(extensionUri as never, host);

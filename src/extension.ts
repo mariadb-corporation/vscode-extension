@@ -2831,6 +2831,24 @@ export const activate = (
                 await msmCommands.newProjectInView(folder);
             });
         },
+        openProject: (folder) => {
+            void guard(log, async () => {
+                await msmCommands.openProjectInView(folder);
+            });
+        },
+        newFolder: (section, parent) => {
+            void guard(log, async () => {
+                if (section === "connections") {
+                    await newFolderIn(parent);
+                } else {
+                    // As the MSM Projects view's New Folder.
+                    const path = await askForNewFolder("New Folder", parent);
+                    if (path !== undefined) {
+                        await msmProjects.newFolder(path);
+                    }
+                }
+            });
+        },
         listDeployments: async () => {
             return overviewDeployments(await deployments.listFolders(),
                 commandTitle);

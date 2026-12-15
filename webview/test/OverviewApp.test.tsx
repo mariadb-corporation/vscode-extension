@@ -120,6 +120,20 @@ const sectionTiles = (title: string): string[] => {
         .map((caption) => { return caption.textContent ?? ""; });
 };
 
+/**
+ * @param label A section heading's button's tooltip.
+ *
+ * @returns The button.
+ */
+const action = (label: string): Element => {
+    const found = host.querySelector(`button[aria-label="${label}"]`);
+    if (!found) {
+        throw new Error(`No button '${label}'.`);
+    }
+
+    return found;
+};
+
 /** @returns The breadcrumb's steps. */
 const crumbs = (section = 0): string[] => {
     const breadcrumb = host.querySelectorAll(".overview-breadcrumb")[section];
@@ -202,7 +216,7 @@ describe("OverviewApp", () => {
         expect(tiles()).toContain("connection: root@localhost:3306");
     });
 
-    it("shows folders first, then connections, then New Connection",
+    it("shows folders first, then connections",
         async () => {
             await mount();
 
@@ -210,7 +224,6 @@ describe("OverviewApp", () => {
                 "folder: Empty",
                 "folder: Production",
                 "connection: root@localhost:3306",
-                "createNew: New Connection",
             ]);
             expect(tile("root@localhost:3306")
                 .querySelector(".overview-tile-description")?.textContent)
@@ -248,7 +261,6 @@ describe("OverviewApp", () => {
             expect(tiles()).toEqual([
                 "back: Back",
                 "connection: Shop",
-                "createNew: New Connection",
             ]);
             expect(tile("Shop").querySelector(".overview-tile-description")
                 ?.textContent).toBe("app@db:3307/shop · MCP");
@@ -310,7 +322,7 @@ describe("OverviewApp", () => {
         await mount();
         await click(tile("Production"));
 
-        await click(tile("New Connection"));
+        await click(action("New Connection..."));
 
         expect(posted).toContainEqual(
             { type: "newConnection", folder: "/Production" });
@@ -386,7 +398,6 @@ describe("OverviewApp", () => {
             expect(crumbs()).toEqual(["/"]);
             expect(tiles()).toEqual([
                 "connection: root@localhost:3306",
-                "createNew: New Connection",
             ]);
         });
 
@@ -408,7 +419,6 @@ describe("OverviewApp", () => {
         expect(tiles()).toEqual([
             "back: Back",
             "connection: Shop",
-            "createNew: New Connection",
         ]);
     });
 
@@ -489,11 +499,11 @@ describe("MSM Projects", () => {
         });
 
     it("files the projects in their folders, as the MSM Projects view "
-        + "does, with New MSM Project", async () => {
+        + "does", async () => {
         await mountProjects();
 
         expect(sectionTiles("MSM Projects"))
-            .toEqual(["Later", "Web", "old", "New MSM Project"]);
+            .toEqual(["Later", "Web", "old"]);
         // A folder's color tints it; a missing project warns.
         expect(tile("Web").style.getPropertyValue("--tile-color"))
             .toBe("var(--vscode-charts-blue)");
@@ -504,7 +514,7 @@ describe("MSM Projects", () => {
         await click(tile("Web"));
 
         expect(sectionTiles("MSM Projects"))
-            .toEqual(["Back", "shop", "New MSM Project"]);
+            .toEqual(["Back", "shop"]);
         expect(crumbs(1)).toEqual(["/", "Web /"]);
         const shop = tile("shop");
         expect(shop.classList.contains("overview-tile-project")).toBe(true);
@@ -521,7 +531,7 @@ describe("MSM Projects", () => {
         await click(tile("Web"));
         posted.length = 0;
 
-        await click(tile("New MSM Project"));
+        await click(action("New MSM Project..."));
         expect(posted).toEqual([{ type: "newProject", folder: "/Web" }]);
 
         await click(tile("shop"));
@@ -585,17 +595,17 @@ describe("Database Deployments", () => {
         expect(host.textContent).toContain("Looking for MariaDB deployments");
     });
 
-    it("files the sandboxes in their folder, with New Deployment",
+    it("files the sandboxes in their folder",
         async () => {
             await mountDeployments();
             await click(tile("Back"));
 
-            expect(deploymentTiles()).toEqual(["Sandboxes", "New Deployment"]);
+            expect(deploymentTiles()).toEqual(["Sandboxes"]);
 
             await click(tile("Sandboxes"));
 
             expect(deploymentTiles()).toEqual(
-                ["Back", "localhost:3310", "New Deployment"]);
+                ["Back", "localhost:3310"]);
             expect(crumbs(2)).toEqual(["/", "Sandboxes /"]);
             // The connections' section stays where it was.
             expect(crumbs(0)).toEqual(["/"]);
@@ -653,7 +663,7 @@ describe("Database Deployments", () => {
         async () => {
             await mount(false);
             await send({ type: "deployments", deployments: [] });
-            expect(deploymentTiles()).toEqual(["New Deployment"]);
+            expect(deploymentTiles()).toEqual([]);
 
             // The first sandbox, made from the overview.
             await send({ type: "deployments", deployments: [SANDBOX] });
@@ -663,7 +673,7 @@ describe("Database Deployments", () => {
                 SANDBOX, { ...SANDBOX, port: 3311 },
             ] });
             expect(deploymentTiles()).toEqual(
-                ["Back", "localhost:3310", "localhost:3311", "New Deployment"]);
+                ["Back", "localhost:3310", "localhost:3311"]);
         });
 
     it("stays at the top level once the user went back to it", async () => {
@@ -679,7 +689,7 @@ describe("Database Deployments", () => {
         await mountDeployments();
         posted.length = 0;
 
-        await click(tile("New Deployment"));
+        await click(action("New Deployment..."));
 
         expect(posted).toEqual([{ type: "newDeployment" }]);
     });
@@ -755,4 +765,110 @@ describe("The home page's sections", () => {
         expect(posted).toContainEqual({ type: "setCollapsed",
             section: "home.connections", collapsed: false });
     });
+});
+
+describe("The home page's section headings", () => {
+    /**
+     * @param title A section's title.
+     *
+     * @returns The tooltips of the buttons at its heading's right end.
+     */
+    const actions = (title: string): string[] => {
+        return [...host.querySelectorAll(`section[aria-label="${title}"] `
+            + ".overview-heading-actions > button")].map((button) => {
+            return button.getAttribute("aria-label") ?? "";
+        });
+    };
+
+    /**
+     * @param title A section's title.
+     * @param label One of its heading's buttons.
+     *
+     * @returns The button.
+     */
+    const actionIn = (title: string, label: string): Element => {
+        return host.querySelector(`section[aria-label="${title}"] `
+            + `.overview-heading-actions > [aria-label="${label}"]`)!;
+    };
+
+    it("have a filter, then New Folder, Open and New, in place of a New "
+        + "tile", async () => {
+        await mount(false);
+
+        expect(actions("Database Connections")).toEqual([
+            "Filter the connections", "New Folder...", "New Connection..."]);
+        expect(actions("MSM Projects")).toEqual([
+            "Filter the schema management projects", "New Folder...",
+            "Open MSM Project...", "New MSM Project..."]);
+        // The deployments' folders are the view's own.
+        expect(actions("Database Deployments")).toEqual([
+            "Filter the deployments", "New Deployment..."]);
+        expect(host.querySelector(".overview-tile-createNew")).toBeNull();
+
+        await click(tile("Production"));
+        posted.length = 0;
+        await click(actionIn("Database Connections", "New Folder..."));
+        await click(actionIn("MSM Projects", "New Folder..."));
+        await click(actionIn("MSM Projects", "Open MSM Project..."));
+        expect(posted).toEqual([
+            { type: "newFolder", section: "connections",
+                folder: "/Production" },
+            { type: "newFolder", section: "projects", folder: "/" },
+            { type: "openProject", folder: "/" },
+        ]);
+    });
+
+    it("filter the folder shown by the start of the names, whatever their "
+        + "case", async () => {
+        await mount(false);
+        posted.length = 0;
+        await click(actionIn("Database Connections",
+            "Filter the connections"));
+        const filter = host.querySelector<HTMLInputElement>(
+            "section[aria-label='Database Connections'] .schema-filter")!;
+        const type = async (text: string): Promise<void> => {
+            await act(async () => {
+                filter.value = text;
+                filter.dispatchEvent(new Event("input", { bubbles: true }));
+                await Promise.resolve();
+            });
+            await act(async () => {
+                await new Promise((resolve) => { setTimeout(resolve, 300); });
+            });
+        };
+
+        await type("pro");
+        expect(sectionTiles("Database Connections")).toEqual(["Production"]);
+
+        await type("ROOT");
+        expect(sectionTiles("Database Connections"))
+            .toEqual(["root@localhost:3306"]);
+
+        await type("x");
+        expect(sectionTiles("Database Connections")).toEqual([]);
+        expect(host.querySelector("section[aria-label='Database Connections']")
+            ?.textContent).toContain("No name here starts with \"x\".");
+        // Nothing is asked of the host: the page has every connection.
+        expect(posted.filter((message) => {
+            return (message as { type: string }).type !== "setCollapsed";
+        })).toEqual([]);
+    });
+
+    it("say so where there is nothing, and where a folder is empty",
+        async () => {
+            await mount(false);
+            await send({ type: "projects", projects: [],
+                customFolders: ["/Later"], folderColors: {} });
+
+            expect(sectionTiles("MSM Projects")).toEqual(["Later"]);
+            await click(tile("Later"));
+            expect(sectionTiles("MSM Projects")).toEqual(["Back"]);
+            expect(host.querySelector("section[aria-label='MSM Projects']")
+                ?.textContent).toContain("This folder is empty.");
+
+            await send({ type: "deployments", deployments: [] });
+            expect(host.querySelector(
+                "section[aria-label='Database Deployments']")?.textContent)
+                .toContain("No deployments yet.");
+        });
 });

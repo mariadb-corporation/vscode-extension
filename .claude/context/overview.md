@@ -46,11 +46,8 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   looked like a folder colored Yellow. A folder the user gave a color is a
   TINT: that chart color mixed into the editor background with `color-mix`
   (15% fill, 50% border), the text in the theme's foreground, so it is calm
-  in any theme; the page sets it as `--tile-color` on the tile. New
-  Connection is an outline: a dashed border over a faint grey (25%, mixed
-  with `transparent`), so it blends into the window. A
-  Back tile in a folder, folders first, then connections, then New
-  Connection, which files the new one in the folder shown. Above them,
+  in any theme; the page sets it as `--tile-color` on the tile. A
+  Back tile in a folder, folders first, then connections. Above them,
   "Database Connections" and a breadcrumb, `/` and a step per folder.
 - **A click on a connection's tile opens its Database Instance page**
   (the user's call) - see
@@ -81,6 +78,19 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   the tiles go and the sections stack without the gap. Kept per
   workspace as `home.<section>` (`homeSectionKey`), as the sub-pages'
   sections are; a path step that goes to a section opens it.
+- **No "New" tiles** (the user's call): at a heading's right end, the
+  Schemas section's filter (`FilterBox`, `schema-filter-button`) and the
+  section's buttons (`actions`): New Folder (`codicon-new-folder`;
+  Connections and MSM Projects, through `newFolderIn` and
+  `MsmProjectsTreeProvider.newFolder` - the Deployments view's one
+  folder is its own, so no New Folder there), Open MSM Project
+  (`folder-opened`), and New Connection / New MSM Project / New
+  Deployment (`add`), all in the folder shown. The filter is the page's
+  alone (every item is listed already): the folder shown's folders and
+  items whose names start with it, whatever their case, kept while the
+  user walks the folders. An empty section says `No <noun> yet.`, an
+  empty folder `This folder is empty.`, a filter that matches nothing
+  that no name starts with it.
 - **Tooltips are the page's own** (`data-tooltip` and `Tooltips` from
   `dialogParts.tsx`, the table editor's): a tile's (its URI, a folder's
   path, a sandbox's port), the hover actions' and Close Greeting's. A
@@ -96,15 +106,16 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   bar icon (`overview-icon-msmProject`; the `warning` codicon for a
   missing one), its color down the left edge as
   a connection's. **A click opens its MSM Project page** - see
-  [overview-project.md](overview-project.md). New MSM Project opens the
-  dialog filed in the folder shown (`MsmCommands.newProjectInView`). It
+  [overview-project.md](overview-project.md). New MSM Project and Open
+  MSM Project open their dialogs filed in the folder shown
+  (`MsmCommands.newProjectInView`, `openProjectInView`). It
   lists again whenever the whole MSM Projects view is redrawn. A shell
   without the MSM Projects list says so in the section, as the view's
   welcome content does. No hover actions on the tiles yet.
 - **Database Deployments**, a third section below the projects: the
   Deployments view's folders and sandboxes, walked the same way (its own
-  breadcrumb and Back, its folder kept in the webview state too) and a
-  New Deployment tile that opens the wizard (`mariadb.newDeployment`). A
+  breadcrumb and Back, its folder kept in the webview state too); New
+  Deployment opens the wizard (`mariadb.newDeployment`). A
   sandbox's tile is `localhost:<port>` with its version and state, and its
   REST Daemon's (`REST Daemon running`; `2 REST Daemons` for more) - the
   daemons get no tiles of their own (the user's call). Its icon is its
@@ -204,8 +215,9 @@ handler reads current state and needs no ref of its own.
   listing of it winning; a listing the same as the one the page has (as
   JSON) is not sent again - the MSM Projects view redraws as a whole for
   a diagram saved - until a failure or a reloaded webview's `ready`. On the page both are one `Section` component
-  (heading and breadcrumb, messages, Back, folders, the items, the "New"
-  tile), a `<section aria-label>` the UI test finds by name.
+  (heading and breadcrumb, its filter and buttons, messages, Back,
+  folders, the items), a `<section aria-label>` the UI test finds by
+  name.
 - **The page walks the folders itself.** The host sends every connection
   and folder at once, so going into a folder costs no message. It sends
   again on `ready`, whenever the whole Connections view is redrawn (a
@@ -254,8 +266,9 @@ handler reads current state and needs no ref of its own.
 `ui-test/settings.json` sets `mariadb.overview.showOnStartup` to false:
 left to itself, the overview opened whenever a test first showed the
 Connections view - in `lsp`, over the New Sandbox dialog the test was in.
-`00-startup` opens it by its command and checks its greeting and the lone
-New Connection tile, then closes it; opening with the view is a unit
+`00-startup` opens it by its command and checks its greeting, its three
+sections and the empty ones' notes ("No connections yet."), then closes
+it; opening with the view is a unit
 test's. Where an editor webview and another are open, the helpers
 enter a webview by the frame that is shown in the area asked for
 (`frameShownIn` in `ui-test/lib/ui.ts`): ExTester's own `WebView` went into

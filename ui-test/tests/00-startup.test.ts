@@ -106,7 +106,7 @@ describe("Startup", () => {
         await (await content.getSection("Tasks")).collapse();
     });
 
-    it("opens the MariaDB Overview, greeting, both sections empty", async () => {
+    it("opens the MariaDB Overview, greeting, its sections empty", async () => {
         // By its command: ui-test/settings.json turns off its opening with
         // the view, which the unit tests cover.
         await runCommand("MariaDB: Show MariaDB Overview");
@@ -117,18 +117,19 @@ describe("Startup", () => {
                     return await element.getText();
                 }));
             };
-            // The tile captions of the section of that title.
-            const tiles = (section: string): By => {
+            // What the section of that title says: its tiles, if any.
+            const message = (section: string): By => {
                 return By.css(`section[aria-label='${section}'] `
-                    + ".overview-tile-caption");
+                    + ".overview-message");
             };
-            const connections = tiles("Database Connections");
-            const deployments = tiles("Database Deployments");
-            // Each listing arrives after the page is up.
+            const connections = message("Database Connections");
+            const deployments = message("Database Deployments");
+            // Each listing arrives after the page is up; an empty one has
+            // no tiles, only its note.
             await waitFor(async () => {
-                return (await text(connections)).length > 0
-                    && (await text(deployments)).length > 0;
-            }, "the overview's tiles", SERVER_TIMEOUT);
+                return (await text(connections)).join("").endsWith("yet.")
+                    && (await text(deployments)).join("").endsWith("yet.");
+            }, "the overview's listings", SERVER_TIMEOUT);
 
             return {
                 title: await text(By.css(".overview-title")),
@@ -141,11 +142,11 @@ describe("Startup", () => {
         await new EditorView().closeEditor(OVERVIEW_TITLE);
 
         assert.deepEqual(found.title, ["MariaDB Shell\nWorkbench"]);
-        assert.deepEqual(found.sections,
-            ["Database Connections", "Database Deployments"]);
-        // Nothing yet: only the tiles that add one.
-        assert.deepEqual(found.connections, ["New Connection"]);
-        assert.deepEqual(found.deployments, ["New Deployment"]);
+        assert.deepEqual(found.sections, ["Database Connections",
+            "MSM Projects", "Database Deployments"]);
+        // Nothing yet: no tiles, a note each; adding is in the heading.
+        assert.deepEqual(found.connections, ["No connections yet."]);
+        assert.deepEqual(found.deployments, ["No deployments yet."]);
     });
 
     it("shows the Connections view, listed and empty", async () => {
