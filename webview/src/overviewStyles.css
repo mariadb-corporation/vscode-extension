@@ -324,8 +324,10 @@ body.vscode-light .overview-title-workbench {
 }
 
 /*
- * The filter and the add button at the heading's right end, the Schemas
- * section's own (`schema-filter-button`, `FilterBox`).
+ * The add buttons and the filter at the heading's right end, the Schemas
+ * section's own (`schema-filter-button`, `FilterBox`); their icons at 70%
+ * of the text's color, as a view's actions are (measured on a screenshot
+ * of the side bar: 140 over 25 where the title is 191).
  */
 .overview-heading-actions {
     display: flex;
@@ -334,6 +336,10 @@ body.vscode-light .overview-title-workbench {
     gap: 4px;
     min-width: 0;
     margin-left: auto;
+}
+
+.overview-heading-actions .codicon {
+    color: color-mix(in srgb, currentColor 70%, transparent);
 }
 
 /* The title and the folder trail above the tiles. */

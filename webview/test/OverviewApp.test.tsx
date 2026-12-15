@@ -791,18 +791,21 @@ describe("The home page's section headings", () => {
             + `.overview-heading-actions > [aria-label="${label}"]`)!;
     };
 
-    it("have a filter, then New Folder, Open and New, in place of a New "
-        + "tile", async () => {
+    it("have New, Open and New Folder, then the filter last, in place of "
+        + "a New tile", async () => {
         await mount(false);
 
         expect(actions("Database Connections")).toEqual([
-            "Filter the connections", "New Folder...", "New Connection..."]);
+            "New Connection...", "New Folder...", "Filter the connections"]);
         expect(actions("MSM Projects")).toEqual([
-            "Filter the schema management projects", "New Folder...",
-            "Open MSM Project...", "New MSM Project..."]);
+            "New MSM Project...", "Open MSM Project...", "New Folder...",
+            "Filter the schema management projects"]);
         // The deployments' folders are the view's own.
         expect(actions("Database Deployments")).toEqual([
-            "Filter the deployments", "New Deployment..."]);
+            "New Deployment...", "Filter the deployments"]);
+        // Dimmed as a view's actions are: their icons, by the stylesheet.
+        expect(host.querySelector(".overview-heading-actions .codicon"))
+            .not.toBeNull();
         expect(host.querySelector(".overview-tile-createNew")).toBeNull();
 
         await click(tile("Production"));

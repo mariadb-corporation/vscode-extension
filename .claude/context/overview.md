@@ -78,14 +78,16 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   the tiles go and the sections stack without the gap. Kept per
   workspace as `home.<section>` (`homeSectionKey`), as the sub-pages'
   sections are; a path step that goes to a section opens it.
-- **No "New" tiles** (the user's call): at a heading's right end, the
-  Schemas section's filter (`FilterBox`, `schema-filter-button`) and the
-  section's buttons (`actions`): New Folder (`codicon-new-folder`;
+- **No "New" tiles** (the user's call): at a heading's right end, left
+  to right as a view's actions are, the section's buttons (`actions`) -
+  New Connection / New MSM Project / New Deployment (`add`), Open MSM
+  Project (`folder-opened`), New Folder (`codicon-new-folder`;
   Connections and MSM Projects, through `newFolderIn` and
   `MsmProjectsTreeProvider.newFolder` - the Deployments view's one
-  folder is its own, so no New Folder there), Open MSM Project
-  (`folder-opened`), and New Connection / New MSM Project / New
-  Deployment (`add`), all in the folder shown. The filter is the page's
+  folder is its own, so no New Folder there) - then the Schemas
+  section's filter (`FilterBox`, `schema-filter-button`), all in the
+  folder shown. Their icons are at 70% of the text's color
+  (`color-mix`), as a view's actions (measured on a screenshot). The filter is the page's
   alone (every item is listed already): the folder shown's folders and
   items whose names start with it, whatever their case, kept while the
   user walks the folders. An empty section says `No <noun> yet.`, an

@@ -49,8 +49,8 @@ const matches = (name: string, filter: string): boolean => {
  * One section of the page, headed as a view of the primary side bar is: a
  * line above it, and its title collapses and expands it, the twistie left
  * of it. Then the way to the folder it shows, and at the heading's right
- * end its filter and the button that adds something, as the Database
- * Instance page's Schemas section has them. Then its tiles - Back, and the
+ * end the buttons that add something and its filter last, as a view's
+ * actions are drawn. Then its tiles - Back, and the
  * folders and items of the folder shown whose names start with the
  * filter - or what it says while it has none.
  *
@@ -81,7 +81,7 @@ export const Section = <T,>(props: {
     /** An item's name, as its tile's caption: what the filter matches. */
     nameOf(item: T): string;
     /**
-     * The heading's buttons right of its filter: each one's tooltip
+     * The heading's buttons, left of its filter: each one's tooltip
      * (`New Connection...`), its codicon (`add`), and what it does.
      */
     actions: Array<{ label: string; codicon: string; onClick(): void }>;
@@ -148,13 +148,6 @@ export const Section = <T,>(props: {
                     </nav>
                 )}
                 <span class="overview-heading-actions">
-                    <FilterBox noun={noun} applied={filter} permanent
-                        onFilter={setFilter}
-                        onOpen={() => {
-                            if (collapsed) {
-                                onToggle(false);
-                            }
-                        }} />
                     {actions.map((action) => {
                         return (
                             <button
@@ -168,6 +161,13 @@ export const Section = <T,>(props: {
                             />
                         );
                     })}
+                    <FilterBox noun={noun} applied={filter} permanent
+                        onFilter={setFilter}
+                        onOpen={() => {
+                            if (collapsed) {
+                                onToggle(false);
+                            }
+                        }} />
                 </span>
             </div>
 

@@ -320,13 +320,6 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                     );
                 }}
                 actions={[{
-                    label: "New Folder...",
-                    codicon: "new-folder",
-                    onClick: () => {
-                        post<OverviewWebviewMessage>({ type: "newFolder",
-                            section: "connections", folder: shown });
-                    },
-                }, {
                     label: "New Connection...",
                     codicon: "add",
                     onClick: () => {
@@ -334,6 +327,13 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                             type: "newConnection",
                             folder: shown,
                         });
+                    },
+                }, {
+                    label: "New Folder...",
+                    codicon: "new-folder",
+                    onClick: () => {
+                        post<OverviewWebviewMessage>({ type: "newFolder",
+                            section: "connections", folder: shown });
                     },
                 }]}
             />
@@ -378,11 +378,13 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                     );
                 }}
                 actions={[{
-                    label: "New Folder...",
-                    codicon: "new-folder",
+                    label: "New MSM Project...",
+                    codicon: "add",
                     onClick: () => {
-                        post<OverviewWebviewMessage>({ type: "newFolder",
-                            section: "projects", folder: shownProjects });
+                        post<OverviewWebviewMessage>({
+                            type: "newProject",
+                            folder: shownProjects,
+                        });
                     },
                 }, {
                     label: "Open MSM Project...",
@@ -394,13 +396,11 @@ export const HomePage = (props: IHomePageProps): preact.JSX.Element => {
                         });
                     },
                 }, {
-                    label: "New MSM Project...",
-                    codicon: "add",
+                    label: "New Folder...",
+                    codicon: "new-folder",
                     onClick: () => {
-                        post<OverviewWebviewMessage>({
-                            type: "newProject",
-                            folder: shownProjects,
-                        });
+                        post<OverviewWebviewMessage>({ type: "newFolder",
+                            section: "projects", folder: shownProjects });
                     },
                 }]}
             />
