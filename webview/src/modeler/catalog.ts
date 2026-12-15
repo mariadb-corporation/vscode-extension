@@ -23,6 +23,8 @@ import type {
     IOutlineTable,
     IOutlineTrigger,
     IOutlineView,
+    IModelFigure,
+    IReferencedTables,
     ISchemaModel,
 } from "../../../src/modeler/modelFormat.js";
 import type { ISchemaObjects } from "../../../src/modeler/modelerProtocol.js";
@@ -53,6 +55,12 @@ export interface ISchemaCatalog {
     objects(): ISchemaObjectLists;
     /** @returns The snapshot's schema, where known. */
     schema?(): string;
+    /**
+     * @returns The tables of the schemas the project references, as the
+     *          snapshot has them; none where it has none (a server's
+     *          catalog).
+     */
+    referencedSchemas?(): readonly IReferencedTables[];
     /**
      * Renames a table, here and in the other tables' foreign keys: what
      * the viewer shows at once, while msm makes the change in the SQL.
@@ -105,6 +113,38 @@ export const sameName = (a: string | undefined, b: string | undefined): boolean 
 };
 
 /**
+ * @param figure A figure.
+ * @param schema The project's schema, where known.
+ *
+ * @returns The lower-cased name of the other schema whose object the
+ *          figure shows (its `schema`); undefined for the project's own:
+ *          `schema` left out, empty or the project's.
+ */
+export const otherSchemaOf = (figure: IModelFigure,
+    schema: string | undefined): string | undefined => {
+    const other = figure.schema;
+    if (typeof other !== "string" || other === "" || sameName(other, schema)) {
+        return undefined;
+    }
+
+    return other.toLowerCase();
+};
+
+/**
+ * @param referenced The tables of the schemas a project references.
+ * @param schema One of them, lower case (otherSchemaOf).
+ * @param name A table's name.
+ *
+ * @returns The table, or nothing where msm knows none of that name there.
+ */
+export const referencedTable = (referenced: readonly IReferencedTables[],
+    schema: string, name: string): IOutlineTable | undefined => {
+    return referenced.find((entry) => {
+        return entry.name.toLowerCase() === schema;
+    })?.tables.find((table) => { return sameName(table.name, name); });
+};
+
+/**
  * The catalog of a model's snapshot, which it changes in place.
  *
  * @param model The model.
@@ -138,6 +178,7 @@ export const catalogFromModel = (model: ISchemaModel): ISchemaCatalog => {
         },
         objects: () => { return model; },
         schema: () => { return model.schema; },
+        referencedSchemas: () => { return model.referencedSchemas ?? []; },
         renameTable: (name, newName) => {
             const table = tables.get(name.toLowerCase());
             if (table === undefined || newName === name) {

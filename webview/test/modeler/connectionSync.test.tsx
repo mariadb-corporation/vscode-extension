@@ -20,7 +20,9 @@ import { describe, expect, it } from "vitest";
 import type {
     IModelConnection,
     IModelDiagram,
+    IModelFigure,
     IOutlineTable,
+    IReferencedTables,
 } from "../../../src/modeler/modelFormat.js";
 import { syncConnections } from "../../src/modeler/connectionSync.js";
 
@@ -171,5 +173,83 @@ describe("syncConnections", () => {
         const kept = diagram([line("l1", "fk_cart_has_product_cart", "c")]);
         syncConnections(kept, same, newId, "notes_app");
         expect(kept.connections[0].id).toBe("l1");
+    });
+
+    describe("with referenced schemas", () => {
+        // shop's orders references sakila's film, which references sakila's
+        // language (its key names no schema: it is into sakila).
+        const own: IOutlineTable[] = [
+            { name: "orders", columns: [], foreign_keys: [{ name: "fk_orders_film",
+                columns: ["film_id"], references: { schema: "sakila",
+                    table: "film", columns: ["film_id"] } }] },
+            { name: "film", columns: [] },
+        ];
+        const sakila = (error?: string): IReferencedTables[] => {
+            return [{ name: "Sakila", ...(error === undefined ? {} : { error }),
+                tables: error === undefined ? [
+                    { name: "film", columns: [], foreign_keys: [
+                        key("fk_film_language", "language_id", "language")] },
+                    { name: "language", columns: [] },
+                ] : [] }];
+        };
+        const figure = (id: string, table: string,
+            schema?: string): IModelFigure => {
+            return { id, type: "TableFigure", table, left: 0, top: 0,
+                name: schema === undefined ? table : `${schema}.${table}`,
+                ...(schema === undefined ? {} : { schema }) };
+        };
+        const shop = (connections: IModelConnection[]): IModelDiagram => {
+            return {
+                name: "d", width: 1000, height: 1000, layers: [],
+                figures: [figure("o", "orders"), figure("f", "film", "sakila"),
+                    figure("l", "language", "sakila"), figure("own", "film")],
+                connections,
+            };
+        };
+        const ends = (diagram: IModelDiagram): string[] => {
+            return diagram.connections.map((connection) => {
+                return `${connection.startFigure}>${connection.endFigure}`
+                    + ` ${connection.foreignKey}`;
+            });
+        };
+
+        it("draws keys into and between referenced tables", () => {
+            const shown = shop([]);
+            expect(syncConnections(shown, own, newId, "shop", sakila()))
+                .toBe(true);
+            expect(ends(shown)).toEqual(
+                ["o>f fk_orders_film", "f>l fk_film_language"]);
+        });
+
+        it("keeps a renamed key's line and drops one to the own table", () => {
+            const shown = shop([
+                { id: "c1", foreignKey: "old", table: "orders", startFigure: "o",
+                    endFigure: "f", visible: true },
+                { id: "c2", foreignKey: "fk_orders_film", table: "orders",
+                    startFigure: "o", endFigure: "own", visible: true },
+            ]);
+            syncConnections(shown, own, newId, "shop", sakila());
+            expect(shown.connections.map((connection) => {
+                return connection.id;
+            })).toEqual(["c1", "new" + String(ids)]);
+            expect(ends(shown)).toEqual(
+                ["o>f fk_orders_film", "f>l fk_film_language"]);
+        });
+
+        it("keeps the lines of a schema it has no tables of", () => {
+            const lines = [
+                { id: "c1", foreignKey: "fk_orders_film", table: "orders",
+                    startFigure: "o", endFigure: "f", visible: true },
+                { id: "c2", foreignKey: "fk_film_language", table: "film",
+                    startFigure: "f", endFigure: "l", visible: true },
+            ];
+            for (const referenced of [sakila("gone"), []]) {
+                const shown = shop(lines.map((line) => { return { ...line }; }));
+                expect(syncConnections(shown, own, newId, "shop", referenced))
+                    .toBe(false);
+                expect(ends(shown)).toEqual(
+                    ["o>f fk_orders_film", "f>l fk_film_language"]);
+            }
+        });
     });
 });

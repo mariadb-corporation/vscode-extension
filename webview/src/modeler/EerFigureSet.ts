@@ -90,7 +90,13 @@ import {
     Z,
 } from "../canvas/threeHelpers.js";
 import type { IDiagramTheme } from "../canvas/theme.js";
-import { foreignKeyOf, sameName, type ISchemaCatalog } from "./catalog.js";
+import {
+    foreignKeyOf,
+    otherSchemaOf,
+    referencedTable,
+    sameName,
+    type ISchemaCatalog,
+} from "./catalog.js";
 import { syncConnections } from "./connectionSync.js";
 import {
     DiagramTools,
@@ -928,7 +934,7 @@ export class EerFigureSet implements IFigureSet {
         const { catalog } = this.#options;
 
         return syncConnections(this.#diagram, catalog.objects().tables, newId,
-            catalog.schema?.());
+            catalog.schema?.(), catalog.referencedSchemas?.());
     }
 
     /** Draws every connection again, after the set of them changed. */
@@ -1834,6 +1840,17 @@ export class EerFigureSet implements IFigureSet {
 
             default: {
                 const table = tableOf(figure);
+                const other = otherSchemaOf(figure, catalog.schema?.());
+                if (other !== undefined) {
+                    // A table of a schema the project references: msm
+                    // knows its columns, never its triggers; it is edited
+                    // where it is defined.
+                    const shown = referencedTable(
+                        catalog.referencedSchemas?.() ?? [], other, table);
+
+                    return { ...tableCardContent(shown, figure),
+                        title: `${figure.schema!}.${shown?.name ?? table}` };
+                }
 
                 return tableCardContent(catalog.table(table), figure,
                     this.#options.editable === true,
