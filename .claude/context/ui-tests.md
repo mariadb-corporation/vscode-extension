@@ -111,8 +111,9 @@ runner end anyway. A spawn that fails is reported with its error.
     `ELECTRON_RUN_AS_NODE` makes the test VS Code exit at once.
 - The files, by suite above; within a suite they run in order and lean
   on each other:
-  - `00-startup`: the first-start layout and the empty views (`core`
-    only, before the sandbox exists)
+  - `00-startup`: the first-start layout (the Sandboxes & REST Daemons
+    view a handful of rows, Tasks and Object Templates collapsed) and the
+    empty views (`core` only, before the sandbox exists)
   - `01-sandbox`: New Sandbox dialog, test schema; waits for the
     workbench itself, as it is the first file of `mrs` and `dump-load`
   - `02-mrs`: MRS end to end

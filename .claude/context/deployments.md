@@ -49,10 +49,12 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 
 - **It lists nothing of its own.** `SandboxesTreeProvider` (`nodes()`)
   and `RestdTreeProvider` (`nodes()`, over its kept `deployments()`) keep
-  the lists, as for the Sandboxes & REST Daemons view, and know what is
-  being done to each row; this view draws from them and redraws whenever
-  either fires. So a start or stop's spinner shows in both views, with no
-  second listing. Refresh (`mariadb.refreshDeployments`) is the two lists'
+  the lists - they back no view of their own - and know what is being
+  done to each row; this view draws from them and redraws whenever either
+  fires. So a start or stop's spinner shows here and in the Sandboxes &
+  REST Daemons view, with no second listing. Putting each daemon under
+  its sandbox is `sandboxesWithDaemons` (`deploymentsTreeProvider.ts`),
+  the one join both views use. Refresh (`mariadb.refreshDeployments`) is the two lists'
   reloads.
 - **The rows are the other views' rows**: a sandbox is an `ISandboxNode`
   (plus `daemons`), a daemon an `IRestdNode`, drawn with the same tree
