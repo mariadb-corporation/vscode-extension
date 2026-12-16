@@ -1042,6 +1042,14 @@ export const MsmDialog = (): preact.JSX.Element => {
                             {box("backup", "Back Up the Schema First",
                                 "Dump an existing schema before updating it, "
                                 + "and load it back should the update fail.")}
+                            {box("checkReferences",
+                                "Check Referenced Schemas First",
+                                "Refuse the deployment where the server lacks "
+                                + "a schema, table, view or column of another "
+                                + "schema the version's foreign keys or views "
+                                + "name: the deployment script turns foreign "
+                                + "key checks off. Starts as the project's "
+                                + "checkReferences setting.")}
                         </div>
                         {deploy.backup ? (
                             <div class="wide">

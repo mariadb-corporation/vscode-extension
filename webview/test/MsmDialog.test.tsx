@@ -62,6 +62,7 @@ const PROJECT: IMsmProjectContext = {
     unreleasedDeploymentScripts: [],
     schemaDevelopmentFilePath:
         "/work/sakila.msm.project/development/sakila_next.sql",
+    checkReferences: false,
 };
 
 const CONNECTIONS: IMsmConnectionChoice[] = [
@@ -532,6 +533,7 @@ describe("Deploy Schema", () => {
             values: {
                 connection: "mariadb://root@b:3306", version: "0.9.0",
                 backup: true, backupDirectory: "",
+                checkReferences: false,
             },
         }]);
     });

@@ -94,14 +94,24 @@ export const referenceFile = (
  * @param entry A linked project of it, as its snapshot has it.
  *
  * @returns The linked project's folder, absolute; undefined for a stored
- *          reference.
+ *          reference. It throws for a linked project whose entry names no
+ *          folder, rather than take it for a stored reference.
  */
 export const linkedProjectPath = (
     projectPath: string,
     entry: IReferencedSchema,
 ): string | undefined => {
-    return entry.origin !== "project" || entry.project === undefined
-        ? undefined : resolve(projectPath, entry.project);
+    if (entry.origin !== "project") {
+        return undefined;
+    }
+    // An empty folder would resolve to the project itself.
+    if (entry.project === undefined || entry.project === "") {
+        throw new Error(`The MSM project ${projectPath} links the schema `
+            + `${entry.name} to a project, but its snapshot names no folder `
+            + "of it.");
+    }
+
+    return resolve(projectPath, entry.project);
 };
 
 /**

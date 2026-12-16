@@ -65,6 +65,7 @@ const PROJECT: IMsmProjectContext = {
     unreleasedDeploymentScripts: [],
     schemaDevelopmentFilePath:
         "/work/shop.msm.project/development/shop_next.sql",
+    checkReferences: false,
 };
 
 const send = async (message: OverviewHostMessage): Promise<void> => {
