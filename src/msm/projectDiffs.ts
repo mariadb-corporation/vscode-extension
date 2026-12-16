@@ -76,14 +76,33 @@ interface IDiffRowPlace {
 /** The color of what changed, as git's in the Explorer. */
 const MODIFIED_COLOR = "gitDecoration.modifiedResourceForeground";
 
-/** The letter and color of each mark, as git's in the Explorer. */
+/**
+ * The letter, color and icon of each mark, as git's in the Explorer and
+ * the Source Control view.
+ */
 const MARK_LOOKS: Readonly<Record<DiffMark,
-    { badge: string; color?: string }>> = {
-    changed: { badge: "M", color: MODIFIED_COLOR },
-    added: { badge: "A", color: "gitDecoration.addedResourceForeground" },
-    dropped: { badge: "D", color: "gitDecoration.deletedResourceForeground" },
-    uncertain: { badge: "?" },
+    { badge: string; color?: string; icon: string }>> = {
+    changed: { badge: "M", color: MODIFIED_COLOR, icon: "diff-modified" },
+    added: { badge: "A", color: "gitDecoration.addedResourceForeground",
+        icon: "diff-added" },
+    dropped: { badge: "D", color: "gitDecoration.deletedResourceForeground",
+        icon: "diff-removed" },
+    uncertain: { badge: "?", icon: "question" },
 };
+
+/**
+ * What an object's row shows of its diff. Not a decoration: VS Code drags
+ * a row with a `resourceUri` as a resource, and the editor area's drop
+ * overlay would take its drop onto a diagram.
+ */
+export interface IObjectRowMark {
+    /** Git's letter, for the row's description. */
+    letter: string;
+    /** The row's icon in place of its kind's: a codicon, in git's color. */
+    icon: vscode.ThemeIcon;
+    /** What differs, for the row's tooltip. */
+    tooltip: string;
+}
 
 /** The most a count badge shows: a badge has two characters. */
 const MAX_BADGE = 99;
@@ -342,8 +361,36 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
             return undefined;
         }
 
+        // An object's row is marked without a uri: objectMark.
         return place.name === undefined ? groupDecoration(diff, kind)
-            : objectDecoration(diff, kind, place.name);
+            : undefined;
+    }
+
+    /**
+     * @param place An object's row: its project, the referenced schema it
+     *              is of where it is, its kind and name.
+     *
+     * @returns What the row shows of its schema's diff; none where the
+     *          schema has none, or the object does not differ.
+     */
+    public objectMark(place: Required<Pick<IDiffRowPlace, "projectPath"
+        | "objectType" | "name">> & Pick<IDiffRowPlace, "reference">,
+    ): IObjectRowMark | undefined {
+        const diff = this.get(place.projectPath, place.reference)?.diff;
+        const kind = diffKindOf(place.objectType);
+        const mark = diff === undefined || kind === undefined
+            ? undefined : objectDiffMark(diff, kind, place.name);
+        if (diff === undefined || mark === undefined) {
+            return undefined;
+        }
+        const look = MARK_LOOKS[mark.mark];
+
+        return {
+            letter: look.badge,
+            icon: new vscode.ThemeIcon(look.icon, look.color === undefined
+                ? undefined : new vscode.ThemeColor(look.color)),
+            tooltip: `${badgeOf(diff, mark)}${staleNote(diff)}`,
+        };
     }
 
     public dispose(): void {
@@ -418,23 +465,3 @@ const groupDecoration = (diff: IDiagramDiff,
         new vscode.ThemeColor(MODIFIED_COLOR));
 };
 
-/**
- * @param diff A schema's diff.
- * @param kind A kind of object.
- * @param name An object of it, on the side the view shows.
- *
- * @returns Its row's decoration: git's letter for what the diff says of
- *          it; none where it does not differ.
- */
-const objectDecoration = (diff: IDiagramDiff, kind: DiffKind,
-    name: string): vscode.FileDecoration | undefined => {
-    const mark = objectDiffMark(diff, kind, name);
-    if (mark === undefined) {
-        return undefined;
-    }
-    const look = MARK_LOOKS[mark.mark];
-
-    return new vscode.FileDecoration(look.badge,
-        `${badgeOf(diff, mark)}${staleNote(diff)}`,
-        look.color === undefined ? undefined : new vscode.ThemeColor(look.color));
-};

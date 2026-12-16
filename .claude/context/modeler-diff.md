@@ -119,16 +119,23 @@ connections without changing the diagram.
   was compared again or cleared while it ran (`#nextRun`).
 - `ProjectDiffs` keeps one diff per project and schema (own under `""`,
   a referenced one under its lower-cased name) as an `IDiagramDiff`, and
-  is a `FileDecorationProvider` of the `mariadb-msm-diff` scheme: schema,
-  folder and object rows of the own and referenced schemas carry
-  `diffUriOf({projectPath, reference?, objectType?, name?})` as
-  `resourceUri`; object rows only while their schema has a diff, as VS
-  Code drags rows with a `resourceUri` as resources, whose editor drop
-  overlay takes a drop onto a diagram (`handleDrag`). Objects get git's letters and
-  colours by `objectDiffMark` (M changed, D / A only on the side shown,
-  ? uncertain; tooltip `badgeOf`); a folder the count of its kind's
-  objects that differ, naming those only the other side has (they have
-  no row); the schema row the count, or ✓ where nothing differs.
+  is a `FileDecorationProvider` of the `mariadb-msm-diff` scheme: schema
+  and folder rows of the own and referenced schemas carry
+  `diffUriOf({projectPath, reference?, objectType?})` as `resourceUri`;
+  the folder gets the count of its kind's objects that differ, naming
+  those only the other side has (they have no row); the schema row the
+  count, or ✓ where nothing differs.
+- **Object rows carry no `resourceUri`** (user decision 2026-12-16): VS
+  Code makes a drag of rows with one a drag of resources, whatever the
+  controller puts in it, and the editor area's drop overlay then takes a
+  drop onto a diagram; the API has no per-row switch for dragging. They
+  are marked by `ProjectDiffs.objectMark` (through the tree host's
+  `objectMark`) instead: git's letter as the row's description, a codicon
+  in git's colour as its icon in place of the kind's (`diff-modified` M
+  changed, `diff-removed` D / `diff-added` A only on the side shown,
+  `question` ? uncertain, by `objectDiffMark`), what differs in the
+  tooltip (`badgeOf`, after the object's comment). The kinds' SVG icons
+  cannot be tinted.
 - A project diagram's compare is put there too (`IDiffHost.shown`), so
   the tree shows what the diagram's Diff bar shows; and the other way
   round: `ProjectDiffs.onDidChange` calls `ModelerPanel.diffsChanged

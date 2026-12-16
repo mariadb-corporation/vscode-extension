@@ -38,7 +38,8 @@ import {
 } from "../mcp/msmApi.js";
 import { OBJECT_TYPES, type ConnectionColor } from "../mcp/types.js";
 import { schemaNameOfFolder } from "../msm/msmFields.js";
-import { diffUriOf, referenceOf } from "../msm/projectDiffs.js";
+import { diffUriOf, referenceOf, type IObjectRowMark }
+    from "../msm/projectDiffs.js";
 import {
     DIAGRAM_FORMAT,
     documentOf,
@@ -384,6 +385,13 @@ export interface IMsmProjectsHost {
      *          its row then offers Clear Diff.
      */
     diffed?(projectPath: string, reference?: string): boolean;
+    /**
+     * @param place An object's row.
+     *
+     * @returns What the row shows of its schema's diff, where it differs.
+     */
+    objectMark?(place: { projectPath: string; reference?: string;
+        objectType: string; name: string }): IObjectRowMark | undefined;
     log(message: string): void;
 }
 
@@ -786,15 +794,17 @@ export class MsmProjectsTreeProvider
                     node.reference === undefined ? "mariadbMsm" : "mariadbMsmRef");
                 item.id = rowIdOf(node);
                 item.command = rowClick(item, node);
-                // Only while its schema has a diff: VS Code makes a drag of
-                // rows with a resourceUri one of resources, whose editor
-                // drop overlay takes a drop onto a diagram (handleDrag).
-                if (this.host.diffed?.(node.projectPath,
-                    node.reference) === true) {
-                    item.resourceUri = diffUriOf({
-                        projectPath: node.projectPath,
-                        reference: node.reference,
-                        objectType: node.objectType, name: node.name });
+                // Its diff's letter and icon, never a resourceUri: VS Code
+                // makes a drag of rows with one a drag of resources, whose
+                // editor drop overlay takes a drop onto a diagram.
+                const mark = this.host.objectMark?.({
+                    projectPath: node.projectPath, reference: node.reference,
+                    objectType: node.objectType, name: node.name });
+                if (mark !== undefined) {
+                    item.description = mark.letter;
+                    item.iconPath = mark.icon;
+                    item.tooltip = typeof item.tooltip === "string"
+                        ? `${item.tooltip}\n${mark.tooltip}` : mark.tooltip;
                 }
 
                 return item;

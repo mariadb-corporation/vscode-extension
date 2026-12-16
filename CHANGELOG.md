@@ -35,10 +35,11 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   project's schema row compares it with a release or a server's schema,
   as its diagram's Diff bar does; on a referenced schema's row, its
   stored file or linked project with a server's schema. The schema's
-  rows are then marked as the Explorer marks files git changed: M for
-  an object that differs, D or A for one only one side has, ? for a text
-  the server may only have rewritten, and each folder and the schema
-  with how many differ. A diagram's compare marks the rows too, and a
+  rows are then marked as git marks changes: an object's row with M
+  for one that differs, D or A for one only one side has, ? for a text
+  the server may only have rewritten, and a diff icon in git's colours;
+  each folder and the schema with how many differ. Objects can still be
+  dragged onto a diagram while a diff is shown. A diagram's compare marks the rows too, and a
   compare from the rows shows on the project's open diagram, where a
   referenced schema's grey cards are marked with that schema's diff.
   Clear Diff removes the marks; a stored reference that differs offers

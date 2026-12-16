@@ -84,20 +84,25 @@ describe("ProjectDiffs", () => {
         expect(diffRowOf(Uri.file("/a") as never)).toBeUndefined();
     });
 
-    it("marks objects with git's letters, as the diagram marks them", () => {
-        const orders = decoration({ projectPath: PROJECT,
-            objectType: "table", name: "orders" });
-        expect(orders?.badge).toBe("D");
-        expect(orders?.tooltip).toBe("missing on server");
-        expect(orders?.color).toEqual({
-            id: "gitDecoration.deletedResourceForeground" });
+    it("marks objects with git's letters and icons, as the diagram marks "
+        + "them, without a uri", () => {
+        const mark = (objectType: string, name: string) => {
+            return diffs.objectMark({ projectPath: PROJECT, objectType, name });
+        };
+        expect(mark("table", "orders")).toEqual({ letter: "D",
+            icon: { id: "diff-removed", color: {
+                id: "gitDecoration.deletedResourceForeground" } },
+            tooltip: "missing on server" });
         // Names compared as the server does.
+        expect(mark("table", "customers")?.letter).toBe("M");
+        expect(mark("view", "v_orders")).toMatchObject({ letter: "?",
+            icon: { id: "question" } });
+        expect(mark("table", "products")).toBeUndefined();
+        expect(diffs.objectMark({ projectPath: PROJECT, reference: "hr",
+            objectType: "table", name: "orders" })).toBeUndefined();
+        // An object's uri, were a row to carry one, is not decorated.
         expect(decoration({ projectPath: PROJECT, objectType: "table",
-            name: "customers" })?.badge).toBe("M");
-        expect(decoration({ projectPath: PROJECT, objectType: "view",
-            name: "v_orders" })?.badge).toBe("?");
-        expect(decoration({ projectPath: PROJECT, objectType: "table",
-            name: "products" })).toBeUndefined();
+            name: "orders" })).toBeUndefined();
     });
 
     it("counts a folder's objects that differ, naming those it has no row "
