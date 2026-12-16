@@ -77,8 +77,8 @@ describe("ProjectDiffs", () => {
     it("keeps a row's place in its uri, whatever its names hold", () => {
         for (const place of [{ projectPath: PROJECT },
             { projectPath: PROJECT, reference: "Sakila/x" },
-            { projectPath: PROJECT, reference: "r:1", objectType: "table",
-                name: "a/b%c" }]) {
+            { projectPath: PROJECT, reference: "r:1/b%c",
+                objectType: "table" }]) {
             expect(diffRowOf(diffUriOf(place) as never)).toEqual(place);
         }
         expect(diffRowOf(Uri.file("/a") as never)).toBeUndefined();
@@ -100,9 +100,6 @@ describe("ProjectDiffs", () => {
         expect(mark("table", "products")).toBeUndefined();
         expect(diffs.objectMark({ projectPath: PROJECT, reference: "hr",
             objectType: "table", name: "orders" })).toBeUndefined();
-        // An object's uri, were a row to carry one, is not decorated.
-        expect(decoration({ projectPath: PROJECT, objectType: "table",
-            name: "orders" })).toBeUndefined();
     });
 
     it("counts a folder's objects that differ, naming those it has no row "
@@ -128,8 +125,9 @@ describe("ProjectDiffs", () => {
             expect(decoration({ projectPath: PROJECT, reference: "sakila" }))
                 .toMatchObject({ badge: "✓",
                     tooltip: "No differences with Staging" });
-            expect(decoration({ projectPath: PROJECT, reference: "sakila",
-                objectType: "table", name: "orders" })).toBeUndefined();
+            expect(diffs.objectMark({ projectPath: PROJECT,
+                reference: "sakila", objectType: "table", name: "orders" }))
+                .toBeUndefined();
 
             diffs.clear(PROJECT, "SAKILA");
             expect(diffs.get(PROJECT, "sakila")).toBeUndefined();

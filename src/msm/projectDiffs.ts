@@ -63,14 +63,26 @@ export interface IProjectDiffs {
     referenced: Record<string, IDiagramDiff>;
 }
 
-/** Where a row is, as its `resourceUri` says it. */
+/**
+ * Where a schema's or folder's row is, as its `resourceUri` says it. An
+ * object's row has none: IObjectRowPlace.
+ */
 interface IDiffRowPlace {
     projectPath: string;
     /** The schema the project references; none for its own. */
     reference?: string;
     /** The folder of a kind of object, singular: `table`. */
     objectType?: string;
-    name?: string;
+}
+
+/** Where an object's row is. */
+export interface IObjectRowPlace {
+    projectPath: string;
+    /** The schema the project references; none for its own. */
+    reference?: string;
+    /** Its kind, singular: `table`. */
+    objectType: string;
+    name: string;
 }
 
 /** The color of what changed, as git's in the Explorer. */
@@ -126,8 +138,7 @@ const keyOf = (reference?: string): string => {
 export const diffUriOf = (place: IDiffRowPlace): vscode.Uri => {
     const segments = [place.projectPath,
         place.reference === undefined ? "o" : `r:${place.reference}`,
-        ...place.objectType === undefined ? [] : [place.objectType],
-        ...place.name === undefined ? [] : [place.name]];
+        ...place.objectType === undefined ? [] : [place.objectType]];
 
     return vscode.Uri.from({ scheme: DIFF_SCHEME,
         path: `/${segments.map(encodeURIComponent).join("/")}` });
@@ -142,7 +153,7 @@ export const diffRowOf = (uri: vscode.Uri): IDiffRowPlace | undefined => {
     if (uri.scheme !== DIFF_SCHEME) {
         return undefined;
     }
-    const [projectPath, schema, objectType, name] = uri.path.slice(1)
+    const [projectPath, schema, objectType] = uri.path.slice(1)
         .split("/").map(decodeURIComponent);
     if (projectPath === undefined || schema === undefined) {
         return undefined;
@@ -150,8 +161,7 @@ export const diffRowOf = (uri: vscode.Uri): IDiffRowPlace | undefined => {
 
     return { projectPath,
         ...schema.startsWith("r:") ? { reference: schema.slice(2) } : {},
-        ...objectType === undefined ? {} : { objectType },
-        ...name === undefined ? {} : { name } };
+        ...objectType === undefined ? {} : { objectType } };
 };
 
 /**
@@ -357,13 +367,8 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
             return schemaDecoration(diff);
         }
         const kind = diffKindOf(place.objectType);
-        if (kind === undefined) {
-            return undefined;
-        }
 
-        // An object's row is marked without a uri: objectMark.
-        return place.name === undefined ? groupDecoration(diff, kind)
-            : undefined;
+        return kind === undefined ? undefined : groupDecoration(diff, kind);
     }
 
     /**
@@ -373,14 +378,14 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
      * @returns What the row shows of its schema's diff; none where the
      *          schema has none, or the object does not differ.
      */
-    public objectMark(place: Required<Pick<IDiffRowPlace, "projectPath"
-        | "objectType" | "name">> & Pick<IDiffRowPlace, "reference">,
-    ): IObjectRowMark | undefined {
+    public objectMark(place: IObjectRowPlace): IObjectRowMark | undefined {
         const diff = this.get(place.projectPath, place.reference)?.diff;
         const kind = diffKindOf(place.objectType);
-        const mark = diff === undefined || kind === undefined
-            ? undefined : objectDiffMark(diff, kind, place.name);
-        if (diff === undefined || mark === undefined) {
+        if (diff === undefined || kind === undefined) {
+            return undefined;
+        }
+        const mark = objectDiffMark(diff, kind, place.name);
+        if (mark === undefined) {
             return undefined;
         }
         const look = MARK_LOOKS[mark.mark];

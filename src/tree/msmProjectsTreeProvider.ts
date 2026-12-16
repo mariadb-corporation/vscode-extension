@@ -38,8 +38,12 @@ import {
 } from "../mcp/msmApi.js";
 import { OBJECT_TYPES, type ConnectionColor } from "../mcp/types.js";
 import { schemaNameOfFolder } from "../msm/msmFields.js";
-import { diffUriOf, referenceOf, type IObjectRowMark }
-    from "../msm/projectDiffs.js";
+import {
+    diffUriOf,
+    referenceOf,
+    type IObjectRowMark,
+    type IObjectRowPlace,
+} from "../msm/projectDiffs.js";
 import {
     DIAGRAM_FORMAT,
     documentOf,
@@ -390,8 +394,7 @@ export interface IMsmProjectsHost {
      *
      * @returns What the row shows of its schema's diff, where it differs.
      */
-    objectMark?(place: { projectPath: string; reference?: string;
-        objectType: string; name: string }): IObjectRowMark | undefined;
+    objectMark?(place: IObjectRowPlace): IObjectRowMark | undefined;
     log(message: string): void;
 }
 

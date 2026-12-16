@@ -1072,13 +1072,13 @@ export const activate = (
     // marked stale once the snapshot it was made against moved.
     const projectDiffs: ProjectDiffs = new ProjectDiffs(async (projectPath,
         reference): Promise<IDiffBasis | undefined> => {
-        const snapshot = await msmProjects.snapshot(projectPath);
         if (reference === undefined) {
+            const snapshot = await msmProjects.snapshot(projectPath);
+
             return snapshot === undefined ? undefined
                 : { watch: projectPath, hash: snapshot.source_hash };
         }
-        const entry = snapshot === undefined
-            ? undefined : referencedSchemaOf(snapshot, reference);
+        const entry = await referencedSchema(projectPath, reference);
         if (entry === undefined) {
             return undefined;
         }
@@ -1089,8 +1089,7 @@ export const activate = (
                 hash: (await msmProjects.snapshot(linked))?.source_hash };
         }
 
-        return { watch: projectPath, hash: typeof entry.source_hash === "string"
-            ? entry.source_hash : undefined };
+        return { watch: projectPath, hash: entry.source_hash ?? undefined };
     });
     const msmProjects = new MsmProjectsTreeProvider({
         diffed: (projectPath, reference) => {
