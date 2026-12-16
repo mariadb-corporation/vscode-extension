@@ -226,4 +226,14 @@ describe("ProjectDiffs", () => {
         await diffs.projectChanged(PROJECT);
         expect(diffs.get(PROJECT)?.diff.stale).toBeUndefined();
     });
+
+    it("takes a null hash from msm for none", async () => {
+        bases.set(`${PROJECT}|`, { watch: PROJECT });
+        diffs.set(PROJECT, undefined, { comparison: SERVER,
+            diff: diagramDiffOf(SERVER, { ...REPORT,
+                source_hash: null as unknown as string }) });
+        await flush();
+        await diffs.projectChanged(PROJECT);
+        expect(diffs.get(PROJECT)?.diff.stale).toBeUndefined();
+    });
 });
