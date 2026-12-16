@@ -41,6 +41,7 @@ import {
     type IReferencedSchema,
     type ISchemaDefinition,
     referencedSchemaOf,
+    referencedSchemasOf,
 } from "./modeler/modelFormat.js";
 import {
     ObjectTemplates,
@@ -64,6 +65,7 @@ import {
 } from "./msm/msmCommands.js";
 import { projectOfScriptFile, schemaNameOfFolder } from "./msm/msmFields.js";
 import { MsmLinkHandler, notAProject } from "./msm/msmLinks.js";
+import { ReferenceImport } from "./msm/referenceImport.js";
 import { closeEditorsIn, openEditorsAt } from "./msm/projectEditors.js";
 import {
     renameSchema, renameSummary, renameWords,
@@ -1192,6 +1194,14 @@ export const activate = (
         }));
     /** How each diagram was last looked at. */
     const diagramViews = new DiagramViews(context.workspaceState);
+    /** The configured connections, with the captions the pickers show. */
+    const storedConnections = async (): Promise<Array<{ uri: string;
+        caption: string; }>> => {
+        return (await connections.listStoredConnections()).map((stored) => {
+            return { uri: stored.uri,
+                caption: stored.caption ?? connectionLabel(stored.uri) };
+        });
+    };
     /** What a diagram viewer tells the views around it. */
     const modelerHost: IModelerHost = {
         log,
@@ -1202,14 +1212,7 @@ export const activate = (
             connect: (uri) => {
                 return connections.connect(uri, DIAGRAM_SESSION);
             },
-            connections: async () => {
-                return (await connections.listStoredConnections()).map(
-                    (stored) => {
-                        return { uri: stored.uri,
-                            caption: stored.caption
-                                ?? connectionLabel(stored.uri) };
-                    });
-            },
+            connections: storedConnections,
             caption: async (uri) => {
                 const stored = (await connections.listStoredConnections())
                     .find((each) => { return each.uri === uri; });
@@ -1684,11 +1687,9 @@ export const activate = (
         if (first?.kind !== "object" && first?.kind !== "restObject") {
             return;
         }
-        // A referenced schema's objects are not placed from here.
+        // A referenced schema's objects carry it (`schema`).
         const refs = rows.flatMap((row): DiagramObjectRef[] => {
-            const ref = row.kind === "object" ? objectRefOf(row) : undefined;
-
-            return ref !== undefined ? (ref.schema === undefined ? [ref] : [])
+            return row.kind === "object" ? [objectRefOf(row)]
                 : row.kind === "restObject" ? [restObjectRefOf(row)] : [];
         });
         if ("projectPath" in first) {
@@ -2551,6 +2552,28 @@ export const activate = (
     });
     context.subscriptions.push(...msmCommands.register(),
         ...registerMsmProjectsCommands(msmProjects, log),
+        // Stored references read from a server.
+        ...new ReferenceImport({
+            msmApi,
+            connections: storedConnections,
+            connect: (uri) => {
+                return connections.connect(uri, UI_BACKEND_SESSION);
+            },
+            schemas: async (connectionId) => {
+                return (await (await connections.api()).listSchemas(
+                    connectionId, { includeSystemSchemas: false }))
+                    .map((schema) => { return schema.schema_name; });
+            },
+            referencedSchemas: async (projectPath) => {
+                const definition = await msmProjects.snapshot(projectPath);
+
+                return definition === undefined ? []
+                    : referencedSchemasOf(definition);
+            },
+            ...actionHost,
+            imported: snapshotUpdated,
+            log,
+        }).register(),
         // The links an agent writes to show an MSM project it made (see
         // msmLinks.ts). Registered before activate returns: Theia looks
         // for the handler right after activating for a link.

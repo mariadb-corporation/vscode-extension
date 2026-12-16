@@ -119,15 +119,40 @@ viewer is [`modeler.md`](modeler.md), its palette
   `mariadbMsmRefSchema.stored` / `.linked`, `mariadbMsmRefObjectGroup.*`,
   `mariadbMsmRefObject.*`: none of the project's menus (its patterns
   are anchored on `^mariadbMsmObject`), only Open Definition (the
-  schema and object rows, and their double-click) and Edit Table... (a
-  table); not dragged. Selected, an object shows in Object Details with
+  schema and object rows, and their double-click), Edit Table... (a
+  table), Add to Diagram (an object) and Refresh Stored Reference... (a
+  stored reference's row). Selected, an object shows in Object Details with
   `schema` in its ref (`ISchemaObjectRef.schema`, which `objectRefOf`
   copies from the row's `reference`): read from that schema's entry
   (`referencedSchemaOf`), `where` "Stored reference" or "Linked project
   <folder>" (`referenceWhere`), a table's header with Edit Table only
-  (`detailsActionsOf` reads the ref's `schema`). Add to Diagram and a
-  drag leave them out (their refs have a `schema`); placing them on a
-  diagram and `msm.import_schema_reference` are PR 4c.
+  (`detailsActionsOf` reads the ref's `schema`).
+  - **On a diagram**: a drag and Add to Diagram carry the ref's `schema`
+    (the drag's URI as `&referenced=` beside `project=`, read back by
+    `parseSchemaObjectUris`). `placementOf` (given the catalog's schema
+    and `referencedSchemas`) gives a table, view or sequence of the entry
+    a figure as msm adds one: `schema` and the name as the entry spells
+    them, `name` `schema.name`, `REFERENCED_FIGURE_COLOR` (`#D0D3D8`,
+    msm's). "Shown already" compares the schema too, so the project's
+    `customer` and Sakila's are two. Its lines are
+    `placedConnections` in `connectionSync.ts`: rule 4 of the
+    sync (`missingLines`) for the pairs a placed figure is in, so placing
+    and syncing follow one cross-schema rule. Another schema's routine,
+    trigger or event, a schema that is no dependency, a name the entry
+    lacks: skipped with a reason. The project's own schema named in the
+    ref is the project's.
+  - **Import Schema Reference...** (the project's schema row; on a
+    stored reference's row, **Refresh Stored Reference...**;
+    `src/msm/referenceImport.ts`): a connection picked, then (import) a
+    schema of it, the project's own and its linked ones left out
+    (`importableSchemas`), on the UI session; `msm.import_schema_reference`
+    with no `objects` (msm's default: the file's objects, or every table
+    and sequence of a new reference), an action of the General Actions
+    (`msmAction`, the counts as its detail), then `snapshotUpdated`. msm
+    writes the whole file: a refresh asks first (modal), as hand edits
+    and the table editor's go; so does an import of a schema stored
+    already (`#confirmRefresh`). Its warnings follow the result in one
+    warning message. Picking views, or some tables only, is not offered.
   - **Where they are kept** (`developmentScript.ts`): a stored
     reference's file is the entry's `files[0]` under the project's
     `development/` (`referenceFile`; msm names it

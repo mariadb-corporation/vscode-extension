@@ -1400,6 +1400,16 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "mariadb.msm.importSchemaReference",
+        "title": "Import Schema Reference...",
+        "category": "MariaDB"
+      },
+      {
+        "command": "mariadb.msm.refreshSchemaReference",
+        "title": "Refresh Stored Reference...",
+        "category": "MariaDB"
+      },
+      {
         "command": "mariadb.msm.prepareRelease",
         "title": "Prepare MSM Release...",
         "category": "MariaDB",
@@ -2386,7 +2396,7 @@
         },
         {
           "command": "mariadb.addToDiagram",
-          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmObject\\.(table|view|procedure|function|sequence|trigger|event)$/",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsm(Object\\.(table|view|procedure|function|sequence|trigger|event)|RefObject\\.(table|view|sequence))$/",
           "group": "0_msm@0"
         },
         {
@@ -2488,6 +2498,16 @@
           "command": "mariadb.msm.newSchemaDiagram",
           "when": "view == mariadb.msmProjects && viewItem == mariadbMsmSchema",
           "group": "0_msm@1"
+        },
+        {
+          "command": "mariadb.msm.importSchemaReference",
+          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmSchema",
+          "group": "0_msm@2"
+        },
+        {
+          "command": "mariadb.msm.refreshSchemaReference",
+          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmRefSchema.stored",
+          "group": "0_msm@0"
         },
         {
           "command": "mariadb.msm.openSchemaDiagram",
@@ -2997,6 +3017,14 @@
         },
         {
           "command": "mariadb.msm.updateSchemaSnapshot",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.msm.importSchemaReference",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.msm.refreshSchemaReference",
           "when": "false"
         },
         {

@@ -1282,9 +1282,7 @@ export class MsmProjectsTreeProvider
             const ref = node.kind === "object"
                 ? objectRefOf(node) : restObjectRefOf(node);
 
-            // A referenced schema's objects are not placed from here.
-            return ref.type !== "rest" && ref.schema !== undefined ? []
-                : [{ place: { projectPath: node.projectPath }, ref }];
+            return [{ place: { projectPath: node.projectPath }, ref }];
         }));
         // A webview gets nothing a tree sets: a diagram asks for them on
         // the drop.

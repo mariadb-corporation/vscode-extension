@@ -566,9 +566,11 @@ describe("the MSM Projects view", () => {
         expect(labels(fake, await fake.tree.getChildren(staffTables)))
             .toEqual(["staff"]);
 
-        // Not dragged to a diagram from here.
+        // Dragged to a diagram with its schema.
         fake.tree.handleDrag([tables[0]], new DataTransfer() as never);
-        expect(draggedObjects.take()).toBeUndefined();
+        expect(parseSchemaObjectUris(draggedObjects.take() ?? "")).toEqual([{
+            place: { projectPath: project },
+            ref: { type: "table", name: "actor", schema: "Sakila" } }]);
     });
 
     it("lists a project's diagrams first, right below the project, which "

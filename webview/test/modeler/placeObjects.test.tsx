@@ -22,7 +22,10 @@ import {
     parseSchemaObjectUris,
     schemaObjectUri,
 } from "../../../src/modeler/modelerProtocol.js";
-import type { IModelDiagram } from "../../../src/modeler/modelFormat.js";
+import type {
+    IModelDiagram,
+    IReferencedSchema,
+} from "../../../src/modeler/modelFormat.js";
 import {
     objectsOfFigures,
     placementOf,
@@ -209,6 +212,112 @@ describe("the objects of the figures selected", () => {
     });
 });
 
+describe("placing a referenced schema's objects", () => {
+    /** Sakila, which the project's orders and Sakila's own keys point at. */
+    const referenced = (): IReferencedSchema[] => {
+        return [{ name: "Sakila", origin: "file",
+            tables: [
+                { name: "film", columns: [{ name: "id", type: "INT" }] },
+                { name: "film_actor", columns: [{ name: "id", type: "INT" }],
+                    foreign_keys: [{ name: "fk_fa_film", columns: ["film_id"],
+                        references: { schema: null, table: "film",
+                            columns: ["id"] } }] },
+                // Named as the project's own table, which is another.
+                { name: "customer", columns: [{ name: "id", type: "INT" }] },
+            ],
+            views: [{ name: "film_list" }], sequences: [{ name: "ids" }] }];
+    };
+    /** The project's orders, with a key into Sakila's film. */
+    const withKey = (): ISchemaObjectLists => {
+        const lists = objects();
+        lists.tables[1]!.foreign_keys!.push({ name: "fk_orders_film",
+            columns: ["film_id"], references: { schema: "sakila",
+                table: "film", columns: ["id"] } });
+
+        return lists;
+    };
+    const shown = (): IModelDiagram => {
+        const shownDiagram = diagram();
+        shownDiagram.figures.push({ id: "o", type: "TableFigure",
+            name: "orders", table: "orders", left: 0, top: 0 });
+
+        return shownDiagram;
+    };
+
+    it("gives its table, view and sequence a grey figure titled with the "
+        + "schema as its entry spells it, with the keys into it", () => {
+        const placed = placementOf([
+            { type: "table", name: "FILM", schema: "sakila" },
+            { type: "view", name: "film_list", schema: "sakila" },
+            { type: "sequence", name: "ids", schema: "SAKILA" },
+        ], shown(), withKey(), { x: 0, y: 0 }, ids(), "shop", referenced());
+
+        expect(placed.figures).toEqual([
+            { id: "1", type: "TableFigure", name: "Sakila.film",
+                schema: "Sakila", table: "film", color: "#D0D3D8",
+                left: 0, top: 0 },
+            { id: "2", type: "ViewFigure", name: "Sakila.film_list",
+                schema: "Sakila", view: "film_list", color: "#D0D3D8",
+                left: 240, top: 0 },
+            { id: "3", type: "SequenceFigure", name: "Sakila.ids",
+                schema: "Sakila", sequence: "ids", color: "#D0D3D8",
+                left: 480, top: 0 },
+        ]);
+        // The project's orders to Sakila's film; none from its own
+        // orders to itself again, which the diagram lacks but is not new.
+        // Its id is any: the lines the shown tables lack are named too.
+        expect(placed.connections).toEqual([{ id: expect.any(String),
+            foreignKey: "fk_orders_film", table: "orders", startFigure: "o",
+            endFigure: "1", visible: true }]);
+        expect(placed.skipped).toEqual([]);
+    });
+
+    it("draws the keys between referenced tables placed together", () => {
+        const placed = placementOf([
+            { type: "table", name: "film_actor", schema: "Sakila" },
+            { type: "table", name: "film", schema: "Sakila" },
+        ], { ...diagram(), figures: [] }, objects(), { x: 0, y: 0 }, ids(),
+        "shop", referenced());
+
+        expect(placed.connections).toEqual([{ id: "3",
+            foreignKey: "fk_fa_film", table: "film_actor", startFigure: "1",
+            endFigure: "2", visible: true }]);
+    });
+
+    it("tells its objects from the project's of the same name, and says "
+        + "what it left out", () => {
+        // The project's customer is shown; Sakila's customer is not.
+        const placed = placementOf([
+            { type: "table", name: "customer", schema: "Sakila" },
+            { type: "table", name: "customer" },
+            { type: "table", name: "gone", schema: "Sakila" },
+            { type: "function", name: "f", schema: "Sakila" },
+            { type: "table", name: "film", schema: "hr" },
+        ], diagram(), objects(), { x: 0, y: 0 }, ids(), "shop", referenced());
+
+        expect(placed.figures.map((figure) => { return figure.name; }))
+            .toEqual(["Sakila.customer"]);
+        expect(placed.skipped).toEqual(["customer is shown already",
+            "gone is not a table of Sakila", "f is not a function of Sakila",
+            "film is not a table of hr"]);
+
+        // Shown already, in any case.
+        const again = placementOf([{ type: "table", name: "CUSTOMER",
+            schema: "sakila" }], { ...diagram(), figures: placed.figures },
+        objects(), { x: 0, y: 0 }, ids(), "shop", referenced());
+        expect(again.skipped).toEqual(["Sakila.customer is shown already"]);
+    });
+
+    it("takes the project's own schema named as the project's", () => {
+        const placed = placementOf([{ type: "table", name: "audit",
+            schema: "SHOP" }], diagram(), objects(), { x: 0, y: 0 }, ids(),
+        "shop", referenced());
+
+        expect(placed.figures).toEqual([{ id: "1", type: "TableFigure",
+            name: "audit", table: "audit", left: 0, top: 0 }]);
+    });
+});
+
 describe("schema objects in a drag", () => {
     it("reads back the objects a tree's drag carries, with their schema",
         () => {
@@ -220,12 +329,16 @@ describe("schema objects in a drag", () => {
             "# a comment",
             "file:///somewhere/else.sql",
             schemaObjectUri(live, { type: "function", name: "total" }),
+            schemaObjectUri(project, { type: "view", name: "film list",
+                schema: "Sakila & co" }),
         ].join("\r\n");
 
         const parsed = parseSchemaObjectUris(list);
         expect(parsed).toEqual([
             { place: project, ref: { type: "table", name: "order items" } },
             { place: live, ref: { type: "function", name: "total" } },
+            { place: project, ref: { type: "view", name: "film list",
+                schema: "Sakila & co" } },
         ]);
         expect(isPlaceOf(project, { kind: "project",
             projectPath: "/work/a b.msm.project", diagram: "Main" }))

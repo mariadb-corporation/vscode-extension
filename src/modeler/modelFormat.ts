@@ -227,6 +227,13 @@ export const FIGURE_PALETTE: Readonly<Record<ConnectionColor, string>> = {
 export const LAYER_COLOR = "#F0F1FE";
 
 /**
+ * The color of a figure of another schema a project references, one for
+ * every kind: msm's `REFERENCED_FIGURE_COLOR`, so a figure the viewer
+ * places looks like one msm adds.
+ */
+export const REFERENCED_FIGURE_COLOR = "#D0D3D8";
+
+/**
  * @param color A figure's or a layer's colour, as stored.
  *
  * @returns Its name in `FIGURE_PALETTE`; "" for none; undefined for a

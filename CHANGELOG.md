@@ -24,6 +24,13 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   listed. Open Definition (and a double-click) on a referenced schema
   or object opens its statement in the reference's file or the linked
   project's script.
+- **Referenced objects on diagrams, and importing references.** A
+  referenced schema's tables, views and sequences go onto a project's
+  diagram by a drag or Add to Diagram, as grey `schema.name` cards with
+  the relationship lines of the keys into them. Import Schema
+  Reference... on a project's schema row stores another schema of a
+  server in the project; Refresh Stored Reference... writes a stored
+  reference again from a server.
 
 ## [26.12.2] - 2026-12-15
 

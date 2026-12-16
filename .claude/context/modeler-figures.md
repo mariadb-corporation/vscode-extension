@@ -117,8 +117,9 @@ from above. Not resizable; menu Auto-Size Height only.
   Section 180 no longer creates says so. Placed where dropped, no line to
   its table; once per diagram, paths compared whatever their case.
 - **A referenced schema's table, view or sequence** (a figure with a
-  `schema` other than the project's, any case; msm's PR 2 adds them grey,
-  `#D0D3D8`): `referencedCardContent` draws it from that schema's entry of
+  `schema` other than the project's, any case; grey,
+  `REFERENCED_FIGURE_COLOR` `#D0D3D8`, as msm adds them and as a drag or
+  Add to Diagram places them, see [object-details.md](object-details.md)): `referencedCardContent` draws it from that schema's entry of
   the snapshot (`referencedObject` in `catalog.ts`, on
   `referencedEntry` of `modelFormat.ts`), titled `schema.name` (the
   figure's spelling of the schema, the entry's of the object), nothing
@@ -182,7 +183,8 @@ from above. Not resizable; menu Auto-Size Height only.
   a key's `references.schema` left out the schema of the table holding
   it, so keys into and between referenced tables get lines too; a line
   from a figure of a schema msm could not read (`error`) or the viewer
-  has no tables of (a server's catalog) is kept as it is);
+  has no tables of (a server's catalog) is kept as it is; the lines a
+  placing adds are the same rule's, `placedConnections`);
   re-points `foreignKey` / `table`, keeping offset, split and visibility;
   drops one with no key left; adds a line for each key between two
   table figures shown that has none. Run on mount and on every `#refresh`

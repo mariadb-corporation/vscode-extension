@@ -237,6 +237,9 @@ const setUp = (options: ISetUp = {}): IRecorded => {
             files: [], migration: [], notes: [], statements: [],
             removed: [] }),
         dumpRestSdk: answer("dumpRestSdk", { files: [], warnings: [] }),
+        importSchemaReference: answer("importSchemaReference", {
+            schema: "sakila", file: "", dependencyAdded: false, tables: 0,
+            sequences: 0, views: 0, files: [], warnings: [] }),
     };
     setWorkspaceFolders([{ name: "work", uri: Uri.file("/work") }]);
     registeredCommands.set("revealInExplorer", (uri: unknown) => {

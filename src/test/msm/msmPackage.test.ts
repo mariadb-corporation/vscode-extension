@@ -28,6 +28,7 @@ import {
 } from "../../msm/msmCommands.js";
 import { MRS_ADD_OBJECT_COMMANDS } from "../../mrs/mrsCommands.js";
 import { MSM_NAVIGATION_COMMANDS } from "../../msm/projectNavigation.js";
+import { MSM_REFERENCE_COMMANDS } from "../../msm/referenceImport.js";
 import { MSM_FOLDER_COMMANDS } from "../../msm/msmProjectsCommands.js";
 import {
     MSM_ADD_COMMANDS,
@@ -177,7 +178,8 @@ describe("the MariaDB Schema Management menu", () => {
             ...Object.values(MSM_ADD_COMMANDS),
             ...Object.values(MSM_DELETE_COMMANDS),
             ...Object.values(MSM_NAVIGATION_COMMANDS),
-            ...Object.values(MSM_TEMPLATE_COMMANDS), MSM_IMPORT_COMMAND,
+            ...Object.values(MSM_TEMPLATE_COMMANDS),
+            ...Object.values(MSM_REFERENCE_COMMANDS), MSM_IMPORT_COMMAND,
             MSM_ROW_CLICK_COMMAND];
         expect(commands.filter((entry) => {
             return entry.command.startsWith("mariadb.msm.");
@@ -329,7 +331,7 @@ describe("the MSM Projects view's menus", () => {
             MSM_NAVIGATION_COMMANDS.openDefinition]);
         expect(onRow("mariadbMsmSchema", false)).toEqual([
             MSM_SCHEMA_COMMANDS.updateSnapshot, MSM_DIAGRAM_COMMANDS.create,
-            MSM_SCHEMA_COMMANDS.rename, "mariadb.mrs.addSchema",
+            MSM_REFERENCE_COMMANDS.import, MSM_SCHEMA_COMMANDS.rename, "mariadb.mrs.addSchema",
             MSM_NAVIGATION_COMMANDS.openDefinition]);
     });
 
@@ -359,17 +361,29 @@ describe("the MSM Projects view's menus", () => {
     });
 
     it("offers a referenced schema's rows only what is done where they are "
-        + "kept: Open Definition, and Edit Table... on a table", () => {
+        + "kept, and Add to Diagram on its objects", () => {
         for (const row of ["mariadbMsmRefSchema.stored",
-            "mariadbMsmRefSchema.linked", "mariadbMsmRefObject.view",
+            "mariadbMsmRefSchema.linked"]) {
+            expect(onRow(row, true), row)
+                .toEqual([MSM_NAVIGATION_COMMANDS.openDefinition]);
+        }
+        // A stored reference is refreshed from a server; a linked
+        // project's schema is changed in that project.
+        expect(onRow("mariadbMsmRefSchema.stored", false)).toEqual([
+            MSM_REFERENCE_COMMANDS.refresh,
+            MSM_NAVIGATION_COMMANDS.openDefinition]);
+        expect(onRow("mariadbMsmRefSchema.linked", false))
+            .toEqual([MSM_NAVIGATION_COMMANDS.openDefinition]);
+        for (const row of ["mariadbMsmRefObject.view",
             "mariadbMsmRefObject.sequence"]) {
             expect(onRow(row, true), row)
                 .toEqual([MSM_NAVIGATION_COMMANDS.openDefinition]);
-            expect(onRow(row, false), row)
-                .toEqual([MSM_NAVIGATION_COMMANDS.openDefinition]);
+            expect(onRow(row, false), row).toEqual(["mariadb.addToDiagram",
+                MSM_NAVIGATION_COMMANDS.openDefinition]);
         }
         expect(onRow("mariadbMsmRefObject.table", false)).toEqual([
-            "mariadb.editTable", MSM_NAVIGATION_COMMANDS.openDefinition]);
+            "mariadb.addToDiagram", "mariadb.editTable",
+            MSM_NAVIGATION_COMMANDS.openDefinition]);
         for (const row of ["mariadbMsmRefObjectGroup.table",
             "mariadbMsmRefObjectGroup.view"]) {
             expect(onRow(row, true), row).toEqual([]);
