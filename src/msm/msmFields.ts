@@ -121,7 +121,8 @@ export interface IMsmProjectContext {
  */
 export interface IMsmDependencyValues {
     schema: string;
-    linked: boolean;
+    /** Where it is kept: a stored reference's file or a linked project. */
+    origin: "file" | "project";
     /**
      * A linked project's folder: as stored, relative to the project, or
      * as picked; "" for a stored reference.
@@ -346,6 +347,16 @@ export const schemaNameOfFolder = (fileName: string): string => {
 
     return name.endsWith(MSM_PROJECT_SUFFIX)
         ? name.slice(0, -MSM_PROJECT_SUFFIX.length) : name;
+};
+
+/**
+ * @param path A `<schema>.msm.project` folder's path.
+ *
+ * @returns Its schema, by the folder's name.
+ */
+export const schemaOfFolder = (path: string): string => {
+    return schemaNameOfFolder(path.split(/[\\/]/u).filter(Boolean).pop()
+        ?? "");
 };
 
 /**
@@ -953,12 +964,12 @@ export const dependenciesOf = (
 ): IMsmDependencyValues[] => {
     return (stored ?? []).flatMap((entry): IMsmDependencyValues[] => {
         if (typeof entry === "string") {
-            return [{ schema: entry, linked: false, project: "" }];
+            return [{ schema: entry, origin: "file", project: "" }];
         }
         const { schema, project } = (entry ?? {}) as Record<string, unknown>;
 
         return typeof schema === "string" && typeof project === "string"
-            ? [{ schema, linked: true, project }] : [];
+            ? [{ schema, origin: "project", project }] : [];
     });
 };
 
@@ -1001,7 +1012,8 @@ export const dependenciesProblem = (
             return { field, message: `${schema} is listed twice.` };
         }
         names.add(key);
-        if (dependency.linked && dependency.project.trim() === "") {
+        if (dependency.origin === "project"
+            && dependency.project.trim() === "") {
             return { field: dependencyField(index, "project"),
                 message: `Pick the MSM project ${schema} is kept in.` };
         }

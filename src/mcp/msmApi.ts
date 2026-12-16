@@ -335,6 +335,13 @@ export const MSM_DEPLOY_TIMEOUT_MS = 30 * 60 * 1000;
 export const MSM_SDK_TIMEOUT_MS = 10 * 60 * 1000;
 
 /**
+ * An entry of msm.project.json's `schemaDependencies`: a schema name, a
+ * stored reference; or `{schema, project}`, a linked project's folder
+ * relative to the project.
+ */
+export type MsmSchemaDependency = string | { schema: string; project: string };
+
+/**
  * The settings of msm.project.json that `msm.set_project_settings`
  * writes; only those given change.
  */
@@ -347,11 +354,8 @@ export interface IMsmProjectSettings {
     customLicense?: string | null;
     /** The whole setting, the tables' entries too; null for msm's. */
     onlineAlter?: IOnlineAlterSetting | null;
-    /**
-     * The whole list: a schema name, a stored reference; or `{schema,
-     * project}`, a linked project's folder relative to this one.
-     */
-    schemaDependencies?: Array<string | { schema: string; project: string }>;
+    /** The whole list of referenced schemas. */
+    schemaDependencies?: MsmSchemaDependency[];
     /** Whether msm.deploy_schema checks the referenced schemas by default. */
     checkReferences?: boolean;
 }

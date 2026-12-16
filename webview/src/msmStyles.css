@@ -76,21 +76,23 @@
     text-decoration: none;
 }
 
-/* Edit MSM Project's Copyright tab: a row per holder. */
-.msm-copyrights {
+/* Edit MSM Project's Copyright and Referenced Schemas tabs: a row each. */
+.msm-list-page {
     display: flex;
     flex-direction: column;
     gap: 10px;
 }
 
-.msm-copyright-grid {
+.msm-copyright-grid,
+.msm-dependency-grid {
     display: grid;
     grid-template-columns: minmax(10rem, 1fr) 6rem 6rem max-content max-content;
     align-items: center;
     gap: 6px 10px;
 }
 
-.msm-copyright-grid input[type="text"] {
+.msm-copyright-grid input[type="text"],
+.msm-dependency-grid input[type="text"] {
     width: 100%;
     box-sizing: border-box;
 }
@@ -100,16 +102,8 @@
 }
 
 .msm-dependency-grid {
-    display: grid;
     grid-template-columns: minmax(8rem, 1fr) max-content minmax(10rem, 2fr)
         max-content max-content;
-    align-items: center;
-    gap: 6px 10px;
-}
-
-.msm-dependency-grid input[type="text"] {
-    width: 100%;
-    box-sizing: border-box;
 }
 
 /* A custom license's text, as the scripts' headers show it. */

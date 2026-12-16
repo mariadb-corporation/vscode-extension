@@ -48,6 +48,7 @@ import {
     type IMsmProjectInfo,
     type IMsmProjectSettings,
     type IMsmReleaseOptions,
+    type MsmSchemaDependency,
 } from "../mcp/msmApi.js";
 import { ActionGroup, type ActionPutter } from "../restd/actionGroup.js";
 import { counted, errorText } from "../text.js";
@@ -542,10 +543,10 @@ export const projectContext = (
 const storedDependencies = (
     projectPath: string,
     dependencies: readonly IMsmDependencyValues[],
-): Array<string | { schema: string; project: string }> => {
+): MsmSchemaDependency[] => {
     return dependencies.map((dependency) => {
         const schema = dependency.schema.trim();
-        if (!dependency.linked) {
+        if (dependency.origin === "file") {
             return schema;
         }
         const folder = dependency.project.trim();

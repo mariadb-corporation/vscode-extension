@@ -194,9 +194,9 @@ MSM Projects (`mariadb.msmProjects`).
   folder with Browse..., Remove - and Add Stored Reference and Link
   Project... (a linked row, the folder picker opened at once; a picked
   folder names an unnamed row's schema, `withBrowsed` through
-  `schemaNameOfFolder`). Below them Check Referenced Schemas Before
+  `schemaOfFolder`). Below them Check Referenced Schemas Before
   Deploying, the `checkReferences` setting Deploy Schema's box starts
-  from. `IMsmDependencyValues` `{schema, linked, project}`;
+  from. `IMsmDependencyValues` `{schema, origin: "file" | "project", project}`;
   `dependenciesOf` reads msm's two entry forms (a name; `{schema,
   project}`) and leaves others out. Fields `dependencies.<i>.<key>`;
   `dependenciesProblem` refuses an empty name, one listed twice (case

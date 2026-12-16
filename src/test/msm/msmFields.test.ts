@@ -47,6 +47,7 @@ import {
     unticked,
     type IMsmCopyrightValues,
     type IMsmCreateValues,
+    type IMsmDependencyValues,
     type IMsmProjectContext,
 } from "../../msm/msmFields.js";
 
@@ -235,12 +236,13 @@ describe("copyrights", () => {
         + "would", () => {
         expect(dependenciesOf(["world", { schema: "hr", project: "../hr" },
             { schema: "x" }, 3])).toEqual([
-            { schema: "world", linked: false, project: "" },
-            { schema: "hr", linked: true, project: "../hr" },
+            { schema: "world", origin: "file", project: "" },
+            { schema: "hr", origin: "project", project: "../hr" },
         ]);
         expect(dependenciesOf(undefined)).toEqual([]);
 
-        const stored = { schema: "world", linked: false, project: "" };
+        const stored: IMsmDependencyValues = { schema: "world",
+            origin: "file", project: "" };
         expect(dependenciesProblem(PROJECT, [stored])).toBeUndefined();
         expect(dependenciesProblem(PROJECT, [{ ...stored, schema: " " }])
             ?.field).toBe("dependencies.0.schema");
@@ -249,7 +251,7 @@ describe("copyrights", () => {
         expect(dependenciesProblem(PROJECT, [{ ...stored,
             schema: PROJECT.schemaName.toUpperCase() }])?.message)
             .toContain("the project's own schema");
-        expect(dependenciesProblem(PROJECT, [{ schema: "hr", linked: true,
+        expect(dependenciesProblem(PROJECT, [{ schema: "hr", origin: "project",
             project: "" }])?.field).toBe("dependencies.0.project");
     });
 

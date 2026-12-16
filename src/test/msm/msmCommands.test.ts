@@ -1431,8 +1431,8 @@ describe("the MSM Projects list", () => {
         await run(MSM_COMMANDS.edit, { kind: "project", project: LISTED });
         const values = (await loaded()).values as IMsmEditValues;
         expect(values.dependencies).toEqual([
-            { schema: "world", linked: false, project: "" },
-            { schema: "hr", linked: true, project: "../hr.msm.project" },
+            { schema: "world", origin: "file", project: "" },
+            { schema: "hr", origin: "project", project: "../hr.msm.project" },
         ]);
         expect(values.checkReferences).toBe(false);
         recorded.calls.length = 0;
@@ -1443,7 +1443,7 @@ describe("the MSM Projects list", () => {
 
         await receive({ type: "submit", values: { ...values,
             dependencies: [...values.dependencies, { schema: " crm ",
-                linked: true, project: "/work/crm/crm.msm.project" }],
+                origin: "project", project: "/work/crm/crm.msm.project" }],
             checkReferences: true } });
 
         expect(recorded.calls).toEqual([{ name: "setProjectSettings",

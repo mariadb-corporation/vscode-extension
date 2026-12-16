@@ -24,7 +24,7 @@ import {
     subfoldersOf,
 } from "../connections/connectionFolders.js";
 import type { ConnectionKind, ConnectionColor } from "../mcp/types.js";
-import { schemaNameOfFolder } from "../msm/msmFields.js";
+import { schemaOfFolder } from "../msm/msmFields.js";
 
 /**
  * Edit MSM Project, which a project's tile and its page run through
@@ -175,15 +175,6 @@ export interface IProjectMove {
     from: string;
     to: string;
 }
-
-/**
- * @param path A `<schema>.msm.project` folder.
- *
- * @returns Its schema.
- */
-const schemaOfFolder = (path: string): string => {
-    return schemaNameOfFolder(path.split(/[\\/]/u).pop() ?? path);
-};
 
 /**
  * @param label A moved project's label.

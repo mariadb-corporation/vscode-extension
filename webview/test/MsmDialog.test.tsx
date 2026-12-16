@@ -697,8 +697,8 @@ describe("Edit MSM Project", () => {
 
     it("links a project and keeps a stored reference on the Referenced "
         + "Schemas tab", async () => {
-        const project = { ...PROJECT, dependencies: [
-            { schema: "world", linked: false, project: "" }] };
+        const project: IMsmProjectContext = { ...PROJECT, dependencies: [
+            { schema: "world", origin: "file", project: "" }] };
         await open({
             kind: "edit", title: "Edit MSM Project - shop", project,
             values: editDefaults(project, LIST_DEFAULTS), folders: [],
@@ -720,16 +720,16 @@ describe("Edit MSM Project", () => {
         expect(submitted()).toEqual([{ type: "submit",
             values: expect.objectContaining({ checkReferences: true,
                 dependencies: [
-                    { schema: "world", linked: false, project: "" },
-                    { schema: "hr", linked: true,
+                    { schema: "world", origin: "file", project: "" },
+                    { schema: "hr", origin: "project",
                         project: "/work/hr.msm.project" },
                 ] }) as unknown,
         }]);
     });
 
     it("refuses a linked project without a folder, on its tab", async () => {
-        const project = { ...PROJECT, dependencies: [
-            { schema: "hr", linked: true, project: "" }] };
+        const project: IMsmProjectContext = { ...PROJECT, dependencies: [
+            { schema: "hr", origin: "project", project: "" }] };
         await open({
             kind: "edit", title: "Edit MSM Project - shop", project,
             values: editDefaults(project, LIST_DEFAULTS), folders: [],

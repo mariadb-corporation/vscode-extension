@@ -21,7 +21,7 @@ import {
     copyrightField,
     CUSTOM_LICENSE,
     dependencyField,
-    schemaNameOfFolder,
+    schemaOfFolder,
     type IMsmDependencyValues,
     LICENSE_PLACEHOLDERS,
     currentYear,
@@ -213,10 +213,9 @@ const withBrowsed = (values: MsmValues, field: string,
     if (dependency.schema.trim() !== "") {
         return next;
     }
-    const folder = path.split(/[\\/]/u).filter(Boolean).pop() ?? "";
 
     return withPath(next, dependencyField(index, "schema").split("."),
-        schemaNameOfFolder(folder)) as MsmValues;
+        schemaOfFolder(path)) as MsmValues;
 };
 
 /**
@@ -474,17 +473,22 @@ export const MsmDialog = (): preact.JSX.Element => {
         );
     };
 
-    const browse = (name: string): preact.JSX.Element => {
+    /** @param name The field to pick a folder for, with the host's picker. */
+    const requestBrowse = (name: string): void => {
+        post<MsmWebviewMessage>({ type: "browse", field: name,
+            current: String(field(name) ?? "") });
+    };
+
+    const browse = (name: string, off = false): preact.JSX.Element => {
         return (
             <button
                 type="button"
-                disabled={busy}
+                disabled={busy || off}
                 onClick={(event) => {
                     // Not the label's own click, which would focus the
                     // input instead.
                     event.preventDefault();
-                    post<MsmWebviewMessage>({ type: "browse", field: name,
-                        current: String(field(name) ?? "") });
+                    requestBrowse(name);
                 }}
             >
                 Browse...
@@ -880,7 +884,7 @@ export const MsmDialog = (): preact.JSX.Element => {
             === PAGES.edit?.indexOf("Copyright") ? shownProblem : undefined;
 
         return (
-            <section class="msm-copyrights">
+            <section class="msm-list-page">
                 <div class="msm-copyright-grid" role="table">
                     <span class="field-caption">Holder</span>
                     <span class="field-caption">First Year</span>
@@ -964,18 +968,16 @@ export const MsmDialog = (): preact.JSX.Element => {
         const setDependencies = (list: IMsmDependencyValues[]): void => {
             update("dependencies", list);
         };
-        const listProblem = pageOf(kind, shownProblem?.field)
-            === PAGES.edit?.indexOf("Referenced Schemas")
-            && shownProblem?.field !== "checkReferences"
+        // A row's problem: dependenciesProblem names its field.
+        const listProblem = shownProblem?.field?.startsWith("dependencies.")
             ? shownProblem : undefined;
-        const pickFolder = (index: number): void => {
-            const name = dependencyField(index, "project");
-            post<MsmWebviewMessage>({ type: "browse", field: name,
-                current: String(field(name) ?? "") });
+        const add = (origin: IMsmDependencyValues["origin"]): void => {
+            setDependencies([...dependencies,
+                { schema: "", origin, project: "" }]);
         };
 
         return (
-            <section class="msm-copyrights">
+            <section class="msm-list-page">
                 {dependencies.length === 0 ? (
                     <p class="field-hint">
                         {"The project references no other schema."}
@@ -992,41 +994,25 @@ export const MsmDialog = (): preact.JSX.Element => {
                             ): string => {
                                 return dependencyField(index, key);
                             };
+                            const linked = dependency.origin === "project";
 
                             return [
                                 <span key={`${index}-schema`}>
                                     {text(name("schema"), "sakila")}
                                 </span>,
                                 <span key={`${index}-kept`}>
-                                    <select
-                                        name={name("linked")}
-                                        disabled={busy}
-                                        value={dependency.linked
-                                            ? "project" : "file"}
-                                        onChange={(event) => {
-                                            update(name("linked"),
-                                                event.currentTarget.value
-                                                    === "project");
-                                        }}
-                                    >
-                                        <option value="file">
-                                            Stored reference
-                                        </option>
-                                        <option value="project">
-                                            Linked project
-                                        </option>
-                                    </select>
+                                    {select(name("origin"), [
+                                        ["file", "Stored reference"],
+                                        ["project", "Linked project"]])}
                                 </span>,
                                 <span key={`${index}-project`}>
-                                    {text(name("project"), dependency.linked
+                                    {text(name("project"), linked
                                         ? "../hr.msm.project" : "", undefined,
-                                    !dependency.linked)}
+                                    !linked)}
                                 </span>,
-                                <button key={`${index}-browse`} type="button"
-                                    disabled={busy || !dependency.linked}
-                                    onClick={() => { pickFolder(index); }}>
-                                    Browse...
-                                </button>,
+                                <span key={`${index}-browse`}>
+                                    {browse(name("project"), !linked)}
+                                </span>,
                                 <button key={`${index}-remove`} type="button"
                                     disabled={busy}
                                     title={`Remove ${dependency.schema
@@ -1048,15 +1034,14 @@ export const MsmDialog = (): preact.JSX.Element => {
                 )}
                 <div class="row">
                     <button type="button" disabled={busy} onClick={() => {
-                        setDependencies([...dependencies, { schema: "",
-                            linked: false, project: "" }]);
+                        add("file");
                     }}>
                         Add Stored Reference
                     </button>
                     <button type="button" disabled={busy} onClick={() => {
-                        setDependencies([...dependencies, { schema: "",
-                            linked: true, project: "" }]);
-                        pickFolder(dependencies.length);
+                        add("project");
+                        requestBrowse(dependencyField(dependencies.length,
+                            "project"));
                     }}>
                         Link Project...
                     </button>
