@@ -1072,15 +1072,15 @@ export const activate = (
     // marked stale once the snapshot it was made against moved.
     const projectDiffs: ProjectDiffs = new ProjectDiffs(async (projectPath,
         reference): Promise<IDiffBasis | undefined> => {
+        // A schema with no snapshot, or a reference gone, has no hash:
+        // one made or dropped later moves it.
         if (reference === undefined) {
-            const snapshot = await msmProjects.snapshot(projectPath);
-
-            return snapshot === undefined ? undefined
-                : { watch: projectPath, hash: snapshot.source_hash };
+            return { watch: projectPath,
+                hash: (await msmProjects.snapshot(projectPath))?.source_hash };
         }
         const entry = await referencedSchema(projectPath, reference);
         if (entry === undefined) {
-            return undefined;
+            return { watch: projectPath };
         }
         // A linked project's development, as its own snapshot has it.
         const linked = linkedProjectPath(projectPath, entry);

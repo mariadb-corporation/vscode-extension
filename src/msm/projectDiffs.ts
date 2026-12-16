@@ -315,8 +315,11 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
         const checks: Array<Promise<void>> = [];
         for (const [projectPath, project] of this.#diffs) {
             for (const [key, entry] of project) {
+                // Its own project too: a reference may now link elsewhere.
                 const basis = this.#bases.get(entry);
-                if (basis?.watch !== changedPath || entry.diff.stale === true) {
+                if (basis === undefined || entry.diff.stale === true
+                    || (basis.watch !== changedPath
+                        && projectPath !== changedPath)) {
                     continue;
                 }
                 checks.push(this.#checkStale(projectPath,
@@ -333,13 +336,8 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
      * @param to Where it is.
      */
     public moved(from: string, to: string): void {
-        const project = this.#diffs.get(from);
-        if (project === undefined) {
-            return;
-        }
-        this.#diffs.delete(from);
-        this.#diffs.set(to, project);
-        // Watched where it is now, its own and those linking to it.
+        // Watched where it is now, its own and those linking to it, even
+        // where it has no diffs of its own.
         for (const each of this.#diffs.values()) {
             for (const entry of each.values()) {
                 const basis = this.#bases.get(entry);
@@ -348,6 +346,12 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
                 }
             }
         }
+        const project = this.#diffs.get(from);
+        if (project === undefined) {
+            return;
+        }
+        this.#diffs.delete(from);
+        this.#diffs.set(to, project);
         this.#changed(from);
         this.#changed(to);
     }
@@ -411,7 +415,8 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
         entry: IProjectSchemaDiff, basis: IDiffBasis): Promise<void> {
         const now = await this.basisOf?.(projectPath, reference)
             .catch(() => { return undefined; });
-        if (now === undefined || now.hash === basis.hash
+        if (now === undefined
+            || (now.watch === basis.watch && now.hash === basis.hash)
             || this.#diffs.get(projectPath)?.get(keyOf(reference)) !== entry) {
             return;
         }

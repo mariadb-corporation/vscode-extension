@@ -167,11 +167,17 @@ connections without changing the diagram.
   `onDidChangeProject` calls `projectChanged`: a diff whose watched
   project that is gets marked stale (said in the tooltips) where the hash
   moved, so a change of diagrams alone marks none, and one replaced or
-  cleared meanwhile is left alone. A diagram's partial re-compare after
-  its edit puts a fresh one. A linked project not in the MSM Projects
-  view has no watcher: its changes go unnoticed. A project moved takes
-  its diffs, and the watched folder, along. Nothing persists: a restart
-  drops them.
+  cleared meanwhile is left alone. A project's own change checks its
+  diffs too: a reference linked elsewhere (the watched folder moved) or
+  gone, and a snapshot made or dropped (no hash), mark them stale. A
+  diagram's partial re-compare after its edit puts a fresh one. A linked
+  project not in the MSM Projects view has no watcher: its changes go
+  unnoticed. A project moved takes its diffs along, and the diffs
+  watching it (its own or a linking project's, even where it has none)
+  watch it where it is now. The basis is read after the compare, from
+  the view's cached snapshot: a change landing in between can be missed
+  or counted, until msm's compare reports the hash it read. Nothing
+  persists: a restart drops them.
 
 ## Protocol
 

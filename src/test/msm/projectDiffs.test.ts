@@ -169,11 +169,33 @@ describe("ProjectDiffs", () => {
             diff: diagramDiffOf(reference, REPORT) });
         await flush();
         bases.set(`${PROJECT}|hr`, { watch: LINKED, hash: "l2" });
-        await diffs.projectChanged(PROJECT);
+        await diffs.projectChanged("/work/other");
         expect(diffs.get(PROJECT, "hr")?.diff.stale).toBeUndefined();
         await diffs.projectChanged(LINKED);
         expect(diffs.get(PROJECT, "hr")?.diff.stale).toBe(true);
         expect(diffs.get(PROJECT)?.diff.stale).toBeUndefined();
+
+        // The linked project moved, with no diffs of its own: the diff
+        // watches it where it is now.
+        const MOVED = "/work/hr2.msm.project";
+        bases.set(`${PROJECT}|hr2`, { watch: LINKED, hash: "m1" });
+        diffs.set(PROJECT, "hr2", { comparison: reference,
+            diff: diagramDiffOf(reference, REPORT) });
+        await flush();
+        diffs.moved(LINKED, MOVED);
+        bases.set(`${PROJECT}|hr2`, { watch: MOVED, hash: "m2" });
+        await diffs.projectChanged(MOVED);
+        expect(diffs.get(PROJECT, "hr2")?.diff.stale).toBe(true);
+
+        // The project links the schema elsewhere: its own change says so.
+        bases.set(`${PROJECT}|crm`, { watch: LINKED, hash: "c1" });
+        diffs.set(PROJECT, "crm", { comparison: reference,
+            diff: diagramDiffOf(reference, REPORT) });
+        await flush();
+        bases.set(`${PROJECT}|crm`, { watch: "/work/crm.msm.project",
+            hash: "c1" });
+        await diffs.projectChanged(PROJECT);
+        expect(diffs.get(PROJECT, "crm")?.diff.stale).toBe(true);
 
         // Compared again while a check runs: the new diff is not stale.
         bases.set(`${PROJECT}|`, { watch: PROJECT, hash: "h3" });
