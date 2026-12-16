@@ -63,6 +63,7 @@ const PROJECT: IMsmProjectContext = {
     unreleasedDeploymentScripts: [],
     schemaDevelopmentFilePath:
         "/work/sakila.msm.project/development/sakila_next.sql",
+    checkReferences: false,
 };
 
 const NEW: IMsmProjectContext = {
@@ -361,7 +362,11 @@ describe("Deploy Schema", () => {
                 .toEqual({
                     connection: "mariadb://root@b:3306", version: "0.9.0",
                     backup: true, backupDirectory: "",
+                    checkReferences: false,
                 });
+            // The project's setting, to start with.
+            expect(deployDefaults({ ...PROJECT, checkReferences: true },
+                connections).checkReferences).toBe(true);
         });
 
     it("picks the one connection there is, and none of several", () => {
