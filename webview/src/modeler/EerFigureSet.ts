@@ -1207,6 +1207,16 @@ export class EerFigureSet implements IFigureSet {
         node: IConnectionNode,
         change: DiagramItemChange,
     ): void {
+        // A key of a schema the project references is changed where that
+        // schema is kept: msm's edits are the project's schema's.
+        if (otherSchemaOf(node.start.figure,
+            this.#options.catalog.schema?.()) !== undefined) {
+            this.#host?.hint(`${node.start.figure.schema!}.`
+                + `${node.connection.table} is of a schema the project `
+                + "references: it is changed where it is kept.");
+
+            return;
+        }
         const found = this.#foreignKeyOf(node);
         const from = this.#relationshipKind(node);
         if (found === undefined || from === undefined) {
