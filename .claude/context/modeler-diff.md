@@ -126,7 +126,20 @@ connections without changing the diagram.
   objects that differ, naming those only the other side has (they have
   no row); the schema row the count, or ✓ where nothing differs.
 - A project diagram's compare is put there too (`IDiffHost.shown`), so
-  the tree shows what the diagram's Diff bar shows. A compared schema's
+  the tree shows what the diagram's Diff bar shows; and the other way
+  round: `ProjectDiffs.onDidChange` calls `ModelerPanel.diffsChanged
+  (projectSourceKey)`, whose panel takes the tree's own-schema diff where
+  its report is another object than the one shown (`#adoptKept`; a diff
+  only marked stale there is not taken: an edit's partial re-compare
+  follows) and posts the `diff` message with `referenced`
+  (`IDiffHost.kept` → `ofProject`).
+- **Referenced figures on a diagram** are marked by their schema's diff
+  from the tree (`figureDiff` in `diffMarks.ts`: `otherSchemaOf` picks
+  it, the own diff for the project's figures), and a line by the diff of
+  the schema whose table owns its foreign key (its start figure). They
+  are marked whether the own diff is shown or not; the Diff bar is the
+  own schema's only. Hide hides the own diff: the referenced marks stay
+  until Clear Diff on the row. A compared schema's
   row gets `.diffed` appended to its `contextValue` (menus match
   `(\.diffed)?`); the tree redraws on `onDidChange`.
 - A project changing (`snapshotUpdated`, a diagram's `schemaChanged`)
@@ -137,7 +150,8 @@ connections without changing the diagram.
 ## Protocol
 
 `requestDiff { pick? }` and `clearDiff` from the page;
-`diff { diff?, busy?, error? }` to it. The page re-applies the diff to
+`diff { diff?, busy?, error?, choice?, referenced? }` to it (`referenced`
+by lower-cased schema name). The page re-applies the diff to
 the figure set only when its JSON changed, and a reload's new figure set
 gets it again.
 

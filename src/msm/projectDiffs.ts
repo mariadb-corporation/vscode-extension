@@ -45,6 +45,13 @@ export interface IProjectSchemaDiff {
     diff: IDiagramDiff;
 }
 
+/** A project's diffs, as its diagrams show them. */
+export interface IProjectDiffs {
+    own?: IProjectSchemaDiff;
+    /** By the referenced schema's lower-cased name. */
+    referenced: Record<string, IDiagramDiff>;
+}
+
 /** Where a row is, as its `resourceUri` says it. */
 interface IDiffRowPlace {
     projectPath: string;
@@ -199,6 +206,26 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
     public get(projectPath: string,
         reference?: string): IProjectSchemaDiff | undefined {
         return this.#diffs.get(projectPath)?.get(keyOf(reference));
+    }
+
+    /**
+     * @param projectPath A project.
+     *
+     * @returns Its diffs, as its diagrams show them: its own schema's, and
+     *          each referenced schema's by its lower-cased name.
+     */
+    public ofProject(projectPath: string): IProjectDiffs {
+        const referenced: Record<string, IDiagramDiff> = {};
+        let own: IProjectSchemaDiff | undefined;
+        for (const [key, entry] of this.#diffs.get(projectPath) ?? []) {
+            if (key === "") {
+                own = entry;
+            } else {
+                referenced[key.slice("ref:".length)] = entry.diff;
+            }
+        }
+
+        return { ...own === undefined ? {} : { own }, referenced };
     }
 
     /**

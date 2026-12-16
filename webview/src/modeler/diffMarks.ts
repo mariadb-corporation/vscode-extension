@@ -57,7 +57,7 @@ import {
     uncertainOf,
     type IDiffLineMark,
 } from "../../../src/modeler/objectDiffMarks.js";
-import { sameName } from "./catalog.js";
+import { otherSchemaOf, sameName } from "./catalog.js";
 import {
     kindOf,
     shownObject,
@@ -358,4 +358,24 @@ export const diffSummary = (diff: IDiagramDiff, diagram: IModelDiagram,
         uncertain: diff.report.uncertain.length,
         elsewhere,
     };
+};
+
+/**
+ * @param figure A figure.
+ * @param schema The project's schema, where known.
+ * @param diff The project's schema's diff shown, where there is one.
+ * @param referenced The diffs of schemas it references, by lower-cased
+ *                   name.
+ *
+ * @returns The diff the figure's object is marked with: the project's
+ *          schema's, or that of the referenced schema it shows an object
+ *          of; none where that schema was not compared.
+ */
+export const figureDiff = (figure: IModelFigure, schema: string | undefined,
+    diff: IDiagramDiff | undefined,
+    referenced: Readonly<Record<string, IDiagramDiff>> = {},
+): IDiagramDiff | undefined => {
+    const other = otherSchemaOf(figure, schema);
+
+    return other === undefined ? diff : referenced[other];
 };

@@ -177,7 +177,7 @@ import {
     type ICardLayout,
     type MeasureText,
 } from "./tableCard.js";
-import { foreignKeyMark, withDiff } from "./diffMarks.js";
+import { figureDiff, foreignKeyMark, withDiff } from "./diffMarks.js";
 
 /**
  * The EER diagram as a figure set of the canvas: layers on the page, the
@@ -775,6 +775,11 @@ export interface IEerFigureSetOptions {
     restObjects?: IRestObjectDefinition[];
     /** The diff painted over the diagrams, where the user asked for it. */
     diff?: IDiagramDiff;
+    /**
+     * The diffs of schemas the project references, by lower-cased name:
+     * their figures are marked with them.
+     */
+    referencedDiffs?: Readonly<Record<string, IDiagramDiff>>;
 }
 
 /** A picture of an image figure, or why there is none yet. */
@@ -1796,13 +1801,9 @@ export class EerFigureSet implements IFigureSet {
         keepAutoHeight(figure, layout);
         // A diff view marks the card, with ghost rows maybe: as tall as
         // they need, though the figure keeps the height it had.
-        const diff = this.#options.diff;
-        // A referenced schema's object is not compared: the diff is the
-        // project's schema's.
-        const marked = diff === undefined
-            || otherSchemaOf(figure, this.#options.catalog.schema?.())
-                !== undefined
-            ? undefined
+        // A referenced schema's object by that schema's diff.
+        const diff = this.#diffOf(figure);
+        const marked = diff === undefined ? undefined
             : withDiff(content, kind, shownObject(kind, figure), diff);
         if (marked !== undefined) {
             layout = layoutCard(marked, figure);
@@ -1907,13 +1908,27 @@ export class EerFigureSet implements IFigureSet {
     }
 
     /**
+     * @param figure A figure.
+     *
+     * @returns The diff its object is marked with: the project's schema's,
+     *          or the referenced schema's it shows an object of.
+     */
+    #diffOf(figure: IModelFigure): IDiagramDiff | undefined {
+        return figureDiff(figure, this.#options.catalog.schema?.(),
+            this.#options.diff, this.#options.referencedDiffs);
+    }
+
+    /**
      * Paints a diff report over the diagrams, or none: every card is laid
      * out again, every line coloured. The figures are not changed.
      *
      * @param diff The diff; undefined clears it.
+     * @param referenced The referenced schemas' diffs, by lower-cased name.
      */
-    public setDiff(diff: IDiagramDiff | undefined): void {
+    public setDiff(diff: IDiagramDiff | undefined,
+        referenced: Readonly<Record<string, IDiagramDiff>> = {}): void {
         this.#options.diff = diff;
+        this.#options.referencedDiffs = referenced;
         for (const node of this.#figures.values()) {
             if (isCard(node.kind)) {
                 this.#relayout(node);
@@ -1932,7 +1947,8 @@ export class EerFigureSet implements IFigureSet {
      *          row, a marked card's title, or a marked line's triangle.
      */
     public tooltipAt(probe: IProbe): string | undefined {
-        if (this.#options.diff === undefined) {
+        if (this.#options.diff === undefined && Object.keys(
+            this.#options.referencedDiffs ?? {}).length === 0) {
             return undefined;
         }
         const scale = this.#host?.scale() ?? 1;
@@ -2516,7 +2532,10 @@ export class EerFigureSet implements IFigureSet {
         if (host === undefined) {
             return;
         }
-        const mark = foreignKeyMark(this.#options.diff,
+        // The diff of the schema whose table owns the foreign key.
+        const owner = this.#figures.get(node.connection.startFigure);
+        const mark = foreignKeyMark(owner === undefined ? this.#options.diff
+            : this.#diffOf(owner.figure),
             node.connection.table, node.connection.foreignKey);
         const marked = mark === undefined ? undefined
             : { tip: mark.tip, color: diffColor(host.theme, mark.mark) };

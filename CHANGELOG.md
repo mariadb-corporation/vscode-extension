@@ -38,8 +38,10 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   rows are then marked as the Explorer marks files git changed: M for
   an object that differs, D or A for one only one side has, ? for a text
   the server may only have rewritten, and each folder and the schema
-  with how many differ. A diagram's compare marks the rows too. Clear
-  Diff removes the marks; a stored reference that differs offers
+  with how many differ. A diagram's compare marks the rows too, and a
+  compare from the rows shows on the project's open diagram, where a
+  referenced schema's grey cards are marked with that schema's diff.
+  Clear Diff removes the marks; a stored reference that differs offers
   Refresh Stored Reference....
 
 ## [26.12.2] - 2026-12-15

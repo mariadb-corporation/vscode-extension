@@ -28,6 +28,7 @@ import type {
 import { DiffBar } from "../../src/modeler/DiffBar.js";
 import {
     diffSummary,
+    figureDiff,
     foreignKeyMark,
     withDiff,
 } from "../../src/modeler/diffMarks.js";
@@ -170,6 +171,20 @@ describe("diff marks", () => {
             expect(row(items, "old")).toMatchObject({ diff: "dropped",
                 ghost: true, tip: "Only in release 1.0.0" });
         });
+
+    it("marks a referenced schema's figure by that schema's diff, and none "
+        + "where it was not compared", () => {
+        const referenced: IModelFigure = { ...figure, id: "f2",
+            name: "Sakila.orders", schema: "Sakila" };
+        const sakila = onServer({ schema: "sakila" });
+        expect(figureDiff(figure, "shop", SERVER, { sakila })).toBe(SERVER);
+        expect(figureDiff(referenced, "shop", SERVER, { sakila }))
+            .toBe(sakila);
+        expect(figureDiff(referenced, "shop", SERVER)).toBeUndefined();
+        // The project's own schema named on a figure is the project's.
+        expect(figureDiff({ ...figure, schema: "SHOP" }, "shop", undefined,
+            { shop: sakila })).toBeUndefined();
+    });
 
     it("leaves the figure and the content as they are", () => {
         const before = JSON.stringify(figure);

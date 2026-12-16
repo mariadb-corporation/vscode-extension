@@ -133,6 +133,18 @@ export interface IDiffHost {
      */
     shown?(projectPath: string, comparison: DiffComparison,
         diff: IDiagramDiff): void;
+    /**
+     * @param projectPath A project.
+     *
+     * @returns The diffs the MSM Projects view keeps of it: its own
+     *          schema's, which a compare there made or this panel's, and
+     *          its referenced schemas' (lower-cased names), whose figures
+     *          the diagram marks with them.
+     */
+    kept?(projectPath: string): {
+        own?: { comparison: DiffComparison; diff: IDiagramDiff };
+        referenced: Record<string, IDiagramDiff>;
+    };
 }
 
 /** A panel's diff: what it was compared with, and what was found. */
@@ -620,8 +632,11 @@ export class ModelerPanel {
                 views: this.host.views?.of(this.source.key),
             });
             this.#loaded = true;
-            // The page's new figures get the diff shown again.
-            if (this.#diff !== undefined) {
+            // The page's new figures get the diff shown again, and the
+            // referenced schemas' figures theirs.
+            this.#adoptKept();
+            if (this.#diff !== undefined
+                || Object.keys(this.#referencedDiffs()).length > 0) {
                 this.#postDiff();
             }
             if (this.#toPlace.length > 0) {
@@ -648,8 +663,10 @@ export class ModelerPanel {
      */
     #postDiff(status: { busy?: string; error?: string } = {}): void {
         const diff = this.#diff;
+        const referenced = this.#referencedDiffs();
         this.#post({
             type: "diff",
+            ...(Object.keys(referenced).length === 0 ? {} : { referenced }),
             ...(diff === undefined ? {} : {
                 diff: {
                     ...diagramDiffOf(diff.comparison, diff.report,
@@ -663,6 +680,57 @@ export class ModelerPanel {
             ...(diffPlaceOf(this.source.target(this.#diagram), this.#schema)
                 .kind === "project" ? { choice: true } : {}),
         });
+    }
+
+    /**
+     * @returns The diffs of the schemas a project's diagram references,
+     *          made in the MSM Projects view, by lower-cased name; none
+     *          for a live schema's diagram.
+     */
+    #referencedDiffs(): Record<string, IDiagramDiff> {
+        const place = diffPlaceOf(this.source.target(this.#diagram),
+            this.#schema);
+
+        return place.kind === "project"
+            ? this.host.diff?.kept?.(place.projectPath).referenced ?? {}
+            : {};
+    }
+
+    /**
+     * Takes the project's own schema's diff the MSM Projects view made,
+     * where it is another report than the one shown: the diagram shows
+     * what was compared last, from either. A diff only marked stale there
+     * is not taken: an edit here compares its objects again.
+     *
+     * @returns Whether the diff shown changed.
+     */
+    #adoptKept(): boolean {
+        const place = diffPlaceOf(this.source.target(this.#diagram),
+            this.#schema);
+        const own = place.kind === "project"
+            ? this.host.diff?.kept?.(place.projectPath).own : undefined;
+        if (own === undefined || own.diff.report === this.#diff?.report) {
+            return false;
+        }
+        this.#diff = { comparison: own.comparison, caption: "",
+            report: own.diff.report, stale: own.diff.stale === true };
+
+        return true;
+    }
+
+    /**
+     * The MSM Projects view's diffs of a project changed: its panel, where
+     * one is up, shows them.
+     *
+     * @param sourceKey The key of the project's source.
+     */
+    public static diffsChanged(sourceKey: string): void {
+        const panel = ModelerPanel.#open.get(sourceKey);
+        // A compare of its own under way says so until it is done.
+        if (panel !== undefined && panel.#loaded
+            && (panel.#adoptKept() || !panel.#diffWhole)) {
+            panel.#postDiff();
+        }
     }
 
     /**

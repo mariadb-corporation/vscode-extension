@@ -1097,7 +1097,10 @@ export const activate = (
         void msmProjects.expanded(event.element);
     });
     context.subscriptions.push(projectDiffs,
-        projectDiffs.onDidChange(() => { msmProjects.redraw(); }),
+        projectDiffs.onDidChange((projectPath) => {
+            msmProjects.redraw();
+            ModelerPanel.diffsChanged(projectSourceKey(projectPath));
+        }),
         msmProjects.onDidMoveProject(({ from, to }) => {
             projectDiffs.moved(from, to);
         }));
@@ -1235,6 +1238,7 @@ export const activate = (
             shown: (projectPath, comparison, diff) => {
                 projectDiffs.set(projectPath, undefined, { comparison, diff });
             },
+            kept: (projectPath) => { return projectDiffs.ofProject(projectPath); },
         },
         schemaChanged: (target) => {
             if (target.kind === "project") {
