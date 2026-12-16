@@ -17,7 +17,7 @@
 
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -1436,6 +1436,12 @@ describe("the MSM Projects list", () => {
         ]);
         expect(values.checkReferences).toBe(false);
         recorded.calls.length = 0;
+
+        // Browse... starts where the stored relative folder points.
+        await receive({ type: "browse", field: "dependencies.1.project",
+            current: "../hr.msm.project" });
+        expect((fileDialogs.openCalls.at(-1) as { defaultUri: Uri })
+            .defaultUri.fsPath).toBe(resolve(PROJECT, "../hr.msm.project"));
 
         // Unchanged: nothing written.
         await receive({ type: "submit", values });

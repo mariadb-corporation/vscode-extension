@@ -714,6 +714,11 @@ describe("Edit MSM Project", () => {
         await send({ type: "browsed", field: "dependencies.1.project",
             path: "/work/hr.msm.project" });
         expect(input("dependencies.1.schema").value).toBe("hr");
+        // A folder picked for a row removed meanwhile changes nothing.
+        await send({ type: "browsed", field: "dependencies.2.project",
+            path: "/work/crm.msm.project" });
+        expect(host.querySelector("[name='dependencies.2.schema']"))
+            .toBeNull();
         await change("checkReferences", true);
         await click("Update");
 

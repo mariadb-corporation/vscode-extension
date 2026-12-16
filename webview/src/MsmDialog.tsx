@@ -203,13 +203,17 @@ const pageOf = (kind: MsmDialogKind | undefined, field: string | undefined,
  */
 const withBrowsed = (values: MsmValues, field: string,
     path: string): MsmValues => {
-    const next = withPath(values, field.split("."), path) as MsmValues;
     const linked = /^dependencies\.(\d+)\.project$/u.exec(field);
     if (linked === null) {
-        return next;
+        return withPath(values, field.split("."), path) as MsmValues;
     }
     const index = Number(linked[1]);
-    const dependency = (next as IMsmEditValues).dependencies[index];
+    // Not a row removed while the picker was open.
+    const dependency = (values as IMsmEditValues).dependencies.at(index);
+    if (dependency === undefined) {
+        return values;
+    }
+    const next = withPath(values, field.split("."), path) as MsmValues;
     if (dependency.schema.trim() !== "") {
         return next;
     }
