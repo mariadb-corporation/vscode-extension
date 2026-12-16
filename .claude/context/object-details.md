@@ -157,7 +157,9 @@ viewer is [`modeler.md`](modeler.md), its palette
     reference's file is the entry's `files[0]` under the project's
     `development/` (`referenceFile`; msm names it
     `references/<schema>.sql`), a linked project's folder the entry's
-    `project` resolved against the project (`linkedProjectPath`).
+    `project` resolved against the project (`linkedProjectPath`, which
+    throws for a linked entry naming no folder rather than take it for a
+    stored reference).
   - **Open Definition** (`ProjectNavigation.#openReferenced`): a stored
     reference's object in its file (outlined; it names no schema, so the
     lookup falls back to every schema), its schema row the file itself;
