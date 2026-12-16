@@ -134,6 +134,20 @@ read-only Object Details view left editing to this editor.
   (`development/<schemaFileName>_next.sql`, from `msm.project.json`),
   reading nothing msm does not; the DDL is the table's range of the file
   (or of the included file its `source` names).
+- **A stored reference's table** (the target's `reference: true`, its
+  `schema` the referenced one; `tableEditorKey` adds `|ref:<schema>`, so
+  it is not the project's own table of that name): read from the
+  snapshot's entry of the schema (`referencedSchemaOf`), the keys'
+  pickers its tables; no triggers, no Online Alter Table tab (nothing
+  deploys a reference). The DDL tab and the preview run the binary on
+  the reference file with no schema (it names none); the preview says
+  first that a reference keeps no update script
+  (`REFERENCE_PREVIEW_NOTE`). Save calls `ProjectModelSource.edit` with
+  the schema, `msm.edit_schema`'s `schema`, against the entry's
+  `source_hash` (taken as it is: `#against` follows only the project's
+  own hashes); an entry with `error` or without a file is refused
+  first. A linked project's table opens in that project instead (see
+  [`object-details.md`](object-details.md)).
 - **A new table** (a project's only, from Add Table... on its Tables
   row): the target's `table` is `""` until the first Save. The source
   reads an empty table with `isNew` (its snapshot is `snapshotOrMake`'s in
@@ -270,5 +284,8 @@ table, agreed with the msm session:
   on the PATH, the plugins from `MARIADB_SHELL_PLUGINS` or the checkout
   next to this repository. The project side (settings tools,
   msm.edit_schema moving an entry) has no end-to-end test.
+- A stored reference's table: `tableSources.test.ts` (the entry read,
+  the hash, the refusals), `modelSources.test.ts` (the queue), the
+  `schema` argument in `msmApi.test.ts`.
 - **Not yet tried in a running VS Code**: a project's Save through msm,
-  the Online Alter Table tab itself.
+  the Online Alter Table tab itself, a stored reference's Save.

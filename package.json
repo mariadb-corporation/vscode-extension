@@ -2441,7 +2441,7 @@
         },
         {
           "command": "mariadb.editTable",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmObject.table",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsm(Ref)?Object\\.table$/",
           "group": "0_msm@1"
         },
         {
@@ -2616,12 +2616,12 @@
         },
         {
           "command": "mariadb.msm.openDefinition",
-          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsm(Schema|Object\\..+|RestService|RestSchema|RestObject)$/",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsm(Schema|Object\\..+|RefSchema\\..+|RefObject\\..+|RestService|RestSchema|RestObject)$/",
           "group": "inline@9"
         },
         {
           "command": "mariadb.msm.openDefinition",
-          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsm(Schema|Object\\..+|RestService|RestSchema|RestObject)$/",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsm(Schema|Object\\..+|RefSchema\\..+|RefObject\\..+|RestService|RestSchema|RestObject)$/",
           "group": "0_open@0"
         },
         {

@@ -28,6 +28,7 @@
 import * as vscode from "vscode";
 
 import { reportError } from "../errorMessages.js";
+import type { IReferencedSchema } from "../modeler/modelFormat.js";
 import type { DiagramRowNode } from "../tree/diagramRows.js";
 import { DoubleClick } from "../tree/doubleClick.js";
 import {
@@ -35,7 +36,12 @@ import {
     rowIdOf,
     type MsmProjectsNode,
 } from "../tree/msmProjectsTreeProvider.js";
-import { definitionOf, type IOutlineRange } from "./definitions.js";
+import {
+    type DefinitionTarget,
+    definitionOf,
+    type IOutlineRange,
+} from "./definitions.js";
+import { linkedProjectPath, referenceFile } from "./developmentScript.js";
 
 /** The commands, on the MSM Projects view's rows only. */
 export const MSM_NAVIGATION_COMMANDS = {
@@ -51,6 +57,9 @@ export interface IProjectNavigationHost {
     outline(file: string): Promise<unknown>;
     /** A project's development script, if it has one. */
     developmentScript(projectPath: string): Promise<string | undefined>;
+    /** A schema a project references, as its snapshot has it. */
+    referencedSchema(projectPath: string,
+        schema: string): Promise<IReferencedSchema | undefined>;
     /** Opens a project's diagram. */
     openDiagram(projectPath: string, diagram: string): void;
     /** Opens a project's diagram, scrolled to an item, which it selects. */
@@ -186,27 +195,83 @@ export class ProjectNavigation {
         if (node.kind !== "schema" && node.kind !== "object") {
             return;
         }
+        const target: DefinitionTarget = node.kind === "schema"
+            ? { kind: "schema", schema: node.schema }
+            : { kind: "object", schema: node.schema,
+                type: node.objectType, name: node.name };
+        const reference = node.kind === "schema" ? node.referenced?.name
+            : node.reference;
+        if (reference !== undefined) {
+            await this.#openReferenced(node.projectPath, reference,
+                { ...target, schema: reference });
+
+            return;
+        }
         const script = await this.host.developmentScript(node.projectPath);
         if (script === undefined) {
             throw new Error(`The MSM project ${node.projectPath} has no `
                 + "development script.");
         }
-        const target = node.kind === "schema"
-            ? { kind: "schema" as const, schema: node.schema }
-            : { kind: "object" as const, schema: node.schema,
-                type: node.objectType, name: node.name };
+        await this.#openIn(script, target, "The development script");
+    }
+
+    /**
+     * Opens a referenced schema's statement: in a stored reference's file,
+     * or in the linked project's development script.
+     *
+     * @param projectPath The project.
+     * @param schema The schema it references.
+     * @param target The schema, or an object of it.
+     */
+    async #openReferenced(projectPath: string, schema: string,
+        target: DefinitionTarget): Promise<void> {
+        const entry = await this.host.referencedSchema(projectPath, schema);
+        if (entry === undefined) {
+            throw new Error(`The MSM project ${projectPath} does not `
+                + `reference the schema ${schema}.`);
+        }
+        const linked = linkedProjectPath(projectPath, entry);
+        if (linked === undefined) {
+            const file = referenceFile(projectPath, entry);
+            if (file === undefined) {
+                throw new Error(`The MSM project ${projectPath} has no file `
+                    + `of the stored reference ${schema}.`);
+            }
+            await this.#openIn(file, target, "The stored reference's file");
+
+            return;
+        }
+        const script = await this.host.developmentScript(linked);
+        if (script === undefined) {
+            throw new Error(`The linked MSM project ${linked} has no `
+                + "development script.");
+        }
+        await this.#openIn(script, target,
+            "The linked project's development script");
+    }
+
+    /**
+     * Opens a statement in its file, its name selected.
+     *
+     * @param script The file outlined: a development script, or a stored
+     *               reference's file.
+     * @param target What is looked for.
+     * @param what The file, as an error names it.
+     */
+    async #openIn(script: string, target: DefinitionTarget,
+        what: string): Promise<void> {
         const place = definitionOf(await this.host.outline(script), target,
             script);
         if (place === undefined) {
-            // A schema the script does not declare: the script itself.
-            if (node.kind === "schema") {
+            // A schema the file does not declare: the file itself.
+            if (target.kind === "schema") {
                 await vscode.window.showTextDocument(vscode.Uri.file(script),
                     { preview: false });
 
                 return;
             }
-            throw new Error(`The development script does not create the `
-                + `${node.objectType} ${node.name}.`);
+            throw new Error(`${what} does not create the ${target.type} `
+                + `${target.name}.`);
         }
         await vscode.window.showTextDocument(vscode.Uri.file(place.file),
             { preview: false, selection: vscodeRange(place.selection) });

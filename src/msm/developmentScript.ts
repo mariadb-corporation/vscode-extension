@@ -16,8 +16,9 @@
  */
 
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
+import type { IReferencedSchema } from "../modeler/modelFormat.js";
 import { REST_SECTION } from "../mrs/restScript.js";
 import { lineOf } from "../text.js";
 import type { IMsmRestDefinition } from "../tree/msmProjectsTreeProvider.js";
@@ -47,6 +48,39 @@ export const developmentScript = async (
     } catch {
         return undefined;
     }
+};
+
+/**
+ * @param projectPath A project folder.
+ * @param entry A stored reference of it, as its snapshot has it.
+ *
+ * @returns The reference's file, `development/references/<schema>.sql`
+ *          as msm names it; undefined for a linked project, or a stored
+ *          reference whose file is not there.
+ */
+export const referenceFile = (
+    projectPath: string,
+    entry: IReferencedSchema,
+): string | undefined => {
+    const [file] = entry.files ?? [];
+
+    return entry.origin !== "file" || file === undefined ? undefined
+        : join(projectPath, "development", file);
+};
+
+/**
+ * @param projectPath A project folder.
+ * @param entry A linked project of it, as its snapshot has it.
+ *
+ * @returns The linked project's folder, absolute; undefined for a stored
+ *          reference.
+ */
+export const linkedProjectPath = (
+    projectPath: string,
+    entry: IReferencedSchema,
+): string | undefined => {
+    return entry.origin !== "project" || entry.project === undefined
+        ? undefined : resolve(projectPath, entry.project);
 };
 
 /**

@@ -491,6 +491,11 @@ describe("MsmApi", () => {
             expect(caller.calls[1]).toEqual({ name: "msm.edit_schema",
                 args: { edits, base_hash: "sha256:x",
                     schema_project_path: PROJECT } });
+            // A stored reference's file, named by its schema.
+            await api.editSchema(PROJECT, edits, "sha256:r", "sakila");
+            expect(caller.calls.pop()).toEqual({ name: "msm.edit_schema",
+                args: { edits, base_hash: "sha256:r",
+                    schema_project_path: PROJECT, schema: "sakila" } });
 
             // An empty diagram: no tables, which msm would default to all.
             await api.createEmptySchemaDiagram(PROJECT, "Diagram 1");

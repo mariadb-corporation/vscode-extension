@@ -736,8 +736,12 @@ export interface IMsmApi {
     renameSchema(projectPath: string, newName: string | undefined,
         dryRun: boolean): Promise<IMsmSchemaRename>;
     updateSchemaDefinition(projectPath: string): Promise<void>;
+    /**
+     * @param schema A stored reference's schema, whose file the edits
+     *               change; left out, the project's own.
+     */
     editSchema(projectPath: string, edits: IMsmSchemaEdit[],
-        baseHash: string): Promise<IMsmSchemaEditResult>;
+        baseHash: string, schema?: string): Promise<IMsmSchemaEditResult>;
     getObjectTemplates(): Promise<IMsmObjectTemplates>;
     getObjectScript(request: IObjectScriptRequest): Promise<IObjectScript>;
     getObjectScriptTemplates(): Promise<IObjectScriptTemplates>;
@@ -1068,11 +1072,13 @@ export const msmToolArgs = {
         projectPath: string,
         edits: IMsmSchemaEdit[],
         baseHash: string,
+        schema?: string,
     ): Record<string, unknown> => {
         return {
             edits,
             base_hash: baseHash,
             schema_project_path: projectPath,
+            ...(schema === undefined ? {} : { schema }),
         };
     },
     setSchemaStatements: (
@@ -1670,12 +1676,13 @@ export class MsmApi implements IMsmApi {
         projectPath: string,
         edits: IMsmSchemaEdit[],
         baseHash: string,
+        schema?: string,
     ): Promise<IMsmSchemaEditResult> {
         const name = "msm.edit_schema";
 
         return editResultOf(decodeObject<IEditResultOnTheWire>(name,
-            await this.caller.callTool(name,
-                msmToolArgs.editSchema(projectPath, edits, baseHash))));
+            await this.caller.callTool(name, msmToolArgs.editSchema(
+                projectPath, edits, baseHash, schema))));
     }
 
     /**

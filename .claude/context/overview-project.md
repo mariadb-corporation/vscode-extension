@@ -29,10 +29,9 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   project's data (as the view's tree does), the project's schema
   auto-selected, the referenced schemas shown too. **Their icon is the
   `link` codicon for now: the user will design a referenced-schema icon.**
-- **Referenced schemas** were not selectable at first (the user's call,
-  their objects doing nothing yet); since PR 4a they open as the
-  project's schema does, their objects shown in Object Details and not
-  edited (the user took PR 4's split, 2026-12-16).
+- **Referenced schemas** open as the project's schema does, their
+  objects shown in Object Details, whose header edits a table where it
+  is kept (see [object-details.md](object-details.md)).
 
 ## How it behaves
 
@@ -124,8 +123,9 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 
 ## Known gaps
 
-- A referenced schema's objects are shown, not edited: the table editor
-  on stored references and the hand-off to a linked project are PR 4b.
+- A referenced schema's objects have no hover buttons here
+  (`NO_ACTIONS`): `objectAction` names no reference, so Edit Table goes
+  through Object Details' header.
 - An entry's `error` (a reference that could not be read) is not shown
   here (the MSM Projects view shows it).
 - A snapshot read that fails (`services.snapshot` rejecting) counts as a

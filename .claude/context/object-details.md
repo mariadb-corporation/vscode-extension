@@ -106,8 +106,7 @@ viewer is [`modeler.md`](modeler.md), its palette
   `docs/plans/referenced-schemas.md`) are schema rows after the
   project's own, in the order msm's listing names them
   (`IMsmDiagramListing.schemaDefinition.referenced_schemas`, no snapshot
-  read to draw them; the user picked sibling rows over one folder,
-  2026-12-16). The `link` codicon (until the user's own icon), the
+  read to draw them; the user picked sibling rows over one folder). The `link` codicon (until the user's own icon), the
   description `stored reference` or `linked project <folder as stored>`,
   `, snapshot older` where msm says the entry is not its file's or
   project's now; an entry msm could not read (`error`) gets the
@@ -118,16 +117,40 @@ viewer is [`modeler.md`](modeler.md), its palette
   (`IMsmProjectPlace.reference`): ids `msmRefSchema:` / `msmRefGroup:` /
   `msmRefObject:<project>:<schema lower case>:...`, context values
   `mariadbMsmRefSchema.stored` / `.linked`, `mariadbMsmRefObjectGroup.*`,
-  `mariadbMsmRefObject.*`, which no menu matches (the project's
-  patterns are anchored on `^mariadbMsmObject`), no double-click, not
-  dragged. Selected, an object shows in Object Details with `schema` in
-  its ref (`ISchemaObjectRef.schema`, which `objectRefOf` copies from
-  the row's `reference`): read from that schema's entry
+  `mariadbMsmRefObject.*`: none of the project's menus (its patterns
+  are anchored on `^mariadbMsmObject`), only Open Definition (the
+  schema and object rows, and their double-click) and Edit Table... (a
+  table); not dragged. Selected, an object shows in Object Details with
+  `schema` in its ref (`ISchemaObjectRef.schema`, which `objectRefOf`
+  copies from the row's `reference`): read from that schema's entry
   (`referencedSchemaOf`), `where` "Stored reference" or "Linked project
-  <folder>" (`referenceWhere`), no header buttons
-  (`detailsActionsOf` reads the ref's `schema`). The table editor on stored
-  references, Open Definition and the hand-off to a linked project are
-  PR 4b; placing their objects on a diagram PR 4c.
+  <folder>" (`referenceWhere`), a table's header with Edit Table only
+  (`detailsActionsOf` reads the ref's `schema`). Add to Diagram and a
+  drag leave them out (their refs have a `schema`); placing them on a
+  diagram and `msm.import_schema_reference` are PR 4c.
+  - **Where they are kept** (`developmentScript.ts`): a stored
+    reference's file is the entry's `files[0]` under the project's
+    `development/` (`referenceFile`; msm names it
+    `references/<schema>.sql`), a linked project's folder the entry's
+    `project` resolved against the project (`linkedProjectPath`).
+  - **Open Definition** (`ProjectNavigation.#openReferenced`): a stored
+    reference's object in its file (outlined; it names no schema, so the
+    lookup falls back to every schema), its schema row the file itself;
+    a linked project's object and schema in that project's development
+    script.
+  - **Edit Table...** (`editReferencedTable` in `extension.ts`; the tree
+    row, Object Details' header): a stored reference's table opens in
+    the table editor on its file (`reference: true` in the target, see
+    [`table-editor.md`](table-editor.md)); a linked project's in that
+    project, as its own table, the project added to MSM Projects first
+    where it is not listed (`projectAt`, then `addToProjects`; a folder
+    that is no project refused with `notAProject`'s text). The user's
+    call: not read only here. The extension sends no edits for a linked
+    schema; msm's refusal of one ("The schema `<schema>` is kept in the
+    linked project `<absolute path>`; change it there.") is a fallback.
+  msm refuses two `schemaDependencies` whose names differ only in case
+  (and keeps the first of a hand-edited pair), which the row ids and
+  lookups, ignoring case, rely on.
 - **The schema row** reads msm's snapshot (`msm.get_schema_diagrams`, the
   `msm-schema/1` row), which is what the diagrams draw and edit against.
   It has all seven kinds of the Connections view (msm keeps the outline's

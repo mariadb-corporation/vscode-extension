@@ -422,6 +422,11 @@ const referencedEntryOf = (entry: unknown): IReferencedSchema | undefined => {
         origin: candidate.origin === "project" ? "project" : "file",
         ...(typeof candidate.project === "string"
             ? { project: candidate.project } : {}),
+        ...(typeof candidate.source_hash === "string"
+            ? { source_hash: candidate.source_hash } : {}),
+        files: list<unknown>(candidate.files).filter((file): file is string => {
+            return typeof file === "string";
+        }),
         tables: candidate.tables,
         views: list(candidate.views),
         routines: list(candidate.routines),
@@ -554,6 +559,12 @@ export interface IReferencedSchema extends ISchemaObjects {
     /** A linked project's folder, as stored. */
     project?: string;
     source_hash?: string | null;
+    /**
+     * The files its objects' `source` numbers: a stored reference's file,
+     * relative to the project's development folder; a linked project's,
+     * relative to that project's.
+     */
+    files?: string[];
     /** Why its objects could not be read; those it had are kept. */
     error?: string;
 }

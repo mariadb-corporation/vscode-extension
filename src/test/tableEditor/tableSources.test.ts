@@ -32,6 +32,7 @@ import {
     PartlyAppliedError,
     projectOnlineAlter,
     ProjectTableSource,
+    REFERENCE_PREVIEW_NOTE,
     type IOnlineAlterOutcome,
 } from "../../tableEditor/tableSources.js";
 
@@ -423,4 +424,86 @@ describe("ProjectTableSource, a new table", () => {
         expect(calls).toEqual([["edit", ["add_table", "set_table_options"]]]);
         expect(source.table).toBe("orders");
     });
+});
+
+describe("ProjectTableSource, a stored reference's table", () => {
+    /** A project whose own orders is another table than Sakila's. */
+    const snapshot = (entry: Record<string, unknown> = {}) => {
+        return { schema: "shop", source_hash: "sha256:own",
+            tables: [{ name: "orders", columns: [{ name: "x" }] }],
+            referenced_schemas: [{ name: "Sakila", origin: "file",
+                source_hash: "sha256:ref", files: ["references/sakila.sql"],
+                tables: [{ name: "orders", columns: [{ name: "id" }] },
+                    { name: "film", columns: [{ name: "film_id" }] }],
+                ...entry }] } as unknown as ISchemaDefinition;
+    };
+
+    const referenceSetUp = (entry?: Record<string, unknown>) => {
+        const calls: unknown[][] = [];
+        const source = new ProjectTableSource("sakila", "orders", {
+            snapshot: () => { return Promise.resolve(snapshot(entry)); },
+            edit: (edits, baseHash) => {
+                calls.push(["edit", edits.length, baseHash]);
+
+                return Promise.resolve([]);
+            },
+            scriptFile: () => {
+                return Promise.resolve("/p/development/references/sakila.sql");
+            },
+            lsp: fakeLsp([ALTER]).lsp,
+            readText: () => { return Promise.resolve(""); },
+            reference: true,
+            // Not asked: nothing deploys a reference.
+            onlineAlter: {
+                get: () => { return Promise.reject(new Error("asked")); },
+                set: () => { return Promise.reject(new Error("asked")); },
+            },
+        });
+
+        return { source, calls };
+    };
+
+    it("reads the table and the keys' tables of the reference's entry, "
+        + "with no online ALTER TABLE", async () => {
+        const data = await referenceSetUp().source.read();
+
+        expect(data.table.columns).toEqual([{ name: "id" }]);
+        expect(data.tables).toEqual({ orders: ["id"], film: ["film_id"] });
+        expect(data.triggers).toEqual([]);
+        expect(data.onlineAlter).toBeUndefined();
+        expect(data.onlineAlterProblem).toBeUndefined();
+    });
+
+    it("saves against the entry's hash, and previews what its file gets",
+        async () => {
+            const { source, calls } = referenceSetUp();
+            const preview = await source.preview([RENAME]);
+            expect(preview.statements).toEqual([ALTER.sql]);
+            expect(preview.notes).toEqual([REFERENCE_PREVIEW_NOTE]);
+
+            await source.apply([RENAME]);
+            expect(calls).toEqual([["edit", 1, "sha256:ref"]]);
+            expect(source.table).toBe("purchases");
+        });
+
+    it("saves nothing where its entry could not be read, or has no file",
+        async () => {
+            const unread = referenceSetUp({ error: "SOURCE in the file" });
+            await expect(unread.source.apply([RENAME])).rejects
+                .toThrow(/could not be read: SOURCE in the file/u);
+            const fileless = referenceSetUp({ source_hash: null });
+            await expect(fileless.source.apply([RENAME])).rejects
+                .toThrow(/no file of the stored reference sakila/u);
+            expect([...unread.calls, ...fileless.calls]).toEqual([]);
+
+            const gone = new ProjectTableSource("hr", "staff", {
+                snapshot: () => { return Promise.resolve(snapshot()); },
+                edit: () => { return Promise.resolve([]); },
+                scriptFile: () => { return Promise.resolve(undefined); },
+                lsp: fakeLsp([]).lsp,
+                reference: true,
+            });
+            await expect(gone.read()).rejects
+                .toThrow(/does not reference the schema hr/u);
+        });
 });

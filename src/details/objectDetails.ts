@@ -202,16 +202,18 @@ export const DETAILS_ACTIONS: Record<DetailsAction,
  *            project references, which is changed where it is kept.
  *
  * @returns The actions its header offers: a table is edited, live or in
- *          a project; a live table's or view's rows are selected; nothing
- *          of a referenced schema.
+ *          a project; a live table's or view's rows are selected; of a
+ *          referenced schema, a table is edited where it is kept.
  */
 export const detailsActionsOf = (
     place: SchemaObjectPlace,
     ref: Pick<ISchemaObjectRef, "type" | "schema">,
 ): DetailsAction[] => {
     const { type } = ref;
+    // Another schema a project references: a stored reference's table is
+    // edited in its file, a linked project's in that project.
     if (ref.schema !== undefined) {
-        return [];
+        return "projectPath" in place && type === "table" ? ["editTable"] : [];
     }
 
     return [

@@ -16,6 +16,14 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   there and on the Overview's project page, and a click shows one in
   Object Details. On diagrams, a referenced schema's views and sequences
   are drawn from its objects as its tables are, titled `schema.name`.
+- **Editing referenced tables.** Edit Table... on a stored reference's
+  table, in the MSM Projects view or Object Details, opens the table
+  editor on the reference's file; Save changes the file through msm and
+  keeps no update script. A linked project's table opens in that
+  project, which is added to the MSM Projects view where it is not
+  listed. Open Definition (and a double-click) on a referenced schema
+  or object opens its statement in the reference's file or the linked
+  project's script.
 
 ## [26.12.2] - 2026-12-15
 

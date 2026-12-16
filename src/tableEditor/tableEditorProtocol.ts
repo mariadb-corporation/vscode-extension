@@ -32,7 +32,13 @@ export type TableEditorTarget =
     | { kind: "connection"; connection: string; schema: string; table: string }
     | { kind: "project"; projectPath: string; schema: string;
         /** "" for a new table, until its Save made it. */
-        table: string };
+        table: string;
+        /**
+         * The table is a stored reference's (the project's
+         * `schemaDependencies`), `schema` naming it: kept in its file
+         * under `development/references/`, not the project's script.
+         */
+        reference?: boolean };
 
 /** A collation the column editor offers, with its character set. */
 export interface ICollationChoice {
@@ -96,7 +102,8 @@ export const tableEditorKey = (target: TableEditorTarget): string => {
     // apart: the folder's name until msm's model says it.
     const where = target.kind === "connection"
         ? `connection:${target.connection}|${target.schema}`
-        : `project:${target.projectPath}`;
+        : `project:${target.projectPath}${target.reference === true
+            ? `|ref:${target.schema.toLowerCase()}` : ""}`;
 
     return `${where}|${target.table.toLowerCase()}`;
 };
