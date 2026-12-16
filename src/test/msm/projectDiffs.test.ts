@@ -205,4 +205,51 @@ describe("ProjectDiffs", () => {
         await checking;
         expect(diffs.get(PROJECT)?.diff.stale).toBeUndefined();
     });
+
+    it("takes the hash msm compared over the snapshot the extension read, "
+        + "and watches the own schema at once", async () => {
+        // msm compared h5; the tree's snapshot read later still says h4.
+        bases.set(`${PROJECT}|`, { watch: PROJECT, hash: "h4" });
+        diffs.set(PROJECT, undefined, { comparison: SERVER,
+            diff: diagramDiffOf(SERVER, { ...REPORT, source_hash: "h5" }) });
+        // A change before the read settles is not lost.
+        bases.set(`${PROJECT}|`, { watch: PROJECT, hash: "h6" });
+        await diffs.projectChanged(PROJECT);
+        expect(diffs.get(PROJECT)?.diff.stale).toBe(true);
+
+        // Not made stale by a cache older than the compare.
+        bases.set(`${PROJECT}|`, { watch: PROJECT, hash: "h4" });
+        diffs.set(PROJECT, undefined, { comparison: SERVER,
+            diff: diagramDiffOf(SERVER, { ...REPORT, source_hash: "h5" }) });
+        await flush();
+        bases.set(`${PROJECT}|`, { watch: PROJECT, hash: "h5" });
+        await diffs.projectChanged(PROJECT);
+        expect(diffs.get(PROJECT)?.diff.stale).toBeUndefined();
+    });
+
+    it("keeps the snapshot's hash for a referenced schema, whatever msm "
+        + "compared", async () => {
+        // msm hashes the linked project's development; the check reads its
+        // snapshot's hash, which a change elsewhere leaves as it is.
+        const LINKED = "/work/hr.msm.project";
+        const reference: DiffComparison = { ...SERVER, schema: "hr",
+            reference: "hr" };
+        bases.set(`${PROJECT}|hr`, { watch: LINKED, hash: "s1" });
+        diffs.set(PROJECT, "hr", { comparison: reference,
+            diff: diagramDiffOf(reference, { ...REPORT,
+                source_hash: "d1" }) });
+        await flush();
+        await diffs.projectChanged(LINKED);
+        expect(diffs.get(PROJECT, "hr")?.diff.stale).toBeUndefined();
+    });
+
+    it("takes a null hash from msm for none", async () => {
+        bases.set(`${PROJECT}|`, { watch: PROJECT });
+        diffs.set(PROJECT, undefined, { comparison: SERVER,
+            diff: diagramDiffOf(SERVER, { ...REPORT,
+                source_hash: null as unknown as string }) });
+        await flush();
+        await diffs.projectChanged(PROJECT);
+        expect(diffs.get(PROJECT)?.diff.stale).toBeUndefined();
+    });
 });
