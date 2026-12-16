@@ -702,8 +702,8 @@ export class MsmProjectsTreeProvider
      *
      * @returns The other listed projects whose snapshots link a schema to
      *          it, as their listings - read once until the next refresh -
-     *          name them. One that cannot be listed, or whose entry names
-     *          no folder, is left out.
+     *          name them. One that cannot be listed is left out, and so
+     *          is an entry that names no folder.
      */
     public async linking(projectPath: string): Promise<string[]> {
         const linked = resolve(projectPath);
@@ -716,8 +716,13 @@ export class MsmProjectsTreeProvider
                     const listing = await this.#listingOf(project.projectPath);
                     const links = (listing?.schemaDefinition?.referenced_schemas
                         ?? []).some((entry) => {
-                        return linkedProjectPath(project.projectPath, entry)
-                            === linked;
+                        try {
+                            return linkedProjectPath(project.projectPath,
+                                entry) === linked;
+                        } catch {
+                            // An entry naming no folder; the others count.
+                            return false;
+                        }
                     });
 
                     return links ? project.projectPath : undefined;

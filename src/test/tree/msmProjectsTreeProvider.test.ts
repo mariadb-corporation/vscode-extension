@@ -699,6 +699,21 @@ describe("the MSM Projects view", () => {
                 .toEqual([]);
         });
 
+    it("still names a project linking a schema where another of its "
+        + "entries names no folder", async () => {
+        REFERENCED.unshift({ name: "odd", origin: "project", tables: 0,
+            current: false });
+        try {
+            const fake = setUp([listed("/w/refs.msm.project"),
+                listed("/w/hr.msm.project")]);
+
+            expect(await fake.tree.linking("/w/hr.msm.project"))
+                .toEqual(["/w/refs.msm.project"]);
+        } finally {
+            REFERENCED.shift();
+        }
+    });
+
     it("shows no diagrams where the MariaDB Shell has none", async () => {
         const logs: string[] = [];
         const tree = new MsmProjectsTreeProvider({
