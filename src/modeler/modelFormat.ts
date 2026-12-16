@@ -714,6 +714,13 @@ export interface IDiffReport {
     /** Whether the project's snapshot matches its development script. */
     snapshot_current?: boolean;
     /**
+     * The hash of the development side compared: the own snapshot's
+     * `source_hash`, a stored reference's file's, a linked project's
+     * development's; none without a development side, or from an msm
+     * before mariadb-shell-plugins #206.
+     */
+    source_hash?: string;
+    /**
      * The schema the project references that was compared, where one was:
      * a stored reference's file, or a linked project.
      */

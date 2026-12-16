@@ -174,10 +174,15 @@ connections without changing the diagram.
   project not in the MSM Projects view has no watcher: its changes go
   unnoticed. A project moved takes its diffs along, and the diffs
   watching it (its own or a linking project's, even where it has none)
-  watch it where it is now. The basis is read after the compare, from
-  the view's cached snapshot: a change landing in between can be missed
-  or counted, until msm's compare reports the hash it read. Nothing
-  persists: a restart drops them.
+  watch it where it is now. The own schema's hash is the one msm's
+  compare reports (`IDiffReport.source_hash`, mariadb-shell-plugins #206:
+  the snapshot compared), watched as soon as the diff is set. A
+  referenced schema's reported hash (a stored reference's file, a linked
+  project's development) is not the hash `basisOf` reads back, so its
+  diff keeps `basisOf`'s hash and folder. From an msm before #206 the own
+  schema's hash too is read after the compare from the view's cached
+  snapshot, and a change landing in between can be missed or counted. Nothing persists: a
+  restart drops them.
 
 ## Protocol
 

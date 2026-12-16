@@ -173,6 +173,17 @@ describe("schema diff", () => {
         expect(fixed.diff.equal).toBe(true);
     });
 
+    it("keeps the hash the comparison of some objects compared", () => {
+        const merged = mergeDiffReports(report({ source_hash: "h1" }),
+            report({ partial: true, source_hash: "h2" }), { tables: ["t"] });
+        expect(merged.source_hash).toBe("h2");
+
+        // From an msm that does not say it: the whole report's.
+        expect(mergeDiffReports(report({ source_hash: "h1" }),
+            report({ partial: true }), { tables: ["t"] }).source_hash)
+            .toBe("h1");
+    });
+
     it("reads back only a comparison it kept", () => {
         expect(comparisonOf({ kind: "release", version: "1.0.0" }))
             .toEqual({ kind: "release", version: "1.0.0" });

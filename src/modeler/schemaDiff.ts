@@ -335,6 +335,9 @@ export const mergeDiffReports = (
         ...partial.version === undefined ? {} : { version: partial.version },
         ...partial.snapshot_current === undefined
             ? {} : { snapshot_current: partial.snapshot_current },
+        // The hash of what was compared last: the edited snapshot's.
+        ...typeof partial.source_hash === "string"
+            ? { source_hash: partial.source_hash } : {},
         partial: false,
         diff,
         uncertain,
