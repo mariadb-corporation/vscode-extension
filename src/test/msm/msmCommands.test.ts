@@ -29,7 +29,6 @@ import type {
     IMsmLiveSchema,
     IMsmProjectInfo,
 } from "../../mcp/msmApi.js";
-import { msmToolArgs } from "../../mcp/msmApi.js";
 import type { ITaskState } from "../../mcp/taskApi.js";
 import {
     changedDetails,
@@ -1133,10 +1132,6 @@ describe("Deploy Schema", () => {
             projectPath: PROJECT, connectionId: `id-of-${SERVER}`,
             version: "0.9.0", backup: true, checkReferences: true,
         });
-        expect(msmToolArgs.deploySchema({ projectPath: PROJECT,
-            connectionId: "c", checkReferences: true })).toEqual({
-            connection_id: "c", schema_project_path: PROJECT,
-            check_references: true });
     });
 
     it("brings up the connection's actions where a deploy fails", async () => {

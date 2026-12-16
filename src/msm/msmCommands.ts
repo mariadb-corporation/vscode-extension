@@ -523,7 +523,7 @@ export const projectContext = (
         missingDeploymentScripts: info.missingDeploymentScripts,
         unreleasedDeploymentScripts: info.unreleasedDeploymentScripts,
         schemaDevelopmentFilePath: info.schemaDevelopmentFilePath,
-        checkReferences: info.checkReferences === true,
+        checkReferences: info.checkReferences ?? false,
     };
 };
 

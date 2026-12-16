@@ -277,13 +277,14 @@ describe("MsmApi", () => {
 
         expect(await new MsmApi(caller).deploySchema({
             projectPath: PROJECT, connectionId: "c1", version: "1.0.0",
-            backup: true, backupDirectory: "/backups",
+            backup: true, backupDirectory: "/backups", checkReferences: true,
         })).toBe("Schema sakila 1.0.0 deployed.");
         expect(caller.calls).toEqual([{
             name: "msm.deploy_schema",
             args: {
                 connection_id: "c1", schema_project_path: PROJECT,
                 version: "1.0.0", backup: true, backup_directory: "/backups",
+                check_references: true,
             },
             timeoutMs: MSM_DEPLOY_TIMEOUT_MS,
         }]);
