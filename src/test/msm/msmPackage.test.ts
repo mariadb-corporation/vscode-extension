@@ -29,6 +29,7 @@ import {
 import { MRS_ADD_OBJECT_COMMANDS } from "../../mrs/mrsCommands.js";
 import { MSM_NAVIGATION_COMMANDS } from "../../msm/projectNavigation.js";
 import { MSM_REFERENCE_COMMANDS } from "../../msm/referenceImport.js";
+import { MSM_COMPARE_COMMANDS } from "../../msm/schemaCompare.js";
 import { MSM_FOLDER_COMMANDS } from "../../msm/msmProjectsCommands.js";
 import {
     MSM_ADD_COMMANDS,
@@ -179,7 +180,8 @@ describe("the MariaDB Schema Management menu", () => {
             ...Object.values(MSM_DELETE_COMMANDS),
             ...Object.values(MSM_NAVIGATION_COMMANDS),
             ...Object.values(MSM_TEMPLATE_COMMANDS),
-            ...Object.values(MSM_REFERENCE_COMMANDS), MSM_IMPORT_COMMAND,
+            ...Object.values(MSM_REFERENCE_COMMANDS),
+            ...Object.values(MSM_COMPARE_COMMANDS), MSM_IMPORT_COMMAND,
             MSM_ROW_CLICK_COMMAND];
         expect(commands.filter((entry) => {
             return entry.command.startsWith("mariadb.msm.");
@@ -329,10 +331,18 @@ describe("the MSM Projects view's menus", () => {
         expect(onRow("mariadbMsmSchema", true)).toEqual([
             MSM_SCHEMA_COMMANDS.updateSnapshot,
             MSM_NAVIGATION_COMMANDS.openDefinition]);
-        expect(onRow("mariadbMsmSchema", false)).toEqual([
+        const ownMenu = [
             MSM_SCHEMA_COMMANDS.updateSnapshot, MSM_DIAGRAM_COMMANDS.create,
-            MSM_REFERENCE_COMMANDS.import, MSM_SCHEMA_COMMANDS.rename, "mariadb.mrs.addSchema",
-            MSM_NAVIGATION_COMMANDS.openDefinition]);
+            MSM_REFERENCE_COMMANDS.import, MSM_COMPARE_COMMANDS.compare,
+            MSM_SCHEMA_COMMANDS.rename, "mariadb.mrs.addSchema",
+            MSM_NAVIGATION_COMMANDS.openDefinition];
+        expect(onRow("mariadbMsmSchema", false)).toEqual(ownMenu);
+        // A schema compared offers the same, and Clear Diff.
+        expect(onRow("mariadbMsmSchema.diffed", true)).toEqual(
+            onRow("mariadbMsmSchema", true));
+        expect(onRow("mariadbMsmSchema.diffed", false)).toEqual([
+            ...ownMenu.slice(0, 4), MSM_COMPARE_COMMANDS.clear,
+            ...ownMenu.slice(4)]);
     });
 
     it("opens a schema's, object's or REST item's statement, and shows a "
@@ -369,10 +379,18 @@ describe("the MSM Projects view's menus", () => {
         }
         // A stored reference is refreshed from a server; a linked
         // project's schema is changed in that project.
+        // Both are compared with a server.
         expect(onRow("mariadbMsmRefSchema.stored", false)).toEqual([
-            MSM_REFERENCE_COMMANDS.refresh,
+            MSM_REFERENCE_COMMANDS.refresh, MSM_COMPARE_COMMANDS.compare,
             MSM_NAVIGATION_COMMANDS.openDefinition]);
-        expect(onRow("mariadbMsmRefSchema.linked", false))
+        expect(onRow("mariadbMsmRefSchema.linked", false)).toEqual([
+            MSM_COMPARE_COMMANDS.compare,
+            MSM_NAVIGATION_COMMANDS.openDefinition]);
+        expect(onRow("mariadbMsmRefSchema.stored.diffed", false)).toEqual([
+            MSM_REFERENCE_COMMANDS.refresh, MSM_COMPARE_COMMANDS.compare,
+            MSM_COMPARE_COMMANDS.clear,
+            MSM_NAVIGATION_COMMANDS.openDefinition]);
+        expect(onRow("mariadbMsmRefSchema.linked.diffed", true))
             .toEqual([MSM_NAVIGATION_COMMANDS.openDefinition]);
         for (const row of ["mariadbMsmRefObject.view",
             "mariadbMsmRefObject.sequence"]) {

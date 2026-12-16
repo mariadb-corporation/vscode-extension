@@ -36,7 +36,7 @@ import type { IMsmCompareOptions, IMsmSchemaEdit } from "../mcp/msmApi.js";
 import { nameOf, routineKind } from "./editTitles.js";
 import {
     differingCount,
-    DIFF_KIND_SINGULAR,
+    diffKindOf,
     DIFF_KINDS,
     kindDiffOf,
     type DiffKind,
@@ -56,8 +56,13 @@ export type DiffComparison =
      * the last release before the development version.
      */
     | { kind: "release"; version: string }
-    /** A project's diagram: development against a server's schema. */
-    | { kind: "server"; connection: string; caption: string; schema: string };
+    /**
+     * A project's diagram: development against a server's schema; a schema
+     * the project references (its stored file, or its linked project)
+     * where `reference` names it.
+     */
+    | { kind: "server"; connection: string; caption: string; schema: string;
+        reference?: string };
 
 /** Where a comparison runs, as the panel's source has it. */
 export type DiffPlace =
@@ -109,7 +114,8 @@ export const compareOptions = (
 
         default: {
             return { expected: "development", actual: "live", connectionId,
-                schema: comparison.schema, projectPath, objects };
+                schema: comparison.schema, projectPath, objects,
+                reference: comparison.reference };
         }
     }
 };
@@ -317,9 +323,7 @@ export const mergeDiffReports = (
     }
     const uncertain: IDiffUncertain[] = [
         ...full.uncertain.filter((entry) => {
-            const kind = DIFF_KINDS.find((each) => {
-                return DIFF_KIND_SINGULAR[each] === entry.kind;
-            });
+            const kind = diffKindOf(entry.kind);
 
             return kind === undefined || !listed(objects, kind, entry.name);
         }),

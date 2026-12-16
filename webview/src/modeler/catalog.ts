@@ -30,6 +30,7 @@ import type {
 import { referencedEntry } from "../../../src/modeler/modelFormat.js";
 import type { ISchemaObjects } from "../../../src/modeler/modelerProtocol.js";
 import type { IMsmSchemaEdit } from "../../../src/mcp/msmApi.js";
+import { sameName } from "../../../src/modeler/objectDiffMarks.js";
 import { applyEdits, type ISchemaObjectLists } from "./schemaEdits.js";
 
 /**
@@ -103,15 +104,7 @@ const byName = <T extends { name: string }>(items: T[]): Map<string, T> => {
     return new Map(items.map((item) => { return [item.name.toLowerCase(), item]; }));
 };
 
-/**
- * @param a A name.
- * @param b Another.
- *
- * @returns Whether they name the same object.
- */
-export const sameName = (a: string | undefined, b: string | undefined): boolean => {
-    return a !== undefined && b !== undefined && a.toLowerCase() === b.toLowerCase();
-};
+export { sameName };
 
 /**
  * @param figure A figure.

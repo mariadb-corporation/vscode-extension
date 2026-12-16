@@ -22,8 +22,9 @@ import type {
     IDiagramDiff,
     IModelDiagram,
 } from "../../../src/modeler/modelFormat.js";
+import { otherOnly, ownOnly } from "../../../src/modeler/objectDiffMarks.js";
 import { counted } from "../../../src/text.js";
-import { diffSummary, otherOnly, ownOnly } from "./diffMarks.js";
+import { diffSummary } from "./diffMarks.js";
 
 /** What the Diff bar shows, and what its buttons do. */
 export interface IDiffBarProps {

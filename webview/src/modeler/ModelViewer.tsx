@@ -454,7 +454,8 @@ export const ModelViewer = (): JSX.Element => {
      * a message with the same diff (a status, a load) paints nothing anew,
      * and a new set is made with it.
      */
-    const diffRef = useRef<{ diff?: IDiagramDiff; applied: string }>({
+    const diffRef = useRef<{ diff?: IDiagramDiff;
+        referenced?: Record<string, IDiagramDiff>; applied: string }>({
         applied: "null" });
     /** The model shown, for the canvas's events, which outlive renders. */
     const loadedRef = useRef<ILoaded>();
@@ -697,6 +698,7 @@ export const ModelViewer = (): JSX.Element => {
                     keepState({ target: message.target });
                     const set = new EerFigureSet({
                         diff: diffRef.current.diff,
+                        referencedDiffs: diffRef.current.referenced,
                         catalog: catalogFromModel(message.model),
                         diagrams: message.model.diagrams,
                         loadIcons,
@@ -869,10 +871,13 @@ export const ModelViewer = (): JSX.Element => {
                             error: message.error,
                             choice: message.choice === true };
                     setDiff(shown);
-                    const applied = JSON.stringify(message.diff ?? null);
+                    const applied = JSON.stringify([message.diff ?? null,
+                        message.referenced ?? null]);
                     if (applied !== diffRef.current.applied) {
-                        diffRef.current = { diff: message.diff, applied };
-                        loadedRef.current?.set.setDiff(message.diff);
+                        diffRef.current = { diff: message.diff,
+                            referenced: message.referenced, applied };
+                        loadedRef.current?.set.setDiff(message.diff,
+                            message.referenced);
                     }
                     break;
                 }
@@ -1127,11 +1132,17 @@ export const ModelViewer = (): JSX.Element => {
         keepState({ navigator: visible });
     };
 
-    /** Hides the diff: the page first, then the panel forgets it. */
+    /**
+     * Hides the diff: the page first, then the panel forgets it. The
+     * referenced schemas' figures keep theirs: the MSM Projects view's,
+     * cleared there.
+     */
     const hideDiff = (): void => {
         setDiff(undefined);
-        diffRef.current = { applied: "null" };
-        loadedRef.current?.set.setDiff(undefined);
+        const { referenced } = diffRef.current;
+        diffRef.current = { referenced,
+            applied: JSON.stringify([null, referenced ?? null]) };
+        loadedRef.current?.set.setDiff(undefined, referenced);
         post({ type: "clearDiff" });
     };
 

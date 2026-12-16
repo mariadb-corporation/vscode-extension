@@ -1410,6 +1410,16 @@
         "category": "MariaDB"
       },
       {
+        "command": "mariadb.msm.compareSchema",
+        "title": "Compare With...",
+        "category": "MariaDB"
+      },
+      {
+        "command": "mariadb.msm.clearSchemaDiff",
+        "title": "Clear Diff",
+        "category": "MariaDB"
+      },
+      {
         "command": "mariadb.msm.prepareRelease",
         "title": "Prepare MSM Release...",
         "category": "MariaDB",
@@ -2391,7 +2401,7 @@
         },
         {
           "command": "mariadb.msm.updateSchemaSnapshot",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmSchema",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmSchema(\\.diffed)?$/",
           "group": "inline@0"
         },
         {
@@ -2491,23 +2501,33 @@
         },
         {
           "command": "mariadb.msm.updateSchemaSnapshot",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmSchema",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmSchema(\\.diffed)?$/",
           "group": "0_msm@0"
         },
         {
           "command": "mariadb.msm.newSchemaDiagram",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmSchema",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmSchema(\\.diffed)?$/",
           "group": "0_msm@1"
         },
         {
           "command": "mariadb.msm.importSchemaReference",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmSchema",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmSchema(\\.diffed)?$/",
           "group": "0_msm@2"
         },
         {
           "command": "mariadb.msm.refreshSchemaReference",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmRefSchema.stored",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmRefSchema\\.stored(\\.diffed)?$/",
           "group": "0_msm@0"
+        },
+        {
+          "command": "mariadb.msm.compareSchema",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsm(Schema|RefSchema\\.(stored|linked))(\\.diffed)?$/",
+          "group": "1_diff@0"
+        },
+        {
+          "command": "mariadb.msm.clearSchemaDiff",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsm(Schema|RefSchema\\.(stored|linked))\\.diffed$/",
+          "group": "1_diff@1"
         },
         {
           "command": "mariadb.msm.openSchemaDiagram",
@@ -2551,7 +2571,7 @@
         },
         {
           "command": "mariadb.msm.renameSchema",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmSchema",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmSchema(\\.diffed)?$/",
           "group": "1_edit@0"
         },
         {
@@ -2566,7 +2586,7 @@
         },
         {
           "command": "mariadb.mrs.addSchema",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmSchema",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmSchema(\\.diffed)?$/",
           "group": "2_rest@0"
         },
         {
@@ -2636,12 +2656,12 @@
         },
         {
           "command": "mariadb.msm.openDefinition",
-          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsm(Schema|Object\\..+|RefSchema\\..+|RefObject\\..+|RestService|RestSchema|RestObject)$/",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsm(Schema(\\.diffed)?|Object\\..+|RefSchema\\..+|RefObject\\..+|RestService|RestSchema|RestObject)$/",
           "group": "inline@9"
         },
         {
           "command": "mariadb.msm.openDefinition",
-          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsm(Schema|Object\\..+|RefSchema\\..+|RefObject\\..+|RestService|RestSchema|RestObject)$/",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsm(Schema(\\.diffed)?|Object\\..+|RefSchema\\..+|RefObject\\..+|RestService|RestSchema|RestObject)$/",
           "group": "0_open@0"
         },
         {
@@ -3025,6 +3045,14 @@
         },
         {
           "command": "mariadb.msm.refreshSchemaReference",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.msm.compareSchema",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.msm.clearSchemaDiff",
           "when": "false"
         },
         {

@@ -39,6 +39,12 @@ import {
 import { OBJECT_TYPES, type ConnectionColor } from "../mcp/types.js";
 import { schemaNameOfFolder } from "../msm/msmFields.js";
 import {
+    diffUriOf,
+    referenceOf,
+    type IObjectRowMark,
+    type IObjectRowPlace,
+} from "../msm/projectDiffs.js";
+import {
     DIAGRAM_FORMAT,
     documentOf,
     referencedSchemaOf,
@@ -375,6 +381,20 @@ export interface IMsmProjectsHost {
      * read: the extension follows their files.
      */
     listed?(projectPaths: string[]): void;
+    /**
+     * @param projectPath A project folder.
+     * @param reference A schema it references; none for its own.
+     *
+     * @returns Whether the schema has a diff its rows are marked with:
+     *          its row then offers Clear Diff.
+     */
+    diffed?(projectPath: string, reference?: string): boolean;
+    /**
+     * @param place An object's row.
+     *
+     * @returns What the row shows of its schema's diff, where it differs.
+     */
+    objectMark?(place: IObjectRowPlace): IObjectRowMark | undefined;
     log(message: string): void;
 }
 
@@ -535,6 +555,14 @@ export class MsmProjectsTreeProvider
         this.#rest.clear();
         this.#diagrams.clear();
         this.relist();
+    }
+
+    /**
+     * Draws the rows again, from what is read already: a diff made or
+     * cleared changes what a schema row offers.
+     */
+    public redraw(): void {
+        this.#onDidChangeTreeData.fire(undefined);
     }
 
     /**
@@ -722,10 +750,19 @@ export class MsmProjectsTreeProvider
             }
 
             case "schema": {
-                return node.referenced === undefined
+                const item = node.referenced === undefined
                     ? schemaItem(node, this.host.resolveIcon)
                     : referencedSchemaItem(node, node.referenced,
                         this.host.resolveIcon);
+                const reference = referenceOf(node);
+                // Marked as git marks the Explorer's files, by the diff.
+                item.resourceUri = diffUriOf({ projectPath: node.projectPath,
+                    reference });
+                if (this.host.diffed?.(node.projectPath, reference) === true) {
+                    item.contextValue = `${item.contextValue}.diffed`;
+                }
+
+                return item;
             }
 
             case "diagrams": {
@@ -746,6 +783,8 @@ export class MsmProjectsTreeProvider
                 const item = new ObjectGroupTreeItem(node, this.host.resolveIcon,
                     node.reference === undefined ? "mariadbMsm" : "mariadbMsmRef");
                 item.id = rowIdOf(node);
+                item.resourceUri = diffUriOf({ projectPath: node.projectPath,
+                    reference: node.reference, objectType: node.objectType });
 
                 return item;
             }
@@ -758,6 +797,18 @@ export class MsmProjectsTreeProvider
                     node.reference === undefined ? "mariadbMsm" : "mariadbMsmRef");
                 item.id = rowIdOf(node);
                 item.command = rowClick(item, node);
+                // Its diff's letter and icon, never a resourceUri: VS Code
+                // makes a drag of rows with one a drag of resources, whose
+                // editor drop overlay takes a drop onto a diagram.
+                const mark = this.host.objectMark?.({
+                    projectPath: node.projectPath, reference: node.reference,
+                    objectType: node.objectType, name: node.name });
+                if (mark !== undefined) {
+                    item.description = mark.letter;
+                    item.iconPath = mark.icon;
+                    item.tooltip = typeof item.tooltip === "string"
+                        ? `${item.tooltip}\n${mark.tooltip}` : mark.tooltip;
+                }
 
                 return item;
             }

@@ -26,6 +26,7 @@ import type {
     IMsmListedProject,
     IMsmProjectDetails,
 } from "../../mcp/msmApi.js";
+import { diffRowOf } from "../../msm/projectDiffs.js";
 import { McpToolError } from "../../mcp/protocol.js";
 import { parseSchemaObjectUris } from "../../modeler/modelerProtocol.js";
 import type { IFolderMemento } from "../../tree/customFolders.js";
@@ -41,6 +42,7 @@ import {
     projectLabel,
     type IMsmFileNode,
     type IMsmFolderNode,
+    type IMsmProjectsHost,
     type IMsmRestDefinition,
     type IMsmProjectNode,
     type MsmProjectsNode,
@@ -51,6 +53,7 @@ import {
     DataTransferItem,
     errorMessages,
     resetVscodeMock,
+    ThemeIcon,
     TreeItemCollapsibleState,
     Uri,
 } from "../mocks/vscode.js";
@@ -120,6 +123,8 @@ const setUp = (
     memento?: IFolderMemento,
     restDefinition?: (projectPath: string) =>
     Promise<IMsmRestDefinition | undefined>,
+    diffed?: (projectPath: string, reference?: string) => boolean,
+    objectMark?: IMsmProjectsHost["objectMark"],
 ): IFake => {
     const updates: Array<[string, IMsmProjectDetails]> = [];
     const api = {
@@ -192,6 +197,8 @@ const setUp = (
         log: () => { /* not looked at */ },
         memento,
         ...(restDefinition === undefined ? {} : { restDefinition }),
+        ...(diffed === undefined ? {} : { diffed }),
+        ...(objectMark === undefined ? {} : { objectMark }),
     });
 
     return { tree, updates, projects };
@@ -571,6 +578,41 @@ describe("the MSM Projects view", () => {
         expect(parseSchemaObjectUris(draggedObjects.take() ?? "")).toEqual([{
             place: { projectPath: project },
             ref: { type: "table", name: "actor", schema: "Sakila" } }]);
+    });
+
+    it("gives the schemas' and folders' rows the uris their diff marks "
+        + "them by, an object differing its letter and icon, and a schema "
+        + "compared Clear Diff", async () => {
+        const project = makeProject(root, "refs");
+        const icon = new ThemeIcon("diff-modified");
+        const fake = setUp([listed(project)], undefined, undefined,
+            (_projectPath, reference) => { return reference === "Sakila"; },
+            (place) => {
+                return place.name === "actor" ? { letter: "M",
+                    icon: icon as never, tooltip: "differs" } : undefined;
+            });
+        const [node] = await fake.tree.getChildren();
+        const [, shop, sakila] = await fake.tree.getChildren(node);
+        const own = fake.tree.getTreeItem(shop);
+        expect(own.contextValue).toBe("mariadbMsmSchema");
+        expect(diffRowOf(own.resourceUri as never)).toEqual(
+            { projectPath: project });
+        const stored = fake.tree.getTreeItem(sakila);
+        expect(stored.contextValue).toBe("mariadbMsmRefSchema.stored.diffed");
+        const [tables] = await fake.tree.getChildren(sakila);
+        expect(diffRowOf(fake.tree.getTreeItem(tables).resourceUri as never))
+            .toEqual({ projectPath: project, reference: "Sakila",
+                objectType: "table" });
+        // No object row has a uri: VS Code would drag it as a resource,
+        // not onto a diagram.
+        const [actor, film] = await fake.tree.getChildren(tables);
+        const marked = fake.tree.getTreeItem(actor);
+        expect(marked.resourceUri).toBeUndefined();
+        expect(marked).toMatchObject({ description: "M", iconPath: icon,
+            tooltip: "differs" });
+        const plain = fake.tree.getTreeItem(film);
+        expect(plain.resourceUri).toBeUndefined();
+        expect(plain.description).toBeUndefined();
     });
 
     it("lists a project's diagrams first, right below the project, which "

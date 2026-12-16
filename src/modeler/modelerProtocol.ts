@@ -366,6 +366,9 @@ export type ModelerHostMessage =
      * `choice` where there is more than one thing to compare with (a
      * project's diagram): Compare With is offered only then, as a live
      * schema's diagram is only ever compared with its own deployment.
+     * `referenced`: the diffs of schemas the project references, made in
+     * the MSM Projects view, by lower-cased name: their figures are marked
+     * with them, whether the project's own diff is shown or not.
      */
     | { type: "diff"; diff?: IDiagramDiff; busy?: string; error?: string;
-        choice?: boolean };
+        choice?: boolean; referenced?: Record<string, IDiagramDiff> };

@@ -38,6 +38,7 @@ import {
     TABLE_FIGURE,
     VIEW_FIGURE,
 } from "../../../src/modeler/modelFormat.js";
+import type { DiffMark } from "../../../src/modeler/objectDiffMarks.js";
 import type { IRect } from "../../../src/modeler/pageSettings.js";
 import type { IDiagramTheme } from "../canvas/theme.js";
 import { primaryKeyColumns, referencedObject } from "./catalog.js";
@@ -82,12 +83,6 @@ export type CardItemKind = "title" | "heading" | "column" | "index"
 export type CardIcon = "table" | "view" | "routine" | "primaryKey"
     | "notNull" | "nullable" | "index" | "foreignKey" | "trigger" | "event"
     | "sequence" | "rest";
-
-/**
- * How a diff view marks a line: it differs, only the newer side has it,
- * one side lacks it, or it may only be written differently.
- */
-export type DiffMark = "changed" | "added" | "dropped" | "uncertain";
 
 /** What a card's title is marked with in a diff view. */
 export interface ICardDiff {

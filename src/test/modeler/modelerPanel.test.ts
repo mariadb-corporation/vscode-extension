@@ -23,6 +23,7 @@ import type {
     IMsmSchemaEdit,
 } from "../../mcp/msmApi.js";
 import type {
+    IDiagramDiff,
     IDiagramDocument,
     IDiffReport,
     ISchemaModel,
@@ -43,6 +44,8 @@ import type {
     ISchemaEditOutcome,
 } from "../../modeler/modelSources.js";
 import { DiagramViews } from "../../modeler/diagramViews.js";
+import { diagramDiffOf, type DiffComparison } from "../../modeler/schemaDiff.js";
+import type { IProjectDiffs } from "../../msm/projectDiffs.js";
 import { memoryMemento } from "../../tree/customFolders.js";
 import { DEFAULT_PAGE_SETTINGS } from "../../modeler/pageSettings.js";
 import {
@@ -847,6 +850,152 @@ describe("ModelerPanel diff", () => {
             + "development script");
         expect(updates).toEqual(["/p/shop.msm.project"]);
         expect(calls).toHaveLength(2);
+        panel.dispose();
+    });
+
+    it("shares its project's diff with the MSM Projects view, and shows the "
+        + "view's: its own schema's, and the referenced ones' on their "
+        + "figures", async () => {
+        const { host, calls } = diffHost([{ ...DIFF, expected: "1.0.0",
+            actual: "development" }]);
+        const kept: { own?: { comparison: DiffComparison;
+            diff: IDiagramDiff }; referenced: Record<string, IDiagramDiff> } =
+            { referenced: {} };
+        const shown: string[] = [];
+        host.diff = { ...host.diff!,
+            shown: (projectPath, comparison, diff) => {
+                shown.push(projectPath);
+                kept.own = { comparison, diff };
+            },
+            kept: () => { return kept; } };
+        quickPickAnswers.push("$(history) Previous Release");
+        ModelerPanel.show(extensionUri as never, projectSource(), "Main",
+            host);
+        const panel = lastPanel();
+        await ready(panel);
+        (panel.webview as MockWebview).receive({ type: "requestDiff" });
+        await flush();
+        expect(shown).toEqual(["/p/shop.msm.project"]);
+
+        // Its own diff put back: nothing new to show but the referenced.
+        const server: DiffComparison = { kind: "server", connection: "c",
+            caption: "Staging", schema: "sakila", reference: "sakila" };
+        const sakila = diagramDiffOf(server, { schema: "sakila",
+            equal: false, diff: { tables: { added: ["film"] } },
+            uncertain: [] });
+        kept.referenced = { sakila };
+        ModelerPanel.diffsChanged("project:shop");
+        const last = posted(panel).at(-1);
+        expect(last?.type === "diff" && last.referenced).toEqual({ sakila });
+        expect(last?.type === "diff" && last.diff?.against)
+            .toBe("release 1.0.0");
+
+        // The view compared the own schema: the diagram shows that.
+        const release = { kind: "release", version: "previous" } as const;
+        kept.own = { comparison: release, diff: diagramDiffOf(release,
+            { ...DIFF, expected: "0.9.0", actual: "development" }) };
+        ModelerPanel.diffsChanged("project:shop");
+        const adopted = posted(panel).at(-1);
+        expect(adopted?.type === "diff" && adopted.diff?.against)
+            .toBe("release 0.9.0");
+        expect(calls).toHaveLength(1);
+        panel.dispose();
+    });
+
+    /**
+     * @param diff A diff host.
+     *
+     * @returns What the MSM Projects view keeps of the project, filled by
+     *          the host's `shown`.
+     */
+    const keepShown = (diff: IModelerHost): IProjectDiffs => {
+        const kept: IProjectDiffs = { referenced: {} };
+        diff.diff = { ...diff.diff!,
+            shown: (_projectPath, comparison, shownDiff) => {
+                kept.own = { comparison, diff: shownDiff };
+                ModelerPanel.diffsChanged("project:shop");
+            },
+            kept: () => { return kept; } };
+
+        return kept;
+    };
+
+    it("posts its compare's diff once, and takes no diff it hid back from "
+        + "the MSM Projects view", async () => {
+        const { host: diff } = diffHost([{ ...DIFF, expected: "1.0.0",
+            actual: "development" }]);
+        keepShown(diff);
+        quickPickAnswers.push("$(history) Previous Release");
+        ModelerPanel.show(extensionUri as never, projectSource(), "Main",
+            diff);
+        const panel = lastPanel();
+        await ready(panel);
+        (panel.webview as MockWebview).receive({ type: "requestDiff" });
+        await flush();
+        expect(posted(panel).filter((message) => {
+            return message.type === "diff" && message.diff !== undefined;
+        })).toHaveLength(1);
+
+        (panel.webview as MockWebview).receive({ type: "clearDiff" });
+        await flush();
+        ModelerPanel.diffsChanged("project:shop");
+        const last = posted(panel).at(-1);
+        expect(last?.type === "diff" && last.diff).toBeFalsy();
+        (panel.webview as MockWebview).receive({ type: "ready" });
+        await flush();
+        expect(posted(panel).at(-1)?.type).toBe("load");
+        panel.dispose();
+    });
+
+    it("drops an edit's re-compare where the view compared with something "
+        + "else meanwhile", async () => {
+        const from = projectSource(() => {
+            return Promise.resolve({ model: { ...model, schema: "shop",
+                sourceHash: "sha256:two" }, notes: [] });
+        });
+        const { host: diff, calls } = diffHost([{ ...DIFF, expected: "1.0.0",
+            actual: "development" }]);
+        const kept = keepShown(diff);
+        let answer: (report: IDiffReport) => void = () => { /* set below */ };
+        const api = await diff.diff!.msmApi();
+        diff.diff = { ...diff.diff!, msmApi: () => {
+            return Promise.resolve({ ...api,
+                compareSchema: (options: IMsmCompareOptions) => {
+                    if (options.objects === undefined) {
+                        return api.compareSchema(options);
+                    }
+                    calls.push(options);
+
+                    return new Promise<IDiffReport>((resolve) => {
+                        answer = resolve;
+                    });
+                } } as IMsmApi);
+        } };
+        quickPickAnswers.push("$(history) Previous Release");
+        ModelerPanel.show(extensionUri as never, from, "Main", diff);
+        const panel = lastPanel();
+        await ready(panel);
+        (panel.webview as MockWebview).receive({ type: "requestDiff" });
+        await flush();
+        (panel.webview as MockWebview).receive({ type: "schemaEdit",
+            edits: [{ op: "drop_column", table: "orders", column: "note" }] });
+        await flush();
+        await flush();
+        expect(calls).toHaveLength(2);
+
+        // The view compares with a server while the edit's compare runs.
+        const server: DiffComparison = { kind: "server", connection: "c",
+            caption: "Staging", schema: "shop" };
+        kept.own = { comparison: server, diff: diagramDiffOf(server, DIFF) };
+        ModelerPanel.diffsChanged("project:shop");
+        answer({ schema: "shop", equal: true, partial: true, diff: {},
+            uncertain: [] });
+        await flush();
+
+        const last = posted(panel).at(-1);
+        expect(last?.type === "diff" && last.diff?.against).toBe("Staging");
+        expect(last?.type === "diff" && last.diff?.report).toBe(DIFF);
+        expect(kept.own.comparison).toBe(server);
         panel.dispose();
     });
 

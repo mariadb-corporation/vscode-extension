@@ -346,9 +346,9 @@ describe("activate", () => {
             "mariadb.deployments",
             "mariadb.deploymentVendors", "mariadb.msmProjects",
             "mariadb.tasks", "mariadb.objectTemplates"]);
-        // What draws a connection's color on its row, and grays out the
-        // vendors not configured.
-        expect(fileDecorationProviders).toHaveLength(2);
+        // What draws a connection's color on its row, grays out the
+        // vendors not configured, and marks MSM schemas' rows with a diff.
+        expect(fileDecorationProviders).toHaveLength(3);
         const registered = [...registeredCommands.keys()].sort();
         // The REST Service commands are checked against what the package
         // contributes, both ways: one registered and not contributed is
@@ -425,6 +425,8 @@ describe("activate", () => {
             "mariadb.msm.addToProjects",
             "mariadb.msm.addTrigger",
             "mariadb.msm.addView",
+            "mariadb.msm.clearSchemaDiff",
+            "mariadb.msm.compareSchema",
             "mariadb.msm.createProject",
             "mariadb.msm.deleteEvent",
             "mariadb.msm.deleteFunction",

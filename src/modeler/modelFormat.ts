@@ -608,6 +608,18 @@ export const DIFF_KIND_SINGULAR: Readonly<Record<DiffKind, string>> = {
     sequences: "sequence",
 };
 
+/**
+ * @param singular One object of a kind: `table`.
+ *
+ * @returns The kind a diff report lists it under; undefined for one it
+ *          does not compare.
+ */
+export const diffKindOf = (singular: string): DiffKind | undefined => {
+    return DIFF_KINDS.find((kind) => {
+        return DIFF_KIND_SINGULAR[kind] === singular;
+    });
+};
+
 /** A member of an object that differs: a column's type, a view's ALGORITHM. */
 export interface IDiffMemberChange {
     member: string;
@@ -701,6 +713,11 @@ export interface IDiffReport {
     expected_version?: string | null;
     /** Whether the project's snapshot matches its development script. */
     snapshot_current?: boolean;
+    /**
+     * The schema the project references that was compared, where one was:
+     * a stored reference's file, or a linked project.
+     */
+    reference?: { name: string; origin: "file" | "project"; project?: string };
     /** Whether `objects` limited the comparison to some objects. */
     partial?: boolean;
     equal: boolean;
@@ -756,11 +773,23 @@ export const kindDiffOf = (report: IDiffReport,
  */
 export const differingCount = (report: IDiffReport): number => {
     return DIFF_KINDS.reduce((count, kind) => {
-        const diff = kindDiffOf(report, kind);
-
-        return count + (diff.added ?? []).length
-            + (diff.dropped ?? []).length + (diff.changed ?? []).length;
+        return count + kindDifferingCount(report, kind);
     }, 0);
+};
+
+/**
+ * @param report A report.
+ * @param kind A kind of object.
+ *
+ * @returns How many objects of the kind differ: added, dropped and
+ *          changed.
+ */
+export const kindDifferingCount = (report: IDiffReport,
+    kind: DiffKind): number => {
+    const diff = kindDiffOf(report, kind);
+
+    return (diff.added ?? []).length + (diff.dropped ?? []).length
+        + (diff.changed ?? []).length;
 };
 
 /** A diagram's document: one EER diagram, in a notation. */
