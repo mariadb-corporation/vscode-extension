@@ -56,6 +56,8 @@ const REFERENCED: IReferencedSchema[] = [
     { name: "hr", origin: "project", project: "../hr.msm.project",
         files: ["hr_next.sql"], tables: [] },
     { name: "empty", origin: "file", files: [], tables: [] },
+    // A link whose entry lost its folder is no stored reference.
+    { name: "lost", origin: "project", files: [], tables: [] },
 ];
 
 /** A stored reference's file names no schema; a linked script declares it. */
@@ -230,7 +232,8 @@ describe("ProjectNavigation", () => {
             expect(editor(1)).toEqual([LINKED_SCRIPT, 3, 0]);
         });
 
-    it("says so where a reference has no file, or is no longer one",
+    it("says so where a reference has no file, is no longer one, or "
+        + "is a link without its folder",
         async () => {
             await run(MSM_NAVIGATION_COMMANDS.openDefinition, {
                 kind: "object", projectPath: PROJECT, reference: "empty",
@@ -238,11 +241,16 @@ describe("ProjectNavigation", () => {
             await run(MSM_NAVIGATION_COMMANDS.openDefinition, {
                 kind: "object", projectPath: PROJECT, reference: "gone",
                 schema: "gone", objectType: "table", name: "t" });
+            await run(MSM_NAVIGATION_COMMANDS.openDefinition, {
+                kind: "object", projectPath: PROJECT, reference: "lost",
+                schema: "lost", objectType: "table", name: "t" });
 
             expect(errorMessages[0]).toMatch(
                 /no file of the stored reference empty/u);
             expect(errorMessages[1]).toMatch(
                 /does not reference the schema gone/u);
+            expect(errorMessages[2]).toMatch(
+                /links the schema lost to a project, but its snapshot names no folder/u);
             expect(shownEditors).toEqual([]);
         });
 
