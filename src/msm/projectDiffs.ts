@@ -283,19 +283,23 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
         this.#changed(projectPath);
         // The hash msm compared, where it says it (mariadb-shell-plugins
         // #206): a change made since, or a snapshot read before, cannot
-        // stand in for it. The own schema's is watched at once.
+        // stand in for it. Only the own schema's is the hash basisOf reads
+        // back (its snapshot's); a referenced schema's is not (a linked
+        // project's development, a stored reference's file), so it would
+        // mark the diff stale on the first change of anything.
         // A null, as msm may send for none, is no hash.
         const reported: unknown = diff.diff.report.source_hash;
-        const compared = typeof reported === "string" ? reported : undefined;
-        if (compared !== undefined && reference === undefined) {
+        const compared = reference === undefined && typeof reported === "string"
+            ? reported : undefined;
+        if (compared !== undefined) {
             this.#bases.set(diff, { watch: projectPath, hash: compared });
+            return;
         }
         // Where to watch, a linked project's folder; and the hash, as near
         // as the extension can tell, from an msm that does not say it.
         void this.basisOf?.(projectPath, reference).then((basis) => {
             if (basis !== undefined) {
-                this.#bases.set(diff, compared === undefined ? basis
-                    : { ...basis, hash: compared });
+                this.#bases.set(diff, basis);
             }
         }, () => { /* Never marked stale. */ });
     }

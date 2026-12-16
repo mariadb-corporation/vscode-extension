@@ -227,6 +227,22 @@ describe("ProjectDiffs", () => {
         expect(diffs.get(PROJECT)?.diff.stale).toBeUndefined();
     });
 
+    it("keeps the snapshot's hash for a referenced schema, whatever msm "
+        + "compared", async () => {
+        // msm hashes the linked project's development; the check reads its
+        // snapshot's hash, which a change elsewhere leaves as it is.
+        const LINKED = "/work/hr.msm.project";
+        const reference: DiffComparison = { ...SERVER, schema: "hr",
+            reference: "hr" };
+        bases.set(`${PROJECT}|hr`, { watch: LINKED, hash: "s1" });
+        diffs.set(PROJECT, "hr", { comparison: reference,
+            diff: diagramDiffOf(reference, { ...REPORT,
+                source_hash: "d1" }) });
+        await flush();
+        await diffs.projectChanged(LINKED);
+        expect(diffs.get(PROJECT, "hr")?.diff.stale).toBeUndefined();
+    });
+
     it("takes a null hash from msm for none", async () => {
         bases.set(`${PROJECT}|`, { watch: PROJECT });
         diffs.set(PROJECT, undefined, { comparison: SERVER,
