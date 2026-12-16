@@ -101,6 +101,9 @@ export const SANDBOX_PASSWORD = "UiTest_root_1";
 export const SANDBOX_ROW = `localhost:${SANDBOX_PORT}`;
 
 /** The labels on the way to the sandbox's connection. */
+/** The title of the view the sandboxes and REST Daemons are listed in. */
+export const SANDBOXES_VIEW = "Sandboxes & REST Daemons";
+
 export const CONNECTION = ["Sandboxes", `root@127.0.0.1:${SANDBOX_PORT}`];
 
 /**

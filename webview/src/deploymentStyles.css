@@ -104,6 +104,10 @@
     mask-size: contain;
 }
 
+.wizard-image-sandbox {
+    mask-image: url("../../images/light/sandboxDatabase.svg");
+}
+
 .wizard-image-standalone {
     mask-image: url("../../images/light/connectionMariaDB.svg");
 }

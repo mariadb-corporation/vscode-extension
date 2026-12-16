@@ -148,7 +148,7 @@ describe("MSM Projects view", () => {
             // Named by the file dialog.
             assert.equal(await fieldValue(dialog, "schemaName"), SCHEMA);
             await setField(dialog, "copyrightHolder", "UI Test");
-            // On the first page, kept from LLMs unless ticked.
+            // On the first page, ticked: a new project is open to LLMs.
             assert.match(await dialogText(dialog), /Allow MCP Access/u);
             // A license of the project's own, which msm sets once the
             // project is made.
@@ -168,8 +168,8 @@ describe("MSM Projects view", () => {
 
         assert.ok(existsSync(join(projectPath(), "msm.project.json")));
         await waitForAction(/^Created MSM project for schema msm_view/u);
-        // Filed as asked; no MCP access, so only the version beside it.
-        await waitForDescription(["Shop", CAPTION], "0.0.1");
+        // Filed as asked, with MCP access, as a new project has it.
+        await waitForDescription(["Shop", CAPTION], "0.0.1 · MCP");
         await waitForAction(/^Set the custom license of msm_view/u);
         const script = await waitFor(async () => {
             const text = readFileSync(join(projectPath(), "development",
@@ -217,7 +217,7 @@ describe("MSM Projects view", () => {
         }, "the information dialog", SERVER_TIMEOUT);
         await inDialog(title, async (dialog) => {
             assert.match(await dialogText(dialog),
-                /Development Version\s+0\.0\.1/u);
+                /Development Version:\s+0\.0\.1/u);
             await clickButton(dialog, "Close");
         });
         await waitDialogClosed(title);
@@ -235,7 +235,7 @@ describe("MSM Projects view", () => {
             assert.equal(await fieldValue(dialog, "developmentVersion"),
                 "0.0.1");
             await setField(dialog, "developmentVersion", "0.1.0");
-            await setChecked(dialog, "mcpAccess", true);
+            await setChecked(dialog, "mcpAccess", false);
             await selectTab(dialog, "Copyright");
             assert.equal(await fieldValue(dialog, "copyrights.0.yearOfCreation"),
                 YEAR);
@@ -257,8 +257,8 @@ describe("MSM Projects view", () => {
         });
 
         await waitForAction(/^Updated MSM project msm_view/u);
-        // At the top level now, and marked as reachable over MCP.
-        await waitForDescription([CAPTION], "0.1.0 · MCP");
+        // At the top level now, and no longer reachable over MCP.
+        await waitForDescription([CAPTION], "0.1.0");
         // One msm.set_project_settings wrote both, and rewrote the notice.
         const settings = JSON.parse(readFileSync(
             join(projectPath(), "msm.project.json"), "utf8")) as

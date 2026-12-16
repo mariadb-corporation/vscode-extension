@@ -29,9 +29,9 @@ export interface IRedrawable {
  *
  * The views of the two activity bar containers follow each other: a
  * sandbox deployed from the MariaDB Deployments view changes the
- * Sandboxes and REST Daemons views of the MariaDB Shell container, which
- * are hidden meanwhile. VS Code is meant to keep a hidden view's redraw
- * for when it is shown, but a REST Daemons view was seen still empty
+ * Sandboxes & REST Daemons view of the MariaDB Shell container, which is
+ * hidden meanwhile. VS Code is meant to keep a hidden view's redraw for
+ * when it is shown, but the REST Daemons were seen still missing
  * after such a deploy until its Refresh was clicked. So the redraw is
  * made again here, once, when the view comes back.
  *

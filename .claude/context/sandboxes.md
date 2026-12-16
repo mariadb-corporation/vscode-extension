@@ -1,6 +1,7 @@
 # Sandboxes
 
-The Sandboxes view below the Connections view, its Start / Stop / Delete
+The Sandboxes & REST Daemons view below the Connections view (the REST
+Daemon side of it is in [restd.md](restd.md)), a sandbox's Start / Stop / Delete
 buttons, and the New Sandbox dialog.
 
 Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md). The server side -
@@ -29,8 +30,8 @@ MCP plugin's own `context/sandbox.md`.
   walks the sandbox directory and probes every instance, which is slow, and
   the view redraws twice per action. `sandbox.list_instances` is called:
   the first time the view needs it; on the toolbar's **Refresh**
-  (`mariadb.refreshSandboxes` -> `SandboxesTreeProvider.reload()` ->
-  `invalidate()`). Nothing else lists them all. A successful start, stop
+  (`mariadb.refreshSandboxes` -> `RestdTreeProvider.refresh()`, then
+  `SandboxesTreeProvider.reload()` -> `invalidate()`). Nothing else lists them all. A successful start, stop
   or delete patches the kept list. Where only the server knows - the new
   sandbox's version after a deploy (success OR failure, a late failure may
   leave one behind), or where a FAILED start / stop / delete left it -
@@ -107,10 +108,17 @@ MCP plugin's own `context/sandbox.md`.
   busy. An action under way puts `loading~spin` and `starting…` /
   `stopping…` / `deleting…` on the row; a second action on it is refused.
   The view is listed again after every action, success or failure.
-- **Welcome content** switches on `mariadb.sandboxesView` (looking /
-  installing / failed / listed), worked out as the Connections view's is -
-  by the same `ViewStateTracker` (`src/tree/viewState.ts`), one instance
-  per view.
+- **Welcome content** switches on `mariadb.sandboxesAndDaemonsView`
+  (looking / installing / failed / listed; the merged view's provider
+  owns it), worked out as the Connections view's is - by the same
+  `ViewStateTracker` (`src/tree/viewState.ts`), one instance per view.
+  The listed text offers New Sandbox… and New REST Daemon…. Each list
+  that fails is logged and the other shown where it has rows; the view
+  says it failed only where nothing could be listed (the sandboxes failed
+  and no daemon came, or the daemons failed and there is no sandbox), so
+  it never claims none has been set up. Shown again, the view lists the
+  daemons afresh (`redrawWhenShown` on `RestdTreeProvider.refresh`), as
+  the old REST Daemons view did after a deploy made while it was hidden.
   A failed listing is LOGGED, not notified: the welcome content says so
   with Show Log and Retry, and the Connections view has already notified
   when the server itself failed. Both views show the startup busy bar.

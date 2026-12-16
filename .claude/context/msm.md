@@ -19,6 +19,7 @@ MCP plugin's `msm` group (`mcp_plugin/lib/msm_functions.py`), which wraps
 | `src/msm/msmCommands.ts` | `MsmCommands`: the dialogs' six commands and the list's four (`MSM_LIST_COMMANDS`), reading the project, the work as `ActionGroup`s (`src/restd/actionGroup.ts`); `msmAction`, one msm call as a one-step action of the General Actions that brings the Actions tab up on a failure (the list's add / remove, and Rename Schema from `extension.ts`); `changedDetails`, what an add or update sends. |
 | `src/msm/msmProjectsCommands.ts` | The MSM Projects view's refresh and folder commands (`MSM_FOLDER_COMMANDS`): New / Rename Folder, Set Folder Color, Remove Folder. |
 | `webview/src/MsmDialog.tsx`, `msm.tsx`, `msmStyles.css`, `vite.msm.config.ts` | The dialog, one component for the five kinds (New and Edit MSM Project in pages, see below); its own bundle, on `dialogStyles.css` as Dump and Load's and New Sandbox's. |
+| `webview/src/msm/ProjectInformation.tsx`, `projectInformation.css` | The Project Information dialog's body - the project's title, its facts and versions in two columns, and its four buttons - which the Overview's MSM Project page shows too (see [overview-project.md](overview-project.md)). |
 | `src/tree/msmProjectsTreeProvider.ts` | The MSM Projects view: folders, projects, and under each project its Diagrams folder first (from the summary of `msm.get_schema_diagrams`; a shell without it, or an `OutdatedMsmError`, shows none and logs it), its schema row (its tables, views and routines from msm's snapshot, see [object-details.md](object-details.md)) and its files; drag and drop; the folders, collapsed folders and folder colors it keeps itself. |
 
 ## The MSM Projects view
@@ -50,7 +51,10 @@ MSM Projects (`mariadb.msmProjects`).
   description is its development version, and ` · MCP` after it where LLMs
   may work on it (the user's call: like a connection row's `· MCP`);
   `missing` for a folder that is gone, which then only offers Remove (inline
-  and in the menu, `contextValue` `mariadbMsmProject.missing`). A colored
+  and in the menu, `contextValue` `mariadbMsmProject.missing`). Its icon
+  is MSM's project image, `msmProject.svg` (light and dark; the user's
+  call, not the `package` codicon), the `warning` codicon for a missing
+  one. A colored
   project carries `colorUriOf(color, "msmProject", path)`, drawn by
   `ConnectionColorDecorations`. A project expands into its folder's files
   (folders first, `node:fs` `readdir`), each with its own `resourceUri` so
@@ -102,7 +106,9 @@ MSM Projects (`mariadb.msmProjects`).
   `unsupported` and `failed`, as it may be a newer shell.
 - **New MSM Project's list settings**: Folder (a `<datalist>` of the view's
   folders), Caption, Color (the swatches of the connection editor), and
-  Allow MCP Access, off by default, which sits on the Project page rather
+  Allow MCP Access, ticked by default (the user's call;
+  `LIST_DEFAULTS`, which only New MSM Project and New MSM Project from
+  Schema start from), which sits on the Project page rather
   than with the others (an agent is refused a project without it, so it is
   where the user starts). All of them go with `msm.create_project`, in
   the one call and the one Actions-tab step (the plugin checks them before

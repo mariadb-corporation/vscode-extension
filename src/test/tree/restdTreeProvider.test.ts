@@ -67,7 +67,8 @@ describe("RestdTreeProvider", () => {
             calls += 1;
 
             return new Promise((resolve) => { pending.push(resolve); });
-        }, () => { /* no log needed */ });
+        }, (name) => { return { light: name, dark: name } as never; },
+        () => { /* no log needed */ });
 
         return {
             provider,

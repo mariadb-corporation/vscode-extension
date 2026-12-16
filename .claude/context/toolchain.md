@@ -171,7 +171,9 @@ confirm any suggestion, sets them on a `wip/release-<version>` branch
 (`update_version.py --version`, `sync:skills -- --release`,
 `MINIMUM_RESTD_VERSION` by hand, `npm version`), and opens the PR. After the merge it builds the merge commit's `.vsix`,
 tags it and attaches it to a GitHub release, then hands that same file to
-the user. The rules it rests on:
+the user. Once the Marketplace lists it, it fast-forwards the public fork
+`MariaDB/vscode-extension` (`fork`) to `main` and gives the fork the same
+tag and release. The rules it rests on:
 
 - **Every input must be published.** The extension installs
   `MINIMUM_SHELL_VERSION` when there is no shell, so a floor above the newest
@@ -198,6 +200,13 @@ the user. The rules it rests on:
   `v<version>` works only for an account that may bypass it (GitHub
   reports "Bypassed rule violations"); anyone else releasing needs that
   bypass first.
+- **The fork `MariaDB/vscode-extension` is a mirror.** Its `main`, tags
+  and GitHub releases follow `origin` and nothing is developed there, so
+  its `main` only ever fast-forwards, never a merge, reset or force push. It
+  is updated after the Marketplace lists the release, so it never offers
+  a version users cannot install yet. Its releases carry the same notes
+  and `.vsix` as `origin`'s. A checkout without the `fork` remote gets it
+  from `/release`.
 - **A Marketplace version is used once**, even after an unpublish, and must
   be a bare `X.Y.Z` (vsce refuses `-rc` suffixes).
 - **Pre-release by default.** A release is stable only with `--stable`,

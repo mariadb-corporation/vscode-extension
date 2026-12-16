@@ -188,9 +188,9 @@ describe("MariaDB Schema Management", () => {
             [SUBMENU, "Show MSM Project Information..."], title);
         await inDialog(title, async (view) => {
             const text = await dialogText(view);
-            assert.match(text, /Development Version\s+0\.0\.1/u);
-            assert.match(text, /Last Release\s+Not released yet/u);
-            assert.match(text, /License\s+MIT/u);
+            assert.match(text, /Development Version:\s+0\.0\.1/u);
+            assert.match(text, /Last Release:\s+Not released yet/u);
+            assert.match(text, /License:\s+MIT/u);
             // Nothing released: nothing to generate or deploy.
             const generate = await view.findWebElement(By.xpath(
                 "//button[normalize-space()='Generate Deployment Script...']"));

@@ -71,7 +71,7 @@ export const DEPLOYMENT_TYPES: Array<IDeploymentChoice<DeploymentType>> = [
         label: "MariaDB Sandbox Instance",
         description: "A MariaDB server on this machine, in the default "
             + "sandbox directory, for development and trying things out.",
-        icon: { codicon: "vm" },
+        icon: { image: "sandbox" },
         available: true,
     },
     {

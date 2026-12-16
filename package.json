@@ -135,13 +135,7 @@
         },
         {
           "id": "mariadb.sandboxes",
-          "name": "Sandboxes",
-          "initialSize": 16
-        },
-        {
-          "id": "mariadb.restDaemons",
-          "name": "REST Daemons",
-          "visibility": "collapsed",
+          "name": "Sandboxes & REST Daemons",
           "initialSize": 16
         },
         {
@@ -259,43 +253,23 @@
       },
       {
         "view": "mariadb.sandboxes",
-        "contents": "Looking for MariaDB sandboxes...",
-        "when": "mariadb.sandboxesView != installing && mariadb.sandboxesView != failed && mariadb.sandboxesView != listed"
+        "contents": "Looking for MariaDB sandboxes and REST Daemons...",
+        "when": "mariadb.sandboxesAndDaemonsView != installing && mariadb.sandboxesAndDaemonsView != failed && mariadb.sandboxesAndDaemonsView != listed"
       },
       {
         "view": "mariadb.sandboxes",
         "contents": "Waiting for the MariaDB Shell to be installed.\n[Show Log](command:mariadb.showMcpServerLog)",
-        "when": "mariadb.sandboxesView == installing"
+        "when": "mariadb.sandboxesAndDaemonsView == installing"
       },
       {
         "view": "mariadb.sandboxes",
-        "contents": "The sandboxes could not be listed. The log says why.\n[Show Log](command:mariadb.showMcpServerLog)\n[Retry](command:mariadb.refreshSandboxes)",
-        "when": "mariadb.sandboxesView == failed"
+        "contents": "The sandboxes and REST Daemons could not be listed. The log says why.\n[Show Log](command:mariadb.showMcpServerLog)\n[Retry](command:mariadb.refreshSandboxes)",
+        "when": "mariadb.sandboxesAndDaemonsView == failed"
       },
       {
         "view": "mariadb.sandboxes",
-        "contents": "A sandbox is a MariaDB server of its own, on this machine, for trying things out. None has been deployed yet.\n[New Sandbox…](command:mariadb.addSandbox)",
-        "when": "mariadb.sandboxesView == listed"
-      },
-      {
-        "view": "mariadb.restDaemons",
-        "contents": "Looking for MariaDB REST Daemons...",
-        "when": "mariadb.restDaemonsView != installing && mariadb.restDaemonsView != failed && mariadb.restDaemonsView != listed"
-      },
-      {
-        "view": "mariadb.restDaemons",
-        "contents": "Installing MariaDB Shell...",
-        "when": "mariadb.restDaemonsView == installing"
-      },
-      {
-        "view": "mariadb.restDaemons",
-        "contents": "The REST Daemons could not be listed. The log says why.\n[Show Log](command:mariadb.showMcpServerLog)\n[Retry](command:mariadb.restd.refresh)",
-        "when": "mariadb.restDaemonsView == failed"
-      },
-      {
-        "view": "mariadb.restDaemons",
-        "contents": "A MariaDB REST Daemon serves the REST services of a server. None has been set up yet: tick Configure MariaDB REST Service in the New Sandbox dialog, or choose Set Up MariaDB REST Daemon... from a connection's menu.",
-        "when": "mariadb.restDaemonsView == listed"
+        "contents": "A sandbox is a MariaDB server of its own, on this machine, for trying things out. A MariaDB REST Daemon serves the REST services of a server: a sandbox's, or any connection's. None has been set up yet.\n[New Sandbox…](command:mariadb.addSandbox)\n[New REST Daemon…](command:mariadb.restd.newDaemon)",
+        "when": "mariadb.sandboxesAndDaemonsView == listed"
       }
     ],
     "configuration": {
@@ -339,7 +313,7 @@
         "mariadb.overview.showOnStartup": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Open the **MariaDB Overview** editor tab - a tile per connection, to open a SQL editor on - the first time the **Connections** view is shown in a window. It can always be opened from the view's toolbar or with **MariaDB: Show MariaDB Overview**."
+          "markdownDescription": "Open the **MariaDB Overview** editor tab - a tile per connection, to open a SQL editor on - the first time one of the extension's activity bar entries (**MariaDB Shell**, **MariaDB Schema Management** or **MariaDB Deployments**) is shown in a window. It can always be opened from the view's toolbar or with **MariaDB: Show MariaDB Overview**."
         },
         "mariadb.overview.showGreeting": {
           "type": "boolean",
@@ -726,7 +700,7 @@
       },
       {
         "command": "mariadb.refreshSandboxes",
-        "title": "Refresh Sandboxes",
+        "title": "Refresh Sandboxes & REST Daemons",
         "category": "MariaDB",
         "icon": "$(refresh)"
       },
@@ -734,7 +708,10 @@
         "command": "mariadb.addSandbox",
         "title": "New Sandbox…",
         "category": "MariaDB",
-        "icon": "$(add)"
+        "icon": {
+          "light": "images/light/sandboxDatabaseAdd.svg",
+          "dark": "images/dark/sandboxDatabaseAdd.svg"
+        }
       },
       {
         "command": "mariadb.openSchemaDiagram",
@@ -761,15 +738,18 @@
         "icon": "$(trash)"
       },
       {
-        "command": "mariadb.restd.refresh",
-        "title": "Refresh REST Daemons",
-        "category": "MariaDB",
-        "icon": "$(refresh)"
-      },
-      {
         "command": "mariadb.restd.setUp",
         "title": "Set Up MariaDB REST Daemon…",
         "category": "MariaDB"
+      },
+      {
+        "command": "mariadb.restd.newDaemon",
+        "title": "New REST Daemon…",
+        "category": "MariaDB",
+        "icon": {
+          "light": "images/light/restDaemonAdd.svg",
+          "dark": "images/dark/restDaemonAdd.svg"
+        }
       },
       {
         "command": "mariadb.restd.start",
@@ -1698,14 +1678,14 @@
           "group": "navigation@0"
         },
         {
-          "command": "mariadb.refreshSandboxes",
+          "command": "mariadb.restd.newDaemon",
           "when": "view == mariadb.sandboxes",
           "group": "navigation@1"
         },
         {
-          "command": "mariadb.restd.refresh",
-          "when": "view == mariadb.restDaemons",
-          "group": "navigation@1"
+          "command": "mariadb.refreshSandboxes",
+          "when": "view == mariadb.sandboxes",
+          "group": "navigation@2"
         },
         {
           "command": "mariadb.clearResultView",
@@ -3397,10 +3377,6 @@
         },
         {
           "command": "mariadb.restd.openInBrowser",
-          "when": "false"
-        },
-        {
-          "command": "mariadb.restd.refresh",
           "when": "false"
         },
         {

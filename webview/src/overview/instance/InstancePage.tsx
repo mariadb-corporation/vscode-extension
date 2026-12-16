@@ -28,12 +28,17 @@ import {
     STATUS_INTERVAL,
     type IStatusPoint,
 } from "../../../../src/overview/instance/instanceStatus.js";
-import type { IInstancePageRef }
-    from "../../../../src/overview/overviewProtocol.js";
+import type {
+    IInstancePageRef,
+    OverviewWebviewMessage,
+} from "../../../../src/overview/overviewProtocol.js";
+import { EditButton } from "../../msm/ProjectInformation.js";
+import { post } from "../../vscodeApi.js";
 import { CollapsibleSection } from "../CollapsibleSection.js";
 import { SchemasSection } from "./SchemasSection.js";
 import {
     pageConnection,
+    sectionToggle,
     useSubPageMessages,
     type ISubPageProps,
 } from "../pages.js";
@@ -167,7 +172,7 @@ export const infoRows = (info: IInstanceInfo): Array<[string, string]> => {
 export const InstancePage = (
     props: ISubPageProps<IInstancePageRef>,
 ): preact.JSX.Element => {
-    const { page, pageKey, snapshot, collapsed, setCollapsed, send } = props;
+    const { page, pageKey, snapshot, send } = props;
     const [state, setState] = useState<IInstanceState>({});
     const [status, setStatus] = useState<IStatusState>({ points: [] });
     const connection = pageConnection(page, snapshot);
@@ -226,23 +231,6 @@ export const InstancePage = (
         }
     });
 
-    /**
-     * @param section A section's id.
-     * @param startCollapsed Whether it starts collapsed, until the user
-     *        expands it.
-     *
-     * @returns Whether it is collapsed, and what collapses it.
-     */
-    const toggle = (section: string, startCollapsed = false): {
-        collapsed: boolean;
-        onToggle(isCollapsed: boolean): void;
-    } => {
-        return {
-            collapsed: collapsed[section] ?? startCollapsed,
-            onToggle: (isCollapsed) => { setCollapsed(section, isCollapsed); },
-        };
-    };
-
     // Not polled, for the user's stop or a privilege lacking: the pause
     // button starts it again.
     const halted = status.stopped === true || status.denied !== undefined;
@@ -253,7 +241,7 @@ export const InstancePage = (
         <div class="overview-instance">
             <CollapsibleSection
                 title="Server Status"
-                {...toggle(STATUS_SECTION)}
+                {...sectionToggle(props, STATUS_SECTION)}
                 actions={
                     <>
                         {status.denied !== undefined && (
@@ -288,13 +276,21 @@ export const InstancePage = (
                 {/* What the server is on the left, how it does on the right. */}
                 <div class="instance-columns">
                     <div class="instance-column">
-                        <div class="instance-title">
-                            <span class={"instance-icon overview-icon-"
+                        <div class="page-title">
+                            <span class={"page-icon overview-icon-"
                                 + (connection?.icon ?? "connectionMariaDB")} />
-                            <div class="instance-identity">
+                            <div class="page-identity">
                                 <div class="instance-label-line">
-                                    <span class="instance-label">
+                                    <span class="page-label">
                                         Connection
+                                        <EditButton label="Edit Connection"
+                                            onClick={() => {
+                                                post<OverviewWebviewMessage>({
+                                                    type: "connectionAction",
+                                                    action: "edit",
+                                                    connection: page.connection,
+                                                });
+                                            }} />
                                     </span>
                                     <span
                                         class={`instance-status ${reachable}`}
@@ -310,7 +306,7 @@ export const InstancePage = (
                                         <span class="instance-dot" />
                                     </span>
                                 </div>
-                                <div class="instance-name" data-tooltip={name}>
+                                <div class="page-name" data-tooltip={name}>
                                     {name}
                                 </div>
                             </div>
@@ -331,7 +327,7 @@ export const InstancePage = (
                         )}
                         {state.info !== undefined && (
                             <>
-                                <dl class="instance-info">
+                                <dl class="page-facts">
                                     {infoRows(state.info).map(([label, value]) => {
                                         return (
                                             <StateRow key={label} label={label}
@@ -342,9 +338,9 @@ export const InstancePage = (
                                 <CollapsibleSection
                                     title="Server Directories"
                                     minor
-                                    {...toggle(DIRECTORIES_SECTION, true)}
+                                    {...sectionToggle(props, DIRECTORIES_SECTION, true)}
                                 >
-                                    <dl class="instance-info">
+                                    <dl class="page-facts">
                                         {state.info.directories.map((directory) => {
                                             return (
                                                 <StateRow
@@ -360,9 +356,9 @@ export const InstancePage = (
                                 <CollapsibleSection
                                     title="Available Server Features"
                                     minor
-                                    {...toggle(FEATURES_SECTION, true)}
+                                    {...sectionToggle(props, FEATURES_SECTION, true)}
                                 >
-                                    <dl class="instance-info">
+                                    <dl class="page-facts">
                                         {state.info.features.map((feature) => {
                                             return (
                                                 <StateRow
@@ -390,14 +386,14 @@ export const InstancePage = (
             <SchemasSection
                 pageKey={pageKey}
                 reached={reachable === "running" ? state.info : undefined}
-                {...toggle(SCHEMAS_SECTION)}
+                {...sectionToggle(props, SCHEMAS_SECTION)}
                 send={send}
             />
             <UsersSection
                 pageKey={pageKey}
                 reached={reachable === "running" ? state.info : undefined}
                 // Collapsed until the user expands it: listed only then.
-                {...toggle(USERS_SECTION, true)}
+                {...sectionToggle(props, USERS_SECTION, true)}
                 send={send}
             />
         </div>

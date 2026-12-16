@@ -51,6 +51,11 @@ body {
     --tile-plain-active-border: #3D3D3D;
     /* The page's side padding; the sub-page toolbar reaches past it. */
     --overview-padding: 20px;
+    /*
+     * How far in from the page's edges the line above each home page
+     * section stops, as a side bar view's does from the side bar's.
+     */
+    --overview-rule-inset: 10px;
 
     position: relative;
     box-sizing: border-box;
@@ -75,8 +80,8 @@ body.vscode-light .overview {
 
 /* The pictures: black shapes, drawn as masks in the text color. */
 .overview-logo,
+.overview-section-icon,
 .overview-tile-icon,
-.instance-icon,
 .schema-icon-picture,
 .schema-object-icon,
 .account-picture.overview-icon-user,
@@ -89,8 +94,56 @@ body.vscode-light .overview {
     mask-size: contain;
 }
 
-.overview-logo {
+/*
+ * The logo, and each home page section's: its view container's activity
+ * bar icon; an MSM project's tile has MSM's.
+ */
+.overview-logo,
+.overview-section-icon-connections {
     mask-image: url("../../images/activityBar-shell.svg");
+}
+
+.overview-section-icon-projects,
+.overview-icon-msmProject {
+    mask-image: url("../../images/activityBar-msm.svg");
+}
+
+.overview-section-icon-deployments {
+    mask-image: url("../../images/activityBar-dba.svg");
+}
+
+/*
+ * A sandbox's: the Deployments view's icon for it (`sandboxIcon`). Its
+ * state's dot has a color of its own, so the picture is drawn as it is,
+ * not as a mask: the light variant, the dark one in a dark theme.
+ */
+.overview-icon-sandboxDatabaseRunning,
+.overview-icon-sandboxDatabaseOutline {
+    background-color: transparent;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+    mask-image: none;
+}
+
+.overview-icon-sandboxDatabaseRunning {
+    background-image: url("../../images/light/sandboxDatabaseRunning.svg");
+}
+
+.overview-icon-sandboxDatabaseOutline {
+    background-image: url("../../images/light/sandboxDatabaseOutline.svg");
+}
+
+body.vscode-dark .overview-icon-sandboxDatabaseRunning,
+body.vscode-high-contrast:not(.vscode-high-contrast-light)
+    .overview-icon-sandboxDatabaseRunning {
+    background-image: url("../../images/dark/sandboxDatabaseRunning.svg");
+}
+
+body.vscode-dark .overview-icon-sandboxDatabaseOutline,
+body.vscode-high-contrast:not(.vscode-high-contrast-light)
+    .overview-icon-sandboxDatabaseOutline {
+    background-image: url("../../images/dark/sandboxDatabaseOutline.svg");
 }
 
 /* A connection's: the Connections view's icon for it (`connectionIconFor`). */
@@ -108,22 +161,6 @@ body.vscode-light .overview {
 
 .overview-icon-connectionMariaDBSSHDefault {
     mask-image: url("../../images/light/connectionMariaDBSSHDefault.svg");
-}
-
-.overview-icon-connectionMySQL {
-    mask-image: url("../../images/light/connectionMySQL.svg");
-}
-
-.overview-icon-connectionMySQLDefault {
-    mask-image: url("../../images/light/connectionMySQLDefault.svg");
-}
-
-.overview-icon-connectionMySQLSSH {
-    mask-image: url("../../images/light/connectionMySQLSSH.svg");
-}
-
-.overview-icon-connectionMySQLSSHDefault {
-    mask-image: url("../../images/light/connectionMySQLSSHDefault.svg");
 }
 
 /* A schema's and its objects': the Connections view's icons for them. */
@@ -168,12 +205,13 @@ body.vscode-light .overview {
     mask-image: url("./assets/overview/folder.svg");
 }
 
-.overview-icon-plus {
-    mask-image: url("./assets/overview/plus.svg");
-}
-
 .overview-icon-back {
     mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M10.5 2.5L5 8l5.5 5.5' fill='none' stroke='black' stroke-width='1.4'/></svg>");
+}
+
+/* A project tile's diagram button: the MSM Projects view's diagram row's. */
+.overview-icon-schemaDiagram {
+    mask-image: url("../../images/light/schemaDiagram.svg");
 }
 
 .overview-icon-menu {
@@ -279,17 +317,104 @@ body.vscode-light .overview-title-workbench {
     height: 16px;
 }
 
+/*
+ * Each section headed as a view of the primary side bar is: a 1px line
+ * above it, in the side bar's section header border color, 10px short of
+ * the page's edges, its heading 6px under it.
+ */
+.overview-section {
+    margin: 20px calc(var(--overview-rule-inset) - var(--overview-padding)) 0;
+    padding: 0 calc(var(--overview-padding) - var(--overview-rule-inset));
+    border-top: 1px solid var(--vscode-sideBarSectionHeader-border,
+        var(--vscode-panel-border, transparent));
+}
+
+/*
+ * The first has none, as the side bar's first view has none: the greeting
+ * may be above it, a section never is.
+ */
+.overview-section:not(.overview-section ~ .overview-section) {
+    border-top: none;
+}
+
+/* Collapsed, the sections stack as collapsed views do. */
+.overview-section.collapsed {
+    padding-bottom: 4px;
+}
+
+.overview-section.collapsed + .overview-section {
+    margin-top: 0;
+}
+
+/*
+ * The add buttons and the filter at the heading's right end, the Schemas
+ * section's own (`schema-filter-button`, `FilterBox`); their icons at 70%
+ * of the text's color, as a view's actions are (measured on a screenshot
+ * of the side bar: 140 over 25 where the title is 191).
+ */
+.overview-heading-actions {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    margin-left: auto;
+}
+
+.overview-heading-actions .codicon {
+    color: color-mix(in srgb, currentColor 70%, transparent);
+}
+
 /* The title and the folder trail above the tiles. */
 .overview-heading {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 12px;
-    padding: 20px 0 0px;
+    padding: 6px 0 0;
 }
 
+/*
+ * The twistie, the icon and the title, which collapse and expand the
+ * section. The twistie starts at the line's left end with a view's
+ * spacing (2px, the 16px chevron, 2px), in the page's left padding: the
+ * icon and the title start 8px right of the tiles.
+ */
 .overview-content-title {
+    display: flex;
+    align-items: center;
+    margin-left: calc(var(--overview-rule-inset) - var(--overview-padding));
+    padding: 0;
+    border: none;
+    color: inherit;
+    background: none;
+    font: inherit;
     font-size: 110%;
+    text-align: left;
+    cursor: pointer;
+}
+
+.overview-content-title:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: -1px;
+}
+
+.overview-section-twistie.codicon {
+    flex: none;
+    width: 16px;
+    margin: 0 2px;
+    font-size: 16px;
+}
+
+/*
+ * The section's activity bar icon, left of its title: 2px in, as the tiles
+ * below are by their margin.
+ */
+.overview-section-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0 8px 0 2px;
 }
 
 .overview-breadcrumb {
@@ -333,7 +458,7 @@ body.vscode-light .overview-title-workbench {
     display: flex;
     flex-wrap: wrap;
     gap: 20px;
-    padding-top: 6px;
+    padding-top: 12px;
 }
 
 .overview-tile {
@@ -354,8 +479,9 @@ body.vscode-light .overview-title-workbench {
     cursor: pointer;
 }
 
-/* A connection's color, down its left edge. */
-.overview-tile-connection.colored {
+/* A connection's color, and an MSM project's, down its left edge. */
+.overview-tile-connection.colored,
+.overview-tile-project.colored {
     border-left-width: 6px;
     border-left-color: var(--tile-color);
     padding-left: 16px;
@@ -451,6 +577,45 @@ body.vscode-light .overview-title-workbench {
     pointer-events: none;
 }
 
+/*
+ * A sandbox: sand rather than blue, the blue's shades in a sand hue, so
+ * its border, hover, press and actions column follow.
+ */
+.overview-tile-deployment {
+    /* A click on it does nothing: its buttons do. */
+    cursor: default;
+    --tile-background: #4A3F28;
+    --tile-border: #C2A36B;
+    --tile-hover-background: #5E5133;
+    --tile-active-background: #493E27;
+    --tile-active-border: #CFAE72;
+}
+
+body.vscode-light .overview-tile-deployment {
+    --tile-background: #EDE0C4;
+    --tile-border: #D1B47E;
+    --tile-hover-background: #E5D3AE;
+    --tile-active-background: #E6D5B1;
+    --tile-active-border: #BF9A55;
+}
+
+/* An MSM project: green, the same way. */
+.overview-tile-project {
+    --tile-background: #1F4A2E;
+    --tile-border: #4CAF6E;
+    --tile-hover-background: #2A6140;
+    --tile-active-background: #1E492D;
+    --tile-active-border: #55BC78;
+}
+
+body.vscode-light .overview-tile-project {
+    --tile-background: #CDEBD6;
+    --tile-border: #7CC495;
+    --tile-hover-background: #B9E2C6;
+    --tile-active-background: #BCE3C8;
+    --tile-active-border: #4FAE70;
+}
+
 /* Back, and a folder with no color of its own: plain grey. */
 .overview-tile-back,
 .overview-tile-folder {
@@ -467,29 +632,6 @@ body.vscode-light .overview-title-workbench {
 .overview-tile-folder:active {
     border-color: var(--tile-plain-active-border);
     background-color: var(--tile-plain-active-background);
-}
-
-/*
- * New Connection: an outline more than a tile - dashed, its grey faint
- * over the window's background, so it reads as the place a connection
- * would go rather than as one more of them.
- */
-.overview-tile-createNew {
-    border-style: dashed;
-    border-color: var(--tile-plain-border);
-    background-color: color-mix(in srgb, var(--tile-plain-background) 25%,
-            transparent);
-}
-
-.overview-tile-createNew:hover {
-    background-color: color-mix(in srgb, var(--tile-plain-hover-background)
-            50%, transparent);
-}
-
-.overview-tile-createNew:active {
-    border-color: var(--tile-plain-active-border);
-    background-color: color-mix(in srgb, var(--tile-plain-active-background)
-            60%, transparent);
 }
 
 /*
@@ -629,4 +771,11 @@ body.vscode-light .overview-title-workbench {
 .overview-tile-action span {
     width: 16px;
     height: 16px;
+}
+
+/* A codicon is a glyph of its own color, not a mask: a sandbox's Start. */
+.overview-tile-action span.codicon {
+    background-color: transparent;
+    mask-image: none;
+    font-size: 16px;
 }

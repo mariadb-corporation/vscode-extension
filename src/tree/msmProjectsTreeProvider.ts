@@ -308,6 +308,38 @@ export const MSM_SCHEMA_COMMANDS = {
     rename: "mariadb.msm.renameSchema",
 } as const;
 
+/**
+ * The commands a project's row offers now, in its menu's order and by its
+ * groups - what package.json's `view/item/context` entries offer the row,
+ * by its `contextValue` (`rowCommands.test.ts` holds the two together).
+ * The overview's project tile offers the same.
+ *
+ * @param project The project: whether its folder is still there.
+ *
+ * @returns The command ids, a group apiece.
+ */
+export const msmProjectCommandGroups = (
+    project: { exists: boolean },
+): string[][] => {
+    const list = ["mariadb.msm.removeFromProjects"];
+    if (!project.exists) {
+        return [list];
+    }
+
+    return [
+        [
+            "mariadb.msm.showProjectInformation",
+            "mariadb.msm.prepareRelease",
+            "mariadb.msm.generateDeploymentScript",
+            "mariadb.msm.deploySchema",
+            MSM_DIAGRAM_COMMANDS.open,
+            MSM_DIAGRAM_COMMANDS.create,
+        ],
+        ["mariadb.msm.editProject", MSM_SCHEMA_COMMANDS.rename],
+        list,
+    ];
+};
+
 /** What the view needs from the extension. */
 export interface IMsmProjectsHost {
     msmApi(): Promise<IMsmApi>;
@@ -421,6 +453,23 @@ export class MsmProjectsTreeProvider
         new vscode.EventEmitter<MsmProjectsNode | undefined>();
     public readonly onDidChangeTreeData = this.#onDidChangeTreeData.event;
 
+    /**
+     * Fires when what is read of projects is read again: a project's
+     * folder where only its reads were dropped, nothing where the list
+     * itself was. Not for a redraw that reads nothing again (a diagram or
+     * REST SQL saved, a folder made, removed or colored).
+     */
+    readonly #onDidChangeProject = new vscode.EventEmitter<string | undefined>();
+    public readonly onDidChangeProject = this.#onDidChangeProject.event;
+
+    /**
+     * Fires when a project's folder moved (its schema renamed), before the
+     * list is read again: what is open on the project can follow it.
+     */
+    readonly #onDidMoveProject =
+        new vscode.EventEmitter<{ from: string; to: string }>();
+    public readonly onDidMoveProject = this.#onDidMoveProject.event;
+
     /** The projects the rows were drawn from, until the next refresh. */
     #listing: Promise<IMsmProjectNode[]> | undefined;
     /** Each project's diagrams and snapshot state, until the next refresh. */
@@ -485,6 +534,7 @@ export class MsmProjectsTreeProvider
     public relist(): void {
         this.#listing = undefined;
         this.#onDidChangeTreeData.fire(undefined);
+        this.#onDidChangeProject.fire(undefined);
     }
 
     /**
@@ -498,14 +548,17 @@ export class MsmProjectsTreeProvider
      * @returns Once the view is redrawn.
      */
     public async projectMoved(from: string, to: string): Promise<void> {
+        // The list is dropped first: one asked for once the move is told
+        // is read anew, never the one with the project at its old folder.
+        this.#listing = undefined;
+        this.#onDidMoveProject.fire({ from, to });
         await this.expandedRows.rename((id) => {
             const at = id.indexOf(":") + 1;
 
             return isRowOf(id, from)
                 ? id.slice(0, at) + to + id.slice(at + from.length) : id;
         });
-        // The list, and the moved project's reads; the others' stay.
-        this.#listing = undefined;
+        // The moved project's reads; the others' stay.
         this.refreshProject(from);
     }
 
@@ -527,6 +580,7 @@ export class MsmProjectsTreeProvider
             }
         }
         this.#onDidChangeTreeData.fire(undefined);
+        this.#onDidChangeProject.fire(projectPath);
     }
 
     /**
@@ -651,7 +705,7 @@ export class MsmProjectsTreeProvider
             }
 
             case "project": {
-                return projectItem(node);
+                return projectItem(node, this.host.resolveIcon);
             }
 
             case "schema": {
@@ -1318,6 +1372,8 @@ export class MsmProjectsTreeProvider
     public dispose(): void {
         this.#viewState.dispose();
         this.#onDidChangeTreeData.dispose();
+        this.#onDidChangeProject.dispose();
+        this.#onDidMoveProject.dispose();
     }
 }
 
@@ -1414,11 +1470,16 @@ const isRowOf = (id: string, projectPath: string): boolean => {
 
 /**
  * @param node A project.
+ * @param resolveIcon The icons' lookup.
  *
  * @returns Its row: expandable to its files, colored as the user chose,
- *          with its menu by whether it is still there.
+ *          with its menu by whether it is still there; MSM's project
+ *          image, or a warning where its folder is gone.
  */
-const projectItem = (node: IMsmProjectNode): vscode.TreeItem => {
+const projectItem = (
+    node: IMsmProjectNode,
+    resolveIcon: IconResolver,
+): vscode.TreeItem => {
     const { project } = node;
     const item = new vscode.TreeItem(projectLabel(project), project.exists
         ? vscode.TreeItemCollapsibleState.Collapsed
@@ -1427,7 +1488,8 @@ const projectItem = (node: IMsmProjectNode): vscode.TreeItem => {
     item.description = projectDescription(node);
     item.contextValue = project.exists
         ? "mariadbMsmProject" : "mariadbMsmProject.missing";
-    item.iconPath = new vscode.ThemeIcon(project.exists ? "package" : "warning");
+    item.iconPath = project.exists
+        ? resolveIcon("msmProject.svg") : new vscode.ThemeIcon("warning");
     item.tooltip = [
         project.projectPath,
         project.schemaName === undefined

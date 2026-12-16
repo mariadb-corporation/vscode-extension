@@ -470,17 +470,46 @@ export const CATALOG_FORMAT = "msm-catalog/1";
 /** The format of a diagram's document. */
 export const DIAGRAM_FORMAT = "msm-diagram/1";
 
-/** The schema snapshot, or a server's catalog: the objects the diagrams draw. */
-export interface ISchemaDefinition {
-    format: typeof SCHEMA_DEFINITION_FORMAT | typeof CATALOG_FORMAT;
-    schema: string;
-    source_hash?: string;
+/** The objects of one schema, by kind, as the snapshot keeps them. */
+export interface ISchemaObjects {
     tables: IOutlineTable[];
     views?: IOutlineView[];
     routines?: IOutlineRoutine[];
     triggers?: IOutlineTrigger[];
     events?: IOutlineEvent[];
     sequences?: IOutlineSequence[];
+}
+
+/**
+ * Another schema a project's objects reference (msm.project.json's
+ * `schemaDependencies`), as the snapshot keeps it: the objects of it the
+ * project knows, which something else deploys.
+ */
+export interface IReferencedSchema extends ISchemaObjects {
+    name: string;
+    /**
+     * Where its objects come from: `file`, a stored reference
+     * (`development/references/<name>.sql`), or `project`, another MSM
+     * project linked.
+     */
+    origin: "file" | "project";
+    /** A linked project's folder, as stored. */
+    project?: string;
+    source_hash?: string | null;
+    /** Why its objects could not be read; those it had are kept. */
+    error?: string;
+}
+
+/** The schema snapshot, or a server's catalog: the objects the diagrams draw. */
+export interface ISchemaDefinition extends ISchemaObjects {
+    format: typeof SCHEMA_DEFINITION_FORMAT | typeof CATALOG_FORMAT;
+    schema: string;
+    source_hash?: string;
+    /**
+     * The schemas the project's objects reference, where it has
+     * dependencies and its msm keeps them; a server's catalog has none.
+     */
+    referenced_schemas?: IReferencedSchema[];
 }
 
 /**

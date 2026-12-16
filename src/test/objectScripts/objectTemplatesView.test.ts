@@ -36,6 +36,7 @@ import {
     type ObjectTemplatesNode,
 } from "../../objectScripts/objectTemplatesView.js";
 import { ScriptTemplateStore } from "../../objectScripts/scriptTemplates.js";
+import type { IconResolver } from "../../tree/schemaTree.js";
 import {
     contentProviders,
     inputBoxAnswers,
@@ -48,6 +49,10 @@ import {
     Uri,
 } from "../mocks/vscode.js";
 
+/** Resolves an icon to its file name, which is what the tests compare. */
+const resolveIcon: IconResolver = (name: string) => {
+    return { light: `light/${name}`, dark: `dark/${name}` } as never;
+};
 const TEMPLATES: IObjectScriptTemplates = {
     templates: {
         view: { SQL: "CREATE OR REPLACE VIEW `${schema}`.`${name}` AS\n${query};" },
@@ -76,6 +81,7 @@ const setUp = () => {
     const host = {
         store,
         builtIns,
+        resolveIcon,
         log: (message: string) => { logged.push(message); },
     };
     const tree = new ObjectTemplatesTreeProvider(host);
@@ -162,6 +168,15 @@ describe("object templates", () => {
             return tree.getTreeItem(node).label;
         })).toEqual(["Views", "Functions", "Procedures", "Sequences",
             "Triggers", "Events"]);
+        // The Connections view's group icons, so VS Code does not pull
+        // the templates' icons in under the twistie.
+        expect(kinds.map((node) => {
+            return tree.getTreeItem(node).iconPath;
+        })).toEqual(["schemaViews.svg", "schemaFunctions.svg",
+            "schemaProcedures.svg", "schemaSequence.svg",
+            "schemaTableTriggers.svg", "schemaEvents.svg"].map((name) => {
+            return { light: `light/${name}`, dark: `dark/${name}` };
+        }));
 
         const rows = await tree.getChildren(kinds[0]);
         expect(rows).toEqual([viewTemplate(), viewTemplate("Audit")]);
@@ -182,7 +197,7 @@ describe("object templates", () => {
             return Promise.reject(new Error("Update the MariaDB Shell."));
         });
         const tree = new ObjectTemplatesTreeProvider({ store,
-            builtIns,
+            builtIns, resolveIcon,
             log: () => { /* not looked at */ } });
 
         const rows: ObjectTemplatesNode[] = await tree.getChildren(

@@ -366,8 +366,8 @@ export class MrsCommands {
 
     /**
      * Where the REST services of a tree row are served: the local REST
-     * Daemon of its server and metadata schema, as the REST Daemons view
-     * knows them, or else the mariadb.mrs.restDaemonUrl setting.
+     * Daemon of its server and metadata schema, as the REST Daemons'
+     * provider knows them, or else the mariadb.mrs.restDaemonUrl setting.
      *
      * @param node A row of the tree.
      *

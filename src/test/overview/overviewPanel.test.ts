@@ -25,13 +25,17 @@ import {
     existingFolder,
     folderContents,
     folderTrail,
+    movedProjects,
     startingFolder,
+    type IOverviewProjects,
     type IOverviewSnapshot,
+    type IProjectMove,
 } from "../../overview/overviewModel.js";
 import {
     OVERVIEW_VIEW_TYPE,
     OverviewPanel,
     overviewDeployments,
+    overviewProjects,
     overviewSnapshot,
 } from "../../overview/overviewPanel.js";
 import type { IOverviewHost } from "../../overview/overviewPanelBase.js";
@@ -43,6 +47,8 @@ import {
     pageKey,
     type IInstancePageRef,
     type IOverviewConnectionRef,
+    type IProjectPageRef,
+    type OverviewPageRef,
     type OverviewWebviewMessage,
     type SubPageHostMessage,
 } from "../../overview/overviewProtocol.js";
@@ -96,6 +102,16 @@ const TITLES: Record<string, string> = {
     "mariadb.restd.openInBrowser": "Open in Browser",
     "mariadb.restd.openLog": "Open REST Daemon Log",
     "mariadb.restd.delete": "Delete REST Daemon",
+    "mariadb.msm.showProjectInformation": "Show MSM Project Information...",
+    "mariadb.msm.prepareRelease": "Prepare MSM Release...",
+    "mariadb.msm.generateDeploymentScript":
+        "Generate MSM Deployment Script...",
+    "mariadb.msm.deploySchema": "Deploy MSM Schema...",
+    "mariadb.msm.openSchemaDiagram": "Open Schema Diagram...",
+    "mariadb.msm.newSchemaDiagram": "New Schema Diagram...",
+    "mariadb.msm.editProject": "Edit MSM Project...",
+    "mariadb.msm.renameSchema": "Rename Schema...",
+    "mariadb.msm.removeFromProjects": "Remove from MSM Projects",
 };
 
 const daemon = (port: number, extra: object = {}): never => {
@@ -120,6 +136,65 @@ const DEPLOYMENTS = overviewDeployments([{
     ],
 }], (command) => { return TITLES[command] ?? command; });
 
+const listedProject = (extra: object): never => {
+    return { kind: "project", project: {
+        projectPath: "/work/shop.msm.project", folder: "/", caption: "",
+        mcpAccess: false, exists: true, ...extra,
+    } } as never;
+};
+
+const PROJECTS: IOverviewProjects = {
+    projects: overviewProjects([
+        listedProject({ schemaName: "shop", developmentVersion: "1.0.1",
+            mcpAccess: true, folder: "Web/" }),
+        listedProject({ projectPath: "/work/hr.msm.project",
+            caption: "People", color: "green", developmentVersion: "0.0.1" }),
+        listedProject({ projectPath: "/gone/old.msm.project",
+            exists: false }),
+    ], (command) => { return TITLES[command] ?? command; }),
+    customFolders: ["/Later"],
+    folderColors: { "/Web": "blue" },
+};
+
+const PROJECT_PAGE: IProjectPageRef = {
+    kind: "project", projectPath: "/work/shop.msm.project", label: "shop",
+};
+
+describe("overviewProjects", () => {
+    it("says what each project's row says, by label", () => {
+        expect(PROJECTS.projects.map((project) => {
+            const { menu: _menu, ...rest } = project;
+
+            return rest;
+        })).toEqual([
+            { projectPath: "/gone/old.msm.project", path: "/", label: "old",
+                description: "missing", missing: true },
+            { projectPath: "/work/hr.msm.project", path: "/",
+                label: "People", description: "0.0.1", color: "green" },
+            { projectPath: "/work/shop.msm.project", path: "/Web",
+                label: "shop", description: "1.0.1 · MCP" },
+        ]);
+    });
+
+    it("gives each its row's menu, titled, a group apiece", () => {
+        const menus = PROJECTS.projects.map((project) => {
+            return project.menu.map((group) => {
+                return group.map((entry) => { return entry.title; });
+            });
+        });
+
+        // A missing project offers only its removal.
+        expect(menus[0]).toEqual([["Remove from MSM Projects"]]);
+        expect(menus[2]).toEqual([
+            ["Show MSM Project Information...", "Prepare MSM Release...",
+                "Generate MSM Deployment Script...", "Deploy MSM Schema...",
+                "Open Schema Diagram...", "New Schema Diagram..."],
+            ["Edit MSM Project...", "Rename Schema..."],
+            ["Remove from MSM Projects"],
+        ]);
+    });
+});
+
 describe("overviewDeployments", () => {
     it("says what each sandbox's row says, with its icon and menu", () => {
         expect(DEPLOYMENTS).toEqual([
@@ -127,8 +202,7 @@ describe("overviewDeployments", () => {
                 port: 3310,
                 path: "/Sandboxes",
                 description: "13.1.1 · running · REST Daemon running",
-                icon: "vm-running",
-                iconColor: "testing.iconPassed",
+                icon: { image: "sandboxDatabaseRunning" },
                 menu: [
                     [
                         { command: "mariadb.stopSandbox",
@@ -149,7 +223,7 @@ describe("overviewDeployments", () => {
                 port: 3311,
                 path: "/Sandboxes",
                 description: "unknown version · starting…",
-                icon: "loading~spin",
+                icon: { codicon: "loading~spin" },
                 // Nothing while something is done to it.
                 menu: [[]],
             },
@@ -170,7 +244,7 @@ describe("overviewDeployments", () => {
 
         expect(sandbox!.description)
             .toBe("13.1.1 · stopped · 2 REST Daemons");
-        expect(sandbox!.icon).toBe("vm-outline");
+        expect(sandbox!.icon).toEqual({ image: "sandboxDatabaseOutline" });
         // A busy daemon keeps its log; a stopped one starts.
         expect(sandbox!.menu.map((group) => {
             return group.map((entry) => { return entry.title; });
@@ -204,9 +278,10 @@ describe("overviewSnapshot", () => {
             // The Connections view's icons, the default's marked.
             ["root@localhost:3306", "connectionMariaDBDefault", "/", true],
             ["app@db:3307/shop", "connectionMariaDB", "/Production", false],
-            ["me@old:3306", "connectionMySQL", "/Production/Legacy", false],
+            // MySQL's schemes have no pictures of their own.
+            ["me@old:3306", "connectionMariaDB", "/Production/Legacy", false],
             ["root@db:3306", "connectionMariaDBSSH", "/Production", false],
-            ["me@old:3307", "connectionMySQLSSH", "/Production/Legacy",
+            ["me@old:3307", "connectionMariaDBSSH", "/Production/Legacy",
                 false],
             ["root@localhost:3310", "connectionMariaDB", "/Sandboxes", false],
         ]);
@@ -300,19 +375,44 @@ describe("overviewModel", () => {
     });
 });
 
+describe("movedProjects", () => {
+    it("moves the project to its new folder, its label with it where it "
+        + "was the schema", () => {
+        const moved = movedProjects(PROJECTS, {
+            from: "/work/shop.msm.project", to: "/work/store.msm.project" });
+        expect(moved.projects.map((project) => {
+            return [project.projectPath, project.label];
+        })).toEqual(PROJECTS.projects.map((project) => {
+            return project.projectPath === "/work/shop.msm.project"
+                ? ["/work/store.msm.project", "store"]
+                : [project.projectPath, project.label];
+        }));
+
+        // A caption stays.
+        const hr = movedProjects(PROJECTS, {
+            from: "/work/hr.msm.project", to: "/work/people.msm.project" });
+        expect(hr.projects.find((project) => {
+            return project.projectPath === "/work/people.msm.project";
+        })?.label).toBe("People");
+    });
+});
+
 describe("OverviewPanel", () => {
     let host: IOverviewHost & {
         changed: EventEmitter<void>;
         greetingChanged: EventEmitter<void>;
         deploymentsChanged: EventEmitter<void>;
+        projectsChanged: EventEmitter<void>;
+        projectMoved: EventEmitter<IProjectMove>;
         greeting: boolean;
         failure?: Error;
+        projectsFailure?: Error;
         deploymentsFailure?: Error;
         collapsedChanged: EventEmitter<void>;
         collapsed: Record<string, boolean>;
         /** Each sub-page controller made: its page, and how to post. */
         pages: Array<{
-            page: IInstancePageRef;
+            page: OverviewPageRef;
             post(message: SubPageHostMessage): void;
             /** The tab it was made for. */
             holder: object;
@@ -329,8 +429,43 @@ describe("OverviewPanel", () => {
         const greetingChanged = new EventEmitter<void>();
         const deploymentsChanged = new EventEmitter<void>();
         const collapsedChanged = new EventEmitter<void>();
+        const projectsChanged = new EventEmitter<void>();
+        const projectMoved = new EventEmitter<IProjectMove>();
         host = {
             changed,
+            projectsChanged,
+            projectMoved,
+            onDidMoveProject: projectMoved.event as never,
+            listProjects: () => {
+                return host.projectsFailure === undefined
+                    ? Promise.resolve(PROJECTS)
+                    : Promise.reject(host.projectsFailure);
+            },
+            onDidChangeProjects: projectsChanged.event as never,
+            newProject: (folder) => {
+                host.calls.push(["newProject", folder]);
+            },
+            openProject: (folder) => {
+                host.calls.push(["openProject", folder]);
+            },
+            revealProject: (projectPath) => {
+                host.calls.push(["revealProject", projectPath]);
+
+                return Promise.resolve();
+            },
+            projectCommand: (command, projectPath) => {
+                host.calls.push(["projectCommand", command, projectPath]);
+
+                return Promise.resolve();
+            },
+            projectDiagram: (projectPath) => {
+                host.calls.push(["projectDiagram", projectPath]);
+
+                return Promise.resolve();
+            },
+            newFolder: (section, parent) => {
+                host.calls.push(["newFolder", section, parent]);
+            },
             greetingChanged,
             deploymentsChanged,
             collapsedChanged,
@@ -441,30 +576,46 @@ describe("OverviewPanel", () => {
             { type: "greeting", showGreeting: true },
             { type: "collapsed", sections: { "instance.status": true } },
             { type: "connections", ...SNAPSHOT },
+            { type: "projects", ...PROJECTS },
             { type: "deployments", deployments: DEPLOYMENTS },
         ]);
 
-        // Each on its own change, without listing the other.
+        // A listing the page has already is not sent again.
+        host.changed.fire();
+        host.deploymentsChanged.fire();
+        host.projectsChanged.fire();
+        await settle();
+        expect(currentPanel().webview.posted).toHaveLength(5);
+
+        // Each on its own change, without listing the others; after a
+        // failure, the same listing is news again.
+        host.failure = new Error("no server");
         host.changed.fire();
         await settle();
-        expect(currentPanel().webview.posted.slice(4))
-            .toEqual([{ type: "connections", ...SNAPSHOT }]);
-        host.deploymentsChanged.fire();
+        host.failure = undefined;
+        host.changed.fire();
         await settle();
-        expect(currentPanel().webview.posted.slice(5))
-            .toEqual([{ type: "deployments", deployments: DEPLOYMENTS }]);
+        host.projectsFailure = new Error("no msm");
+        host.projectsChanged.fire();
+        await settle();
+        host.projectsFailure = undefined;
+        expect(currentPanel().webview.posted.slice(5)).toEqual([
+            { type: "failed", section: "connections", message: "no server" },
+            { type: "connections", ...SNAPSHOT },
+            { type: "failed", section: "projects", message: "no msm" },
+        ]);
 
         // The greeting on its own, without listing again.
         host.greeting = false;
         host.greetingChanged.fire();
         await settle();
-        expect(currentPanel().webview.posted.slice(6))
+        expect(currentPanel().webview.posted.slice(8))
             .toEqual([{ type: "greeting", showGreeting: false }]);
 
         // And the collapsed sections, as another tab changed them.
         host.collapsedChanged.fire();
         await settle();
-        expect(currentPanel().webview.posted.slice(7)).toEqual([
+        expect(currentPanel().webview.posted.slice(9)).toEqual([
             { type: "collapsed", sections: { "instance.status": true } },
         ]);
     });
@@ -479,6 +630,7 @@ describe("OverviewPanel", () => {
             { type: "greeting", showGreeting: true },
             { type: "collapsed", sections: { "instance.status": true } },
             { type: "failed", section: "connections", message: "no server" },
+            { type: "projects", ...PROJECTS },
             { type: "deployments", deployments: DEPLOYMENTS },
         ]);
         expect(host.logs).toEqual(
@@ -497,6 +649,36 @@ describe("OverviewPanel", () => {
         expect(host.logs).toEqual(
             ["The overview could not list the deployments: no sandboxes"]);
     });
+
+    it("says why the MSM projects could not be listed, and opens New MSM "
+        + "Project in the folder shown", async () => {
+        host.projectsFailure = new Error("no msm");
+        OverviewPanel.show(extensionUri as never, host);
+
+        await receive({ type: "ready" });
+        await receive({ type: "newProject", folder: "/Web" });
+
+        expect(currentPanel().webview.posted).toContainEqual(
+            { type: "failed", section: "projects", message: "no msm" });
+        expect(host.logs).toEqual(
+            ["The overview could not list the projects: no msm"]);
+        expect(host.calls).toContainEqual(["newProject", "/Web"]);
+    });
+
+    it("opens Open MSM Project and New Folder in the folder shown",
+        async () => {
+            OverviewPanel.show(extensionUri as never, host);
+
+            await receive({ type: "openProject", folder: "/Web" });
+            await receive({ type: "newFolder", section: "connections",
+                folder: "/Production" });
+            await receive({ type: "newFolder", section: "projects",
+                folder: "/" });
+
+            expect(host.calls).toEqual([["openProject", "/Web"],
+                ["newFolder", "connections", "/Production"],
+                ["newFolder", "projects", "/"]]);
+        });
 
     it("stops listening once closed", async () => {
         OverviewPanel.show(extensionUri as never, host);
@@ -522,6 +704,13 @@ describe("OverviewPanel", () => {
         await receive({ type: "deploymentCommand",
             command: "mariadb.restd.stop", port: 3310,
             directory: "/restd/8443" });
+        await receive({ type: "revealProject",
+            projectPath: "/work/shop.msm.project" });
+        await receive({ type: "projectCommand",
+            command: "mariadb.msm.editProject",
+            projectPath: "/work/shop.msm.project" });
+        await receive({ type: "projectDiagram",
+            projectPath: "/work/shop.msm.project" });
 
         expect(host.calls).toEqual([
             ["openSqlEditor", connection],
@@ -530,6 +719,10 @@ describe("OverviewPanel", () => {
             ["closeGreeting"],
             ["newDeployment"],
             ["deploymentCommand", "mariadb.restd.stop", 3310, "/restd/8443"],
+            ["revealProject", "/work/shop.msm.project"],
+            ["projectCommand", "mariadb.msm.editProject",
+                "/work/shop.msm.project"],
+            ["projectDiagram", "/work/shop.msm.project"],
         ]);
     });
 
@@ -726,6 +919,80 @@ describe("OverviewPanel", () => {
                 // Closed, it can be opened again.
                 OverviewPagePanel.show(extensionUri as never, host, PAGE);
                 expect(webviewPanels).toHaveLength(2);
+            });
+
+        it("shows an MSM project's page with the projects alone, titled "
+            + "by the project", async () => {
+            OverviewPagePanel.show(extensionUri as never, host, PROJECT_PAGE);
+
+            await receive({ type: "ready" });
+            expect(currentPanel().title).toBe("MSM Project (shop)");
+            expect(currentPanel().webview.posted).toEqual([
+                { type: "collapsed", sections: { "instance.status": true } },
+                { type: "projects", ...PROJECTS },
+            ]);
+
+            // Its own listing's change only.
+            host.projectsFailure = new Error("no msm");
+            host.changed.fire();
+            host.projectsChanged.fire();
+            await settle();
+            host.projectsFailure = undefined;
+            expect(currentPanel().webview.posted.slice(2)).toEqual([
+                { type: "failed", section: "projects", message: "no msm" },
+            ]);
+            expect(pageKey(PROJECT_PAGE))
+                .toBe("project:/work/shop.msm.project");
+        });
+
+        it("follows its project's folder as it moves, and leaves other "
+            + "pages alone", async () => {
+            OverviewPagePanel.show(extensionUri as never, host, PROJECT_PAGE);
+            OverviewPagePanel.show(extensionUri as never, host, PAGE);
+            const [project, instance] = webviewPanels;
+            const move = { from: "/work/shop.msm.project",
+                to: "/work/store.msm.project" };
+
+            host.projectMoved.fire(move);
+
+            // Titled by its new schema, the caption having been the old.
+            expect(project!.title).toBe("MSM Project (store)");
+            expect(project!.webview.posted)
+                .toEqual([{ type: "projectMoved", ...move }]);
+            expect(instance!.title)
+                .toBe("Database Instance (dba@localhost:3311)");
+
+            // Asked for again, the page at its new folder is this tab.
+            OverviewPagePanel.show(extensionUri as never, host,
+                { ...PROJECT_PAGE, projectPath: move.to, label: "store" });
+            expect(webviewPanels).toHaveLength(2);
+            expect(project!.revealed).toBe(1);
+        });
+
+        it("drops a projects listing under way when a project moves",
+            async () => {
+                OverviewPagePanel.show(extensionUri as never, host,
+                    PROJECT_PAGE);
+                await receive({ type: "ready" });
+                const posted = currentPanel().webview.posted;
+                const before = posted.length;
+                // Listed before the move: the project at its old folder.
+                let resolve = (_projects: IOverviewProjects): void => {
+                    // Set below.
+                };
+                host.listProjects = () => {
+                    return new Promise((done) => { resolve = done; });
+                };
+                host.projectsChanged.fire();
+                const move = { from: "/work/shop.msm.project",
+                    to: "/work/store.msm.project" };
+
+                host.projectMoved.fire(move);
+                resolve({ ...PROJECTS, customFolders: [] });
+                await settle();
+
+                expect(posted.slice(before))
+                    .toEqual([{ type: "projectMoved", ...move }]);
             });
 
         it("closes every tab as the extension shuts down", () => {

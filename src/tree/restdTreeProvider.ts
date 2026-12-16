@@ -18,23 +18,13 @@
 import * as vscode from "vscode";
 
 import type { IRestdDeployment } from "../mcp/restdApi.js";
-import type { IServerStatus } from "../mcp/serverStarter.js";
 import { errorText } from "../text.js";
-import { ViewStateTracker, type ViewState } from "./viewState.js";
-
-/** The id the REST Daemons view is contributed under. */
-export const RESTD_VIEW_ID = "mariadb.restDaemons";
-
-/**
- * The context key the REST Daemons view's welcome content switches on, as
- * the Sandboxes view's does.
- */
-export const RESTD_VIEW_STATE_CONTEXT_KEY = "mariadb.restDaemonsView";
+import type { IconResolver } from "./schemaTree.js";
 
 /** What is being done to a daemon while its row shows a spinner. */
 export type RestdAction = "starting" | "stopping" | "deleting";
 
-/** A row of the REST Daemons view: one deployment. */
+/** A REST Daemon row: one deployment. */
 export interface IRestdNode extends IRestdDeployment {
     kind: "restd";
     /** Set while a start, stop or delete of it is under way. */
@@ -98,7 +88,14 @@ export const restdCommandIds = (node: IRestdNode): string[] => {
  * `mariadbRestd.<running|stopped|busy>`, which the buttons switch on.
  */
 export class RestdTreeItem extends vscode.TreeItem {
-    public constructor(public readonly node: IRestdNode) {
+    /**
+     * @param node The deployment.
+     * @param resolveIcon Finds the extension's images, its icon among them.
+     */
+    public constructor(
+        public readonly node: IRestdNode,
+        resolveIcon: IconResolver,
+    ) {
         super(restdServerLabel(node), vscode.TreeItemCollapsibleState.None);
 
         const state = restdState(node);
@@ -112,30 +109,27 @@ export class RestdTreeItem extends vscode.TreeItem {
             ? `mariadbRestd.${node.status}`
             : "mariadbRestd.busy";
 
-        if (node.action !== undefined) {
-            this.iconPath = new vscode.ThemeIcon("loading~spin");
-        } else if (node.status === "running") {
-            this.iconPath = new vscode.ThemeIcon("server-process",
-                new vscode.ThemeColor("testing.iconPassed"));
-        } else {
-            this.iconPath = new vscode.ThemeIcon("server-process");
-        }
+        // The extension's own images, their state's dot colored in them.
+        this.iconPath = node.action === undefined
+            ? resolveIcon(node.status === "running"
+                ? "restDaemonRunning.svg" : "restDaemonNotActive.svg")
+            : new vscode.ThemeIcon("loading~spin");
 
         this.id = `restd:${node.directory}`;
     }
 }
 
 /**
- * Feeds the REST Daemons view: every deployment `restd.get_restd_status`
- * lists - the sandboxes' and those set up for other servers - running or
- * stopped, and the start, stop and delete run from their rows.
+ * Keeps the REST Daemons the Sandboxes & REST Daemons and the Deployments
+ * views show: every deployment `restd.get_restd_status` lists - the
+ * sandboxes' and those set up for other servers - running or stopped,
+ * and the start, stop and delete run from their rows.
  */
 export class RestdTreeProvider
     implements vscode.TreeDataProvider<IRestdNode>, vscode.Disposable {
 
     readonly #onDidChangeTreeData =
         new vscode.EventEmitter<IRestdNode | undefined>();
-    readonly #viewState: ViewStateTracker;
     /** The actions under way, by deployment. */
     readonly #actions = new Map<string, RestdAction>();
     /**
@@ -149,17 +143,14 @@ export class RestdTreeProvider
 
     /**
      * @param list Lists the deployments, asking the server each time.
+     * @param resolveIcon Finds the extension's images, the rows' icons.
      * @param log Where to write a failure.
-     * @param status How the server's startup is going.
      */
     public constructor(
         private readonly list: () => Promise<IRestdDeployment[]>,
+        private readonly resolveIcon: IconResolver,
         private readonly log: (message: string) => void,
-        status?: IServerStatus,
-    ) {
-        this.#viewState =
-            new ViewStateTracker(RESTD_VIEW_STATE_CONTEXT_KEY, status);
-    }
+    ) { }
 
     /**
      * Lists the deployments again and redraws the view.
@@ -175,7 +166,7 @@ export class RestdTreeProvider
     }
 
     public getTreeItem(node: IRestdNode): vscode.TreeItem {
-        return new RestdTreeItem(node);
+        return new RestdTreeItem(node, this.resolveIcon);
     }
 
     /**
@@ -189,13 +180,9 @@ export class RestdTreeProvider
         }
 
         try {
-            const nodes = await this.nodes();
-            this.#viewState.listed();
-
-            return nodes;
+            return await this.nodes();
         } catch (error) {
             this.log(`Failed to list the REST Daemons: ${errorText(error)}`);
-            this.#viewState.failed();
 
             return [];
         }
@@ -238,11 +225,6 @@ export class RestdTreeProvider
         });
     }
 
-    /** @returns What the view should say while it has no rows. */
-    public get state(): ViewState {
-        return this.#viewState.state;
-    }
-
     /**
      * Runs an action on one deployment, showing it on the row while it
      * runs, and lists them again afterwards either way.
@@ -275,7 +257,6 @@ export class RestdTreeProvider
     }
 
     public dispose(): void {
-        this.#viewState.dispose();
         this.#onDidChangeTreeData.dispose();
     }
 }

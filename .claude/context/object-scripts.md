@@ -110,7 +110,10 @@ running it redraws the connection's tree like any CREATE.
 ## The Object Templates view
 
 Below Tasks in the MariaDB Shell container, collapsed at first. A row per
-kind, under it msm's template of each language msm has (`Default`,
+kind, with the Connections view's group icon (`GROUP_ICONS`, the user's
+call: without an icon on the parent, VS Code's `align-icon-with-twisty`
+draws the templates' icons in the twistie's place, a step too far left),
+under it msm's template of each language msm has (`Default`,
 "built-in", a lock; context `mariadbObjectTemplate.builtIn`) and then the
 user's (`mariadbObjectTemplate.user`). A kind whose templates cannot be
 read (no tool) shows why in a row of its own. A click opens a template:

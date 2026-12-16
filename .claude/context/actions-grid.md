@@ -306,7 +306,12 @@ is what keeps VS Code's menu away - the webview shows it only for an
 unhandled event. One menu for the page, positioned at the pointer inside
 the window (`menuPosition`), in the `--vscode-menu-*` colours; Escape, a
 click elsewhere, a scroll, a resize or a blur closes it, and the grid's
-teardown does too. An empty cell's Copy is disabled. The result grids
+teardown does too. An empty cell's Copy is disabled. An item may carry
+a `submenu` (the overview's sandbox menu has REST Daemon): opened at the
+menu's right (`submenuPosition`, the left where there is no room) on
+hover, a click or the right arrow, the left arrow back; one at a time,
+inside the menu's element so a click on it is not one elsewhere; disabled
+with no labelled item in it. The result grids
 still get VS Code's own menu. Not yet seen in a running VS Code - jsdom
 cannot build Tabulator, so the wiring is untested there; the menu and
 `cellCopyText` are tested directly.

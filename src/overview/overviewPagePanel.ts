@@ -17,11 +17,15 @@
 
 import * as vscode from "vscode";
 
+import type { IProjectMove } from "./overviewModel.js";
 import { OverviewPanelBase, type IOverviewHost } from "./overviewPanelBase.js";
 import {
+    movedPage,
+    PAGE_SECTIONS,
     pageKey,
     pageTitle,
     type OverviewPageRef,
+    type PageSection,
 } from "./overviewProtocol.js";
 
 /** The view type a moved out sub-page's panel is registered under. */
@@ -31,7 +35,8 @@ export const OVERVIEW_PAGE_VIEW_TYPE = "mariadb.overviewPage";
  * A sub-page of the overview moved out into an editor tab of its own, so
  * it can be kept open beside the overview. The same bundle as the
  * overview's, started on the page; its path shows the overview's tab, and
- * it closes where the page would go back home (its connection deleted).
+ * it closes where the page would go back home (its connection deleted,
+ * its project removed from the list).
  *
  * One tab per page: asking again reveals it. Not restored after a reload
  * of the window.
@@ -42,7 +47,7 @@ export class OverviewPagePanel extends OverviewPanelBase {
     private constructor(
         extensionUri: vscode.Uri,
         host: IOverviewHost,
-        private readonly page: OverviewPageRef,
+        private page: OverviewPageRef,
     ) {
         super(OVERVIEW_PAGE_VIEW_TYPE, pageTitle(page), extensionUri, host,
             page);
@@ -93,8 +98,24 @@ export class OverviewPagePanel extends OverviewPanelBase {
         this.close();
     }
 
+    protected onProjectMoved(move: IProjectMove): void {
+        const moved = movedPage(this.page, move);
+        if (moved === undefined) {
+            return;
+        }
+        OverviewPagePanel.#open.delete(pageKey(this.page));
+        OverviewPagePanel.#open.set(pageKey(moved), this);
+        this.page = moved;
+        this.panel.title = pageTitle(moved);
+    }
+
+    protected shows(section: PageSection): boolean {
+        return PAGE_SECTIONS[this.page.kind] === section;
+    }
+
     protected async onReady(): Promise<void> {
         this.sendCollapsed();
-        await this.sendConnections();
+        // The one its page is in: where it is filed, whether it is gone.
+        await Promise.all([this.sendConnections(), this.sendProjects()]);
     }
 }

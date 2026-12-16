@@ -268,6 +268,9 @@ describe("the MSM Projects view", () => {
         expect(kept.contextValue).toBe("mariadbMsmProject");
         expect(kept.collapsibleState)
             .toBe(TreeItemCollapsibleState.Collapsed);
+        // MSM's project image; a warning where the folder is gone.
+        expect(kept.iconPath).toEqual(resolveIcon("msmProject.svg"));
+        expect((gone.iconPath as { id: string }).id).toBe("warning");
         expect(String(kept.tooltip)).toMatch(/LLMs have no MCP access/u);
         expect(String(kept.tooltip)).toMatch(/Development version 0\.0\.3/u);
         expect(String(fake.tree.getTreeItem(
@@ -743,6 +746,48 @@ describe("the MSM Projects view", () => {
         expect(rows.has("msmProject:/w/shop.msm.project")).toBe(false);
         expect(rows.has("msmProject:/w/shop.msm.project-old")).toBe(true);
     });
+
+    it("says a project moved before the view is redrawn for it",
+        async () => {
+            const fake = setUp([]);
+            const events: unknown[] = [];
+            fake.tree.onDidMoveProject((move) => {
+                events.push(["moved", move]);
+            });
+            fake.tree.onDidChangeProject((projectPath) => {
+                events.push(["changed", projectPath]);
+            });
+
+            await fake.tree.projectMoved("/w/shop.msm.project",
+                "/w/store.msm.project");
+
+            expect(events).toEqual([
+                ["moved", { from: "/w/shop.msm.project",
+                    to: "/w/store.msm.project" }],
+                ["changed", "/w/shop.msm.project"],
+            ]);
+        });
+
+    it("lists anew for whoever asks once a project's move is told",
+        async () => {
+            const projects = [listed("/w/shop.msm.project")];
+            const fake = setUp(projects);
+            await fake.tree.projects();
+            let asked: Promise<unknown[]> | undefined;
+            fake.tree.onDidMoveProject(() => {
+                // msm has moved it: the list says so.
+                projects[0] = listed("/w/store.msm.project",
+                    { schemaName: "store" });
+                asked = fake.tree.projects();
+            });
+
+            await fake.tree.projectMoved("/w/shop.msm.project",
+                "/w/store.msm.project");
+
+            expect((await asked!).map((node) => {
+                return (node as IMsmProjectNode).project.projectPath;
+            })).toEqual(["/w/store.msm.project"]);
+        });
 
     it("walks up from a project to its folders, for reveal", () => {
         const fake = setUp([]);

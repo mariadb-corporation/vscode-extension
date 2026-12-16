@@ -22,7 +22,9 @@ import { DialogPanel } from "../webview/dialogPanel.js";
 import { buildWebviewHtml } from "../webview/html.js";
 import type {
     IOverviewDeployment,
+    IOverviewProjects,
     IOverviewSnapshot,
+    IProjectMove,
 } from "./overviewModel.js";
 import {
     pageKey,
@@ -31,6 +33,8 @@ import {
     type OverviewConnectionAction,
     type OverviewHostMessage,
     type OverviewPageRef,
+    type OverviewSection,
+    type PageSection,
     type OverviewWebviewMessage,
 } from "./overviewProtocol.js";
 import type { IOverviewSubPage, SubPageFactory } from "./overviewSubPage.js";
@@ -64,6 +68,30 @@ export interface IOverviewHost {
         action: OverviewConnectionAction,
         connection: IOverviewConnectionRef,
     ): Promise<void>;
+    /** The MSM Projects list; rejects where it cannot be listed. */
+    listProjects(): Promise<IOverviewProjects>;
+    /** Fires whenever what `listProjects` answers may have changed. */
+    readonly onDidChangeProjects: vscode.Event<unknown>;
+    /** Fires when a project's folder moved, before it is listed again. */
+    readonly onDidMoveProject: vscode.Event<IProjectMove>;
+    /** Opens New MSM Project, the project to be filed in the folder. */
+    newProject(folder: string): void;
+    /** Opens Open MSM Project, the project to be filed in the folder. */
+    openProject(folder: string): void;
+    /** Shows a project's row in the MSM Projects view, expanded. */
+    revealProject(projectPath: string): Promise<void>;
+    /**
+     * Runs a project tile's menu entry or button: one of the MSM Projects
+     * view's commands on the project's row.
+     */
+    projectCommand(command: string, projectPath: string): Promise<void>;
+    /** Opens a project's first diagram, or makes one where it has none. */
+    projectDiagram(projectPath: string): Promise<void>;
+    /**
+     * Asks for a new folder in the folder, as the section's view's New
+     * Folder does.
+     */
+    newFolder(section: PageSection, parent: string): void;
     /** The deployments; rejects where they cannot be listed. */
     listDeployments(): Promise<IOverviewDeployment[]>;
     /** Fires whenever what `listDeployments` answers may have changed. */
@@ -98,8 +126,9 @@ export interface IOverviewHost {
 
 /**
  * What the overview's tab and a moved out sub-page's tab share: the one
- * bundle, the connections they both walk, the collapsed sections, the
- * sub-page shown and its controller, and the clicks either can send.
+ * bundle, the connections and MSM projects they both walk, the collapsed
+ * sections, the sub-page shown and its controller, and the clicks either
+ * can send.
  */
 export abstract class OverviewPanelBase
     extends DialogPanel<OverviewHostMessage, OverviewWebviewMessage> {
@@ -107,7 +136,14 @@ export abstract class OverviewPanelBase
     /** The sub-page shown, and its controller. */
     #page?: { key: string; controller: IOverviewSubPage };
     /** Each section's listing being sent; a newer one makes it stale. */
-    readonly #sending = { connections: 0, deployments: 0 };
+    readonly #sending: Record<OverviewSection, number> =
+        { connections: 0, projects: 0, deployments: 0 };
+    /**
+     * Each section's listing as the page has it, as text: one that is the
+     * same again is not sent (the MSM Projects view redraws as a whole
+     * for a diagram saved).
+     */
+    #sent: Partial<Record<OverviewSection, string>> = {};
 
     /**
      * @param viewType The panel's view type.
@@ -133,6 +169,16 @@ export abstract class OverviewPanelBase
         };
         this.listening = [
             host.onDidChange(() => { void this.sendConnections(); }),
+            host.onDidChangeProjects(() => { void this.sendProjects(); }),
+            host.onDidMoveProject((move) => {
+                this.onProjectMoved(move);
+                // A listing under way has the project at its old folder:
+                // sent after the move, it would take the page away. The
+                // list read again after the move replaces it.
+                ++this.#sending.projects;
+                // The page follows, and asks for its controller anew.
+                this.post({ type: "projectMoved", ...move });
+            }),
             host.onDidChangeCollapsed(() => { this.sendCollapsed(); }),
         ];
         this.panel.webview.html = buildWebviewHtml(this.panel.webview,
@@ -145,6 +191,25 @@ export abstract class OverviewPanelBase
 
     /** The panel is gone: forget it. */
     protected abstract onClosed(): void;
+
+    /**
+     * @param section One of the listings both kinds of tab can show.
+     *
+     * @returns Whether this tab shows it: the overview's shows both, a
+     *          moved out page's the one its page is in.
+     */
+    protected shows(_section: PageSection): boolean {
+        return true;
+    }
+
+    /**
+     * A project's folder moved: a moved out tab of its page follows it.
+     *
+     * @param _move Where it moved.
+     */
+    protected onProjectMoved(_move: IProjectMove): void {
+        // The overview's tab has its page in the webview alone.
+    }
 
     /** The home page is shown again; a moved out tab closes. */
     protected onPageClosed(): void {
@@ -180,19 +245,24 @@ export abstract class OverviewPanelBase
      * @returns Nothing.
      */
     protected async sendListing(
-        section: "connections" | "deployments",
+        section: OverviewSection,
         list: () => Promise<OverviewHostMessage>,
     ): Promise<void> {
         const sending = ++this.#sending[section];
         try {
             const message = await list();
-            if (sending === this.#sending[section]) {
+            const text = JSON.stringify(message);
+            if (sending === this.#sending[section]
+                && text !== this.#sent[section]) {
+                this.#sent[section] = text;
                 this.post(message);
             }
         } catch (error) {
             this.host.log(`The overview could not list the ${section}: ${
                 errorText(error)}`);
             if (sending === this.#sending[section]) {
+                // The next listing is news again, even the one before.
+                this.#sent[section] = undefined;
                 this.post({ type: "failed", section,
                     message: errorText(error) });
             }
@@ -205,8 +275,25 @@ export abstract class OverviewPanelBase
      * @returns Nothing.
      */
     protected async sendConnections(): Promise<void> {
+        if (!this.shows("connections")) {
+            return;
+        }
         await this.sendListing("connections", async () => {
             return { type: "connections", ...await this.host.list() };
+        });
+    }
+
+    /**
+     * Lists the MSM projects and sends them.
+     *
+     * @returns Nothing.
+     */
+    protected async sendProjects(): Promise<void> {
+        if (!this.shows("projects")) {
+            return;
+        }
+        await this.sendListing("projects", async () => {
+            return { type: "projects", ...await this.host.listProjects() };
         });
     }
 
@@ -248,6 +335,8 @@ export abstract class OverviewPanelBase
                 // A reloaded webview (a tab moved to another window) asks
                 // for its restored page again: it needs a fresh read.
                 this.#closePage();
+                // It has none of the listings any more.
+                this.#sent = {};
                 await this.onReady();
                 break;
             }
@@ -303,6 +392,37 @@ export abstract class OverviewPanelBase
             case "connectionAction": {
                 await this.host.connectionAction(message.action,
                     message.connection);
+                break;
+            }
+
+            case "newProject": {
+                this.host.newProject(message.folder);
+                break;
+            }
+
+            case "openProject": {
+                this.host.openProject(message.folder);
+                break;
+            }
+
+            case "revealProject": {
+                await this.host.revealProject(message.projectPath);
+                break;
+            }
+
+            case "projectCommand": {
+                await this.host.projectCommand(message.command,
+                    message.projectPath);
+                break;
+            }
+
+            case "projectDiagram": {
+                await this.host.projectDiagram(message.projectPath);
+                break;
+            }
+
+            case "newFolder": {
+                this.host.newFolder(message.section, message.folder);
                 break;
             }
 
