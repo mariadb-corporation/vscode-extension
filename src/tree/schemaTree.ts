@@ -103,7 +103,7 @@ const DIAGRAM_ICON = "schemaDiagram.svg";
  * The start of a schema row's context value, naming the tree it is in:
  * the menus of one tree are not offered on the other's rows.
  */
-export type SchemaRowPrefix = "mariadb" | "mariadbMsm";
+export type SchemaRowPrefix = "mariadb" | "mariadbMsm" | "mariadbMsmRef";
 
 /**
  * What every schema row is drawn from, wherever it lives. A tree's nodes

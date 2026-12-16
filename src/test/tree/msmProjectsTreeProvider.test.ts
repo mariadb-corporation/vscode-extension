@@ -102,6 +102,13 @@ const MAIN_DIAGRAM = {
     connections: [],
 };
 
+/** What msm's listing says of the schemas the refs project references. */
+const REFERENCED = [
+    { name: "Sakila", origin: "file", tables: 2, current: false },
+    { name: "hr", origin: "project", project: "../hr.msm.project",
+        tables: 1, current: false, error: "gone" },
+];
+
 interface IFake {
     tree: MsmProjectsTreeProvider;
     updates: Array<[string, IMsmProjectDetails]>;
@@ -124,7 +131,11 @@ const setUp = (
                 : path.endsWith("fresh.msm.project")
                     ? { schemaDefinition: { tables: 2, current: true },
                         diagrams: [] }
-                    : { diagrams: [] });
+                    : path.endsWith("refs.msm.project")
+                        ? { schemaDefinition: { tables: 2, current: true,
+                            referenced_schemas: REFERENCED },
+                        diagrams: [] }
+                        : { diagrams: [] });
         },
         getSchemaDiagrams: () => {
             return Promise.resolve([{
@@ -146,6 +157,15 @@ const setUp = (
                     events: [{ name: "purge", schedule: "EVERY 1 DAY",
                         comment: "Old rows" }],
                     sequences: [{ name: "order_no" }],
+                    referenced_schemas: [
+                        { name: "Sakila", origin: "file", tables: [
+                            { name: "film", columns: [] },
+                            { name: "actor", columns: [] },
+                        ], views: [{ name: "film_list" }], sequences: [] },
+                        { name: "hr", origin: "project",
+                            project: "../hr.msm.project", error: "gone",
+                            tables: [{ name: "staff", columns: [] }] },
+                    ],
                 }),
             }, {
                 name: "Main", format: "msm-diagram/1",
@@ -498,6 +518,56 @@ describe("the MSM Projects view", () => {
             expect(item.contextValue).toBe("mariadbMsmObject.table");
             expect(item.tooltip).toBe("Who buys");
         });
+
+    it("shows the schemas a project references after its own, where they "
+        + "are kept, with their objects and none of the project's menus",
+    async () => {
+        const project = makeProject(root, "refs");
+        const fake = setUp([listed(project)]);
+        const [node] = await fake.tree.getChildren();
+        const rows = await fake.tree.getChildren(node);
+        expect(labels(fake, rows.slice(0, 5))).toEqual(["Diagrams", "shop",
+            "Sakila", "hr", "MariaDB REST Service"]);
+        const [, , sakila, hr] = rows;
+
+        const stored = fake.tree.getTreeItem(sakila);
+        expect(stored.contextValue).toBe("mariadbMsmRefSchema.stored");
+        expect((stored.iconPath as { id: string }).id).toBe("link");
+        expect(stored.description).toBe("stored reference, snapshot older");
+        expect(stored.id).toBe(`msmRefSchema:${project}:sakila`);
+        const linked = fake.tree.getTreeItem(hr);
+        expect(linked.contextValue).toBe("mariadbMsmRefSchema.linked");
+        expect((linked.iconPath as { id: string }).id).toBe("warning");
+        expect(linked.description)
+            .toBe("linked project ../hr.msm.project, could not be read");
+        expect(String(linked.tooltip)).toContain("\ngone");
+
+        // Only the kinds it has objects of: a stored reference keeps
+        // tables, views and sequences.
+        const groups = await fake.tree.getChildren(sakila);
+        expect(labels(fake, groups)).toEqual(["Tables", "Views"]);
+        expect(fake.tree.getTreeItem(groups[0]).contextValue)
+            .toBe("mariadbMsmRefObjectGroup.table");
+        expect(fake.tree.getTreeItem(groups[0]).id)
+            .toBe(`msmRefGroup:${project}:sakila:table`);
+        const tables = await fake.tree.getChildren(groups[0]);
+        expect(labels(fake, tables)).toEqual(["actor", "film"]);
+        expect(tables[0]).toMatchObject({ kind: "object", projectPath: project,
+            reference: "Sakila", schema: "Sakila", objectType: "table",
+            name: "actor" });
+        const actor = fake.tree.getTreeItem(tables[0]);
+        expect(actor.contextValue).toBe("mariadbMsmRefObject.table");
+        expect(actor.command).toBeUndefined();
+        expect(actor.id).toBe(`msmRefObject:${project}:sakila:table:actor`);
+        // The objects msm kept of a schema it could not read.
+        const [staffTables] = await fake.tree.getChildren(hr);
+        expect(labels(fake, await fake.tree.getChildren(staffTables)))
+            .toEqual(["staff"]);
+
+        // Not dragged to a diagram from here.
+        fake.tree.handleDrag([tables[0]], new DataTransfer() as never);
+        expect(draggedObjects.take()).toBeUndefined();
+    });
 
     it("lists a project's diagrams first, right below the project, which "
         + "open on a double-click", async () => {

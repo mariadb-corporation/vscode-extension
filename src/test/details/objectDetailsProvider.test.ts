@@ -71,6 +71,12 @@ const definition = (): ISchemaDefinition => {
         schema: "shop",
         source_hash: "sha256:a",
         tables: [{ name: "orders", columns: [{ name: "id", type: "INT" }] }],
+        referenced_schemas: [
+            { name: "Sakila", origin: "file",
+                tables: [{ name: "orders", columns: [] }] },
+            { name: "hr", origin: "project", project: "../hr.msm.project",
+                tables: [{ name: "staff", columns: [] }] },
+        ],
     };
 };
 
@@ -135,6 +141,36 @@ describe("the Object Details view", () => {
         msm.send({ type: "action", action: "editTable" });
         expect(ran.at(-1)).toEqual(["editTable", PROJECT, "shop", ORDERS]);
         expect(ran).toHaveLength(2);
+    });
+
+    it("shows a referenced schema's object as its entry has it, where it "
+        + "is kept, without buttons", async () => {
+        const { provider, msm, ran } = setUp();
+        // Named as the project's own table, which is another.
+        provider.show(PROJECT, { ...ORDERS, schema: "sakila" });
+        await settle();
+        expect(msm.posted.at(-1)).toMatchObject({ type: "show", details: {
+            schema: "Sakila", where: "Stored reference",
+            object: { type: "table", table: { name: "orders", columns: [] } } },
+            actions: [] });
+        msm.send({ type: "action", action: "editTable" });
+        expect(ran).toEqual([]);
+
+        // The project's own orders is another subject.
+        provider.show(PROJECT, ORDERS);
+        await settle();
+        expect(msm.posted.at(-1)).toMatchObject({ details: {
+            schema: "shop", where: "Project" }, actions: ["editTable"] });
+
+        provider.show(PROJECT, { type: "table", name: "staff", schema: "hr" });
+        await settle();
+        expect(msm.posted.at(-1)).toMatchObject({ details: {
+            schema: "hr", where: "Linked project ../hr.msm.project" } });
+
+        provider.show(PROJECT, { type: "view", name: "x", schema: "hr" });
+        await settle();
+        expect(msm.posted.at(-1)).toMatchObject({
+            message: "hr.x is not in the project's schema snapshot." });
     });
 
     it("is empty in a side bar where nothing was selected yet", () => {

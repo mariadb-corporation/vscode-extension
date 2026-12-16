@@ -101,6 +101,32 @@ viewer is [`modeler.md`](modeler.md), its palette
   in place (`readyRef`), then `Canvas.reveal(id)` centres the view on the
   item at its zoom (across only in 2D Front) and selects it.
 
+- **Referenced schemas** (msm.project.json's `schemaDependencies`, the
+  snapshot's `referenced_schemas`; msm's
+  `docs/plans/referenced-schemas.md`) are schema rows after the
+  project's own, in the order msm's listing names them
+  (`IMsmDiagramListing.schemaDefinition.referenced_schemas`, no snapshot
+  read to draw them; the user picked sibling rows over one folder,
+  2026-12-16). The `link` codicon (until the user's own icon), the
+  description `stored reference` or `linked project <folder as stored>`,
+  `, snapshot older` where msm says the entry is not its file's or
+  project's now; an entry msm could not read (`error`) gets the
+  `warning` icon, `, could not be read` and the error in its tooltip,
+  and lists the objects msm kept. Under it only the object groups that
+  have objects (a stored reference keeps tables, views and sequences).
+  Their rows carry `reference` (the schema) in their place
+  (`IMsmProjectPlace.reference`): ids `msmRefSchema:` / `msmRefGroup:` /
+  `msmRefObject:<project>:<schema lower case>:...`, context values
+  `mariadbMsmRefSchema.stored` / `.linked`, `mariadbMsmRefObjectGroup.*`,
+  `mariadbMsmRefObject.*`, which no menu matches (the project's
+  patterns are anchored on `^mariadbMsmObject`), no double-click, not
+  dragged. Selected, an object shows in Object Details with `schema` in
+  its ref (`ISchemaObjectRef.schema`): read from that schema's entry
+  (`referencedSchemaOf`), `where` "Stored reference" or "Linked project
+  <folder>" (`referenceWhere`), no header buttons
+  (`detailsActionsOf(..., referenced)`). The table editor on stored
+  references, Open Definition and the hand-off to a linked project are
+  PR 4b; placing their objects on a diagram PR 4c.
 - **The schema row** reads msm's snapshot (`msm.get_schema_diagrams`, the
   `msm-schema/1` row), which is what the diagrams draw and edit against.
   It has all seven kinds of the Connections view (msm keeps the outline's

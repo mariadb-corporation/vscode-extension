@@ -24,6 +24,7 @@ import type {
     IOutlineTable,
     IOutlineTrigger,
     IOutlineView,
+    IReferencedSchema,
 } from "../../../src/modeler/modelFormat.js";
 import {
     EVENT_GROUP_FIGURE,
@@ -39,7 +40,12 @@ import {
 } from "../../../src/modeler/modelFormat.js";
 import type { IRect } from "../../../src/modeler/pageSettings.js";
 import type { IDiagramTheme } from "../canvas/theme.js";
-import { primaryKeyColumns } from "./catalog.js";
+import {
+    primaryKeyColumns,
+    referencedSequence,
+    referencedTable,
+    referencedView,
+} from "./catalog.js";
 
 /**
  * The figures' cards: the Workbench default notation as the MySQL Shell's
@@ -448,6 +454,52 @@ export const viewCardContent = (
     }
 
     return content;
+};
+
+/**
+ * @param kind The card's kind: a table, view or sequence.
+ * @param figure Its figure, of a schema the project references.
+ * @param schema That schema, lower case (otherSchemaOf).
+ * @param referenced The schemas the project references.
+ *
+ * @returns What its card shows: the object as msm knows it in that
+ *          schema, titled `schema.name` with the figure's spelling of the
+ *          schema, nothing editable (it is changed where it is kept) and
+ *          no triggers (msm keeps none of another schema).
+ */
+export const referencedCardContent = (
+    kind: "table" | "view" | "sequence",
+    figure: IModelFigure,
+    schema: string,
+    referenced: readonly IReferencedSchema[],
+): ICardContent => {
+    const titled = (content: ICardContent, name: string | undefined,
+        fallback: string): ICardContent => {
+        return { ...content, title: `${figure.schema!}.${name ?? fallback}` };
+    };
+    switch (kind) {
+        case "view": {
+            const view = referencedView(referenced, schema, viewOf(figure));
+
+            return titled(viewCardContent(view, figure), view?.name,
+                viewOf(figure));
+        }
+
+        case "sequence": {
+            const sequence = referencedSequence(referenced, schema,
+                sequenceOf(figure));
+
+            return titled(sequenceCardContent(sequence, figure),
+                sequence?.name, sequenceOf(figure));
+        }
+
+        default: {
+            const table = referencedTable(referenced, schema, tableOf(figure));
+
+            return titled(tableCardContent(table, figure), table?.name,
+                tableOf(figure));
+        }
+    }
 };
 
 /**

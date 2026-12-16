@@ -116,6 +116,17 @@ from above. Not resizable; menu Auto-Size Height only.
   `code`); none written says the server makes one per column, a figure
   Section 180 no longer creates says so. Placed where dropped, no line to
   its table; once per diagram, paths compared whatever their case.
+- **A referenced schema's table, view or sequence** (a figure with a
+  `schema` other than the project's, any case; msm's PR 2 adds them grey,
+  `#D0D3D8`): `referencedCardContent` draws it from that schema's entry of
+  the snapshot (`referencedTable` / `referencedView` /
+  `referencedSequence` in `catalog.ts`), titled `schema.name` (the
+  figure's spelling of the schema, the entry's of the object), nothing
+  editable, no triggers, and no diff marks (the diff is the project's
+  schema's). Selected, it is named with its `schema` (`objectsOfFigures`),
+  so Object Details shows that schema's object, not a table of the
+  project's of the same name. A relationship line from such a table reads
+  its key from that schema's table (`#foreignKeyOf`).
 - Any other type is a frame saying the viewer does not show it.
 - **Connections** are drawn between table figures only (views and
   routines have none, as Workbench); a key that is not `many` gets a bar
@@ -165,7 +176,13 @@ from above. Not resizable; menu Auto-Size Height only.
   start figure's table, parent = end figure's) to the child's key of its
   name that references the parent, else to the child's first key onto
   the parent no other connection between those two figures has (keys had
-  per figure pair; keys onto another schema's tables match nothing);
+  per figure pair). A table is keyed by (schema, table): a figure with a
+  `schema` other than the project's is that referenced schema's table
+  (the snapshot's `referenced_schemas`, `ISchemaModel.referencedSchemas`),
+  a key's `references.schema` left out the schema of the table holding
+  it, so keys into and between referenced tables get lines too; a line
+  from a figure of a schema msm could not read (`error`) or the viewer
+  has no tables of (a server's catalog) is kept as it is);
   re-points `foreignKey` / `table`, keeping offset, split and visibility;
   drops one with no key left; adds a line for each key between two
   table figures shown that has none. Run on mount and on every `#refresh`

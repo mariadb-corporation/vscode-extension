@@ -23,7 +23,10 @@
  * only for now). Pure, shared by the extension and the webview.
  */
 
-import type { FigureSide } from "../modeler/modelFormat.js";
+import type {
+    FigureSide,
+    IReferencedSchema,
+} from "../modeler/modelFormat.js";
 import type { IObjectDetails } from "../mcp/types.js";
 import type {
     ISchemaObjectRef,
@@ -38,7 +41,7 @@ import type {
     IOutlineTable,
     IOutlineTrigger,
     IOutlineView,
-    ISchemaDefinition,
+    ISchemaObjects,
 } from "../modeler/modelFormat.js";
 
 /** The object itself, as the outline writes it. */
@@ -196,14 +199,22 @@ export const DETAILS_ACTIONS: Record<DetailsAction,
 /**
  * @param place Where the object is.
  * @param type What it is.
+ * @param referenced Whether it is of a schema a project references, which
+ *                   is changed where it is kept.
  *
  * @returns The actions its header offers: a table is edited, live or in
- *          a project; a live table's or view's rows are selected.
+ *          a project; a live table's or view's rows are selected; nothing
+ *          of a referenced schema.
  */
 export const detailsActionsOf = (
     place: SchemaObjectPlace,
     type: ISchemaObjectRef["type"],
+    referenced = false,
 ): DetailsAction[] => {
+    if (referenced) {
+        return [];
+    }
+
     return [
         ...(type === "table" ? ["editTable" as const] : []),
         ...("connection" in place && (type === "table" || type === "view")
@@ -235,13 +246,27 @@ export type DetailsWebviewMessage =
     | { type: "action"; action: DetailsAction };
 
 /**
- * @param definition msm's snapshot of a project's script.
+ * @param entry A schema a project references.
+ *
+ * @returns Where its objects are kept, as Object Details and the trees
+ *          say it: a stored reference (a file of the project), or the
+ *          linked project's folder as msm.project.json names it.
+ */
+export const referenceWhere = (entry: IReferencedSchema): string => {
+    return entry.origin === "project"
+        ? `Linked project ${entry.project ?? ""}`.trimEnd()
+        : "Stored reference";
+};
+
+/**
+ * @param definition msm's snapshot of a project's script, or one of the
+ *                   schemas it references.
  * @param ref The object.
  *
  * @returns It, where the snapshot has it.
  */
 export const outlineDetails = (
-    definition: ISchemaDefinition,
+    definition: ISchemaObjects,
     ref: ISchemaObjectRef,
 ): ObjectDetailsBody | undefined => {
     switch (ref.type) {

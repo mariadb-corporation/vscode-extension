@@ -40,6 +40,7 @@ import {
     layoutTableCard,
     MAX_AUTO_WIDTH,
     MIN_AUTO_WIDTH,
+    referencedCardContent,
     restObjectCardContent,
     routineCardContent,
     sequenceCardContent,
@@ -214,6 +215,48 @@ describe("contrastingText", () => {
         expect(contrastingText("#98BFDA")).toBe("#000000");
         expect(contrastingText("#203040")).toBe("#ffffff");
         expect(contrastingText("nonsense")).toBe("#000000");
+    });
+});
+
+describe("the cards of a referenced schema's objects", () => {
+    const sakila = [{ name: "Sakila", origin: "file" as const,
+        tables: [{ name: "Film", columns: [
+            { name: "film_id", type: "INT", primary: true }] }],
+        views: [{ name: "film_list", columns: ["title"] }],
+        sequences: [{ name: "film_seq" }] }];
+
+    it("titles a table, view or sequence as schema.name, from that "
+        + "schema's entry, nothing editable", () => {
+        const table = { ...figure, table: "film", schema: "sakila",
+            name: "sakila.film" };
+        const content = referencedCardContent("table", table, "sakila", sakila);
+        // The figure's spelling of the schema, the entry's of the table.
+        expect(content.title).toBe("sakila.Film");
+        expect(content.titleEditable).toBe(false);
+        expect(layoutCard(content, table).items.some((item) => {
+            return item.editable;
+        })).toBe(false);
+
+        const view = { ...figure, type: "ViewFigure", table: undefined,
+            view: "film_list", schema: "Sakila", name: "Sakila.film_list" };
+        const viewContent = referencedCardContent("view", view, "sakila",
+            sakila);
+        expect(viewContent.title).toBe("Sakila.film_list");
+        expect(layoutCard(viewContent, view).items.map((item) => {
+            return item.text;
+        })).toEqual(["Sakila.film_list", "Columns", "title"]);
+
+        const sequence = { ...figure, type: "SequenceFigure", table: undefined,
+            sequence: "film_seq", schema: "Sakila", name: "x" };
+        expect(referencedCardContent("sequence", sequence, "sakila", sakila)
+            .title).toBe("Sakila.film_seq");
+    });
+
+    it("shows the figure's name where the entry lacks the object", () => {
+        const table = { ...figure, table: "gone", schema: "hr", name: "x" };
+
+        expect(referencedCardContent("table", table, "hr", sakila).title)
+            .toBe("hr.gone");
     });
 });
 

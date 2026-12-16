@@ -24,7 +24,7 @@ import type {
     IOutlineTrigger,
     IOutlineView,
     IModelFigure,
-    IReferencedTables,
+    IReferencedSchema,
     ISchemaModel,
 } from "../../../src/modeler/modelFormat.js";
 import type { ISchemaObjects } from "../../../src/modeler/modelerProtocol.js";
@@ -60,7 +60,7 @@ export interface ISchemaCatalog {
      *          snapshot has them; none where it has none (a server's
      *          catalog).
      */
-    referencedSchemas?(): readonly IReferencedTables[];
+    referencedSchemas?(): readonly IReferencedSchema[];
     /**
      * Renames a table, here and in the other tables' foreign keys: what
      * the viewer shows at once, while msm makes the change in the SQL.
@@ -131,17 +131,60 @@ export const otherSchemaOf = (figure: IModelFigure,
 };
 
 /**
- * @param referenced The tables of the schemas a project references.
+ * @param referenced The schemas a project references.
+ * @param schema One of them, lower case (otherSchemaOf).
+ *
+ * @returns Its entry, or nothing where the project references none of
+ *          that name.
+ */
+export const referencedEntry = (referenced: readonly IReferencedSchema[],
+    schema: string): IReferencedSchema | undefined => {
+    return referenced.find((entry) => {
+        return entry.name.toLowerCase() === schema;
+    });
+};
+
+/**
+ * @param referenced The schemas a project references.
  * @param schema One of them, lower case (otherSchemaOf).
  * @param name A table's name.
  *
  * @returns The table, or nothing where msm knows none of that name there.
  */
-export const referencedTable = (referenced: readonly IReferencedTables[],
+export const referencedTable = (referenced: readonly IReferencedSchema[],
     schema: string, name: string): IOutlineTable | undefined => {
-    return referenced.find((entry) => {
-        return entry.name.toLowerCase() === schema;
-    })?.tables.find((table) => { return sameName(table.name, name); });
+    return referencedEntry(referenced, schema)?.tables.find((table) => {
+        return sameName(table.name, name);
+    });
+};
+
+/**
+ * @param referenced The schemas a project references.
+ * @param schema One of them, lower case (otherSchemaOf).
+ * @param name A view's name.
+ *
+ * @returns The view, or nothing where msm knows none of that name there.
+ */
+export const referencedView = (referenced: readonly IReferencedSchema[],
+    schema: string, name: string): IOutlineView | undefined => {
+    return referencedEntry(referenced, schema)?.views?.find((view) => {
+        return sameName(view.name, name);
+    });
+};
+
+/**
+ * @param referenced The schemas a project references.
+ * @param schema One of them, lower case (otherSchemaOf).
+ * @param name A sequence's name.
+ *
+ * @returns The sequence, or nothing where msm knows none of that name
+ *          there.
+ */
+export const referencedSequence = (referenced: readonly IReferencedSchema[],
+    schema: string, name: string): IOutlineSequence | undefined => {
+    return referencedEntry(referenced, schema)?.sequences?.find((sequence) => {
+        return sameName(sequence.name, name);
+    });
 };
 
 /**

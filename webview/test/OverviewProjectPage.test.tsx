@@ -354,8 +354,8 @@ describe("The MSM Project page's Schemas section", () => {
             ?.getAttribute("aria-label")).toBe("shop");
     });
 
-    it("draws a referenced schema with a link, not to be opened for now, "
-        + "and the project's as a schema", async () => {
+    it("draws a referenced schema with a link, opened as the project's "
+        + "is, its objects shown and not edited", async () => {
         await mount();
         await openProjectPage();
         await listSchemas();
@@ -367,19 +367,22 @@ describe("The MSM Project page's Schemas section", () => {
             expect(icon.querySelector(".codicon-link")).not.toBeNull();
             expect(icon.querySelector(".overview-icon-schema")).toBeNull();
             expect((icon as HTMLElement).dataset.tooltip)
-                .toBe(`${name} (referenced schema, not browsable yet)`);
-            expect(icon.getAttribute("aria-disabled")).toBe("true");
+                .toBe(`${name} (referenced schema)`);
+            expect(icon.hasAttribute("aria-disabled")).toBe(false);
         }
-        expect(iconOf("shop")!.hasAttribute("aria-disabled")).toBe(false);
 
-        // A click opens nothing, and the project's schema stays open.
+        // A click opens it in place of the project's schema, and lists
+        // its tables.
         posted.length = 0;
         await click(iconOf("sakila"));
-        expect(sent()).toEqual([]);
+        expect(sent()).toEqual([
+            { type: "listObjects", schema: "sakila", objectType: "table",
+                filter: "", offset: 0 },
+        ]);
         expect(iconOf("sakila")!.getAttribute("aria-selected"))
-            .toBe("false");
+            .toBe("true");
         expect(host.querySelector(".schema-panel")
-            ?.getAttribute("aria-label")).toBe("shop");
+            ?.getAttribute("aria-label")).toBe("sakila");
     });
 
     it("adds and edits no schema: they are the project's", async () => {

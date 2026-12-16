@@ -164,6 +164,7 @@ import {
     eventCardContent,
     restObjectCardContent,
     routineCardContent,
+    referencedCardContent,
     sequenceCardContent,
     sequenceOf,
     tableCardContent,
@@ -1176,7 +1177,14 @@ export class EerFigureSet implements IFigureSet {
         table: IOutlineTable;
         key: IOutlineForeignKey;
     } | undefined {
-        const table = this.#options.catalog.table(node.connection.table);
+        const { catalog } = this.#options;
+        // The child's table: of a schema the project references where its
+        // figure is that schema's.
+        const other = otherSchemaOf(node.start.figure, catalog.schema?.());
+        const table = other === undefined
+            ? catalog.table(node.connection.table)
+            : referencedTable(catalog.referencedSchemas?.() ?? [], other,
+                node.connection.table);
         const key = foreignKeyOf(table, node.connection.foreignKey);
 
         return table === undefined || key === undefined
@@ -1779,7 +1787,12 @@ export class EerFigureSet implements IFigureSet {
         // A diff view marks the card, with ghost rows maybe: as tall as
         // they need, though the figure keeps the height it had.
         const diff = this.#options.diff;
-        const marked = diff === undefined ? undefined
+        // A referenced schema's object is not compared: the diff is the
+        // project's schema's.
+        const marked = diff === undefined
+            || otherSchemaOf(figure, this.#options.catalog.schema?.())
+                !== undefined
+            ? undefined
             : withDiff(content, kind, shownObject(kind, figure), diff);
         if (marked !== undefined) {
             layout = layoutCard(marked, figure);
@@ -1803,6 +1816,14 @@ export class EerFigureSet implements IFigureSet {
      */
     #contentOf(kind: FigureKind, figure: IModelFigure): ICardContent {
         const catalog = this.#options.catalog;
+        // An object of a schema the project references: msm knows it, and
+        // it is edited where it is kept.
+        const other = otherSchemaOf(figure, catalog.schema?.());
+        if (other !== undefined
+            && (kind === "table" || kind === "view" || kind === "sequence")) {
+            return referencedCardContent(kind, figure, other,
+                catalog.referencedSchemas?.() ?? []);
+        }
         switch (kind) {
             case "view": {
                 return viewCardContent(catalog.view(viewOf(figure)), figure);
@@ -1840,18 +1861,6 @@ export class EerFigureSet implements IFigureSet {
 
             default: {
                 const table = tableOf(figure);
-                const other = otherSchemaOf(figure, catalog.schema?.());
-                if (other !== undefined) {
-                    // A table of a schema the project references: msm
-                    // knows its columns, never its triggers; it is edited
-                    // where it is defined.
-                    const shown = referencedTable(
-                        catalog.referencedSchemas?.() ?? [], other, table);
-
-                    return { ...tableCardContent(shown, figure),
-                        title: `${figure.schema!}.${shown?.name ?? table}` };
-                }
-
                 return tableCardContent(catalog.table(table), figure,
                     this.#options.editable === true,
                     catalog.triggersOf(table));

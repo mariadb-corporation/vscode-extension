@@ -1165,7 +1165,8 @@ export const activate = (
             const [node] = event.selection;
             if (node?.kind === "object") {
                 objectDetails.show({ projectPath: node.projectPath },
-                    objectRefOf(node));
+                    node.reference === undefined ? objectRefOf(node)
+                        : { ...objectRefOf(node), schema: node.reference });
             } else if (node !== undefined && isDiagramRow(node)) {
                 showDiagramRow(node);
             }
@@ -2797,9 +2798,10 @@ export const activate = (
                 await msmCommands.openFrom(what, project);
             });
         },
-        showObject: (projectPath, type, name) => {
+        showObject: (projectPath, type, name, reference) => {
             const place = { projectPath };
-            objectDetails.show(place, { type, name });
+            objectDetails.show(place, reference === undefined
+                ? { type, name } : { type, name, schema: reference });
             objectDetails.reveal(place);
         },
         objectAction: (projectPath, schema, name, action) => {

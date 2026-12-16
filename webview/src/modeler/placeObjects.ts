@@ -46,7 +46,7 @@ import {
 } from "../../../src/modeler/modelFormat.js";
 import type { ISchemaObjectLists } from "./schemaEdits.js";
 import { numberedName } from "./schemaEdits.js";
-import { sameName } from "./catalog.js";
+import { otherSchemaOf, sameName } from "./catalog.js";
 
 /** What placing objects adds, and what it leaves out and why. */
 export interface IPlacement {
@@ -312,27 +312,33 @@ const connectionsOf = (
  * @param diagram The diagram shown.
  * @param ids The figures selected.
  * @param objects The schema's objects.
+ * @param schema The diagram's schema, where known.
  *
  * @returns The schema objects they show, for the Object Details view: a
- *          table's, a view's, a routine group's routines.
+ *          table's, a view's, a routine group's routines; a referenced
+ *          schema's with its `schema`.
  */
 export const objectsOfFigures = (
     diagram: IModelDiagram,
     ids: readonly string[],
     objects: ISchemaObjectLists,
+    schema?: string,
 ): ISchemaObjectRef[] => {
     return ids.flatMap((id): ISchemaObjectRef[] => {
         const figure = diagram.figures.find((entry) => {
             return entry.id === id;
         });
+        const other = figure === undefined
+            || otherSchemaOf(figure, schema) === undefined
+            ? {} : { schema: figure.schema! };
         if (figure?.table !== undefined) {
-            return [{ type: "table", name: figure.table }];
+            return [{ type: "table", name: figure.table, ...other }];
         }
         if (figure?.view !== undefined) {
-            return [{ type: "view", name: figure.view }];
+            return [{ type: "view", name: figure.view, ...other }];
         }
         if (figure?.sequence !== undefined) {
-            return [{ type: "sequence", name: figure.sequence }];
+            return [{ type: "sequence", name: figure.sequence, ...other }];
         }
         if (figure?.events !== undefined) {
             return figure.events.map((name): ISchemaObjectRef => {
