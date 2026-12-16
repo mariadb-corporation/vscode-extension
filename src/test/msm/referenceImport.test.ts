@@ -82,7 +82,10 @@ describe("ReferenceImport", () => {
             schemas: () => {
                 return Promise.resolve(["hr", "sakila", "Shop", "world"]);
             },
-            linkedSchemas: () => { return Promise.resolve(["HR"]); },
+            referencedSchemas: () => {
+                return Promise.resolve([{ name: "HR", origin: "project" },
+                    { name: "World", origin: "file" }]);
+            },
             put: (_connection, row) => { rows.push(row); },
             showActions: () => { /* not looked at */ },
             imported: (projectPath) => {
@@ -111,6 +114,19 @@ describe("ReferenceImport", () => {
         expect(rows.at(-1)).toMatchObject({ kind: "info",
             statement: "2 tables and 1 sequence",
             message: "Stored the schema sakila of local as a reference" });
+    });
+
+    it("asks first where the schema picked is stored already, as a refresh "
+        + "does", async () => {
+        quickPickAnswers.push("local", "world");
+        await run(MSM_REFERENCE_COMMANDS.import, SCHEMA_ROW);
+        expect(warningMessages[0]).toMatch(/Refresh the stored reference World/u);
+        expect(calls).toEqual([["connect", LOCAL.uri]]);
+
+        quickPickAnswers.push("local", "world");
+        setWarningMessageAnswer("Refresh");
+        await run(MSM_REFERENCE_COMMANDS.import, SCHEMA_ROW);
+        expect(calls.at(-1)).toEqual(["import", "id-1", PROJECT, "world"]);
     });
 
     it("refreshes a stored reference only once the user agreed to lose "

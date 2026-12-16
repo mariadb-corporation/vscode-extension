@@ -150,7 +150,8 @@ viewer is [`modeler.md`](modeler.md), its palette
     and sequence of a new reference), an action of the General Actions
     (`msmAction`, the counts as its detail), then `snapshotUpdated`. msm
     writes the whole file: a refresh asks first (modal), as hand edits
-    and the table editor's go. Its warnings follow the result in one
+    and the table editor's go; so does an import of a schema stored
+    already (`#confirmRefresh`). Its warnings follow the result in one
     warning message. Picking views, or some tables only, is not offered.
   - **Where they are kept** (`developmentScript.ts`): a stored
     reference's file is the entry's `files[0]` under the project's

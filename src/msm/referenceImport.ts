@@ -48,6 +48,12 @@ export interface IReferenceConnection {
     caption: string;
 }
 
+/** A schema a project references, and where its objects come from. */
+export interface IReferencedName {
+    name: string;
+    origin: "file" | "project";
+}
+
 /** What importing references needs from the extension. */
 export interface IReferenceImportHost {
     msmApi(): Promise<IMsmApi>;
@@ -57,8 +63,8 @@ export interface IReferenceImportHost {
     connect(uri: string): Promise<string>;
     /** The schemas of a connection, the server's own left out. */
     schemas(connectionId: string): Promise<string[]>;
-    /** The schemas a project links to other projects. */
-    linkedSchemas(projectPath: string): Promise<string[]>;
+    /** The schemas a project references: stored ones, linked ones. */
+    referencedSchemas(projectPath: string): Promise<IReferencedName[]>;
     put: ActionPutter;
     showActions(connection: string): void;
     /** A project's reference changed: its rows and diagrams follow. */
@@ -147,16 +153,22 @@ export class ReferenceImport {
      */
     public async importInto(node: IMsmSchemaNode): Promise<void> {
         // Not waited for by the picks: msm's snapshot, where not read yet.
-        const linked = this.host.linkedSchemas(node.projectPath);
+        // A failure is reported where it is waited for, or not at all
+        // where the pick is cancelled.
+        const references = this.host.referencedSchemas(node.projectPath);
+        references.catch(() => { /* Reported where waited for. */ });
         const connection = await this.#pickConnection(
             `Store a schema in ${node.schema} from`);
         if (connection === undefined) {
             return;
         }
         const connectionId = await this.host.connect(connection.uri);
-        const [onServer, linkedNow] = await Promise.all([
-            this.host.schemas(connectionId), linked]);
-        const schemas = importableSchemas(onServer, node.schema, linkedNow);
+        const [onServer, referencedNow] = await Promise.all([
+            this.host.schemas(connectionId), references]);
+        const schemas = importableSchemas(onServer, node.schema,
+            referencedNow.filter((entry) => {
+                return entry.origin === "project";
+            }).map((entry) => { return entry.name; }));
         if (schemas.length === 0) {
             void vscode.window.showInformationMessage(`${connection.caption} `
                 + `has no schema to store in ${node.schema}.`);
@@ -168,10 +180,20 @@ export class ReferenceImport {
             placeHolder: "Its tables and sequences are stored in the project "
                 + "as a reference, never deployed",
         });
-        if (schema !== undefined) {
-            await this.#import(node.projectPath, connection, connectionId,
-                schema);
+        if (schema === undefined) {
+            return;
         }
+        // A stored one is written again: its hand edits go, as on a refresh.
+        const stored = referencedNow.find((entry) => {
+            return entry.origin === "file"
+                && entry.name.toLowerCase() === schema.toLowerCase();
+        });
+        if (stored !== undefined
+            && !await this.#confirmRefresh(stored.name, connection)) {
+            return;
+        }
+        await this.#import(node.projectPath, connection, connectionId,
+            schema);
     }
 
     /**
@@ -190,6 +212,21 @@ export class ReferenceImport {
         if (connection === undefined) {
             return;
         }
+        if (!await this.#confirmRefresh(schema, connection)) {
+            return;
+        }
+        await this.#import(node.projectPath, connection,
+            await this.host.connect(connection.uri), schema);
+    }
+
+    /**
+     * @param schema A stored reference.
+     * @param connection The connection it is to be written again from.
+     *
+     * @returns Whether the user agreed that its hand edits go.
+     */
+    async #confirmRefresh(schema: string,
+        connection: IReferenceConnection): Promise<boolean> {
         const refresh = "Refresh";
         const answer = await vscode.window.showWarningMessage(
             `Refresh the stored reference ${schema} from ${
@@ -197,11 +234,8 @@ export class ReferenceImport {
                 + "written again from the server's schema: changes made to "
                 + "it since, by hand or in the table editor, are lost." },
             refresh);
-        if (answer !== refresh) {
-            return;
-        }
-        await this.#import(node.projectPath, connection,
-            await this.host.connect(connection.uri), schema);
+
+        return answer === refresh;
     }
 
     /**

@@ -2564,13 +2564,11 @@ export const activate = (
                     connectionId, { includeSystemSchemas: false }))
                     .map((schema) => { return schema.schema_name; });
             },
-            linkedSchemas: async (projectPath) => {
+            referencedSchemas: async (projectPath) => {
                 const definition = await msmProjects.snapshot(projectPath);
 
-                return (definition === undefined ? []
-                    : referencedSchemasOf(definition)).filter((entry) => {
-                    return entry.origin === "project";
-                }).map((entry) => { return entry.name; });
+                return definition === undefined ? []
+                    : referencedSchemasOf(definition);
             },
             ...actionHost,
             imported: snapshotUpdated,
