@@ -290,6 +290,36 @@ describe("MsmApi", () => {
         }]);
     });
 
+    it("refuses to check the referenced schemas on a shell that would "
+        + "deploy unchecked", async () => {
+        const withArguments = (args: string[]): IToolCaller
+            & { calls: ICall[] } => {
+            return { ...createCaller(), listTools: () => {
+                return Promise.resolve([{ name: "msm.deploy_schema",
+                    arguments: args }]);
+            } };
+        };
+        const options = { projectPath: PROJECT, connectionId: "c1" };
+
+        // A shell before the option would drop the argument.
+        const old = withArguments(["connection_id", "schema_project_path"]);
+        await expect(new MsmApi(old).deploySchema({ ...options,
+            checkReferences: true })).rejects.toThrow(
+            "This MariaDB Shell's msm.deploy_schema cannot check the "
+            + "referenced schemas. Update the MariaDB Shell");
+        // Not checking is what it does anyway.
+        await new MsmApi(old).deploySchema({ ...options,
+            checkReferences: false });
+        await new MsmApi(old).deploySchema(options);
+        expect(old.calls).toHaveLength(2);
+
+        const current = withArguments(["connection_id", "schema_project_path",
+            "check_references"]);
+        await new MsmApi(current).deploySchema({ ...options,
+            checkReferences: true });
+        expect(current.calls).toHaveLength(1);
+    });
+
     it("writes a project service's REST client SDK, with the time an SDK "
         + "takes", async () => {
         const dumped = { directory: "/out/svc.mrs.sdk",

@@ -1333,6 +1333,20 @@ export class MsmApi implements IMsmApi {
      */
     public async deploySchema(options: IMsmDeployOptions): Promise<string> {
         const name = "msm.deploy_schema";
+        // A shell before the option drops the argument it does not know and
+        // deploys unchecked: the check asked for is refused instead.
+        if (options.checkReferences === true
+            && this.caller.listTools !== undefined) {
+            const tool = (await this.caller.listTools()).find((each) => {
+                return each.name === name;
+            });
+            if (tool !== undefined
+                && !tool.arguments.includes("check_references")) {
+                throw new Error(`This MariaDB Shell's ${name} cannot check `
+                    + "the referenced schemas. Update the MariaDB Shell, or "
+                    + "deploy without Check Referenced Schemas First.");
+            }
+        }
 
         return decodeScalar(name, await this.caller.callTool(name,
             msmToolArgs.deploySchema(options), MSM_DEPLOY_TIMEOUT_MS));
