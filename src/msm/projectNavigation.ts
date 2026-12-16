@@ -41,7 +41,8 @@ import {
     definitionOf,
     type IOutlineRange,
 } from "./definitions.js";
-import { linkedProjectPath, referenceFile } from "./developmentScript.js";
+import { linkedProjectPath, referenceFile, requireReferencedSchema }
+    from "./developmentScript.js";
 
 /** The commands, on the MSM Projects view's rows only. */
 export const MSM_NAVIGATION_COMMANDS = {
@@ -195,15 +196,15 @@ export class ProjectNavigation {
         if (node.kind !== "schema" && node.kind !== "object") {
             return;
         }
-        const target: DefinitionTarget = node.kind === "schema"
-            ? { kind: "schema", schema: node.schema }
-            : { kind: "object", schema: node.schema,
-                type: node.objectType, name: node.name };
         const reference = node.kind === "schema" ? node.referenced?.name
             : node.reference;
+        const schema = reference ?? node.schema;
+        const target: DefinitionTarget = node.kind === "schema"
+            ? { kind: "schema", schema }
+            : { kind: "object", schema, type: node.objectType,
+                name: node.name };
         if (reference !== undefined) {
-            await this.#openReferenced(node.projectPath, reference,
-                { ...target, schema: reference });
+            await this.#openReferenced(node.projectPath, target);
 
             return;
         }
@@ -220,16 +221,14 @@ export class ProjectNavigation {
      * or in the linked project's development script.
      *
      * @param projectPath The project.
-     * @param schema The schema it references.
-     * @param target The schema, or an object of it.
+     * @param target The schema it references, or an object of it.
      */
-    async #openReferenced(projectPath: string, schema: string,
+    async #openReferenced(projectPath: string,
         target: DefinitionTarget): Promise<void> {
-        const entry = await this.host.referencedSchema(projectPath, schema);
-        if (entry === undefined) {
-            throw new Error(`The MSM project ${projectPath} does not `
-                + `reference the schema ${schema}.`);
-        }
+        const { schema } = target;
+        const entry = requireReferencedSchema(
+            await this.host.referencedSchema(projectPath, schema),
+            projectPath, schema);
         const linked = linkedProjectPath(projectPath, entry);
         if (linked === undefined) {
             const file = referenceFile(projectPath, entry);

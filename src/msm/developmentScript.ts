@@ -51,6 +51,27 @@ export const developmentScript = async (
 };
 
 /**
+ * @param entry A schema's entry in a project's snapshot, if it has one.
+ * @param projectPath The project.
+ * @param schema The schema.
+ *
+ * @returns The entry; it throws where the project does not reference the
+ *          schema.
+ */
+export const requireReferencedSchema = (
+    entry: IReferencedSchema | undefined,
+    projectPath: string,
+    schema: string,
+): IReferencedSchema => {
+    if (entry === undefined) {
+        throw new Error(`The MSM project ${projectPath} does not `
+            + `reference the schema ${schema}.`);
+    }
+
+    return entry;
+};
+
+/**
  * @param projectPath A project folder.
  * @param entry A stored reference of it, as its snapshot has it.
  *

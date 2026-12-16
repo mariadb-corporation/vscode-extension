@@ -196,6 +196,7 @@ import {
     developmentScript,
     linkedProjectPath,
     referenceFile,
+    requireReferencedSchema,
     restDefinitionOf,
 } from "./msm/developmentScript.js";
 import { MrsDialogPanel } from "./mrs/mrsDialogPanel.js";
@@ -1099,11 +1100,15 @@ export const activate = (
      * @param place Where the object is.
      * @param schema Its schema.
      * @param name The table or view.
+     * @param referenced The schema of a project's referenced schema's
+     *                   table, edited where it is kept; `schema` is
+     *                   then not used.
      */
     const runObjectAction = (action: DetailsAction, place: SchemaObjectPlace,
-        schema: string, name: string, reference = false): void => {
-        if (action === "editTable" && reference && "projectPath" in place) {
-            editReferencedTable(place.projectPath, schema, name);
+        schema: string, name: string, referenced?: string): void => {
+        if (action === "editTable" && referenced !== undefined
+            && "projectPath" in place) {
+            editReferencedTable(place.projectPath, referenced, name);
         } else if (action === "editTable") {
             editTable({ ...("projectPath" in place
                 ? { kind: "project", projectPath: place.projectPath }
@@ -1134,8 +1139,7 @@ export const activate = (
         connectionLabel,
         // The header's buttons, as the Connections view's row buttons.
         runAction: (action, place, schema, ref) => {
-            runObjectAction(action, place, ref.schema ?? schema, ref.name,
-                ref.schema !== undefined);
+            runObjectAction(action, place, schema, ref.name, ref.schema);
         },
     });
     /**
@@ -2072,11 +2076,9 @@ export const activate = (
     const editReferencedTable = (projectPath: string, schema: string,
         table: string): void => {
         void guard(log, async () => {
-            const entry = await referencedSchema(projectPath, schema);
-            if (entry === undefined) {
-                throw new Error(`The MSM project ${projectPath} does not `
-                    + `reference the schema ${schema}.`);
-            }
+            const entry = requireReferencedSchema(
+                await referencedSchema(projectPath, schema), projectPath,
+                schema);
             const linked = linkedProjectPath(projectPath, entry);
             if (linked === undefined) {
                 editTable({ kind: "project", projectPath, schema: entry.name,
@@ -2084,11 +2086,11 @@ export const activate = (
 
                 return;
             }
-            const refused = await notAProject(linked);
-            if (refused !== undefined) {
-                throw new Error(refused);
-            }
             if (await msmProjects.projectAt(linked) === undefined) {
+                const refused = await notAProject(linked);
+                if (refused !== undefined) {
+                    throw new Error(refused);
+                }
                 await msmCommands.addToProjects(linked);
             }
             editTable({ kind: "project", projectPath: linked,
