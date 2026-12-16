@@ -119,8 +119,8 @@ from above. Not resizable; menu Auto-Size Height only.
 - **A referenced schema's table, view or sequence** (a figure with a
   `schema` other than the project's, any case; msm's PR 2 adds them grey,
   `#D0D3D8`): `referencedCardContent` draws it from that schema's entry of
-  the snapshot (`referencedTable` / `referencedView` /
-  `referencedSequence` in `catalog.ts`), titled `schema.name` (the
+  the snapshot (`referencedObject` in `catalog.ts`, on
+  `referencedEntry` of `modelFormat.ts`), titled `schema.name` (the
   figure's spelling of the schema, the entry's of the object), nothing
   editable, no triggers, and no diff marks (the diff is the project's
   schema's). Selected, it is named with its `schema` (`objectsOfFigures`),

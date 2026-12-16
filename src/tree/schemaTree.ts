@@ -322,12 +322,57 @@ export class DraggedObjects {
 export const draggedObjects = new DraggedObjects();
 
 /**
- * @param row A row of an object.
+ * @param row A row of an object: of a schema an MSM project references
+ *            where it has a `reference`.
  *
- * @returns The object.
+ * @returns The object, with that schema where it is one.
  */
-export const objectRefOf = (row: IObjectRow): ISchemaObjectRef => {
-    return { type: row.objectType, name: row.name };
+export const objectRefOf = (
+    row: IObjectRow & { reference?: string },
+): ISchemaObjectRef => {
+    return { type: row.objectType, name: row.name,
+        ...(row.reference === undefined ? {} : { schema: row.reference }) };
+};
+
+/**
+ * @param objects A schema's objects.
+ * @param objectType A type.
+ *
+ * @returns Whether it has any of that type: what `outlineObjects` would
+ *          list, without listing them.
+ */
+export const hasObjects = (
+    objects: ISchemaObjects,
+    objectType: ObjectType,
+): boolean => {
+    switch (objectType) {
+        case "table": {
+            return objects.tables.length > 0;
+        }
+
+        case "view": {
+            return (objects.views ?? []).length > 0;
+        }
+
+        case "function":
+        case "procedure": {
+            return (objects.routines ?? []).some((routine) => {
+                return (routine.kind ?? "procedure") === objectType;
+            });
+        }
+
+        case "trigger": {
+            return (objects.triggers ?? []).length > 0;
+        }
+
+        case "event": {
+            return (objects.events ?? []).length > 0;
+        }
+
+        default: {
+            return (objects.sequences ?? []).length > 0;
+        }
+    }
 };
 
 /**

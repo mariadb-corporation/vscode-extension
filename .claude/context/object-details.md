@@ -121,10 +121,11 @@ viewer is [`modeler.md`](modeler.md), its palette
   `mariadbMsmRefObject.*`, which no menu matches (the project's
   patterns are anchored on `^mariadbMsmObject`), no double-click, not
   dragged. Selected, an object shows in Object Details with `schema` in
-  its ref (`ISchemaObjectRef.schema`): read from that schema's entry
+  its ref (`ISchemaObjectRef.schema`, which `objectRefOf` copies from
+  the row's `reference`): read from that schema's entry
   (`referencedSchemaOf`), `where` "Stored reference" or "Linked project
   <folder>" (`referenceWhere`), no header buttons
-  (`detailsActionsOf(..., referenced)`). The table editor on stored
+  (`detailsActionsOf` reads the ref's `schema`). The table editor on stored
   references, Open Definition and the hand-off to a linked project are
   PR 4b; placing their objects on a diagram PR 4c.
 - **The schema row** reads msm's snapshot (`msm.get_schema_diagrams`, the

@@ -27,6 +27,7 @@ import type {
     IReferencedSchema,
     ISchemaModel,
 } from "../../../src/modeler/modelFormat.js";
+import { referencedEntry } from "../../../src/modeler/modelFormat.js";
 import type { ISchemaObjects } from "../../../src/modeler/modelerProtocol.js";
 import type { IMsmSchemaEdit } from "../../../src/mcp/msmApi.js";
 import { applyEdits, type ISchemaObjectLists } from "./schemaEdits.js";
@@ -130,61 +131,27 @@ export const otherSchemaOf = (figure: IModelFigure,
     return other.toLowerCase();
 };
 
-/**
- * @param referenced The schemas a project references.
- * @param schema One of them, lower case (otherSchemaOf).
- *
- * @returns Its entry, or nothing where the project references none of
- *          that name.
- */
-export const referencedEntry = (referenced: readonly IReferencedSchema[],
-    schema: string): IReferencedSchema | undefined => {
-    return referenced.find((entry) => {
-        return entry.name.toLowerCase() === schema;
-    });
-};
+/** The kinds of a referenced schema's objects a figure shows. */
+export type ReferencedKind = "tables" | "views" | "sequences";
 
 /**
  * @param referenced The schemas a project references.
- * @param schema One of them, lower case (otherSchemaOf).
- * @param name A table's name.
+ * @param schema One of them, any case (otherSchemaOf).
+ * @param kind The list the object is in.
+ * @param name Its name.
  *
- * @returns The table, or nothing where msm knows none of that name there.
+ * @returns The object, or nothing where msm knows none of that name there.
  */
-export const referencedTable = (referenced: readonly IReferencedSchema[],
-    schema: string, name: string): IOutlineTable | undefined => {
-    return referencedEntry(referenced, schema)?.tables.find((table) => {
-        return sameName(table.name, name);
-    });
-};
+export const referencedObject = <K extends ReferencedKind>(
+    referenced: readonly IReferencedSchema[],
+    schema: string,
+    kind: K,
+    name: string,
+): NonNullable<IReferencedSchema[K]>[number] | undefined => {
+    const list = (referencedEntry(referenced, schema)?.[kind] ?? []) as
+        ReadonlyArray<NonNullable<IReferencedSchema[K]>[number]>;
 
-/**
- * @param referenced The schemas a project references.
- * @param schema One of them, lower case (otherSchemaOf).
- * @param name A view's name.
- *
- * @returns The view, or nothing where msm knows none of that name there.
- */
-export const referencedView = (referenced: readonly IReferencedSchema[],
-    schema: string, name: string): IOutlineView | undefined => {
-    return referencedEntry(referenced, schema)?.views?.find((view) => {
-        return sameName(view.name, name);
-    });
-};
-
-/**
- * @param referenced The schemas a project references.
- * @param schema One of them, lower case (otherSchemaOf).
- * @param name A sequence's name.
- *
- * @returns The sequence, or nothing where msm knows none of that name
- *          there.
- */
-export const referencedSequence = (referenced: readonly IReferencedSchema[],
-    schema: string, name: string): IOutlineSequence | undefined => {
-    return referencedEntry(referenced, schema)?.sequences?.find((sequence) => {
-        return sameName(sequence.name, name);
-    });
+    return list.find((object) => { return sameName(object.name, name); });
 };
 
 /**

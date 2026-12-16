@@ -93,7 +93,7 @@ import type { IDiagramTheme } from "../canvas/theme.js";
 import {
     foreignKeyOf,
     otherSchemaOf,
-    referencedTable,
+    referencedObject,
     sameName,
     type ISchemaCatalog,
 } from "./catalog.js";
@@ -1183,8 +1183,8 @@ export class EerFigureSet implements IFigureSet {
         const other = otherSchemaOf(node.start.figure, catalog.schema?.());
         const table = other === undefined
             ? catalog.table(node.connection.table)
-            : referencedTable(catalog.referencedSchemas?.() ?? [], other,
-                node.connection.table);
+            : referencedObject(catalog.referencedSchemas?.() ?? [], other,
+                "tables", node.connection.table);
         const key = foreignKeyOf(table, node.connection.foreignKey);
 
         return table === undefined || key === undefined

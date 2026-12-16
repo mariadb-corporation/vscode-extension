@@ -366,8 +366,7 @@ export class ObjectDetailsProvider
             && (message.details !== undefined || (message.loading !== undefined
                 && "connection" in subject.place))
             ? { ...message,
-                actions: detailsActionsOf(subject.place, subject.ref.type,
-                    subject.ref.schema !== undefined) }
+                actions: detailsActionsOf(subject.place, subject.ref) }
             : message;
         for (const view of this.#viewsOf(side)) {
             void view.webview.postMessage(this.#withItem(side));
@@ -389,8 +388,8 @@ export class ObjectDetailsProvider
     #runAction(side: DetailsSide, action: DetailsAction): void {
         const { subject, shown } = this.#sides[side];
         if (subject === undefined
-            || !detailsActionsOf(subject.place, subject.ref.type,
-                subject.ref.schema !== undefined).includes(action)) {
+            || !detailsActionsOf(subject.place, subject.ref)
+                .includes(action)) {
             return;
         }
         const schema = "schema" in subject.place ? subject.place.schema

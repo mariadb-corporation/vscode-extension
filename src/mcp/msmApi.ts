@@ -28,6 +28,7 @@ import type {
     IDiagramDocument,
     IDiagramRow,
     IDiffReport,
+    IReferencedSchema,
 } from "../modeler/modelFormat.js";
 import type {
     IOnlineAlterOptions,
@@ -416,19 +417,14 @@ export interface IMsmDiagramListing {
     diagrams: IMsmDiagramSummary[];
 }
 
-/** What `msm.get_schema_diagrams` says of a schema a project references. */
-export interface IMsmReferencedSummary {
-    name: string;
-    /** A stored reference (`file`), or another MSM project linked. */
-    origin: "file" | "project";
-    /** A linked project's folder, as msm.project.json names it. */
-    project?: string;
-    tables: number;
-    /** Whether its snapshot entry is its file's or linked project's now. */
-    current: boolean;
-    /** Why msm could not read its objects: those it had are kept. */
-    error?: string;
-}
+/**
+ * What `msm.get_schema_diagrams` says of a schema a project references:
+ * its snapshot entry's name, origin, linked project and error, its table
+ * count, and whether the entry is its file's or linked project's now.
+ */
+export type IMsmReferencedSummary =
+    Pick<IReferencedSchema, "name" | "origin" | "project" | "error">
+    & { tables: number; current: boolean };
 
 /** What `msm.edit_schema_diagram`'s `set` answers. */
 export interface IMsmDiagramSet {

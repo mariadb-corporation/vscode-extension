@@ -1165,8 +1165,7 @@ export const activate = (
             const [node] = event.selection;
             if (node?.kind === "object") {
                 objectDetails.show({ projectPath: node.projectPath },
-                    node.reference === undefined ? objectRefOf(node)
-                        : { ...objectRefOf(node), schema: node.reference });
+                    objectRefOf(node));
             } else if (node !== undefined && isDiagramRow(node)) {
                 showDiagramRow(node);
             }
@@ -1672,8 +1671,11 @@ export const activate = (
         if (first?.kind !== "object" && first?.kind !== "restObject") {
             return;
         }
+        // A referenced schema's objects are not placed from here.
         const refs = rows.flatMap((row): DiagramObjectRef[] => {
-            return row.kind === "object" ? [objectRefOf(row)]
+            const ref = row.kind === "object" ? objectRefOf(row) : undefined;
+
+            return ref !== undefined ? (ref.schema === undefined ? [ref] : [])
                 : row.kind === "restObject" ? [restObjectRefOf(row)] : [];
         });
         if ("projectPath" in first) {

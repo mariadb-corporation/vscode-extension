@@ -36,11 +36,7 @@ import {
     type IMsmApi, type IMsmDiagramListing, type IMsmListedProject,
     type IMsmReferencedSummary,
 } from "../mcp/msmApi.js";
-import {
-    OBJECT_TYPES,
-    type ConnectionColor,
-    type ObjectType,
-} from "../mcp/types.js";
+import { OBJECT_TYPES, type ConnectionColor } from "../mcp/types.js";
 import { schemaNameOfFolder } from "../msm/msmFields.js";
 import {
     DIAGRAM_FORMAT,
@@ -50,6 +46,7 @@ import {
     type IDiagramDocument,
     type ISchemaDefinition,
 } from "../modeler/modelFormat.js";
+import { referenceWhere } from "../details/objectDetails.js";
 import { colorUriOf } from "./connectionColors.js";
 import type { IFolderNode } from "./connectionsModel.js";
 import {
@@ -77,6 +74,7 @@ import {
     objectGroupsOf,
     objectsOf,
     draggedObjects,
+    hasObjects,
     objectRefOf,
     objectUriList,
     ObjectTreeItem,
@@ -756,17 +754,12 @@ export class MsmProjectsTreeProvider
                 // A referenced schema's object has none of the project's
                 // object menus, nor a double-click: it is changed where
                 // it is kept.
-                if (node.reference !== undefined) {
-                    const item = new ObjectTreeItem(node, this.host.resolveIcon,
-                        "mariadbMsmRef");
-                    item.id = rowIdOf(node);
-
-                    return item;
-                }
                 const item = new ObjectTreeItem(node, this.host.resolveIcon,
-                    "mariadbMsm");
+                    node.reference === undefined ? "mariadbMsm" : "mariadbMsmRef");
                 item.id = rowIdOf(node);
-                item.command = rowClick(item, node);
+                if (node.reference === undefined) {
+                    item.command = rowClick(item, node);
+                }
 
                 return item;
             }
@@ -821,9 +814,9 @@ export class MsmProjectsTreeProvider
                 }
 
                 case "schema": {
-                    if (node.reference !== undefined) {
+                    if (node.referenced !== undefined) {
                         return await this.#referencedGroups(node.projectPath,
-                            node.reference);
+                            node.schema);
                     }
 
                     return objectGroupsOf({ projectPath: node.projectPath },
@@ -855,20 +848,16 @@ export class MsmProjectsTreeProvider
                 }
 
                 case "objectGroup": {
-                    const definition = await this.snapshot(node.projectPath);
-                    if (node.reference !== undefined) {
-                        const entry = definition === undefined ? undefined
-                            : referencedSchemaOf(definition, node.reference);
+                    const { projectPath, reference } = node;
+                    const definition = await this.snapshot(projectPath);
+                    const objects = definition === undefined
+                        || reference === undefined
+                        ? definition : referencedSchemaOf(definition, reference);
 
-                        return entry === undefined ? [] : objectsOf(
-                            { projectPath: node.projectPath,
-                                reference: node.reference },
-                            node, outlineObjects(entry, node.objectType));
-                    }
-
-                    return definition === undefined ? [] : objectsOf(
-                        { projectPath: node.projectPath }, node,
-                        outlineObjects(definition, node.objectType));
+                    return objects === undefined ? [] : objectsOf(
+                        reference === undefined ? { projectPath }
+                            : { projectPath, reference },
+                        node, outlineObjects(objects, node.objectType));
                 }
 
                 case "restRoot":
@@ -1078,7 +1067,6 @@ export class MsmProjectsTreeProvider
                 return {
                     kind: "schema",
                     projectPath,
-                    reference: entry.name,
                     schema: entry.name,
                     snapshot: true,
                     snapshotCurrent: entry.current,
@@ -1103,8 +1091,8 @@ export class MsmProjectsTreeProvider
         if (entry === undefined) {
             return [];
         }
-        const types = OBJECT_TYPES.filter((type: ObjectType) => {
-            return outlineObjects(entry, type).length > 0;
+        const types = OBJECT_TYPES.filter((type) => {
+            return hasObjects(entry, type);
         });
 
         return objectGroupsOf({ projectPath, reference: schema }, schema,
@@ -1290,15 +1278,15 @@ export class MsmProjectsTreeProvider
         // Tables, views and routines go onto a diagram of the project, as
         // do its REST objects.
         const uris = objectUriList(source.flatMap((node) => {
-            // A referenced schema's objects are not placed from here.
-            if ((node.kind !== "object" && node.kind !== "restObject")
-                || (node.kind === "object" && node.reference !== undefined)) {
+            if (node.kind !== "object" && node.kind !== "restObject") {
                 return [];
             }
+            const ref = node.kind === "object"
+                ? objectRefOf(node) : restObjectRefOf(node);
 
-            return [{ place: { projectPath: node.projectPath },
-                ref: node.kind === "object"
-                    ? objectRefOf(node) : restObjectRefOf(node) }];
+            // A referenced schema's objects are not placed from here.
+            return ref.type !== "rest" && ref.schema !== undefined ? []
+                : [{ place: { projectPath: node.projectPath }, ref }];
         }));
         // A webview gets nothing a tree sets: a diagram asks for them on
         // the drop.
@@ -1484,10 +1472,10 @@ export const rowIdOf = (node: Exclude<MsmProjectsNode, IMsmFolderNode>): string 
         }
 
         case "schema": {
-            return node.reference === undefined
+            return node.referenced === undefined
                 ? `msmSchema:${node.projectPath}`
                 : `msmRefSchema:${node.projectPath}:`
-                    + node.reference.toLowerCase();
+                    + node.schema.toLowerCase();
         }
 
         case "diagrams": {
@@ -1514,19 +1502,13 @@ export const rowIdOf = (node: Exclude<MsmProjectsNode, IMsmFolderNode>): string 
         }
 
         case "objectGroup": {
-            return node.reference === undefined
-                ? `msmGroup:${node.projectPath}:${node.objectType}`
-                : `msmRefGroup:${node.projectPath}:`
-                    + `${node.reference.toLowerCase()}:${node.objectType}`;
+            return `msm${referencedId(node)}Group:${node.projectPath}:`
+                + `${referencedPart(node)}${node.objectType}`;
         }
 
         case "object": {
-            return node.reference === undefined
-                ? `msmObject:${node.projectPath}:${node.objectType}:`
-                    + node.name
-                : `msmRefObject:${node.projectPath}:`
-                    + `${node.reference.toLowerCase()}:${node.objectType}:`
-                    + node.name;
+            return `msm${referencedId(node)}Object:${node.projectPath}:`
+                + `${referencedPart(node)}${node.objectType}:${node.name}`;
         }
 
         case "restRoot": {
@@ -1554,6 +1536,26 @@ export const rowIdOf = (node: Exclude<MsmProjectsNode, IMsmFolderNode>): string 
             return `msmFile:${node.path}`;
         }
     }
+};
+
+/**
+ * @param node A row of a project's schema or of one it references.
+ *
+ * @returns What its id's kind says of that: `Ref` for a referenced one.
+ */
+const referencedId = (node: IMsmProjectPlace): string => {
+    return node.reference === undefined ? "" : "Ref";
+};
+
+/**
+ * @param node A row of a project's schema or of one it references.
+ *
+ * @returns The referenced schema in its id, lower case, then `:`; nothing
+ *          for the project's own.
+ */
+const referencedPart = (node: IMsmProjectPlace): string => {
+    return node.reference === undefined
+        ? "" : `${node.reference.toLowerCase()}:`;
 };
 
 /**
@@ -1660,14 +1662,12 @@ const referencedSchemaItem = (
 ): vscode.TreeItem => {
     const item = new SchemaTreeItem(node, resolveIcon, "mariadbMsmRef");
     item.id = rowIdOf(node);
-    const where = entry.origin === "project"
-        ? `linked project ${entry.project ?? ""}`.trimEnd()
-        : "stored reference";
-    item.contextValue = entry.origin === "project"
-        ? "mariadbMsmRefSchema.linked" : "mariadbMsmRefSchema.stored";
-    const keptIn = entry.origin === "project"
-        ? `the linked project ${entry.project ?? ""}`.trimEnd()
-        : "the project's stored reference";
+    const linked = entry.origin === "project";
+    // Object Details' words, in a description's case.
+    const said = referenceWhere(entry);
+    const where = said.charAt(0).toLowerCase() + said.slice(1);
+    item.contextValue = `mariadbMsmRefSchema.${linked ? "linked" : "stored"}`;
+    const keptIn = linked ? `the ${where}` : "the project's stored reference";
     if (entry.error !== undefined) {
         item.iconPath = new vscode.ThemeIcon("warning");
         item.description = `${where}, could not be read`;

@@ -40,12 +40,7 @@ import {
 } from "../../../src/modeler/modelFormat.js";
 import type { IRect } from "../../../src/modeler/pageSettings.js";
 import type { IDiagramTheme } from "../canvas/theme.js";
-import {
-    primaryKeyColumns,
-    referencedSequence,
-    referencedTable,
-    referencedView,
-} from "./catalog.js";
+import { primaryKeyColumns, referencedObject } from "./catalog.js";
 
 /**
  * The figures' cards: the Workbench default notation as the MySQL Shell's
@@ -473,31 +468,32 @@ export const referencedCardContent = (
     schema: string,
     referenced: readonly IReferencedSchema[],
 ): ICardContent => {
-    const titled = (content: ICardContent, name: string | undefined,
-        fallback: string): ICardContent => {
-        return { ...content, title: `${figure.schema!}.${name ?? fallback}` };
+    const titled = (content: ICardContent, name: string): ICardContent => {
+        return { ...content, title: `${figure.schema!}.${name}` };
     };
     switch (kind) {
         case "view": {
-            const view = referencedView(referenced, schema, viewOf(figure));
+            const name = viewOf(figure);
+            const view = referencedObject(referenced, schema, "views", name);
 
-            return titled(viewCardContent(view, figure), view?.name,
-                viewOf(figure));
+            return titled(viewCardContent(view, figure), view?.name ?? name);
         }
 
         case "sequence": {
-            const sequence = referencedSequence(referenced, schema,
-                sequenceOf(figure));
+            const name = sequenceOf(figure);
+            const sequence = referencedObject(referenced, schema, "sequences",
+                name);
 
             return titled(sequenceCardContent(sequence, figure),
-                sequence?.name, sequenceOf(figure));
+                sequence?.name ?? name);
         }
 
         default: {
-            const table = referencedTable(referenced, schema, tableOf(figure));
+            const name = tableOf(figure);
+            const table = referencedObject(referenced, schema, "tables", name);
 
-            return titled(tableCardContent(table, figure), table?.name,
-                tableOf(figure));
+            return titled(tableCardContent(table, figure),
+                table?.name ?? name);
         }
     }
 };

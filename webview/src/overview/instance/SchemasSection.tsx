@@ -72,7 +72,7 @@ const OBJECT_ICONS: Record<ObjectType, string> = {
  * view and Object Details' header offer, on a server.
  */
 const OBJECT_ACTIONS = Object.fromEntries(OBJECT_TYPES.map((type) => {
-    return [type, detailsActionsOf({ connection: "", schema: "" }, type)];
+    return [type, detailsActionsOf({ connection: "", schema: "" }, { type })];
 })) as Record<ObjectType, DetailsAction[]>;
 
 /**
@@ -90,7 +90,7 @@ const NO_ACTIONS: DetailsAction[] = [];
 
 /** An object's hover buttons in an MSM project: a table is edited. */
 const PROJECT_ACTIONS = Object.fromEntries(OBJECT_TYPES.map((type) => {
-    return [type, detailsActionsOf({ projectPath: "" }, type)];
+    return [type, detailsActionsOf({ projectPath: "" }, { type })];
 })) as Record<ObjectType, DetailsAction[]>;
 
 /** The group open when a schema is first opened. */

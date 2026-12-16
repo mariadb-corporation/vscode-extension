@@ -198,9 +198,8 @@ export const DETAILS_ACTIONS: Record<DetailsAction,
 
 /**
  * @param place Where the object is.
- * @param type What it is.
- * @param referenced Whether it is of a schema a project references, which
- *                   is changed where it is kept.
+ * @param ref The object: its type, and its `schema` where that is one a
+ *            project references, which is changed where it is kept.
  *
  * @returns The actions its header offers: a table is edited, live or in
  *          a project; a live table's or view's rows are selected; nothing
@@ -208,10 +207,10 @@ export const DETAILS_ACTIONS: Record<DetailsAction,
  */
 export const detailsActionsOf = (
     place: SchemaObjectPlace,
-    type: ISchemaObjectRef["type"],
-    referenced = false,
+    ref: Pick<ISchemaObjectRef, "type" | "schema">,
 ): DetailsAction[] => {
-    if (referenced) {
+    const { type } = ref;
+    if (ref.schema !== undefined) {
         return [];
     }
 
@@ -246,13 +245,16 @@ export type DetailsWebviewMessage =
     | { type: "action"; action: DetailsAction };
 
 /**
- * @param entry A schema a project references.
+ * @param entry A schema a project references: its snapshot entry, or what
+ *              msm's listing says of it.
  *
  * @returns Where its objects are kept, as Object Details and the trees
  *          say it: a stored reference (a file of the project), or the
  *          linked project's folder as msm.project.json names it.
  */
-export const referenceWhere = (entry: IReferencedSchema): string => {
+export const referenceWhere = (
+    entry: Pick<IReferencedSchema, "origin" | "project">,
+): string => {
     return entry.origin === "project"
         ? `Linked project ${entry.project ?? ""}`.trimEnd()
         : "Stored reference";
