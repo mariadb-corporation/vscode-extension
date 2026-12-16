@@ -83,14 +83,17 @@ export interface IProjectPageServices {
      */
     open(project: IMsmProjectContext, what: ProjectOpenTarget): Promise<void>;
     /**
-     * Shows an object of the project's schema in Object Details, as
-     * selecting its row in the MSM Projects view does.
+     * Shows an object of the project's schema, or of one it references, in
+     * Object Details, as selecting its row in the MSM Projects view does.
      *
      * @param projectPath The project folder.
      * @param type Its type.
      * @param name Its name.
+     * @param reference The schema it is of, where that is one the project
+     *                  references; left out for the project's own.
      */
-    showObject(projectPath: string, type: ObjectType, name: string): void;
+    showObject(projectPath: string, type: ObjectType, name: string,
+        reference?: string): void;
     /**
      * Does what an object's hover button says: edits a table of the
      * project's schema.
@@ -227,12 +230,20 @@ export class ProjectPageController implements IOverviewSubPage {
                 break;
             }
 
-            // A referenced schema's objects are another project's, or a
-            // stored reference: listed, not shown nor edited from here.
+            // A referenced schema's objects are shown, not edited from
+            // here: they are kept in a stored reference or another
+            // project.
             case "showObject": {
-                if (message.schema === this.#project?.schemaName) {
+                const own = this.#project?.schemaName;
+                if (own === undefined) {
+                    break;
+                }
+                if (message.schema === own) {
                     services.showObject(projectPath, message.objectType,
                         message.name);
+                } else {
+                    services.showObject(projectPath, message.objectType,
+                        message.name, message.schema);
                 }
                 break;
             }

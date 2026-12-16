@@ -90,7 +90,13 @@ import {
     Z,
 } from "../canvas/threeHelpers.js";
 import type { IDiagramTheme } from "../canvas/theme.js";
-import { foreignKeyOf, sameName, type ISchemaCatalog } from "./catalog.js";
+import {
+    foreignKeyOf,
+    otherSchemaOf,
+    referencedObject,
+    sameName,
+    type ISchemaCatalog,
+} from "./catalog.js";
 import { syncConnections } from "./connectionSync.js";
 import {
     DiagramTools,
@@ -158,6 +164,7 @@ import {
     eventCardContent,
     restObjectCardContent,
     routineCardContent,
+    referencedCardContent,
     sequenceCardContent,
     sequenceOf,
     tableCardContent,
@@ -928,7 +935,7 @@ export class EerFigureSet implements IFigureSet {
         const { catalog } = this.#options;
 
         return syncConnections(this.#diagram, catalog.objects().tables, newId,
-            catalog.schema?.());
+            catalog.schema?.(), catalog.referencedSchemas?.());
     }
 
     /** Draws every connection again, after the set of them changed. */
@@ -1170,7 +1177,14 @@ export class EerFigureSet implements IFigureSet {
         table: IOutlineTable;
         key: IOutlineForeignKey;
     } | undefined {
-        const table = this.#options.catalog.table(node.connection.table);
+        const { catalog } = this.#options;
+        // The child's table: of a schema the project references where its
+        // figure is that schema's.
+        const other = otherSchemaOf(node.start.figure, catalog.schema?.());
+        const table = other === undefined
+            ? catalog.table(node.connection.table)
+            : referencedObject(catalog.referencedSchemas?.() ?? [], other,
+                "tables", node.connection.table);
         const key = foreignKeyOf(table, node.connection.foreignKey);
 
         return table === undefined || key === undefined
@@ -1193,6 +1207,16 @@ export class EerFigureSet implements IFigureSet {
         node: IConnectionNode,
         change: DiagramItemChange,
     ): void {
+        // A key of a schema the project references is changed where that
+        // schema is kept: msm's edits are the project's schema's.
+        if (otherSchemaOf(node.start.figure,
+            this.#options.catalog.schema?.()) !== undefined) {
+            this.#host?.hint(`${node.start.figure.schema!}.`
+                + `${node.connection.table} is of a schema the project `
+                + "references: it is changed where it is kept.");
+
+            return;
+        }
         const found = this.#foreignKeyOf(node);
         const from = this.#relationshipKind(node);
         if (found === undefined || from === undefined) {
@@ -1773,7 +1797,12 @@ export class EerFigureSet implements IFigureSet {
         // A diff view marks the card, with ghost rows maybe: as tall as
         // they need, though the figure keeps the height it had.
         const diff = this.#options.diff;
-        const marked = diff === undefined ? undefined
+        // A referenced schema's object is not compared: the diff is the
+        // project's schema's.
+        const marked = diff === undefined
+            || otherSchemaOf(figure, this.#options.catalog.schema?.())
+                !== undefined
+            ? undefined
             : withDiff(content, kind, shownObject(kind, figure), diff);
         if (marked !== undefined) {
             layout = layoutCard(marked, figure);
@@ -1797,6 +1826,14 @@ export class EerFigureSet implements IFigureSet {
      */
     #contentOf(kind: FigureKind, figure: IModelFigure): ICardContent {
         const catalog = this.#options.catalog;
+        // An object of a schema the project references: msm knows it, and
+        // it is edited where it is kept.
+        const other = otherSchemaOf(figure, catalog.schema?.());
+        if (other !== undefined
+            && (kind === "table" || kind === "view" || kind === "sequence")) {
+            return referencedCardContent(kind, figure, other,
+                catalog.referencedSchemas?.() ?? []);
+        }
         switch (kind) {
             case "view": {
                 return viewCardContent(catalog.view(viewOf(figure)), figure);
@@ -1834,7 +1871,6 @@ export class EerFigureSet implements IFigureSet {
 
             default: {
                 const table = tableOf(figure);
-
                 return tableCardContent(catalog.table(table), figure,
                     this.#options.editable === true,
                     catalog.triggersOf(table));

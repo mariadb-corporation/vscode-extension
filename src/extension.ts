@@ -1671,8 +1671,11 @@ export const activate = (
         if (first?.kind !== "object" && first?.kind !== "restObject") {
             return;
         }
+        // A referenced schema's objects are not placed from here.
         const refs = rows.flatMap((row): DiagramObjectRef[] => {
-            return row.kind === "object" ? [objectRefOf(row)]
+            const ref = row.kind === "object" ? objectRefOf(row) : undefined;
+
+            return ref !== undefined ? (ref.schema === undefined ? [ref] : [])
                 : row.kind === "restObject" ? [restObjectRefOf(row)] : [];
         });
         if ("projectPath" in first) {
@@ -2797,9 +2800,10 @@ export const activate = (
                 await msmCommands.openFrom(what, project);
             });
         },
-        showObject: (projectPath, type, name) => {
+        showObject: (projectPath, type, name, reference) => {
             const place = { projectPath };
-            objectDetails.show(place, { type, name });
+            objectDetails.show(place, reference === undefined
+                ? { type, name } : { type, name, schema: reference });
             objectDetails.reveal(place);
         },
         objectAction: (projectPath, schema, name, action) => {

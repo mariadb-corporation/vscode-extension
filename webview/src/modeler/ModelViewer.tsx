@@ -612,7 +612,7 @@ export const ModelViewer = (): JSX.Element => {
                 post({
                     type: "selection",
                     objects: objectsOfFigures(shown.set.diagram, ids,
-                        shown.set.objects()),
+                        shown.set.objects(), shown.model.schema),
                     item: selectedItem(shown),
                 });
             },

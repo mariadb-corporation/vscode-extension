@@ -34,12 +34,16 @@ import type {
     ISchemaObjectRef,
     SchemaObjectPlace,
 } from "../modeler/modelerProtocol.js";
-import type { ISchemaDefinition } from "../modeler/modelFormat.js";
+import {
+    referencedSchemaOf,
+    type ISchemaDefinition,
+} from "../modeler/modelFormat.js";
 import type { DiagramItemEditor } from "../modeler/modelerPanel.js";
 import {
     detailsActionsOf,
     liveDetails,
     outlineDetails,
+    referenceWhere,
     type DetailsAction,
     type DetailsHostMessage,
     type DetailsWebviewMessage,
@@ -123,7 +127,8 @@ const shows = (subject: ISubject | undefined, place: SchemaObjectPlace,
     ref: ISchemaObjectRef): boolean => {
     return subject !== undefined
         && JSON.stringify(subject.place) === JSON.stringify(place)
-        && subject.ref.type === ref.type && subject.ref.name === ref.name;
+        && subject.ref.type === ref.type && subject.ref.name === ref.name
+        && subject.ref.schema?.toLowerCase() === ref.schema?.toLowerCase();
 };
 
 /**
@@ -361,7 +366,7 @@ export class ObjectDetailsProvider
             && (message.details !== undefined || (message.loading !== undefined
                 && "connection" in subject.place))
             ? { ...message,
-                actions: detailsActionsOf(subject.place, subject.ref.type) }
+                actions: detailsActionsOf(subject.place, subject.ref) }
             : message;
         for (const view of this.#viewsOf(side)) {
             void view.webview.postMessage(this.#withItem(side));
@@ -383,7 +388,7 @@ export class ObjectDetailsProvider
     #runAction(side: DetailsSide, action: DetailsAction): void {
         const { subject, shown } = this.#sides[side];
         if (subject === undefined
-            || !detailsActionsOf(subject.place, subject.ref.type)
+            || !detailsActionsOf(subject.place, subject.ref)
                 .includes(action)) {
             return;
         }
@@ -439,6 +444,9 @@ export class ObjectDetailsProvider
         const { place, ref } = subject;
         if ("projectPath" in place) {
             const definition = await this.host.snapshot(place.projectPath);
+            if (ref.schema !== undefined) {
+                return referencedDetails(definition, ref, ref.schema);
+            }
             const object = definition === undefined
                 ? undefined : outlineDetails(definition, ref);
             if (definition === undefined || object === undefined) {
@@ -462,3 +470,29 @@ export class ObjectDetailsProvider
         } };
     }
 }
+
+/**
+ * @param definition msm's snapshot of a project's script, where it has one.
+ * @param ref An object of a schema the project references.
+ * @param schema That schema.
+ *
+ * @returns What the view shows of it: the object as the snapshot's entry
+ *          for that schema has it, kept where it is (a stored reference
+ *          or a linked project).
+ */
+const referencedDetails = (definition: ISchemaDefinition | undefined,
+    ref: ISchemaObjectRef, schema: string): DetailsHostMessage => {
+    const entry = definition === undefined
+        ? undefined : referencedSchemaOf(definition, schema);
+    const object = entry === undefined ? undefined : outlineDetails(entry, ref);
+    if (entry === undefined || object === undefined) {
+        return { type: "show", message: `${schema}.${ref.name} is not in `
+            + "the project's schema snapshot." };
+    }
+
+    return { type: "show", details: {
+        schema: entry.name,
+        where: referenceWhere(entry),
+        object,
+    } };
+};

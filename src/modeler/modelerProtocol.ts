@@ -74,6 +74,12 @@ export interface IDiagramView {
 export interface ISchemaObjectRef {
     type: ObjectType;
     name: string;
+    /**
+     * The schema it is of where that is another one a project references
+     * (the snapshot's `referenced_schemas`), as the entry or the figure
+     * spells it; left out for the project's own schema and a live one.
+     */
+    schema?: string;
 }
 
 /** A REST object of a project's MSM Section 180, by its paths. */

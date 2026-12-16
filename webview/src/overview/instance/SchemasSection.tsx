@@ -72,7 +72,7 @@ const OBJECT_ICONS: Record<ObjectType, string> = {
  * view and Object Details' header offer, on a server.
  */
 const OBJECT_ACTIONS = Object.fromEntries(OBJECT_TYPES.map((type) => {
-    return [type, detailsActionsOf({ connection: "", schema: "" }, type)];
+    return [type, detailsActionsOf({ connection: "", schema: "" }, { type })];
 })) as Record<ObjectType, DetailsAction[]>;
 
 /**
@@ -90,7 +90,7 @@ const NO_ACTIONS: DetailsAction[] = [];
 
 /** An object's hover buttons in an MSM project: a table is edited. */
 const PROJECT_ACTIONS = Object.fromEntries(OBJECT_TYPES.map((type) => {
-    return [type, detailsActionsOf({ projectPath: "" }, type)];
+    return [type, detailsActionsOf({ projectPath: "" }, { type })];
 })) as Record<ObjectType, DetailsAction[]>;
 
 /** The group open when a schema is first opened. */
@@ -450,11 +450,10 @@ export const SchemasSection = (props: {
                             listObjects(opened, type, group?.filter ?? "",
                                 group?.names.length ?? 0);
                         }}
-                        onShow={referenced.has(opened) ? undefined
-                            : (name) => {
-                                send({ type: "showObject", schema: opened,
-                                    objectType: type, name });
-                            }}
+                        onShow={(name) => {
+                            send({ type: "showObject", schema: opened,
+                                objectType: type, name });
+                        }}
                         actions={project === undefined
                             ? OBJECT_ACTIONS[type]
                             : referenced.has(opened) ? NO_ACTIONS
@@ -518,29 +517,19 @@ export const SchemasSection = (props: {
                                         Edit Schema button: a button
                                         cannot hold another. */}
                                     <span class="schema-entry">
-                                        {/* A referenced schema is not
-                                            opened for now: what the panel
-                                            would show of it does nothing
-                                            yet. `aria-disabled`, not
-                                            `disabled`, keeps its tooltip. */}
                                         <button
                                             type="button"
                                             role="tab"
                                             aria-selected={isOpened}
-                                            aria-disabled={isReferenced
-                                                || undefined}
                                             class={"schema-icon"
                                                 + (isOpened ? " open" : "")}
                                             data-tooltip={isReferenced
                                                 ? `${name} (referenced `
-                                                    + "schema, not browsable "
-                                                    + "yet)"
+                                                    + "schema)"
                                                 : name}
                                             onClick={() => {
-                                                if (!isReferenced) {
-                                                    setOpened(isOpened
-                                                        ? undefined : name);
-                                                }
+                                                setOpened(isOpened
+                                                    ? undefined : name);
                                             }}
                                         >
                                             <span class={"schema-icon-picture "

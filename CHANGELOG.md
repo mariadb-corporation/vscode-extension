@@ -6,6 +6,17 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+### Added
+
+- **Referenced schemas in MSM projects.** The schemas a project references
+  (its `schemaDependencies`: stored references and linked projects) show
+  in the MSM Projects view as rows after the project's own schema, with a
+  link icon, where their objects are kept, and why msm could not read
+  them where it could not. Their tables, views and sequences are listed
+  there and on the Overview's project page, and a click shows one in
+  Object Details. On diagrams, a referenced schema's views and sequences
+  are drawn from its objects as its tables are, titled `schema.name`.
+
 ## [26.12.2] - 2026-12-15
 
 ### Added

@@ -29,8 +29,10 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   project's data (as the view's tree does), the project's schema
   auto-selected, the referenced schemas shown too. **Their icon is the
   `link` codicon for now: the user will design a referenced-schema icon.**
-- **Referenced schemas cannot be selected for now** (the user's call):
-  their objects would do nothing yet.
+- **Referenced schemas** were not selectable at first (the user's call,
+  their objects doing nothing yet); since PR 4a they open as the
+  project's schema does, their objects shown in Object Details and not
+  edited (the user took PR 4's split, 2026-12-16).
 
 ## How it behaves
 
@@ -94,14 +96,14 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   `docs/plans/referenced-schemas.md`, mariadb-shell-plugins #196: stored
   references and linked projects of `schemaDependencies`). The `schemas`
   message names them in `referenced`; the section draws them with the
-  link and "(referenced schema, not browsable yet)" in the tooltip, and
-  **does not open them**: `aria-disabled` (not `disabled`, which would
-  lose the tooltip), dimmed, a click a no-op. The panel's branches for an
-  opened referenced schema (no hover buttons, `onShow` undefined) and the
-  controller's dropping `showObject` / `objectAction` for any schema but
-  the project's own stay, so allowing the selection again is the click
-  handler alone. A shell whose msm keeps no `referenced_schemas`
-  lists the project's schema alone.
+  link and "(referenced schema)" in the tooltip, and opens them as the
+  project's schema: their objects are listed from the entry
+  (`schemaObjectsOf`), a click shows one in Object Details (`showObject`
+  with the schema; the controller hands `showObject` the schema where it
+  is not the project's), and none has a hover button (`NO_ACTIONS`; the
+  controller still drops `objectAction` for any schema but the
+  project's). A shell whose msm keeps no `referenced_schemas` lists the
+  project's schema alone.
 - **The project's own objects**: a click shows the object in Object
   Details as selecting its row in the MSM Projects view does; a table has
   Edit Table (the table editor on the project), nothing has Select Rows.
@@ -122,12 +124,10 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 
 ## Known gaps
 
-- The MSM Projects view itself does not show referenced schemas yet
-  (msm's plan has that as its PR 4, with the table editor on stored
-  references and the hand-off to a linked project); Object Details and
-  the table editor read the project's own schema only, which is why a
-  referenced schema's objects do nothing here.
-- An entry's `error` (a reference that could not be read) is not shown.
+- A referenced schema's objects are shown, not edited: the table editor
+  on stored references and the hand-off to a linked project are PR 4b.
+- An entry's `error` (a reference that could not be read) is not shown
+  here (the MSM Projects view shows it).
 - A snapshot read that fails (`services.snapshot` rejecting) counts as a
   changed snapshot: `schemasChanged` is sent and the open groups are
   listed again. Whether a failure should count as unchanged is open.

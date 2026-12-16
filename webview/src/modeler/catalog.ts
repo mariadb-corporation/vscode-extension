@@ -23,8 +23,11 @@ import type {
     IOutlineTable,
     IOutlineTrigger,
     IOutlineView,
+    IModelFigure,
+    IReferencedSchema,
     ISchemaModel,
 } from "../../../src/modeler/modelFormat.js";
+import { referencedEntry } from "../../../src/modeler/modelFormat.js";
 import type { ISchemaObjects } from "../../../src/modeler/modelerProtocol.js";
 import type { IMsmSchemaEdit } from "../../../src/mcp/msmApi.js";
 import { applyEdits, type ISchemaObjectLists } from "./schemaEdits.js";
@@ -53,6 +56,12 @@ export interface ISchemaCatalog {
     objects(): ISchemaObjectLists;
     /** @returns The snapshot's schema, where known. */
     schema?(): string;
+    /**
+     * @returns The tables of the schemas the project references, as the
+     *          snapshot has them; none where it has none (a server's
+     *          catalog).
+     */
+    referencedSchemas?(): readonly IReferencedSchema[];
     /**
      * Renames a table, here and in the other tables' foreign keys: what
      * the viewer shows at once, while msm makes the change in the SQL.
@@ -105,6 +114,47 @@ export const sameName = (a: string | undefined, b: string | undefined): boolean 
 };
 
 /**
+ * @param figure A figure.
+ * @param schema The project's schema, where known.
+ *
+ * @returns The lower-cased name of the other schema whose object the
+ *          figure shows (its `schema`); undefined for the project's own:
+ *          `schema` left out, empty or the project's.
+ */
+export const otherSchemaOf = (figure: IModelFigure,
+    schema: string | undefined): string | undefined => {
+    const other = figure.schema;
+    if (typeof other !== "string" || other === "" || sameName(other, schema)) {
+        return undefined;
+    }
+
+    return other.toLowerCase();
+};
+
+/** The kinds of a referenced schema's objects a figure shows. */
+export type ReferencedKind = "tables" | "views" | "sequences";
+
+/**
+ * @param referenced The schemas a project references.
+ * @param schema One of them, any case (otherSchemaOf).
+ * @param kind The list the object is in.
+ * @param name Its name.
+ *
+ * @returns The object, or nothing where msm knows none of that name there.
+ */
+export const referencedObject = <K extends ReferencedKind>(
+    referenced: readonly IReferencedSchema[],
+    schema: string,
+    kind: K,
+    name: string,
+): NonNullable<IReferencedSchema[K]>[number] | undefined => {
+    const list = (referencedEntry(referenced, schema)?.[kind] ?? []) as
+        ReadonlyArray<NonNullable<IReferencedSchema[K]>[number]>;
+
+    return list.find((object) => { return sameName(object.name, name); });
+};
+
+/**
  * The catalog of a model's snapshot, which it changes in place.
  *
  * @param model The model.
@@ -138,6 +188,7 @@ export const catalogFromModel = (model: ISchemaModel): ISchemaCatalog => {
         },
         objects: () => { return model; },
         schema: () => { return model.schema; },
+        referencedSchemas: () => { return model.referencedSchemas ?? []; },
         renameTable: (name, newName) => {
             const table = tables.get(name.toLowerCase());
             if (table === undefined || newName === name) {
