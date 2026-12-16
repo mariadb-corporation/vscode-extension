@@ -25,7 +25,10 @@
  * group, the events on one new event group; a sequence gets a figure; a
  * trigger is shown on its table's card, which comes where it is not
  * shown. A REST object of the project's MSM Section 180 gets an upright
- * figure, once per diagram.
+ * figure, once per diagram. A table, view or sequence of a schema the
+ * project references gets a figure with that `schema`, titled
+ * `schema.name` and grey, as msm adds one; its lines follow the same rule
+ * as the diagram's others (`syncConnections`).
  */
 
 import type {
@@ -34,6 +37,9 @@ import type {
 } from "../../../src/modeler/modelerProtocol.js";
 import {
     EVENT_GROUP_FIGURE,
+    figureType,
+    REFERENCED_FIGURE_COLOR,
+    referencedEntry,
     REST_OBJECT_FIGURE,
     ROUTINE_GROUP_FIGURE,
     showsRestObject,
@@ -43,10 +49,13 @@ import {
     type IModelConnection,
     type IModelDiagram,
     type IModelFigure,
+    type IOutlineTable,
+    type IReferencedSchema,
 } from "../../../src/modeler/modelFormat.js";
 import type { ISchemaObjectLists } from "./schemaEdits.js";
 import { numberedName } from "./schemaEdits.js";
 import { otherSchemaOf, sameName } from "./catalog.js";
+import { syncConnections } from "./connectionSync.js";
 
 /** What placing objects adds, and what it leaves out and why. */
 export interface IPlacement {
@@ -71,6 +80,8 @@ const ROW_STEP = 220;
  * @param objects The schema's objects, as the viewer has them.
  * @param point Where the first goes; the others follow in rows.
  * @param newId Makes a figure's or connection's id.
+ * @param schema The diagram's schema, where known.
+ * @param referenced The schemas the project references.
  *
  * @returns The figures and connections to add.
  */
@@ -80,6 +91,8 @@ export const placementOf = (
     objects: ISchemaObjectLists,
     point: { x: number; y: number },
     newId: () => string,
+    schema?: string,
+    referenced: readonly IReferencedSchema[] = [],
 ): IPlacement => {
     const figures: IModelFigure[] = [];
     const skipped: string[] = [];
@@ -98,8 +111,32 @@ export const placementOf = (
     const shown = (test: (figure: IModelFigure) => boolean): boolean => {
         return diagram.figures.some(test) || figures.some(test);
     };
+    // The project's own schema's figure of a kind: not another schema's
+    // of the same name.
+    const own = (figure: IModelFigure): boolean => {
+        return otherSchemaOf(figure, schema) === undefined;
+    };
 
     for (const ref of refs) {
+        if (ref.type !== "rest" && ref.schema !== undefined
+            && !sameName(ref.schema, schema)) {
+            const placed = referencedFigure(ref, ref.schema, referenced,
+                newId);
+            if (typeof placed === "string") {
+                skipped.push(placed);
+            } else if (shown((figure) => {
+                return figureType(figure) === placed.type
+                    && otherSchemaOf(figure, schema)
+                        === placed.schema!.toLowerCase()
+                    && sameName(figure.table ?? figure.view
+                        ?? figure.sequence ?? "", ref.name);
+            })) {
+                skipped.push(`${placed.name} is shown already`);
+            } else {
+                figures.push({ ...placed, ...at() });
+            }
+            continue;
+        }
         switch (ref.type) {
             case "rest": {
                 // The tree's row is Section 180's: the figure says where
@@ -125,7 +162,7 @@ export const placementOf = (
                 if (table === undefined) {
                     skipped.push(`${ref.name} is not a table of the schema`);
                 } else if (shown((figure) => {
-                    return figure.table === table.name;
+                    return own(figure) && figure.table === table.name;
                 })) {
                     skipped.push(`${table.name} is shown already`);
                 } else {
@@ -142,7 +179,7 @@ export const placementOf = (
                 if (view === undefined) {
                     skipped.push(`${ref.name} is not a view of the schema`);
                 } else if (shown((figure) => {
-                    return figure.view === view.name;
+                    return own(figure) && figure.view === view.name;
                 })) {
                     skipped.push(`${view.name} is shown already`);
                 } else {
@@ -159,7 +196,7 @@ export const placementOf = (
                 if (sequence === undefined) {
                     skipped.push(`${ref.name} is not a sequence of the schema`);
                 } else if (shown((figure) => {
-                    return figure.sequence === sequence.name;
+                    return own(figure) && figure.sequence === sequence.name;
                 })) {
                     skipped.push(`${sequence.name} is shown already`);
                 } else {
@@ -198,7 +235,7 @@ export const placementOf = (
                 if (trigger === undefined || table === undefined) {
                     skipped.push(`${ref.name} is not a trigger of the schema`);
                 } else if (shown((figure) => {
-                    return figure.table === table.name;
+                    return own(figure) && figure.table === table.name;
                 })) {
                     skipped.push(`${trigger.name} is shown on ${table.name}`);
                 } else {
@@ -251,61 +288,84 @@ export const placementOf = (
         });
     }
 
-    return { figures, connections: connectionsOf(figures, diagram, objects,
-        newId), skipped };
+    return { figures, connections: connectionsOf(figures, diagram,
+        objects.tables, newId, schema, referenced), skipped };
+};
+
+/** The figure type of each kind a referenced schema's object can be. */
+const REFERENCED_FIGURES = {
+    table: { list: "tables", type: TABLE_FIGURE },
+    view: { list: "views", type: VIEW_FIGURE },
+    sequence: { list: "sequences", type: SEQUENCE_FIGURE },
+} as const;
+
+/**
+ * @param ref An object of a schema the project references.
+ * @param schema That schema, as the ref spells it.
+ * @param referenced The schemas the project references.
+ * @param newId Makes the figure's id.
+ *
+ * @returns Its figure, placed nowhere yet: its `schema` and name as the
+ *          entry spells them, titled `schema.name`; or why there is none.
+ */
+const referencedFigure = (
+    ref: ISchemaObjectRef,
+    schema: string,
+    referenced: readonly IReferencedSchema[],
+    newId: () => string,
+): Omit<IModelFigure, "left" | "top"> | string => {
+    const kind = ref.type === "table" || ref.type === "view"
+        || ref.type === "sequence" ? REFERENCED_FIGURES[ref.type] : undefined;
+    const entry = referencedEntry(referenced, schema);
+    const object = kind === undefined ? undefined
+        : (entry?.[kind.list] ?? []).find((candidate) => {
+            return sameName(candidate.name, ref.name);
+        });
+    if (kind === undefined || entry === undefined || object === undefined) {
+        return `${ref.name} is not a ${ref.type} of ${schema}`;
+    }
+
+    return { id: newId(), type: kind.type,
+        name: `${entry.name}.${object.name}`, schema: entry.name,
+        [ref.type]: object.name, color: REFERENCED_FIGURE_COLOR };
 };
 
 /**
  * @param placed The figures being placed.
  * @param diagram The diagram, before them.
- * @param objects The schema's objects.
+ * @param tables The schema's tables.
  * @param newId Makes a connection's id.
+ * @param schema The diagram's schema, where known.
+ * @param referenced The schemas the project references.
  *
  * @returns A connection for each foreign key between two tables shown,
- *          one of them just placed, that has none yet.
+ *          one of them just placed, that has none yet: what
+ *          `syncConnections` adds to the diagram with them.
  */
 const connectionsOf = (
     placed: readonly IModelFigure[],
     diagram: IModelDiagram,
-    objects: ISchemaObjectLists,
+    tables: readonly IOutlineTable[],
     newId: () => string,
+    schema: string | undefined,
+    referenced: readonly IReferencedSchema[],
 ): IModelConnection[] => {
-    // A table's first figure is the one its connections go to.
-    const figureOf = new Map<string, string>();
-    const isNew = new Set<string>();
-    for (const figure of [...diagram.figures, ...placed]) {
-        if (figure.table !== undefined && !figureOf.has(figure.table)) {
-            figureOf.set(figure.table, figure.id);
-        }
-    }
-    for (const figure of placed) {
-        if (figure.table !== undefined) {
-            isNew.add(figure.table);
-        }
-    }
-    const connections: IModelConnection[] = [];
-    for (const table of objects.tables) {
-        const child = figureOf.get(table.name);
-        if (child === undefined) {
-            continue;
-        }
-        for (const key of table.foreign_keys ?? []) {
-            const parent = figureOf.get(key.references.table);
-            const drawn = diagram.connections.some((connection) => {
-                return sameName(connection.table, table.name)
-                    && sameName(connection.foreignKey, key.name);
-            });
-            if (parent === undefined || drawn || !(isNew.has(table.name)
-                || isNew.has(key.references.table))) {
-                continue;
-            }
-            connections.push({ id: newId(), foreignKey: key.name,
-                table: table.name, startFigure: child, endFigure: parent,
-                visible: true });
-        }
-    }
+    const ids = new Set(placed.map((figure) => { return figure.id; }));
+    const had = new Set(diagram.connections.map((connection) => {
+        return connection.id;
+    }));
+    // A copy: the sync changes the diagram it is given.
+    const copy: IModelDiagram = { ...diagram,
+        figures: [...diagram.figures, ...placed],
+        connections: diagram.connections.map((connection) => {
+            return { ...connection };
+        }) };
+    syncConnections(copy, tables, newId, schema, referenced);
 
-    return connections;
+    return copy.connections.filter((connection) => {
+        return !had.has(connection.id) && (ids.has(connection.startFigure)
+            || ids.has(connection.endFigure));
+    });
 };
 
 /**

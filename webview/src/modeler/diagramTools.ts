@@ -518,8 +518,10 @@ export class DiagramTools {
      */
     public placeObjects(refs: readonly DiagramObjectRef[], point: IPoint): void {
         const target = this.#target;
+        const { catalog } = target;
         const { figures, connections, skipped } = placementOf(refs,
-            target.diagram(), target.catalog.objects(), point, newId);
+            target.diagram(), catalog.objects(), point, newId,
+            catalog.schema?.(), catalog.referencedSchemas?.());
         const why = skipped.length === 0 ? ""
             : ` Not placed: ${skipped.join("; ")}.`;
         if (figures.length === 0) {

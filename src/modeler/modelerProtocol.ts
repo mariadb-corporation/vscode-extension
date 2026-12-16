@@ -96,7 +96,8 @@ export type DiagramObjectRef = ISchemaObjectRef | IRestObjectRef;
 
 /**
  * The scheme of the URIs a tree's rows carry in a drag's `text/uri-list`:
- * `mariadb-schema-object:/table/customer?project=<path>`, or
+ * `mariadb-schema-object:/table/customer?project=<path>` (with
+ * `&schema=<schema>` for a schema the project references), or
  * `?connection=<uri>&schema=<schema>` for a live schema's row; a REST
  * object's, `/rest/<service>/<schema>/<object>`, each path encoded whole.
  * A drop on a diagram reads them back.
@@ -119,7 +120,9 @@ export const schemaObjectUri = (
     ref: DiagramObjectRef,
 ): string => {
     const query = "projectPath" in place
-        ? `project=${encodeURIComponent(place.projectPath)}`
+        ? `project=${encodeURIComponent(place.projectPath)}${
+            ref.type !== "rest" && ref.schema !== undefined
+                ? `&schema=${encodeURIComponent(ref.schema)}` : ""}`
         : `connection=${encodeURIComponent(place.connection)}`
             + `&schema=${encodeURIComponent(place.schema)}`;
 
@@ -160,7 +163,9 @@ export const parseSchemaObjectUris = (
             : connection !== null && schema !== null
                 ? { connection, schema } : undefined;
         if (ref !== undefined && place !== undefined) {
-            found.push({ place, ref });
+            // A project's object of a schema it references.
+            found.push({ place, ref: project !== null && schema !== null
+                && ref.type !== "rest" ? { ...ref, schema } : ref });
         }
     }
 

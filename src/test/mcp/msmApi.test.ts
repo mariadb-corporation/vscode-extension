@@ -157,6 +157,23 @@ describe("MsmApi", () => {
         });
     });
 
+    it("stores a schema reference with msm's default objects, and reads "
+        + "what it stored", async () => {
+        const caller = createCaller({ "msm.import_schema_reference":
+            structured({ schema: "Sakila", file: "/p/development/references/"
+                + "sakila.sql", dependency_added: true, tables: 2,
+            sequences: 0, views: 1, files: ["/p/msm.project.json"],
+            warnings: ["Left out a key."] }) });
+
+        expect(await new MsmApi(caller).importSchemaReference("id-1",
+            PROJECT, "sakila")).toEqual({ schema: "Sakila",
+            file: "/p/development/references/sakila.sql",
+            dependencyAdded: true, tables: 2, sequences: 0, views: 1,
+            files: ["/p/msm.project.json"], warnings: ["Left out a key."] });
+        expect(caller.calls[0].args).toEqual({ connection_id: "id-1",
+            schema: "sakila", schema_project_path: PROJECT });
+    });
+
     it("reads the project information as the dict it is", async () => {
         const caller = createCaller({
             "msm.get_project_information": {

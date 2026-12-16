@@ -426,6 +426,23 @@ export type IMsmReferencedSummary =
     Pick<IReferencedSchema, "name" | "origin" | "project" | "error">
     & { tables: number; current: boolean };
 
+/** What `msm.import_schema_reference` stored. */
+export interface IMsmReferenceImported {
+    /** The schema, as the dependency names it. */
+    schema: string;
+    /** The reference's file. */
+    file: string;
+    /** Whether the schema was added to `schemaDependencies`. */
+    dependencyAdded: boolean;
+    tables: number;
+    sequences: number;
+    views: number;
+    /** The files written. */
+    files: string[];
+    /** Foreign keys left out, objects the server lacks, hand edits gone. */
+    warnings: string[];
+}
+
 /** What `msm.edit_schema_diagram`'s `set` answers. */
 export interface IMsmDiagramSet {
     /** The files written. */
@@ -742,6 +759,13 @@ export interface IMsmApi {
      */
     editSchema(projectPath: string, edits: IMsmSchemaEdit[],
         baseHash: string, schema?: string): Promise<IMsmSchemaEditResult>;
+    /**
+     * Stores another schema's tables, sequences and views in a project's
+     * reference file, from a server: the objects the file holds, or every
+     * table and sequence of a new reference.
+     */
+    importSchemaReference(connectionId: string, projectPath: string,
+        schema: string): Promise<IMsmReferenceImported>;
     getObjectTemplates(): Promise<IMsmObjectTemplates>;
     getObjectScript(request: IObjectScriptRequest): Promise<IObjectScript>;
     getObjectScriptTemplates(): Promise<IObjectScriptTemplates>;
@@ -1041,6 +1065,15 @@ export const msmToolArgs = {
             objects: options.objects,
             ...newProjectArgs(options),
         });
+    },
+    importSchemaReference: (
+        connectionId: string,
+        projectPath: string,
+        schema: string,
+    ): Record<string, unknown> => {
+        // No objects: msm's default, the reference's own or a new one's.
+        return { connection_id: connectionId, schema,
+            schema_project_path: projectPath };
     },
     layoutSchemaDiagram: (
         projectPath: string,
@@ -1547,6 +1580,30 @@ export class MsmApi implements IMsmApi {
 
         return decodeObject<ITaskStarted>(tool, await this.caller.callTool(
             tool, msmToolArgs.importLiveSchema(options)));
+    }
+
+    public async importSchemaReference(
+        connectionId: string,
+        projectPath: string,
+        schema: string,
+    ): Promise<IMsmReferenceImported> {
+        const tool = "msm.import_schema_reference";
+        const answer = decodeObject<{ schema?: string; file?: string;
+            dependency_added?: boolean; tables?: number; sequences?: number;
+            views?: number; files?: string[]; warnings?: string[] }>(tool,
+            await this.caller.callTool(tool, msmToolArgs.importSchemaReference(
+                connectionId, projectPath, schema)));
+
+        return {
+            schema: answer.schema ?? schema,
+            file: answer.file ?? "",
+            dependencyAdded: answer.dependency_added === true,
+            tables: answer.tables ?? 0,
+            sequences: answer.sequences ?? 0,
+            views: answer.views ?? 0,
+            files: answer.files ?? [],
+            warnings: answer.warnings ?? [],
+        };
     }
 
     /**
