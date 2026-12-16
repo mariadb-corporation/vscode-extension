@@ -29,7 +29,6 @@ import type {
     IMsmLiveSchema,
     IMsmProjectInfo,
 } from "../../mcp/msmApi.js";
-import { msmToolArgs } from "../../mcp/msmApi.js";
 import type { ITaskState } from "../../mcp/taskApi.js";
 import {
     changedDetails,
@@ -1118,25 +1117,35 @@ describe("Deploy Schema", () => {
         expect(lastAction(recorded).row.children?.[1]).toBeDefined();
     });
 
-    it("checks the referenced schemas only where asked otherwise than the "
-        + "project's setting says", async () => {
-        const recorded = setUp();
-        await run(MSM_COMMANDS.deploy, folder(PROJECT));
-        const load = await loaded();
-        expect((load.values as IMsmDeployValues).checkReferences).toBe(false);
+    it("asks for the referenced schemas check whenever it is ticked, and "
+        + "leaves it out where it is off as the project's setting is",
+    async () => {
+        const deployed = async (setting: boolean, ticked: boolean):
+        Promise<unknown> => {
+            const recorded = setUp({ info: { checkReferences: setting } });
+            await run(MSM_COMMANDS.deploy, folder(PROJECT));
+            const load = await loaded();
+            expect((load.values as IMsmDeployValues).checkReferences)
+                .toBe(setting);
+            await receive({ type: "submit", values: {
+                ...(load.values as IMsmDeployValues), checkReferences: ticked,
+            } });
 
-        await receive({ type: "submit", values: {
-            ...(load.values as IMsmDeployValues), checkReferences: true,
-        } });
+            return recorded.calls.at(-1)?.args[0];
+        };
+        const base = { projectPath: PROJECT, connectionId: `id-of-${SERVER}`,
+            version: "0.9.0", backup: true };
 
-        expect(recorded.calls.at(-1)?.args[0]).toEqual({
-            projectPath: PROJECT, connectionId: `id-of-${SERVER}`,
-            version: "0.9.0", backup: true, checkReferences: true,
-        });
-        expect(msmToolArgs.deploySchema({ projectPath: PROJECT,
-            connectionId: "c", checkReferences: true })).toEqual({
-            connection_id: "c", schema_project_path: PROJECT,
-            check_references: true });
+        // Left out, so a shell before the option deploys as it did.
+        expect(await deployed(false, false)).toEqual(base);
+        expect(await deployed(false, true))
+            .toEqual({ ...base, checkReferences: true });
+        // Sent though it is the setting: one changed since the dialog
+        // opened cannot skip the check.
+        expect(await deployed(true, true))
+            .toEqual({ ...base, checkReferences: true });
+        expect(await deployed(true, false))
+            .toEqual({ ...base, checkReferences: false });
     });
 
     it("brings up the connection's actions where a deploy fails", async () => {

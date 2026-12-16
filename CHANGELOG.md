@@ -13,7 +13,9 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   server lacks a schema, table, view or column of another schema that
   the version's foreign keys or views name, which the deployment script
   would otherwise not notice, as it turns foreign key checks off. It
-  starts as the project's `checkReferences` setting.
+  starts as the project's `checkReferences` setting. A MariaDB Shell
+  too old to check is asked to be updated rather than deploying
+  unchecked.
 
 - **Referenced schemas in MSM projects.** The schemas a project references
   (its `schemaDependencies`: stored references and linked projects) show

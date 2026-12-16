@@ -523,7 +523,7 @@ export const projectContext = (
         missingDeploymentScripts: info.missingDeploymentScripts,
         unreleasedDeploymentScripts: info.unreleasedDeploymentScripts,
         schemaDevelopmentFilePath: info.schemaDevelopmentFilePath,
-        checkReferences: info.checkReferences === true,
+        checkReferences: info.checkReferences ?? false,
     };
 };
 
@@ -1569,12 +1569,15 @@ export class MsmCommands {
                             version, backup: values.backup,
                             ...(backupDirectory === undefined
                                 ? {} : { backupDirectory }),
-                            // Only where it is not the project's setting,
-                            // which msm reads itself: a shell before the
-                            // option deploys as it did.
+                            // Always when ticked, so a setting changed
+                            // since the dialog opened cannot skip it (a
+                            // shell before the option refuses it); unticked
+                            // only against the setting, which msm reads
+                            // itself, so such a shell deploys as it did.
                             ...(values.checkReferences
-                                === project.checkReferences ? {}
-                                : { checkReferences: values.checkReferences }),
+                                || project.checkReferences
+                                ? { checkReferences: values.checkReferences }
+                                : {}),
                         };
 
                         return group.step({
