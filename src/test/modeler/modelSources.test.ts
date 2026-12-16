@@ -117,6 +117,8 @@ interface IFake {
             source_hash?: string };
         diagrams?: IMsmDiagramSummary[];
     };
+    /** The files msm answers a read of the referenced schemas with. */
+    referencedFiles: string[];
     /** The diagrams the user was asked about, changed outside. */
     changesAsked: string[];
     /** Answers the next questions about changes made outside. */
@@ -152,6 +154,7 @@ const setUp = (keep = false): IFake => {
     const baseHashes: Array<string | undefined> = [];
     let nextHash: string | undefined;
     const listing: IFake["listing"] = {};
+    const referencedFiles: string[] = [];
     const api = {
         listSchemaDiagrams: (path: string) => {
             calls.push(["list", path]);
@@ -162,6 +165,11 @@ const setUp = (keep = false): IFake => {
             calls.push(["update", path]);
 
             return Promise.resolve();
+        },
+        updateReferencedSchemas: (path: string) => {
+            calls.push(["references", path]);
+
+            return Promise.resolve([...referencedFiles]);
         },
         getSchemaDiagrams: (path: string) => {
             calls.push(["get", path]);
@@ -263,7 +271,7 @@ const setUp = (keep = false): IFake => {
 
     return {
         source, calls, rows, drafts, states, actions, asked, saved, listing,
-        changesAsked,
+        referencedFiles, changesAsked,
         keepMine: (keep) => { keepMine = keep; },
         baseHashes,
         answerHash: (hash) => { nextHash = hash; },
@@ -847,6 +855,24 @@ describe("ProjectModelSource.outsideChanges", () => {
 
             expect(await fake.source.outsideChanges()).toEqual(NOTHING);
         });
+
+    it("takes the snapshot its referenced schemas read again wrote as its "
+        + "own, and nothing where msm wrote nothing", async () => {
+        await fake.source.read();
+
+        expect(await fake.source.updateReferencedSchemas()).toBe(false);
+        fake.referencedFiles.push(
+            "/work/shop.msm.project/development/schema_definition.json");
+        expect(await fake.source.updateReferencedSchemas()).toBe(true);
+        expect(fake.calls.filter(([what]) => {
+            return what === "references";
+        })).toEqual([["references", PROJECT], ["references", PROJECT]]);
+        fake.rows[0] = snapshot("sha256:two");
+
+        expect(await fake.source.outsideChanges()).toEqual(NOTHING);
+        // Made on a change elsewhere: no action of its own.
+        expect(fake.actions).toEqual([]);
+    });
 
     it("says the snapshot is stale, and trusts a summary with diagram "
         + "hashes without reading the rows", async () => {

@@ -1175,6 +1175,12 @@ export const msmToolArgs = {
 
 /** The MariaDB Schema Management tools of the MariaDB MCP server. */
 export class MsmApi implements IMsmApi {
+    /**
+     * The server's tools and their arguments, read once: one API is one
+     * server's run.
+     */
+    #tools?: Promise<Map<string, Set<string>>>;
+
     public constructor(private readonly caller: IToolCaller) { }
 
     /**
@@ -1764,15 +1770,9 @@ export class MsmApi implements IMsmApi {
             throw new Error(`This MariaDB Shell's ${tool} cannot read again `
                 + "only the referenced schemas. Update the MariaDB Shell.");
         }
-        const answer = decodeObject<{ files?: unknown }>(tool,
+        return filesOf(decodeObject<{ files?: unknown }>(tool,
             await this.caller.callTool(tool, {
-                ...msmToolArgs.project(projectPath), references_only: true }));
-
-        return Array.isArray(answer.files)
-            ? answer.files.filter((file): file is string => {
-                return typeof file === "string";
-            })
-            : [];
+                ...msmToolArgs.project(projectPath), references_only: true })));
     }
 
     /**
@@ -1787,11 +1787,20 @@ export class MsmApi implements IMsmApi {
         if (this.caller.listTools === undefined) {
             return false;
         }
-        const tool = (await this.caller.listTools()).find((each) => {
-            return each.name === name;
+        this.#tools ??= this.caller.listTools().then((tools) => {
+            return new Map(tools.map((tool) => {
+                return [tool.name, new Set(tool.arguments)];
+            }));
         });
+        try {
+            const args = (await this.#tools).get(name);
 
-        return tool !== undefined && !tool.arguments.includes(argument);
+            return args !== undefined && !args.has(argument);
+        } catch (error) {
+            // Asked again next time rather than taken as "none".
+            this.#tools = undefined;
+            throw error;
+        }
     }
 
     /**

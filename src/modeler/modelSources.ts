@@ -1109,6 +1109,30 @@ export class ProjectModelSource implements IModelSource {
     }
 
     /**
+     * Reads again, in turn with the viewer's edits, only the schemas the
+     * project's snapshot references that msm no longer finds current:
+     * after a project it links to changed. Its own script is not read,
+     * so nothing waiting to be saved is sent first.
+     *
+     * @returns Whether msm wrote the snapshot: not where every entry was
+     *          current.
+     */
+    public updateReferencedSchemas(): Promise<boolean> {
+        return this.#enqueue(async () => {
+            const files = await this.#quietCall(`read again the schemas `
+                + `${this.#schema} references`, (api) => {
+                return api.updateReferencedSchemas(this.projectPath);
+            });
+            if (files.length === 0) {
+                return false;
+            }
+            this.#adoptSnapshot = true;
+
+            return true;
+        });
+    }
+
+    /**
      * Makes a change of the project against its newest snapshot, as it
      * runs in the queue: the one its caller read, or the one this
      * source's own changes since replaced it with. One made outside is

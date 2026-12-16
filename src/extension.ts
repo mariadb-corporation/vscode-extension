@@ -1577,41 +1577,40 @@ export const activate = (
 
         return await msmProjects.snapshot(projectPath);
     };
-    /** Each project's references read again, one run after the other. */
-    const referenceRuns = new Map<string, Promise<void>>();
     /**
      * Reads again, in the other listed projects that link a schema to a
-     * project, the entries msm no longer finds current, and shows those
-     * projects again where it wrote any. Their own writes come back here
-     * through the watcher, so a project linked in turn is followed too;
-     * msm writes nothing where every entry is current, which ends it.
+     * project, the entries msm no longer finds current, in each one's
+     * queue, and shows those projects again where it wrote any. Their own
+     * writes come back here through the watcher, so a project linked in
+     * turn is followed too; msm writes nothing where every entry is
+     * current, which ends it.
      *
      * @param projectPath A project whose script or snapshot changed.
      */
     const referencesChanged = async (projectPath: string): Promise<void> => {
-        for (const linking of await msmProjects.linking(projectPath)) {
-            const run = (referenceRuns.get(linking) ?? Promise.resolve())
-                .then(async () => {
-                    const files = await (await msmApi())
-                        .updateReferencedSchemas(linking);
-                    if (files.length > 0) {
-                        await snapshotUpdated(linking);
-                    }
-                })
-                .catch((error: unknown) => {
-                    // Its rows say which entries are not current, the log
-                    // why; the next change, or Refresh, tries again.
-                    log(`Could not read again the schemas ${linking} `
-                        + `references from ${projectPath}: `
-                        + errorText(error));
-                });
-            referenceRuns.set(linking, run);
-            void run.finally(() => {
-                if (referenceRuns.get(linking) === run) {
-                    referenceRuns.delete(linking);
-                }
-            });
+        let linking: string[];
+        try {
+            linking = await msmProjects.linking(projectPath);
+        } catch (error) {
+            log(`Could not find the projects linking to ${projectPath}: `
+                + errorText(error));
+
+            return;
         }
+        await Promise.all(linking.map(async (path) => {
+            const written = await projectDiagrams(path)
+                .updateReferencedSchemas().catch(() => {
+                    // The source logged why, its rows say which entries
+                    // are not current; the next change, or Refresh, tries
+                    // again.
+                    return false;
+                });
+            if (written) {
+                await snapshotUpdated(path).catch((error: unknown) => {
+                    log(`Could not show ${path} again: ${errorText(error)}`);
+                });
+            }
+        }));
     };
     /**
      * Shows what changed in a project's files on disk: an agent's msm
@@ -1632,10 +1631,7 @@ export const activate = (
             return;
         }
         // The projects linking to it, whatever made the change.
-        void referencesChanged(projectPath).catch((error: unknown) => {
-            log(`Could not find the projects linking to ${projectPath}: `
-                + errorText(error));
-        });
+        void referencesChanged(projectPath);
         try {
             const source = projectSources.get(projectPath);
             if (source === undefined) {
