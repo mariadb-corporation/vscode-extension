@@ -52,6 +52,7 @@ describe("SchemaCompare", () => {
     let state: Map<string, unknown>;
     let diffs: ProjectDiffs;
     let report: IDiffReport;
+    let gate: Promise<void> | undefined;
 
     const run = async (id: string, row: unknown): Promise<void> => {
         await registeredCommands.get(id)!(row);
@@ -64,16 +65,19 @@ describe("SchemaCompare", () => {
         state = new Map();
         diffs = new ProjectDiffs();
         report = { schema: "sakila", equal: true, diff: {}, uncertain: [] };
+        gate = undefined;
         new SchemaCompare({
             msmApi: () => {
                 return Promise.resolve({
                     projectInformation: () => {
                         return Promise.resolve({ releasedVersions: ["1.0.0"] });
                     },
-                    compareSchema: (options: IMsmCompareOptions) => {
+                    compareSchema: async (options: IMsmCompareOptions) => {
                         compared.push(options);
+                        const answer = report;
+                        await gate;
 
-                        return Promise.resolve(report);
+                        return answer;
                     },
                 } as unknown as IMsmApi);
             },
@@ -153,6 +157,37 @@ describe("SchemaCompare", () => {
 
         await run(MSM_COMPARE_COMMANDS.clear, SCHEMA_ROW);
         expect(diffs.get(PROJECT)).toBeUndefined();
+    });
+
+    it("keeps no diff of a compare cleared, or compared again, while it "
+        + "ran", async () => {
+        let open: () => void = () => { /* set below */ };
+        gate = new Promise((resolve) => { open = resolve; });
+        quickPickAnswers.push("$(history) Previous Release");
+        const cleared = run(MSM_COMPARE_COMMANDS.compare, SCHEMA_ROW);
+        await new Promise((resolve) => { setTimeout(resolve, 0); });
+        expect(compared).toHaveLength(1);
+        await run(MSM_COMPARE_COMMANDS.clear, SCHEMA_ROW);
+        open();
+        await cleared;
+        expect(diffs.get(PROJECT)).toBeUndefined();
+
+        gate = new Promise((resolve) => { open = resolve; });
+        quickPickAnswers.push("$(history) Previous Release");
+        const older = run(MSM_COMPARE_COMMANDS.compare, SCHEMA_ROW);
+        await new Promise((resolve) => { setTimeout(resolve, 0); });
+        const first = gate;
+        gate = undefined;
+        report = { ...report, schema: "shop", equal: false,
+            diff: { tables: { added: ["film"] } } };
+        quickPickAnswers.push("$(history) Previous Release");
+        await run(MSM_COMPARE_COMMANDS.compare, SCHEMA_ROW);
+        const newer = diffs.get(PROJECT);
+        expect(newer?.diff.report.equal).toBe(false);
+        open();
+        await first;
+        await older;
+        expect(diffs.get(PROJECT)).toBe(newer);
     });
 
     it("compares nothing where the pick is cancelled", async () => {

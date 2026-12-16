@@ -277,6 +277,11 @@ export class ModelerPanel {
      */
     #diffSharing = false;
     /**
+     * The report of the diff the user hid: the MSM Projects view keeps it,
+     * and it is not taken from there again.
+     */
+    #hiddenReport?: IDiffReport;
+    /**
      * The objects a comparison of some objects under way was asked for,
      * and the ones whose findings it clears: a later one takes them along,
      * as the answer of this one is dropped.
@@ -573,6 +578,7 @@ export class ModelerPanel {
 
             case "clearDiff": {
                 // The page hid it already.
+                this.#hiddenReport = this.#diff?.report;
                 this.#diff = undefined;
                 this.#diffRun++;
                 this.#diffPartial = undefined;
@@ -712,7 +718,8 @@ export class ModelerPanel {
      */
     #adoptKept(kept: IProjectDiffs | undefined): boolean {
         const own = kept?.own;
-        if (own === undefined || own.diff.report === this.#diff?.report) {
+        if (own === undefined || own.diff.report === this.#diff?.report
+            || own.diff.report === this.#hiddenReport) {
             return false;
         }
         this.#diff = { comparison: own.comparison, caption: "",
@@ -831,18 +838,29 @@ export class ModelerPanel {
             this.#diffWhole = false;
             this.#diffPartial = undefined;
             const previous = this.#diff;
-            if (objects !== undefined && previous !== undefined
-                && sameComparison(previous.comparison, comparison)) {
+            if (objects !== undefined) {
+                // The diff shown was replaced meanwhile (the MSM Projects
+                // view compared with something else): these objects'
+                // findings alone are no diff of the schema.
+                if (previous === undefined
+                    || !sameComparison(previous.comparison, comparison)) {
+                    this.#postDiff();
+
+                    return;
+                }
                 report = mergeDiffReports(previous.report, report,
                     cleared ?? objects);
             }
-            this.#diff = { comparison, caption, report,
-                stale: objects !== undefined && previous?.stale === true };
+            const stale = objects !== undefined && previous?.stale === true;
+            this.#diff = { comparison, caption, report, stale };
+            this.#hiddenReport = undefined;
             if (place.kind === "project") {
                 this.#diffSharing = true;
                 try {
-                    host.shown?.(place.projectPath, comparison,
-                        diagramDiffOf(comparison, report, caption));
+                    host.shown?.(place.projectPath, comparison, {
+                        ...diagramDiffOf(comparison, report, caption),
+                        ...stale ? { stale: true } : {},
+                    });
                 } finally {
                     this.#diffSharing = false;
                 }

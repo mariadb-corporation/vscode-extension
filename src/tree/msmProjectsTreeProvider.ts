@@ -786,9 +786,16 @@ export class MsmProjectsTreeProvider
                     node.reference === undefined ? "mariadbMsm" : "mariadbMsmRef");
                 item.id = rowIdOf(node);
                 item.command = rowClick(item, node);
-                item.resourceUri = diffUriOf({ projectPath: node.projectPath,
-                    reference: node.reference, objectType: node.objectType,
-                    name: node.name });
+                // Only while its schema has a diff: VS Code makes a drag of
+                // rows with a resourceUri one of resources, whose editor
+                // drop overlay takes a drop onto a diagram (handleDrag).
+                if (this.host.diffed?.(node.projectPath,
+                    node.reference) === true) {
+                    item.resourceUri = diffUriOf({
+                        projectPath: node.projectPath,
+                        reference: node.reference,
+                        objectType: node.objectType, name: node.name });
+                }
 
                 return item;
             }

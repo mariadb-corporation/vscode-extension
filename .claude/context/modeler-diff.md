@@ -115,12 +115,16 @@ connections without changing the diagram.
   progress. The message says how many objects differ (or none), with
   msm's warnings and the old-snapshot note; for a stored reference that
   differs it offers **Refresh Stored Reference...**. **Clear Diff** (on a
-  row compared) drops it.
+  row compared) drops it. A compare's answer is dropped where the schema
+  was compared again or cleared while it ran (`#nextRun`).
 - `ProjectDiffs` keeps one diff per project and schema (own under `""`,
-  a referenced one under its lower-cased name) as an `IDiagramDiff`, and is a `FileDecorationProvider`
-  of the `mariadb-msm-diff` scheme: schema, folder and object rows of the
-  own and referenced schemas carry `diffUriOf({projectPath, reference?,
-  objectType?, name?})` as `resourceUri`. Objects get git's letters and
+  a referenced one under its lower-cased name) as an `IDiagramDiff`, and
+  is a `FileDecorationProvider` of the `mariadb-msm-diff` scheme: schema,
+  folder and object rows of the own and referenced schemas carry
+  `diffUriOf({projectPath, reference?, objectType?, name?})` as
+  `resourceUri`; object rows only while their schema has a diff, as VS
+  Code drags rows with a `resourceUri` as resources, whose editor drop
+  overlay takes a drop onto a diagram (`handleDrag`). Objects get git's letters and
   colours by `objectDiffMark` (M changed, D / A only on the side shown,
   ? uncertain; tooltip `badgeOf`); a folder the count of its kind's
   objects that differ, naming those only the other side has (they have
@@ -131,9 +135,12 @@ connections without changing the diagram.
   (projectSourceKey)`, whose panel takes the tree's own-schema diff where
   its report is another object than the one shown (`#adoptKept`; a diff
   only marked stale there is not taken: an edit's partial re-compare
-  follows) and posts the `diff` message with `referenced`
+  follows; nor one the diagram hid, `#hiddenReport`) and posts the `diff` message with `referenced`
   (`IDiffHost.kept` → `ofProject`). The panel's own `shown` is skipped
-  there (`#diffSharing`): its compare posts the diff itself.
+  there (`#diffSharing`): its compare posts the diff itself, and shares
+  a stale diff as stale. An edit's partial re-compare is dropped where
+  the diff shown was replaced meanwhile by one against another
+  comparison: its objects' findings alone are no diff of the schema.
 - **Referenced figures on a diagram** are marked by their schema's diff
   from the tree (`figureDiff` in `diffMarks.ts`: `otherSchemaOf` picks
   it, the own diff for the project's figures), and a line by the diff of

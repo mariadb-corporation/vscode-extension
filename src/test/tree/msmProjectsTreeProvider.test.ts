@@ -587,6 +587,11 @@ describe("the MSM Projects view", () => {
         expect(own.contextValue).toBe("mariadbMsmSchema");
         expect(diffRowOf(own.resourceUri as never)).toEqual(
             { projectPath: project });
+        // An object of a schema with no diff has no uri: VS Code would
+        // drag it as a resource, not onto a diagram.
+        const [ownTables] = await fake.tree.getChildren(shop);
+        const [ownTable] = await fake.tree.getChildren(ownTables);
+        expect(fake.tree.getTreeItem(ownTable).resourceUri).toBeUndefined();
         const stored = fake.tree.getTreeItem(sakila);
         expect(stored.contextValue).toBe("mariadbMsmRefSchema.stored.diffed");
         const [tables] = await fake.tree.getChildren(sakila);

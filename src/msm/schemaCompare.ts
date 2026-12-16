@@ -88,7 +88,29 @@ export const treeComparisonKey = (sourceKey: string,
 
 /** The commands, registered by {@link SchemaCompare.register}. */
 export class SchemaCompare {
+    /**
+     * Counts the comparisons started of each schema, and its diffs
+     * cleared: an older one's answer is dropped.
+     */
+    readonly #runs = new Map<string, number>();
+
     public constructor(private readonly host: ISchemaCompareHost) {}
+
+    /**
+     * @param projectPath A project.
+     * @param reference A schema it references; none for its own.
+     *
+     * @returns Whether the schema's comparison now started is still the
+     *          latest: not compared again, nor cleared, since.
+     */
+    #nextRun(projectPath: string,
+        reference: string | undefined): () => boolean {
+        const key = JSON.stringify([projectPath, reference?.toLowerCase()]);
+        const run = (this.#runs.get(key) ?? 0) + 1;
+        this.#runs.set(key, run);
+
+        return () => { return this.#runs.get(key) === run; };
+    }
 
     /**
      * @returns The registrations, for the extension to dispose.
@@ -112,6 +134,8 @@ export class SchemaCompare {
                 (row?: unknown) => {
                     const node = row as IMsmSchemaNode | undefined;
                     if (node?.kind === "schema") {
+                        // A comparison under way puts no diff back.
+                        this.#nextRun(node.projectPath, referenceOf(node));
                         this.host.diffs.clear(node.projectPath,
                             referenceOf(node));
                     }
@@ -163,6 +187,7 @@ export class SchemaCompare {
     async #run(node: IMsmSchemaNode, reference: string | undefined,
         comparison: DiffComparison): Promise<void> {
         const { projectPath } = node;
+        const latest = this.#nextRun(projectPath, reference);
         const against = againstOf(comparison, "");
         const report = await vscode.window.withProgress({
             location: vscode.ProgressLocation.Notification,
@@ -177,6 +202,10 @@ export class SchemaCompare {
             return await api.compareSchema(compareOptions({ kind: "project",
                 projectPath, schema: node.schema }, comparison, connectionId));
         });
+        // Compared again, or cleared, meanwhile: that one stands.
+        if (!latest()) {
+            return;
+        }
         const diff = diagramDiffOf(comparison, report);
         this.host.diffs.set(projectPath, reference, { comparison, diff });
         const differing = differingCount(report);
