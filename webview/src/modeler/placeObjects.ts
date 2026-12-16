@@ -28,7 +28,7 @@
  * figure, once per diagram. A table, view or sequence of a schema the
  * project references gets a figure with that `schema`, titled
  * `schema.name` and grey, as msm adds one; its lines follow the same rule
- * as the diagram's others (`syncConnections`).
+ * as the diagram's others (`placedConnections`).
  */
 
 import type {
@@ -37,7 +37,6 @@ import type {
 } from "../../../src/modeler/modelerProtocol.js";
 import {
     EVENT_GROUP_FIGURE,
-    figureType,
     REFERENCED_FIGURE_COLOR,
     referencedEntry,
     REST_OBJECT_FIGURE,
@@ -49,13 +48,12 @@ import {
     type IModelConnection,
     type IModelDiagram,
     type IModelFigure,
-    type IOutlineTable,
     type IReferencedSchema,
 } from "../../../src/modeler/modelFormat.js";
 import type { ISchemaObjectLists } from "./schemaEdits.js";
 import { numberedName } from "./schemaEdits.js";
-import { otherSchemaOf, sameName } from "./catalog.js";
-import { syncConnections } from "./connectionSync.js";
+import { otherSchemaOf, referencedObject, sameName } from "./catalog.js";
+import { placedConnections } from "./connectionSync.js";
 
 /** What placing objects adds, and what it leaves out and why. */
 export interface IPlacement {
@@ -111,29 +109,38 @@ export const placementOf = (
     const shown = (test: (figure: IModelFigure) => boolean): boolean => {
         return diagram.figures.some(test) || figures.some(test);
     };
-    // The project's own schema's figure of a kind: not another schema's
-    // of the same name.
-    const own = (figure: IModelFigure): boolean => {
-        return otherSchemaOf(figure, schema) === undefined;
+    /**
+     * @param key The figure's member naming its object.
+     * @param name The object.
+     * @param other Its schema, lower case, where it is another one the
+     *              project references; its names match in any case, as
+     *              msm matches them, the project's own exactly.
+     *
+     * @returns Whether a figure shows it already.
+     */
+    const isShown = (key: "table" | "view" | "sequence", name: string,
+        other?: string): boolean => {
+        return shown((figure) => {
+            const shownName = figure[key];
+
+            return otherSchemaOf(figure, schema) === other
+                && shownName !== undefined && (other === undefined
+                ? shownName === name : sameName(shownName, name));
+        });
     };
 
     for (const ref of refs) {
         if (ref.type !== "rest" && ref.schema !== undefined
             && !sameName(ref.schema, schema)) {
-            const placed = referencedFigure(ref, ref.schema, referenced,
-                newId);
+            const placed = referencedFigure({ ...ref, schema: ref.schema },
+                referenced, newId);
             if (typeof placed === "string") {
                 skipped.push(placed);
-            } else if (shown((figure) => {
-                return figureType(figure) === placed.type
-                    && otherSchemaOf(figure, schema)
-                        === placed.schema!.toLowerCase()
-                    && sameName(figure.table ?? figure.view
-                        ?? figure.sequence ?? "", ref.name);
-            })) {
-                skipped.push(`${placed.name} is shown already`);
+            } else if (isShown(placed.key, placed.object,
+                placed.figure.schema!.toLowerCase())) {
+                skipped.push(`${placed.figure.name} is shown already`);
             } else {
-                figures.push({ ...placed, ...at() });
+                figures.push({ ...placed.figure, ...at() });
             }
             continue;
         }
@@ -161,9 +168,7 @@ export const placementOf = (
                 });
                 if (table === undefined) {
                     skipped.push(`${ref.name} is not a table of the schema`);
-                } else if (shown((figure) => {
-                    return own(figure) && figure.table === table.name;
-                })) {
+                } else if (isShown("table", table.name)) {
                     skipped.push(`${table.name} is shown already`);
                 } else {
                     figures.push({ id: newId(), type: TABLE_FIGURE,
@@ -178,9 +183,7 @@ export const placementOf = (
                 });
                 if (view === undefined) {
                     skipped.push(`${ref.name} is not a view of the schema`);
-                } else if (shown((figure) => {
-                    return own(figure) && figure.view === view.name;
-                })) {
+                } else if (isShown("view", view.name)) {
                     skipped.push(`${view.name} is shown already`);
                 } else {
                     figures.push({ id: newId(), type: VIEW_FIGURE,
@@ -195,9 +198,7 @@ export const placementOf = (
                 });
                 if (sequence === undefined) {
                     skipped.push(`${ref.name} is not a sequence of the schema`);
-                } else if (shown((figure) => {
-                    return own(figure) && figure.sequence === sequence.name;
-                })) {
+                } else if (isShown("sequence", sequence.name)) {
                     skipped.push(`${sequence.name} is shown already`);
                 } else {
                     figures.push({ id: newId(), type: SEQUENCE_FIGURE,
@@ -234,9 +235,7 @@ export const placementOf = (
                 });
                 if (trigger === undefined || table === undefined) {
                     skipped.push(`${ref.name} is not a trigger of the schema`);
-                } else if (shown((figure) => {
-                    return own(figure) && figure.table === table.name;
-                })) {
+                } else if (isShown("table", table.name)) {
                     skipped.push(`${trigger.name} is shown on ${table.name}`);
                 } else {
                     figures.push({ id: newId(), type: TABLE_FIGURE,
@@ -288,7 +287,7 @@ export const placementOf = (
         });
     }
 
-    return { figures, connections: connectionsOf(figures, diagram,
+    return { figures, connections: placedConnections(diagram, figures,
         objects.tables, newId, schema, referenced), skipped };
 };
 
@@ -301,71 +300,32 @@ const REFERENCED_FIGURES = {
 
 /**
  * @param ref An object of a schema the project references.
- * @param schema That schema, as the ref spells it.
  * @param referenced The schemas the project references.
  * @param newId Makes the figure's id.
  *
  * @returns Its figure, placed nowhere yet: its `schema` and name as the
- *          entry spells them, titled `schema.name`; or why there is none.
+ *          entry spells them, titled `schema.name`, with the member that
+ *          names its object; or why there is none.
  */
 const referencedFigure = (
-    ref: ISchemaObjectRef,
-    schema: string,
+    ref: ISchemaObjectRef & { schema: string },
     referenced: readonly IReferencedSchema[],
     newId: () => string,
-): Omit<IModelFigure, "left" | "top"> | string => {
-    const kind = ref.type === "table" || ref.type === "view"
-        || ref.type === "sequence" ? REFERENCED_FIGURES[ref.type] : undefined;
-    const entry = referencedEntry(referenced, schema);
-    const object = kind === undefined ? undefined
-        : (entry?.[kind.list] ?? []).find((candidate) => {
-            return sameName(candidate.name, ref.name);
-        });
-    if (kind === undefined || entry === undefined || object === undefined) {
-        return `${ref.name} is not a ${ref.type} of ${schema}`;
+): { figure: Omit<IModelFigure, "left" | "top">;
+    key: "table" | "view" | "sequence"; object: string } | string => {
+    const key = ref.type === "table" || ref.type === "view"
+        || ref.type === "sequence" ? ref.type : undefined;
+    const entry = referencedEntry(referenced, ref.schema);
+    const object = key === undefined ? undefined : referencedObject(
+        referenced, ref.schema, REFERENCED_FIGURES[key].list, ref.name);
+    if (key === undefined || entry === undefined || object === undefined) {
+        return `${ref.name} is not a ${ref.type} of ${ref.schema}`;
     }
 
-    return { id: newId(), type: kind.type,
+    return { key, object: object.name, figure: { id: newId(),
+        type: REFERENCED_FIGURES[key].type,
         name: `${entry.name}.${object.name}`, schema: entry.name,
-        [ref.type]: object.name, color: REFERENCED_FIGURE_COLOR };
-};
-
-/**
- * @param placed The figures being placed.
- * @param diagram The diagram, before them.
- * @param tables The schema's tables.
- * @param newId Makes a connection's id.
- * @param schema The diagram's schema, where known.
- * @param referenced The schemas the project references.
- *
- * @returns A connection for each foreign key between two tables shown,
- *          one of them just placed, that has none yet: what
- *          `syncConnections` adds to the diagram with them.
- */
-const connectionsOf = (
-    placed: readonly IModelFigure[],
-    diagram: IModelDiagram,
-    tables: readonly IOutlineTable[],
-    newId: () => string,
-    schema: string | undefined,
-    referenced: readonly IReferencedSchema[],
-): IModelConnection[] => {
-    const ids = new Set(placed.map((figure) => { return figure.id; }));
-    const had = new Set(diagram.connections.map((connection) => {
-        return connection.id;
-    }));
-    // A copy: the sync changes the diagram it is given.
-    const copy: IModelDiagram = { ...diagram,
-        figures: [...diagram.figures, ...placed],
-        connections: diagram.connections.map((connection) => {
-            return { ...connection };
-        }) };
-    syncConnections(copy, tables, newId, schema, referenced);
-
-    return copy.connections.filter((connection) => {
-        return !had.has(connection.id) && (ids.has(connection.startFigure)
-            || ids.has(connection.endFigure));
-    });
+        [key]: object.name, color: REFERENCED_FIGURE_COLOR } };
 };
 
 /**

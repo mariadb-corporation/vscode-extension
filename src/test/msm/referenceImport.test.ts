@@ -133,7 +133,6 @@ describe("ReferenceImport", () => {
 
     it("does nothing on rows it is not for, nor where the pick is "
         + "cancelled", async () => {
-        await run(MSM_REFERENCE_COMMANDS.import, STORED_ROW);
         await run(MSM_REFERENCE_COMMANDS.refresh, SCHEMA_ROW);
         await run(MSM_REFERENCE_COMMANDS.refresh, { ...STORED_ROW,
             referenced: { ...STORED_ROW.referenced, origin: "project" } });

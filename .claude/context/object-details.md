@@ -128,16 +128,16 @@ viewer is [`modeler.md`](modeler.md), its palette
   <folder>" (`referenceWhere`), a table's header with Edit Table only
   (`detailsActionsOf` reads the ref's `schema`).
   - **On a diagram**: a drag and Add to Diagram carry the ref's `schema`
-    (the drag's URI as `&schema=` beside `project=`, read back by
+    (the drag's URI as `&referenced=` beside `project=`, read back by
     `parseSchemaObjectUris`). `placementOf` (given the catalog's schema
     and `referencedSchemas`) gives a table, view or sequence of the entry
     a figure as msm adds one: `schema` and the name as the entry spells
     them, `name` `schema.name`, `REFERENCED_FIGURE_COLOR` (`#D0D3D8`,
     msm's). "Shown already" compares the schema too, so the project's
-    `customer` and Sakila's are two. Its lines are what `syncConnections`
-    adds to a copy of the diagram with the placed figures, those that
-    touch one (the copy's other new lines are dropped), so placing and
-    syncing follow one cross-schema rule. Another schema's routine,
+    `customer` and Sakila's are two. Its lines are
+    `placedConnections` in `connectionSync.ts`: rule 4 of the
+    sync (`missingLines`) for the pairs a placed figure is in, so placing
+    and syncing follow one cross-schema rule. Another schema's routine,
     trigger or event, a schema that is no dependency, a name the entry
     lacks: skipped with a reason. The project's own schema named in the
     ref is the project's.

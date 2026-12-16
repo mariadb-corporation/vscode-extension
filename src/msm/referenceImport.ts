@@ -27,6 +27,7 @@
 import * as vscode from "vscode";
 
 import { reportError } from "../errorMessages.js";
+import { counted } from "../text.js";
 import type { IMsmApi, IMsmReferenceImported } from "../mcp/msmApi.js";
 import { msmToolArgs } from "../mcp/msmApi.js";
 import type { ActionPutter } from "../restd/actionGroup.js";
@@ -71,18 +72,16 @@ export interface IReferenceImportHost {
  * @returns It in words: "3 tables, 1 sequence and 2 views".
  */
 export const importedCounts = (imported: IMsmReferenceImported): string => {
-    const counted = ([["table", imported.tables],
+    const parts = ([["table", imported.tables],
         ["sequence", imported.sequences], ["view", imported.views]] as const)
         .filter(([, count]) => { return count > 0; })
-        .map(([word, count]) => {
-            return `${String(count)} ${word}${count === 1 ? "" : "s"}`;
-        });
-    if (counted.length === 0) {
+        .map(([word, count]) => { return counted(count, word); });
+    if (parts.length === 0) {
         return "no objects";
     }
-    const last = counted.pop()!;
+    const last = parts.pop()!;
 
-    return counted.length === 0 ? last : `${counted.join(", ")} and ${last}`;
+    return parts.length === 0 ? last : `${parts.join(", ")} and ${last}`;
 };
 
 /**
@@ -147,18 +146,17 @@ export class ReferenceImport {
      * @param node The project's own schema row.
      */
     public async importInto(node: IMsmSchemaNode): Promise<void> {
-        if (node.referenced !== undefined) {
-            return;
-        }
+        // Not waited for by the picks: msm's snapshot, where not read yet.
+        const linked = this.host.linkedSchemas(node.projectPath);
         const connection = await this.#pickConnection(
             `Store a schema in ${node.schema} from`);
         if (connection === undefined) {
             return;
         }
         const connectionId = await this.host.connect(connection.uri);
-        const schemas = importableSchemas(
-            await this.host.schemas(connectionId), node.schema,
-            await this.host.linkedSchemas(node.projectPath));
+        const [onServer, linkedNow] = await Promise.all([
+            this.host.schemas(connectionId), linked]);
+        const schemas = importableSchemas(onServer, node.schema, linkedNow);
         if (schemas.length === 0) {
             void vscode.window.showInformationMessage(`${connection.caption} `
                 + `has no schema to store in ${node.schema}.`);

@@ -1194,6 +1194,14 @@ export const activate = (
         }));
     /** How each diagram was last looked at. */
     const diagramViews = new DiagramViews(context.workspaceState);
+    /** The configured connections, with the captions the pickers show. */
+    const storedConnections = async (): Promise<Array<{ uri: string;
+        caption: string; }>> => {
+        return (await connections.listStoredConnections()).map((stored) => {
+            return { uri: stored.uri,
+                caption: stored.caption ?? connectionLabel(stored.uri) };
+        });
+    };
     /** What a diagram viewer tells the views around it. */
     const modelerHost: IModelerHost = {
         log,
@@ -1204,14 +1212,7 @@ export const activate = (
             connect: (uri) => {
                 return connections.connect(uri, DIAGRAM_SESSION);
             },
-            connections: async () => {
-                return (await connections.listStoredConnections()).map(
-                    (stored) => {
-                        return { uri: stored.uri,
-                            caption: stored.caption
-                                ?? connectionLabel(stored.uri) };
-                    });
-            },
+            connections: storedConnections,
             caption: async (uri) => {
                 const stored = (await connections.listStoredConnections())
                     .find((each) => { return each.uri === uri; });
@@ -2554,14 +2555,7 @@ export const activate = (
         // Stored references read from a server.
         ...new ReferenceImport({
             msmApi,
-            connections: async () => {
-                return (await connections.listStoredConnections()).map(
-                    (stored) => {
-                        return { uri: stored.uri,
-                            caption: stored.caption
-                                ?? connectionLabel(stored.uri) };
-                    });
-            },
+            connections: storedConnections,
             connect: (uri) => {
                 return connections.connect(uri, UI_BACKEND_SESSION);
             },
