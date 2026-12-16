@@ -771,6 +771,7 @@ export interface IMsmApi {
     renameSchema(projectPath: string, newName: string | undefined,
         dryRun: boolean): Promise<IMsmSchemaRename>;
     updateSchemaDefinition(projectPath: string): Promise<void>;
+    updateReferencedSchemas(projectPath: string): Promise<string[]>;
     /**
      * @param schema A stored reference's schema, whose file the edits
      *               change; left out, the project's own.
@@ -1336,16 +1337,10 @@ export class MsmApi implements IMsmApi {
         // A shell before the option drops the argument it does not know and
         // deploys unchecked: the check asked for is refused instead.
         if (options.checkReferences === true
-            && this.caller.listTools !== undefined) {
-            const tool = (await this.caller.listTools()).find((each) => {
-                return each.name === name;
-            });
-            if (tool !== undefined
-                && !tool.arguments.includes("check_references")) {
-                throw new Error(`This MariaDB Shell's ${name} cannot check `
-                    + "the referenced schemas. Update the MariaDB Shell, or "
-                    + "deploy without Check Referenced Schemas First.");
-            }
+            && await this.#lacks(name, "check_references")) {
+            throw new Error(`This MariaDB Shell's ${name} cannot check `
+                + "the referenced schemas. Update the MariaDB Shell, or "
+                + "deploy without Check Referenced Schemas First.");
         }
 
         return decodeScalar(name, await this.caller.callTool(name,
@@ -1750,6 +1745,53 @@ export class MsmApi implements IMsmApi {
         const tool = "msm.update_schema_definition";
         decodeObject<object>(tool, await this.caller.callTool(tool,
             msmToolArgs.project(projectPath)));
+    }
+
+    /**
+     * Reads again only the schemas a project's snapshot references that
+     * are no longer current (msm's `references_only`): after a project it
+     * links to changed. Its own script is not read.
+     *
+     * @param projectPath The project folder, which has a snapshot.
+     *
+     * @returns The files written: none where every entry was current.
+     */
+    public async updateReferencedSchemas(projectPath: string): Promise<string[]> {
+        const tool = "msm.update_schema_definition";
+        // A shell before the option drops it and makes the whole snapshot
+        // again: the referencing project's own script, unasked.
+        if (await this.#lacks(tool, "references_only")) {
+            throw new Error(`This MariaDB Shell's ${tool} cannot read again `
+                + "only the referenced schemas. Update the MariaDB Shell.");
+        }
+        const answer = decodeObject<{ files?: unknown }>(tool,
+            await this.caller.callTool(tool, {
+                ...msmToolArgs.project(projectPath), references_only: true }));
+
+        return Array.isArray(answer.files)
+            ? answer.files.filter((file): file is string => {
+                return typeof file === "string";
+            })
+            : [];
+    }
+
+    /**
+     * @param name A tool.
+     * @param argument One of its arguments.
+     *
+     * @returns Whether the server lists the tool without the argument: a
+     *          shell older than it, which drops an argument it does not
+     *          know. Where it cannot say, the tool is taken to have it.
+     */
+    async #lacks(name: string, argument: string): Promise<boolean> {
+        if (this.caller.listTools === undefined) {
+            return false;
+        }
+        const tool = (await this.caller.listTools()).find((each) => {
+            return each.name === name;
+        });
+
+        return tool !== undefined && !tool.arguments.includes(argument);
     }
 
     /**

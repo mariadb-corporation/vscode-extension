@@ -99,7 +99,7 @@ export const referenceFile = (
  */
 export const linkedProjectPath = (
     projectPath: string,
-    entry: IReferencedSchema,
+    entry: Pick<IReferencedSchema, "name" | "origin" | "project">,
 ): string | undefined => {
     if (entry.origin !== "project") {
         return undefined;

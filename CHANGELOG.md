@@ -32,7 +32,9 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   project, which is added to the MSM Projects view where it is not
   listed. Open Definition (and a double-click) on a referenced schema
   or object opens its statement in the reference's file or the linked
-  project's script.
+  project's script. Once a linked project changes, by an edit here, an
+  agent or a saved script, the listed projects linking to it read its
+  schema again and show it as changed.
 - **Referenced objects on diagrams, and importing references.** A
   referenced schema's tables, views and sequences go onto a project's
   diagram by a drag or Add to Diagram, as grey `schema.name` cards with

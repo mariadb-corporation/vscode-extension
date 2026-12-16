@@ -175,6 +175,22 @@ viewer is [`modeler.md`](modeler.md), its palette
     call: not read only here. The extension sends no edits for a linked
     schema; msm's refusal of one ("The schema `<schema>` is kept in the
     linked project `<absolute path>`; change it there.") is a fallback.
+  - **A linked project changed** (any change the project watcher
+    reports, whoever made it: this editor, an agent, a saved script):
+    `projectChangedOnDisk` calls `referencesChanged`, which asks
+    `MsmProjectsTreeProvider.linking` for the other listed projects
+    whose listings link a schema to it (`linkedProjectPath` of each
+    `referenced_schemas` entry) and runs
+    `MsmApi.updateReferencedSchemas` on each (`msm.update_schema_definition`
+    with `references_only`: only the entries no longer current, the
+    project's own script unread), one run per project at a time
+    (`referenceRuns`). Where msm wrote files, `snapshotUpdated` shows
+    that project again: rows, Object Details, its viewer. Its write comes
+    back through the watcher, so a chain of links is followed; msm writes
+    nothing where every entry is current, which ends it. A MariaDB Shell
+    without `references_only` would make the whole snapshot instead, so
+    `updateReferencedSchemas` refuses it (`MsmApi.#lacks`, as Deploy
+    Schema's `check_references`); failures are logged, not notified.
   msm refuses two `schemaDependencies` whose names differ only in case
   (and keeps the first of a hand-edited pair), which the row ids and
   lookups, ignoring case, rely on.

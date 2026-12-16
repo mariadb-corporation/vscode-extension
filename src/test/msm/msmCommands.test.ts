@@ -217,6 +217,7 @@ const setUp = (options: ISetUp = {}): IRecorded => {
         onlineAlterTable: answer("onlineAlterTable",
             { task_id: "t1", status: "pending" }),
         updateSchemaDefinition: answer("updateSchemaDefinition", undefined),
+        updateReferencedSchemas: answer("updateReferencedSchemas", []),
         editSchema: answer("editSchema", {
             rows: [], files: [], migration: [], notes: [],
         }),
