@@ -520,7 +520,8 @@ describe("the MSM Projects view", () => {
         });
 
     it("shows the schemas a project references after its own, where they "
-        + "are kept, with their objects and none of the project's menus",
+        + "are kept, with their objects and none of the project's menus but "
+        + "their own",
     async () => {
         const project = makeProject(root, "refs");
         const fake = setUp([listed(project)]);
@@ -557,7 +558,8 @@ describe("the MSM Projects view", () => {
             name: "actor" });
         const actor = fake.tree.getTreeItem(tables[0]);
         expect(actor.contextValue).toBe("mariadbMsmRefObject.table");
-        expect(actor.command).toBeUndefined();
+        // A double-click opens its definition where it is kept.
+        expect(actor.command?.command).toBe(MSM_ROW_CLICK_COMMAND);
         expect(actor.id).toBe(`msmRefObject:${project}:sakila:table:actor`);
         // The objects msm kept of a schema it could not read.
         const [staffTables] = await fake.tree.getChildren(hr);

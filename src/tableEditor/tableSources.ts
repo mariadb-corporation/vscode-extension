@@ -34,6 +34,11 @@
  *   The binary reads the development script for the DDL tab and previews
  *   the migration msm will keep; it writes nothing. Its online ALTER
  *   entry is msm.project.json's, which deployments use.
+ * - A stored reference's table (another schema the project keeps the
+ *   CREATE statements of, `development/references/<schema>.sql`) is the
+ *   snapshot's entry of that schema's, edited by `msm.edit_schema` with
+ *   the schema, against the entry's `source_hash`. msm keeps no migration
+ *   for it, and nothing deploys it: no online ALTER entry either.
  */
 
 import { readFile } from "node:fs/promises";
@@ -46,10 +51,13 @@ import type {
 import type { ITaskState } from "../mcp/taskApi.js";
 import { fieldOf } from "../mcp/types.js";
 import { errorText } from "../text.js";
-import type {
-    IOutlineTable,
-    IOutlineTrigger,
-    ISchemaDefinition,
+import {
+    type IOutlineTable,
+    type IOutlineTrigger,
+    type IReferencedSchema,
+    type ISchemaDefinition,
+    type ISchemaObjects,
+    referencedSchemaOf,
 } from "../modeler/modelFormat.js";
 import {
     type ILspMigrationStatement,
@@ -160,14 +168,14 @@ const createdTable = (edits: IMsmSchemaEdit[]): string | undefined => {
 };
 
 /**
- * @param definition A project's snapshot.
+ * @param objects A project's snapshot, or a schema it references.
  *
  * @returns Its tables' columns, by table, for the foreign keys' pickers.
  */
 const tableColumns = (
-    definition: ISchemaDefinition,
+    objects: ISchemaObjects,
 ): Record<string, string[]> => {
-    return Object.fromEntries(definition.tables.map((entry) => {
+    return Object.fromEntries(objects.tables.map((entry) => {
         return [entry.name, entry.columns.map((column) => {
             return column.name;
         })];
@@ -545,8 +553,17 @@ export interface IProjectTableDeps {
     snapshot(): Promise<ISchemaDefinition | undefined>;
     /** Makes the edits through msm (`msm.edit_schema`). */
     edit(edits: IMsmSchemaEdit[], baseHash: string): Promise<string[]>;
-    /** The development script, `development/<schema>_next.sql`. */
+    /**
+     * The development script, `development/<schema>_next.sql`; a stored
+     * reference's file for its table.
+     */
     scriptFile(): Promise<string | undefined>;
+    /**
+     * The table is a stored reference's, the source's schema naming it:
+     * read from the snapshot's entry of the schema, its file outlined
+     * without a schema (it names none).
+     */
+    reference?: boolean;
     lsp: LspEdit;
     readText?(file: string): Promise<string>;
     /** The project's online ALTER TABLE setting, through msm. */
@@ -590,6 +607,11 @@ export const COMMON_COLLATIONS: readonly ICollationChoice[] = [
     ["utf8mb4", "utf8mb4_bin"],
 ].map(([charset, collation]) => { return { charset, collation }; });
 
+/** What a stored reference's SQL Preview says above its statements. */
+export const REFERENCE_PREVIEW_NOTE = "A stored reference keeps no update "
+    + "script, and no deployment runs it: these statements only show the "
+    + "change its file gets.";
+
 /** A table of an MSM project. */
 export class ProjectTableSource implements ITableSource {
     /** "" for a new table, until a Save made it. */
@@ -617,17 +639,51 @@ export class ProjectTableSource implements ITableSource {
         return definition;
     }
 
+    /**
+     * @param definition The snapshot.
+     *
+     * @returns The objects the table is among: the project's own, or the
+     *          stored reference's.
+     */
+    #objects(definition: ISchemaDefinition): ISchemaObjects {
+        return this.deps.reference === true
+            ? this.#entry(definition) : definition;
+    }
+
+    /**
+     * @param definition The snapshot.
+     *
+     * @returns The stored reference's entry.
+     */
+    #entry(definition: ISchemaDefinition): IReferencedSchema {
+        const entry = referencedSchemaOf(definition, this.schema);
+        if (entry === undefined) {
+            throw new Error(`The project does not reference the schema ${
+                this.schema}.`);
+        }
+
+        return entry;
+    }
+
+    /** The schema the binary is told the script is of: none for a reference. */
+    get #lspSchema(): string | null {
+        return this.deps.reference === true ? null : this.schema;
+    }
+
     async #script(): Promise<LspScript> {
         const file = await this.deps.scriptFile();
         if (file === undefined) {
-            throw new Error("The project has no development script.");
+            throw new Error(this.deps.reference === true
+                ? `The project has no file of the stored reference ${
+                    this.schema}.`
+                : "The project has no development script.");
         }
 
         return { file };
     }
 
     public async read(): Promise<ITableEditorData> {
-        const definition = await this.#definition();
+        const definition = this.#objects(await this.#definition());
         if (this.#table === "") {
             return {
                 live: false,
@@ -659,7 +715,8 @@ export class ProjectTableSource implements ITableSource {
             }),
             tables: tableColumns(definition),
             collations: [...COMMON_COLLATIONS],
-            ...await this.#onlineAlterData(table.name),
+            ...this.deps.reference === true
+                ? {} : await this.#onlineAlterData(table.name),
         };
     }
 
@@ -685,8 +742,8 @@ export class ProjectTableSource implements ITableSource {
      */
     async #ddl(name: string): Promise<string> {
         const script = await this.#script();
-        const result = await this.deps.lsp.edit(script, this.schema);
-        const found = tableOfOutline(result.outline, this.schema, name);
+        const result = await this.deps.lsp.edit(script, this.#lspSchema);
+        const found = tableOfOutline(result.outline, this.#lspSchema, name);
         const range = found?.table.range;
         if (found === undefined || range === undefined || !("file" in script)) {
             return "";
@@ -706,13 +763,16 @@ export class ProjectTableSource implements ITableSource {
     public async preview(edits: IMsmSchemaEdit[]): Promise<ITablePreview> {
         // Merged as msm.edit_schema merges them, where the binary does.
         const result = await this.deps.lsp.edit(await this.#script(),
-            this.schema, edits, true);
+            this.#lspSchema, edits, true);
 
         return {
             statements: result.migration.map((statement) => {
                 return statement.sql;
             }),
-            notes: result.notes.map((note) => { return note.message; }),
+            notes: [
+                ...this.deps.reference === true ? [REFERENCE_PREVIEW_NOTE] : [],
+                ...result.notes.map((note) => { return note.message; }),
+            ],
         };
     }
 
@@ -720,12 +780,8 @@ export class ProjectTableSource implements ITableSource {
         onlineAlter?: IOnlineAlterEntry): Promise<ITableApplied> {
         let notes: string[] = [];
         if (edits.length > 0) {
-            const definition = await this.#definition();
-            if (definition.source_hash === undefined) {
-                throw new Error("The project's schema snapshot has no hash "
-                    + "to edit against: run Update Schema Snapshot first.");
-            }
-            notes = await this.deps.edit(edits, definition.source_hash);
+            notes = await this.deps.edit(edits,
+                this.#baseHash(await this.#definition()));
             this.#table = renamedTo(edits) ?? createdTable(edits)
                 ?? this.#table;
         }
@@ -742,6 +798,34 @@ export class ProjectTableSource implements ITableSource {
         }
 
         return { notes };
+    }
+
+    /**
+     * @param definition The snapshot.
+     *
+     * @returns The `source_hash` the edits are made against: the
+     *          snapshot's, or the stored reference's entry's.
+     */
+    #baseHash(definition: ISchemaDefinition): string {
+        if (this.deps.reference !== true) {
+            if (definition.source_hash === undefined) {
+                throw new Error("The project's schema snapshot has no hash "
+                    + "to edit against: run Update Schema Snapshot first.");
+            }
+
+            return definition.source_hash;
+        }
+        const entry = this.#entry(definition);
+        if (entry.error !== undefined) {
+            throw new Error(`The stored reference ${this.schema} could not `
+                + `be read: ${entry.error}`);
+        }
+        if (typeof entry.source_hash !== "string") {
+            throw new Error(`The project has no file of the stored reference ${
+                this.schema}: import the schema first.`);
+        }
+
+        return entry.source_hash;
     }
 
     /**

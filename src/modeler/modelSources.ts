@@ -889,13 +889,14 @@ export class ProjectModelSource implements IModelSource {
         edits: IMsmSchemaEdit[],
         baseHash: string,
         documents: IDiagramDocument[] = [],
+        reference?: string,
     ): Promise<ISchemaEditOutcome> {
         // msm makes the diagrams follow a rename from what it has stored:
         // the viewer's changes go first.
         await this.flush();
         let result: Awaited<ReturnType<IMsmApi["editSchema"]>>;
         try {
-            result = await this.#editAction(edits, baseHash);
+            result = await this.#editAction(edits, baseHash, reference);
         } catch (error) {
             // A figure of an object that was not made goes with it.
             for (const document of documents) {
@@ -1140,14 +1141,33 @@ export class ProjectModelSource implements IModelSource {
         return result;
     }
 
-    /** Makes schema edits through msm, as an action of the queue. */
+    /**
+     * Makes schema edits through msm, as an action of the queue.
+     *
+     * @param edits The edits.
+     * @param baseHash The `source_hash` they were made against: the
+     *                 snapshot's, or the reference's entry's.
+     * @param reference A stored reference's schema, whose file they
+     *                  change; its hash is the entry's, which no change of
+     *                  the project's own replaces.
+     */
     #editAction(
         edits: IMsmSchemaEdit[],
         baseHash: string,
+        reference?: string,
     ): ReturnType<IMsmApi["editSchema"]> {
-        return this.#enqueuedAction(editTitle(edits, this.#schema),
-            "msm.edit_schema",{ edits: edits.map(describeEdit).join("; ") },
-        (api) => {
+        return this.#enqueuedAction(editTitle(edits, reference ?? this.#schema),
+            "msm.edit_schema", { edits: edits.map(describeEdit).join("; "),
+                ...(reference === undefined ? {} : { schema: reference }) },
+        async (api) => {
+            if (reference !== undefined) {
+                const result = await api.editSchema(this.projectPath, edits,
+                    baseHash, reference);
+                this.#takeRows(result.rows);
+
+                return result;
+            }
+
             return this.#against(baseHash, (hash) => {
                 return api.editSchema(this.projectPath, edits, hash);
             });

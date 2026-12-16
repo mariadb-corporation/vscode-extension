@@ -37,7 +37,11 @@ import { applyKeybindings } from "./editor/keybindings.js";
 import type { ITaskApi } from "./mcp/taskApi.js";
 import type { IUtilApi } from "./mcp/utilApi.js";
 import { TaskActionLog } from "./util/taskActions.js";
-import type { ISchemaDefinition } from "./modeler/modelFormat.js";
+import {
+    type IReferencedSchema,
+    type ISchemaDefinition,
+    referencedSchemaOf,
+} from "./modeler/modelFormat.js";
 import {
     ObjectTemplates,
     SchemaObjectCommands,
@@ -59,7 +63,7 @@ import {
     newDiagramName, projectContext, projectPathOf,
 } from "./msm/msmCommands.js";
 import { projectOfScriptFile, schemaNameOfFolder } from "./msm/msmFields.js";
-import { MsmLinkHandler } from "./msm/msmLinks.js";
+import { MsmLinkHandler, notAProject } from "./msm/msmLinks.js";
 import { closeEditorsIn, openEditorsAt } from "./msm/projectEditors.js";
 import {
     renameSchema, renameSummary, renameWords,
@@ -190,6 +194,9 @@ import {
 } from "./msm/projectRestSource.js";
 import {
     developmentScript,
+    linkedProjectPath,
+    referenceFile,
+    requireReferencedSchema,
     restDefinitionOf,
 } from "./msm/developmentScript.js";
 import { MrsDialogPanel } from "./mrs/mrsDialogPanel.js";
@@ -1093,10 +1100,16 @@ export const activate = (
      * @param place Where the object is.
      * @param schema Its schema.
      * @param name The table or view.
+     * @param referenced The schema of a project's referenced schema's
+     *                   table, edited where it is kept; `schema` is
+     *                   then not used.
      */
     const runObjectAction = (action: DetailsAction, place: SchemaObjectPlace,
-        schema: string, name: string): void => {
-        if (action === "editTable") {
+        schema: string, name: string, referenced?: string): void => {
+        if (action === "editTable" && referenced !== undefined
+            && "projectPath" in place) {
+            editReferencedTable(place.projectPath, referenced, name);
+        } else if (action === "editTable") {
             editTable({ ...("projectPath" in place
                 ? { kind: "project", projectPath: place.projectPath }
                 : { kind: "connection", connection: place.connection }),
@@ -1126,7 +1139,7 @@ export const activate = (
         connectionLabel,
         // The header's buttons, as the Connections view's row buttons.
         runAction: (action, place, schema, ref) => {
-            runObjectAction(action, place, schema, ref.name);
+            runObjectAction(action, place, schema, ref.name, ref.schema);
         },
     });
     /**
@@ -1907,7 +1920,39 @@ export const activate = (
         });
     };
     const onlineAlterStore = new OnlineAlterStore(context.workspaceState);
+    /**
+     * @param projectPath A project.
+     * @param schema A schema it references.
+     *
+     * @returns That schema's entry in the project's snapshot.
+     */
+    const referencedSchema = async (projectPath: string,
+        schema: string): Promise<IReferencedSchema | undefined> => {
+        const definition = await msmProjects.snapshot(projectPath);
+
+        return definition === undefined
+            ? undefined : referencedSchemaOf(definition, schema);
+    };
     const tableSource = (target: TableEditorTarget): ITableSource => {
+        if (target.kind === "project" && target.reference === true) {
+            const { projectPath, schema } = target;
+
+            return new ProjectTableSource(schema, target.table, {
+                snapshot: () => { return msmProjects.snapshot(projectPath); },
+                edit: async (edits, baseHash) => {
+                    return (await projectDiagrams(projectPath)
+                        .edit(edits, baseHash, [], schema)).notes;
+                },
+                scriptFile: async () => {
+                    const entry = await referencedSchema(projectPath, schema);
+
+                    return entry === undefined
+                        ? undefined : referenceFile(projectPath, entry);
+                },
+                lsp: lspEdit,
+                reference: true,
+            });
+        }
         if (target.kind === "project") {
             const projectPath = target.projectPath;
 
@@ -1994,8 +2039,11 @@ export const activate = (
                         : { connection: changed.connection,
                             schema: changed.schema };
                     if (renamedFrom !== undefined) {
-                        objectDetails.renamed(place,
-                            { type: "table", name: renamedFrom }, changed.table);
+                        objectDetails.renamed(place, { type: "table",
+                            name: renamedFrom, ...changed.kind === "project"
+                                && changed.reference === true
+                                ? { schema: changed.schema } : {} },
+                        changed.table);
                     }
                     if (changed.kind === "project") {
                         void snapshotUpdated(changed.projectPath);
@@ -2016,11 +2064,45 @@ export const activate = (
             reportError(log, error, "open the table editor");
         });
     };
+    /**
+     * Opens the table editor on a table of a schema a project references:
+     * a stored reference's in its file; a linked project's in that
+     * project, added to the MSM Projects view where it is not listed.
+     *
+     * @param projectPath The project.
+     * @param schema The schema it references.
+     * @param table A table of it.
+     */
+    const editReferencedTable = (projectPath: string, schema: string,
+        table: string): void => {
+        void guard(log, async () => {
+            const entry = requireReferencedSchema(
+                await referencedSchema(projectPath, schema), projectPath,
+                schema);
+            const linked = linkedProjectPath(projectPath, entry);
+            if (linked === undefined) {
+                editTable({ kind: "project", projectPath, schema: entry.name,
+                    table, reference: true });
+
+                return;
+            }
+            if (await msmProjects.projectAt(linked) === undefined) {
+                const refused = await notAProject(linked);
+                if (refused !== undefined) {
+                    throw new Error(refused);
+                }
+                await msmCommands.addToProjects(linked);
+            }
+            editTable({ kind: "project", projectPath: linked,
+                schema: entry.name, table });
+        });
+    };
     // Open Definition and Show in Diagram on the MSM Projects rows, and
     // a double-click on them.
     const projectNavigation = new ProjectNavigation({
         outline: (file) => { return lspEdit.outline(file); },
         developmentScript,
+        referencedSchema,
         openDiagram: openProjectDiagram,
         showInDiagram: (projectPath, diagram, itemId) => {
             openProjectDiagram(projectPath, diagram);
@@ -2408,6 +2490,12 @@ export const activate = (
         vscode.commands.registerCommand("mariadb.editTable",
             (node?: MsmProjectsNode | ConnectionsNode) => {
                 if (node?.kind !== "object" || node.objectType !== "table") {
+                    return;
+                }
+                if ("projectPath" in node && node.reference !== undefined) {
+                    editReferencedTable(node.projectPath, node.reference,
+                        node.name);
+
                     return;
                 }
                 editTable("projectPath" in node

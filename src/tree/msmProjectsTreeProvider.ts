@@ -752,14 +752,12 @@ export class MsmProjectsTreeProvider
 
             case "object": {
                 // A referenced schema's object has none of the project's
-                // object menus, nor a double-click: it is changed where
-                // it is kept.
+                // object menus but Edit Table... and Open Definition: it
+                // is changed where it is kept.
                 const item = new ObjectTreeItem(node, this.host.resolveIcon,
                     node.reference === undefined ? "mariadbMsm" : "mariadbMsmRef");
                 item.id = rowIdOf(node);
-                if (node.reference === undefined) {
-                    item.command = rowClick(item, node);
-                }
+                item.command = rowClick(item, node);
 
                 return item;
             }

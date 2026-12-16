@@ -21,6 +21,7 @@ import {
     MSM_NAVIGATION_COMMANDS,
     ProjectNavigation,
 } from "../../msm/projectNavigation.js";
+import type { IReferencedSchema } from "../../modeler/modelFormat.js";
 import { DoubleClick } from "../../tree/doubleClick.js";
 import { MSM_ROW_CLICK_COMMAND } from "../../tree/msmProjectsTreeProvider.js";
 import {
@@ -42,6 +43,38 @@ const OUTLINE = {
                 end: { line: 12, character: 2 } },
             selection_range: { start: { line: 9, character: 13 },
                 end: { line: 9, character: 21 } } }] }],
+};
+
+const LINKED = "/work/hr.msm.project";
+const LINKED_SCRIPT = `${LINKED}/development/hr_next.sql`;
+const REFERENCE_FILE = `${PROJECT}/development/references/sakila.sql`;
+
+/** The schemas the project references, as its snapshot has them. */
+const REFERENCED: IReferencedSchema[] = [
+    { name: "Sakila", origin: "file", files: ["references/sakila.sql"],
+        tables: [] },
+    { name: "hr", origin: "project", project: "../hr.msm.project",
+        files: ["hr_next.sql"], tables: [] },
+    { name: "empty", origin: "file", files: [], tables: [] },
+];
+
+/** A stored reference's file names no schema; a linked script declares it. */
+const OUTLINES: Record<string, unknown> = {
+    [SCRIPT]: OUTLINE,
+    [REFERENCE_FILE]: { schemas: [{ name: null,
+        tables: [{ name: "actor",
+            range: { start: { line: 6, character: 0 },
+                end: { line: 9, character: 2 } },
+            selection_range: { start: { line: 6, character: 13 },
+                end: { line: 6, character: 20 } } }] }] },
+    [LINKED_SCRIPT]: { schemas: [{ name: "hr", declared: true,
+        range: { start: { line: 3, character: 0 },
+            end: { line: 3, character: 25 } },
+        tables: [{ name: "staff",
+            range: { start: { line: 20, character: 0 },
+                end: { line: 24, character: 2 } },
+            selection_range: { start: { line: 20, character: 13 },
+                end: { line: 20, character: 20 } } }] }] },
 };
 
 describe("ProjectNavigation", () => {
@@ -76,8 +109,16 @@ describe("ProjectNavigation", () => {
         shown = [];
         opened = [];
         navigation = new ProjectNavigation({
-            outline: () => { return Promise.resolve(OUTLINE); },
-            developmentScript: () => { return Promise.resolve(SCRIPT); },
+            outline: (file) => { return Promise.resolve(OUTLINES[file]); },
+            developmentScript: (projectPath) => {
+                return Promise.resolve(projectPath === PROJECT ? SCRIPT
+                    : projectPath === LINKED ? LINKED_SCRIPT : undefined);
+            },
+            referencedSchema: (_projectPath, schema) => {
+                return Promise.resolve(REFERENCED.find((entry) => {
+                    return entry.name.toLowerCase() === schema.toLowerCase();
+                }));
+            },
             openDiagram: (projectPath, diagram) => {
                 opened.push(`${projectPath} ${diagram}`);
             },
@@ -154,6 +195,56 @@ describe("ProjectNavigation", () => {
 
         expect(errorMessages.join()).toMatch(/does not create the view gone/u);
     });
+
+    it("opens a stored reference's object in its file, and the schema as "
+        + "the file", async () => {
+        const ref = { kind: "object", projectPath: PROJECT, reference: "Sakila",
+            schema: "Sakila", objectType: "table", name: "actor" };
+        await doubleClick(ref);
+        expect(editor()).toEqual([REFERENCE_FILE, 6, 13]);
+
+        // The file declares no schema.
+        await run(MSM_NAVIGATION_COMMANDS.openDefinition, { kind: "schema",
+            projectPath: PROJECT, schema: "Sakila", snapshot: true,
+            referenced: { name: "Sakila", origin: "file", tables: 2,
+                current: true } });
+        expect(editor(1)).toEqual([REFERENCE_FILE, 0, 0]);
+
+        await run(MSM_NAVIGATION_COMMANDS.openDefinition, { ...ref,
+            name: "gone" });
+        expect(errorMessages.join()).toMatch(
+            /The stored reference's file does not create the table gone/u);
+    });
+
+    it("opens a linked project's object in that project's script",
+        async () => {
+            await run(MSM_NAVIGATION_COMMANDS.openDefinition, {
+                kind: "object", projectPath: PROJECT, reference: "HR",
+                schema: "HR", objectType: "table", name: "staff" });
+            expect(editor()).toEqual([LINKED_SCRIPT, 20, 13]);
+
+            await run(MSM_NAVIGATION_COMMANDS.openDefinition, {
+                kind: "schema", projectPath: PROJECT, schema: "hr",
+                snapshot: true, referenced: { name: "hr", origin: "project",
+                    project: "../hr.msm.project", tables: 1, current: true } });
+            expect(editor(1)).toEqual([LINKED_SCRIPT, 3, 0]);
+        });
+
+    it("says so where a reference has no file, or is no longer one",
+        async () => {
+            await run(MSM_NAVIGATION_COMMANDS.openDefinition, {
+                kind: "object", projectPath: PROJECT, reference: "empty",
+                schema: "empty", objectType: "table", name: "t" });
+            await run(MSM_NAVIGATION_COMMANDS.openDefinition, {
+                kind: "object", projectPath: PROJECT, reference: "gone",
+                schema: "gone", objectType: "table", name: "t" });
+
+            expect(errorMessages[0]).toMatch(
+                /no file of the stored reference empty/u);
+            expect(errorMessages[1]).toMatch(
+                /does not reference the schema gone/u);
+            expect(shownEditors).toEqual([]);
+        });
 
     it("shows a figure, a layer or a group's member in its diagram",
         async () => {

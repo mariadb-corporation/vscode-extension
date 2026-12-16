@@ -144,7 +144,7 @@ describe("the Object Details view", () => {
     });
 
     it("shows a referenced schema's object as its entry has it, where it "
-        + "is kept, without buttons", async () => {
+        + "is kept, a table with Edit Table only", async () => {
         const { provider, msm, ran } = setUp();
         // Named as the project's own table, which is another.
         provider.show(PROJECT, { ...ORDERS, schema: "sakila" });
@@ -152,9 +152,12 @@ describe("the Object Details view", () => {
         expect(msm.posted.at(-1)).toMatchObject({ type: "show", details: {
             schema: "Sakila", where: "Stored reference",
             object: { type: "table", table: { name: "orders", columns: [] } } },
-            actions: [] });
+            actions: ["editTable"] });
         msm.send({ type: "action", action: "editTable" });
-        expect(ran).toEqual([]);
+        expect(ran).toEqual([["editTable", PROJECT, "Sakila",
+            { ...ORDERS, schema: "sakila" }]]);
+        msm.send({ type: "action", action: "selectRows" });
+        expect(ran).toHaveLength(1);
 
         // The project's own orders is another subject.
         provider.show(PROJECT, ORDERS);
@@ -165,7 +168,8 @@ describe("the Object Details view", () => {
         provider.show(PROJECT, { type: "table", name: "staff", schema: "hr" });
         await settle();
         expect(msm.posted.at(-1)).toMatchObject({ details: {
-            schema: "hr", where: "Linked project ../hr.msm.project" } });
+            schema: "hr", where: "Linked project ../hr.msm.project" },
+        actions: ["editTable"] });
 
         provider.show(PROJECT, { type: "view", name: "x", schema: "hr" });
         await settle();

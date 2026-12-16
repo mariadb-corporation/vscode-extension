@@ -215,8 +215,10 @@ const setUp = (keep = false): IFake => {
             _path: string,
             _edits: IMsmSchemaEdit[],
             base: string,
+            schema?: string,
         ): Promise<IMsmSchemaEditResult> => {
-            calls.push(["edit", base]);
+            calls.push(schema === undefined ? ["edit", base]
+                : ["edit", base, schema]);
             if (editError !== undefined) {
                 const error = editError;
                 editError = undefined;
@@ -412,6 +414,23 @@ describe("ProjectModelSource", () => {
 
         expect(fake.calls.filter((call) => { return call[0] === "edit"; }))
             .toEqual([["edit", "sha256:one"], ["edit", "sha256:two"]]);
+    });
+
+    it("edits a stored reference against its entry's hash, which no edit "
+        + "of the project's own replaces", async () => {
+        await fake.source.read();
+        // The project's edit replaces sha256:one by sha256:two ...
+        await fake.source.edit([{ op: "rename_table", table: "customer",
+            new_name: "client" }], "sha256:one");
+        // ... which a reference's hash is not taken for.
+        await fake.source.edit([{ op: "rename_table", table: "film",
+            new_name: "movie" }], "sha256:one", [], "sakila");
+
+        expect(fake.calls.filter((call) => { return call[0] === "edit"; }))
+            .toEqual([["edit", "sha256:one"],
+                ["edit", "sha256:one", "sakila"]]);
+        expect(calls(fake)).toContainEqual(expect.stringContaining(
+            "schema=sakila"));
     });
 
     it("makes a stale snapshot again after what waits is saved, and only "

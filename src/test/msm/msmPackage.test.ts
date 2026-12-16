@@ -358,6 +358,25 @@ describe("the MSM Projects view's menus", () => {
             .toContain(MSM_NAVIGATION_COMMANDS.openDefinition);
     });
 
+    it("offers a referenced schema's rows only what is done where they are "
+        + "kept: Open Definition, and Edit Table... on a table", () => {
+        for (const row of ["mariadbMsmRefSchema.stored",
+            "mariadbMsmRefSchema.linked", "mariadbMsmRefObject.view",
+            "mariadbMsmRefObject.sequence"]) {
+            expect(onRow(row, true), row)
+                .toEqual([MSM_NAVIGATION_COMMANDS.openDefinition]);
+            expect(onRow(row, false), row)
+                .toEqual([MSM_NAVIGATION_COMMANDS.openDefinition]);
+        }
+        expect(onRow("mariadbMsmRefObject.table", false)).toEqual([
+            "mariadb.editTable", MSM_NAVIGATION_COMMANDS.openDefinition]);
+        for (const row of ["mariadbMsmRefObjectGroup.table",
+            "mariadbMsmRefObjectGroup.view"]) {
+            expect(onRow(row, true), row).toEqual([]);
+            expect(onRow(row, false), row).toEqual([]);
+        }
+    });
+
     it("adds a REST service from a project's MariaDB REST Service row, its "
         + "+ and its menu, with the Connections view's command", () => {
         expect(onRow("mariadbMsmRestRoot", true))
