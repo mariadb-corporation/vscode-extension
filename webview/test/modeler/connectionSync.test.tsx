@@ -22,7 +22,7 @@ import type {
     IModelDiagram,
     IModelFigure,
     IOutlineTable,
-    IReferencedTables,
+    IReferencedSchema,
 } from "../../../src/modeler/modelFormat.js";
 import { syncConnections } from "../../src/modeler/connectionSync.js";
 
@@ -184,8 +184,8 @@ describe("syncConnections", () => {
                     table: "film", columns: ["film_id"] } }] },
             { name: "film", columns: [] },
         ];
-        const sakila = (error?: string): IReferencedTables[] => {
-            return [{ name: "Sakila", ...(error === undefined ? {} : { error }),
+        const sakila = (error?: string): IReferencedSchema[] => {
+            return [{ name: "Sakila", origin: "file", ...(error === undefined ? {} : { error }),
                 tables: error === undefined ? [
                     { name: "film", columns: [], foreign_keys: [
                         key("fk_film_language", "language_id", "language")] },

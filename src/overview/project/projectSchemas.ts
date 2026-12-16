@@ -20,6 +20,7 @@ import type {
     ISchemaDefinition,
     ISchemaObjects,
 } from "../../modeler/modelFormat.js";
+import { referencedSchemaOf } from "../../modeler/modelFormat.js";
 import { outlineObjects } from "../../tree/schemaTree.js";
 import type { IBatch } from "../instance/instanceCatalog.js";
 
@@ -71,9 +72,7 @@ export const schemaObjectsOf = (
     schema: string,
 ): ISchemaObjects | undefined => {
     return schema === schemaName ? definition
-        : definition.referenced_schemas?.find((entry) => {
-            return entry.name === schema;
-        });
+        : referencedSchemaOf(definition, schema);
 };
 
 /**

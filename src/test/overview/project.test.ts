@@ -256,8 +256,8 @@ describe("ProjectPageController", () => {
         expect(logs).toEqual([]);
     });
 
-    it("opens what the information's buttons say, and shows and edits "
-        + "only the project's own objects", async () => {
+    it("opens what the information's buttons say, shows the objects of "
+        + "every schema, and edits only the project's own", async () => {
         controller.start();
         await settle();
 
@@ -266,7 +266,8 @@ describe("ProjectPageController", () => {
             objectType: "table", name: "orders" });
         await controller.onMessage({ type: "objectAction", schema: "shop",
             name: "orders", action: "editTable" });
-        // A referenced schema's are something else's.
+        // A referenced schema's are shown, and edited where they are
+        // kept.
         await controller.onMessage({ type: "showObject", schema: "sakila",
             objectType: "table", name: "film" });
         await controller.onMessage({ type: "objectAction", schema: "sakila",
@@ -276,6 +277,7 @@ describe("ProjectPageController", () => {
             ["open", PAGE.projectPath, "release"],
             ["showObject", PAGE.projectPath, "table", "orders"],
             ["objectAction", PAGE.projectPath, "shop", "orders", "editTable"],
+            ["showObject", PAGE.projectPath, "table", "film", "sakila"],
         ]);
     });
 

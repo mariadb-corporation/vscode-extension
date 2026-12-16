@@ -184,6 +184,29 @@ describe("the objects of the figures selected", () => {
                 { type: "view", name: "customer_ids" },
                 { type: "function", name: "total" }]);
     });
+
+    it("names a referenced schema's object with its schema, the project's "
+        + "own without", () => {
+        const shown = diagram();
+        shown.figures.push(
+            { id: "rt", type: "TableFigure", name: "sakila.film",
+                table: "film", schema: "Sakila", left: 0, top: 0 },
+            { id: "rv", type: "ViewFigure", name: "sakila.film_list",
+                view: "film_list", schema: "Sakila", left: 0, top: 0 },
+            { id: "rs", type: "SequenceFigure", name: "sakila.ids",
+                sequence: "ids", schema: "sakila", left: 0, top: 0 },
+            // Its own schema named, any case: the project's.
+            { id: "own", type: "TableFigure", name: "orders", table: "orders",
+                schema: "SHOP", left: 0, top: 0 });
+
+        expect(objectsOfFigures(shown, ["rt", "rv", "rs", "own"], objects(),
+            "shop")).toEqual([
+            { type: "table", name: "film", schema: "Sakila" },
+            { type: "view", name: "film_list", schema: "Sakila" },
+            { type: "sequence", name: "ids", schema: "sakila" },
+            { type: "table", name: "orders" },
+        ]);
+    });
 });
 
 describe("schema objects in a drag", () => {

@@ -392,51 +392,109 @@ export interface ISchemaModel {
      */
     restObjects?: IRestObjectDefinition[];
     /**
-     * The tables of the schemas the project references, as the snapshot's
-     * `referenced_schemas` has them; none for a server's catalog, which
-     * leaves them out.
+     * The schemas the project references, as the snapshot's
+     * `referenced_schemas` has them: what their figures show and their
+     * connections follow. None for a server's catalog, which leaves them
+     * out.
      */
-    referencedSchemas?: IReferencedTables[];
+    referencedSchemas?: IReferencedSchema[];
     diagrams: IModelDiagram[];
 }
 
 /**
- * The tables of another schema a project references, from an entry of the
- * snapshot's `referenced_schemas`: what the figures of that schema show
- * and their connections follow.
+ * @param entry An entry of a snapshot's `referenced_schemas`, as read.
+ *
+ * @returns It, where it has a name and a list of tables, its lists of
+ *          other kinds made arrays where they are not.
  */
-export interface IReferencedTables {
-    name: string;
-    tables: IOutlineTable[];
-    /**
-     * Why msm could not read the schema's objects: its figures and the
-     * connections from them are kept as they are.
-     */
-    error?: string;
-}
+const referencedEntryOf = (entry: unknown): IReferencedSchema | undefined => {
+    const candidate = entry as Partial<IReferencedSchema> | null;
+    if (typeof candidate?.name !== "string"
+        || !Array.isArray(candidate.tables)) {
+        return undefined;
+    }
+    const list = <T>(value: unknown): T[] => {
+        return Array.isArray(value) ? value as T[] : [];
+    };
+
+    return {
+        name: candidate.name,
+        origin: candidate.origin === "project" ? "project" : "file",
+        ...(typeof candidate.project === "string"
+            ? { project: candidate.project } : {}),
+        tables: candidate.tables,
+        views: list(candidate.views),
+        routines: list(candidate.routines),
+        triggers: list(candidate.triggers),
+        events: list(candidate.events),
+        sequences: list(candidate.sequences),
+        ...(typeof candidate.error === "string"
+            ? { error: candidate.error } : {}),
+    };
+};
 
 /**
  * @param definition The snapshot.
  *
- * @returns The tables of the schemas it references, the entries that have
- *          a name and a list of tables.
+ * @returns Its `referenced_schemas` as read: nothing where it is no list.
  */
-const referencedTables = (definition: ISchemaDefinition): IReferencedTables[] => {
+const rawReferenced = (definition: ISchemaDefinition): unknown[] => {
     const entries = (definition as { referenced_schemas?: unknown })
         .referenced_schemas;
-    if (!Array.isArray(entries)) {
-        return [];
-    }
 
-    return entries.filter((entry): entry is IReferencedTables => {
-        const candidate = entry as Partial<IReferencedTables> | null;
+    return Array.isArray(entries) ? entries : [];
+};
 
-        return typeof candidate?.name === "string"
-            && Array.isArray(candidate.tables);
-    }).map((entry) => {
-        return { name: entry.name, tables: entry.tables,
-            ...(typeof entry.error === "string" ? { error: entry.error } : {}) };
+/**
+ * @param definition The snapshot.
+ *
+ * @returns The schemas it references, the entries that have a name and a
+ *          list of tables (`referencedEntryOf`).
+ */
+export const referencedSchemasOf = (
+    definition: ISchemaDefinition,
+): IReferencedSchema[] => {
+    return rawReferenced(definition).flatMap((entry) => {
+        const read = referencedEntryOf(entry);
+
+        return read === undefined ? [] : [read];
     });
+};
+
+/**
+ * @param entries The schemas a project references.
+ * @param schema One of them, any case.
+ *
+ * @returns That schema's entry, where there is one.
+ */
+export const referencedEntry = <T extends { name: string }>(
+    entries: readonly T[],
+    schema: string,
+): T | undefined => {
+    const lower = schema.toLowerCase();
+
+    return entries.find((entry) => {
+        return entry.name.toLowerCase() === lower;
+    });
+};
+
+/**
+ * @param definition The snapshot.
+ * @param schema A schema it references, any case.
+ *
+ * @returns That schema's entry, where it has one: the one read alone.
+ */
+export const referencedSchemaOf = (
+    definition: ISchemaDefinition,
+    schema: string,
+): IReferencedSchema | undefined => {
+    const lower = schema.toLowerCase();
+
+    return referencedEntryOf(rawReferenced(definition).find((entry) => {
+        const name = (entry as { name?: unknown } | null)?.name;
+
+        return typeof name === "string" && name.toLowerCase() === lower;
+    }));
 };
 
 /** A REST object as a project's MSM Section 180 creates it. */
@@ -916,7 +974,7 @@ export const assembleSchemaModel = (
         throw new Error(`The ${DIAGRAMS_VIEW} view has no diagram `
             + `(${DIAGRAM_FORMAT}).`);
     }
-    const referenced = referencedTables(definition);
+    const referenced = referencedSchemasOf(definition);
 
     return {
         schema: definition.schema,

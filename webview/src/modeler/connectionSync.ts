@@ -23,7 +23,7 @@ import {
     type IModelFigure,
     type IOutlineForeignKey,
     type IOutlineTable,
-    type IReferencedTables,
+    type IReferencedSchema,
 } from "../../../src/modeler/modelFormat.js";
 import { otherSchemaOf, sameName } from "./catalog.js";
 import { tableOf } from "./tableCard.js";
@@ -108,7 +108,7 @@ export const syncConnections = (
     tables: readonly IOutlineTable[],
     newId: () => string,
     schema?: string,
-    referenced: readonly IReferencedTables[] = [],
+    referenced: readonly IReferencedSchema[] = [],
 ): boolean => {
     // By key: looked up for both ends of every connection.
     const byKey = new Map<string, IOutlineTable>();

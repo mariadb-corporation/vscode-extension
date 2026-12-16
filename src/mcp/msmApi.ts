@@ -28,6 +28,7 @@ import type {
     IDiagramDocument,
     IDiagramRow,
     IDiffReport,
+    IReferencedSchema,
 } from "../modeler/modelFormat.js";
 import type {
     IOnlineAlterOptions,
@@ -405,9 +406,25 @@ export interface IMsmDiagramListing {
      * a shell before diagram hashes); undefined without a snapshot.
      */
     schemaDefinition?: { tables: number; current: boolean;
-        source_hash?: string };
+        source_hash?: string;
+        /**
+         * The schemas the project references (msm.project.json's
+         * `schemaDependencies`), as the snapshot has them; left out for a
+         * project with none, and by a shell before referenced schemas
+         * (mariadb-shell-plugins #196).
+         */
+        referenced_schemas?: IMsmReferencedSummary[] };
     diagrams: IMsmDiagramSummary[];
 }
+
+/**
+ * What `msm.get_schema_diagrams` says of a schema a project references:
+ * its snapshot entry's name, origin, linked project and error, its table
+ * count, and whether the entry is its file's or linked project's now.
+ */
+export type IMsmReferencedSummary =
+    Pick<IReferencedSchema, "name" | "origin" | "project" | "error">
+    & { tables: number; current: boolean };
 
 /** What `msm.edit_schema_diagram`'s `set` answers. */
 export interface IMsmDiagramSet {
@@ -1272,7 +1289,7 @@ export class MsmApi implements IMsmApi {
     ): Promise<IMsmDiagramListing> {
         const name = "msm.get_schema_diagrams";
         const listing = decodeObject<{
-            schema_definition?: { tables: number; current: boolean } | null;
+            schema_definition?: IMsmDiagramListing["schemaDefinition"] | null;
             diagrams?: IMsmDiagramSummary[];
         } | unknown[] | null>(name, await this.caller.callTool(name,
             msmToolArgs.project(projectPath)));

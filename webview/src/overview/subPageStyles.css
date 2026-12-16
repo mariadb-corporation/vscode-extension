@@ -673,15 +673,9 @@ body.vscode-light .status-card {
     cursor: default;
 }
 
-.schema-icon:hover:not([aria-disabled="true"]),
+.schema-icon:hover,
 .account-entry.schema-more:hover {
     background: var(--vscode-list-hoverBackground);
-}
-
-/* A schema an MSM project only references: shown, not opened for now. */
-.schema-icon[aria-disabled="true"] {
-    cursor: default;
-    opacity: 0.7;
 }
 
 .schema-icon:focus-visible {
