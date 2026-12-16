@@ -38,7 +38,7 @@ import {
 } from "../mcp/msmApi.js";
 import { OBJECT_TYPES, type ConnectionColor } from "../mcp/types.js";
 import { schemaNameOfFolder } from "../msm/msmFields.js";
-import { diffUriOf } from "../msm/projectDiffs.js";
+import { diffUriOf, referenceOf } from "../msm/projectDiffs.js";
 import {
     DIAGRAM_FORMAT,
     documentOf,
@@ -743,8 +743,7 @@ export class MsmProjectsTreeProvider
                     ? schemaItem(node, this.host.resolveIcon)
                     : referencedSchemaItem(node, node.referenced,
                         this.host.resolveIcon);
-                const reference = node.referenced === undefined
-                    ? undefined : node.schema;
+                const reference = referenceOf(node);
                 // Marked as git marks the Explorer's files, by the diff.
                 item.resourceUri = diffUriOf({ projectPath: node.projectPath,
                     reference });

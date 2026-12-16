@@ -43,7 +43,7 @@ import { counted } from "../text.js";
 import type { IFolderMemento } from "../tree/customFolders.js";
 import type { IMsmSchemaNode } from "../tree/msmProjectsTreeProvider.js";
 import { MSM_REFERENCE_COMMANDS } from "./referenceImport.js";
-import type { ProjectDiffs } from "./projectDiffs.js";
+import { differ, referenceOf, type ProjectDiffs } from "./projectDiffs.js";
 
 /** The commands, on the MSM Projects view's schema rows. */
 export const MSM_COMPARE_COMMANDS = {
@@ -150,19 +150,19 @@ export class SchemaCompare {
         const comparison: DiffComparison = reference !== undefined
             && picked.kind === "server" ? { ...picked, reference } : picked;
         await this.host.state.update(key, comparison);
-        await this.#run(node, comparison);
+        await this.#run(node, reference, comparison);
     }
 
     /**
      * Runs a comparison, keeps its diff and says what it found.
      *
      * @param node The schema's row.
+     * @param reference The schema, where the project references it.
      * @param comparison What it is compared with.
      */
-    async #run(node: IMsmSchemaNode,
+    async #run(node: IMsmSchemaNode, reference: string | undefined,
         comparison: DiffComparison): Promise<void> {
         const { projectPath } = node;
-        const reference = referenceOf(node);
         const against = againstOf(comparison, "");
         const report = await vscode.window.withProgress({
             location: vscode.ProgressLocation.Notification,
@@ -182,17 +182,17 @@ export class SchemaCompare {
         const differing = differingCount(report);
         this.host.log(`Compared ${node.schema} of ${projectPath} with `
             + `${diff.against}: ${differing === 0 ? "no differences"
-                : `${counted(differing, "object")} differ`}`);
+                : differ(differing, "object")}`);
         const notes = [
             ...report.warnings ?? [],
             ...report.snapshot_current === false ? ["The schema snapshot is "
                 + "older than the development script: the diff is of the "
                 + "snapshot."] : [],
         ];
+        const tail = notes.length === 0 ? "" : ` ${notes.join(" ")}`;
         if (differing === 0 && report.uncertain.length === 0) {
             void vscode.window.showInformationMessage(`${node.schema} has no `
-                + `differences with ${diff.against}.${notes.length === 0
-                    ? "" : ` ${notes.join(" ")}`}`);
+                + `differences with ${diff.against}.${tail}`);
 
             return;
         }
@@ -203,26 +203,13 @@ export class SchemaCompare {
             + `${differing === 1 ? "differs" : "differ"} from ${diff.against}`
             + `${report.uncertain.length === 0 ? "" : `, ${counted(
                 report.uncertain.length, "text")} uncertain`}: marked in the `
-            + `MSM Projects view.${notes.length === 0 ? ""
-                : ` ${notes.join(" ")}`}`;
-        const answer = await (notes.length === 0
-            ? vscode.window.showInformationMessage(message,
-                ...offerRefresh ? [refresh] : [])
-            : vscode.window.showWarningMessage(message,
-                ...offerRefresh ? [refresh] : []));
+            + `MSM Projects view.${tail}`;
+        const show = notes.length === 0 ? vscode.window.showInformationMessage
+            : vscode.window.showWarningMessage;
+        const answer = await show(message, ...offerRefresh ? [refresh] : []);
         if (answer === refresh) {
             await vscode.commands.executeCommand(
                 MSM_REFERENCE_COMMANDS.refresh, node);
         }
     }
 }
-
-/**
- * @param node A schema row.
- *
- * @returns The schema it is, where the project references it; none for
- *          the project's own.
- */
-const referenceOf = (node: IMsmSchemaNode): string | undefined => {
-    return node.referenced === undefined ? undefined : node.schema;
-};

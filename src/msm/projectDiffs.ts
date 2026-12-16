@@ -29,8 +29,9 @@
 
 import * as vscode from "vscode";
 
-import { DIFF_KIND_SINGULAR, DIFF_KINDS, differingCount, kindDiffOf,
-    type DiffKind, type IDiagramDiff } from "../modeler/modelFormat.js";
+import { DIFF_KIND_SINGULAR, differingCount, diffKindOf, kindDiffOf,
+    kindDifferingCount, type DiffKind,
+    type IDiagramDiff } from "../modeler/modelFormat.js";
 import { badgeOf, objectDiffMark, otherOnly, sidesOf,
     type DiffMark } from "../modeler/objectDiffMarks.js";
 import type { DiffComparison } from "../modeler/schemaDiff.js";
@@ -62,10 +63,13 @@ interface IDiffRowPlace {
     name?: string;
 }
 
+/** The color of what changed, as git's in the Explorer. */
+const MODIFIED_COLOR = "gitDecoration.modifiedResourceForeground";
+
 /** The letter and color of each mark, as git's in the Explorer. */
 const MARK_LOOKS: Readonly<Record<DiffMark,
     { badge: string; color?: string }>> = {
-    changed: { badge: "M", color: "gitDecoration.modifiedResourceForeground" },
+    changed: { badge: "M", color: MODIFIED_COLOR },
     added: { badge: "A", color: "gitDecoration.addedResourceForeground" },
     dropped: { badge: "D", color: "gitDecoration.deletedResourceForeground" },
     uncertain: { badge: "?" },
@@ -78,10 +82,11 @@ const MAX_BADGE = 99;
  * @param reference A referenced schema; none for the project's own.
  *
  * @returns The key its diff is kept under: names compared as the server
- *          does, without regard to case.
+ *          does, without regard to case; the own schema's is empty, as no
+ *          schema's name is.
  */
 const keyOf = (reference?: string): string => {
-    return reference === undefined ? "" : `ref:${reference.toLowerCase()}`;
+    return reference?.toLowerCase() ?? "";
 };
 
 /**
@@ -121,15 +126,17 @@ export const diffRowOf = (uri: vscode.Uri): IDiffRowPlace | undefined => {
 };
 
 /**
- * @param objectType A tree folder's kind of object, singular.
+ * @param node A schema row.
+ * @param node.schema The schema's name.
+ * @param node.referenced What the project keeps of it, where it references
+ *                        it.
  *
- * @returns The kind a diff report lists it under; undefined for one it
- *          does not compare.
+ * @returns The schema it is, where the project references it; none for
+ *          the project's own.
  */
-const diffKindOf = (objectType: string): DiffKind | undefined => {
-    return DIFF_KINDS.find((kind) => {
-        return DIFF_KIND_SINGULAR[kind] === objectType;
-    });
+export const referenceOf = (node: { schema: string;
+    referenced?: unknown; }): string | undefined => {
+    return node.referenced === undefined ? undefined : node.schema;
 };
 
 /**
@@ -141,25 +148,6 @@ const diffKindOf = (objectType: string): DiffKind | undefined => {
 const staleNote = (diff: IDiagramDiff): string => {
     return diff.stale === true
         ? " (made before the last change: compare again to update it)" : "";
-};
-
-/**
- * @param diff A diff.
- * @param kind A kind of object.
- *
- * @returns The objects of the kind that differ, the ones only the other
- *          side has with them; and those only, by name.
- */
-const kindCounts = (diff: IDiagramDiff, kind: DiffKind): {
-    differing: number;
-    otherOnly: string[];
-} => {
-    const kindDiff = kindDiffOf(diff.report, kind);
-    const sides = sidesOf(diff);
-    const others = kindDiff[sides.other] ?? [];
-
-    return { differing: (kindDiff[sides.own]?.length ?? 0) + others.length
-        + (kindDiff.changed?.length ?? 0), otherOnly: others };
 };
 
 /**
@@ -177,7 +165,7 @@ const countBadge = (count: number): string => {
  *
  * @returns That they differ, as a tooltip says it.
  */
-const differ = (count: number, singular: string): string => {
+export const differ = (count: number, singular: string): string => {
     return `${counted(count, singular)} ${count === 1 ? "differs" : "differ"}`;
 };
 
@@ -221,7 +209,7 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
             if (key === "") {
                 own = entry;
             } else {
-                referenced[key.slice("ref:".length)] = entry.diff;
+                referenced[key] = entry.diff;
             }
         }
 
@@ -302,17 +290,17 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
         uri: vscode.Uri,
     ): vscode.FileDecoration | undefined {
         const place = diffRowOf(uri);
-        const entry = place === undefined
-            ? undefined : this.get(place.projectPath, place.reference);
-        if (place === undefined || entry === undefined) {
+        if (place === undefined) {
             return undefined;
         }
-        const { diff } = entry;
-        const kind = place.objectType === undefined
-            ? undefined : diffKindOf(place.objectType);
+        const diff = this.get(place.projectPath, place.reference)?.diff;
+        if (diff === undefined) {
+            return undefined;
+        }
         if (place.objectType === undefined) {
             return schemaDecoration(diff);
         }
+        const kind = diffKindOf(place.objectType);
         if (kind === undefined) {
             return undefined;
         }
@@ -349,7 +337,7 @@ const schemaDecoration = (diff: IDiagramDiff): vscode.FileDecoration => {
     return new vscode.FileDecoration(countBadge(differing),
         `${differ(differing, "object")} from ${diff.against}`
             + staleNote(diff),
-        new vscode.ThemeColor(MARK_LOOKS.changed.color!));
+        new vscode.ThemeColor(MODIFIED_COLOR));
 };
 
 /**
@@ -361,18 +349,19 @@ const schemaDecoration = (diff: IDiagramDiff): vscode.FileDecoration => {
  */
 const groupDecoration = (diff: IDiagramDiff,
     kind: DiffKind): vscode.FileDecoration | undefined => {
-    const counts = kindCounts(diff, kind);
-    if (counts.differing === 0) {
+    const differing = kindDifferingCount(diff.report, kind);
+    if (differing === 0) {
         return undefined;
     }
-    const only = counts.otherOnly.length === 0 ? ""
-        : `; ${otherOnly(diff).tip.toLowerCase()}: `
-            + counts.otherOnly.join(", ");
+    // Those only the other side has have no row: named here.
+    const others = kindDiffOf(diff.report, kind)[sidesOf(diff).other] ?? [];
+    const only = others.length === 0 ? ""
+        : `; ${otherOnly(diff).tip.toLowerCase()}: ${others.join(", ")}`;
 
-    return new vscode.FileDecoration(countBadge(counts.differing),
-        `${differ(counts.differing, DIFF_KIND_SINGULAR[kind])} from `
+    return new vscode.FileDecoration(countBadge(differing),
+        `${differ(differing, DIFF_KIND_SINGULAR[kind])} from `
             + `${diff.against}${only}${staleNote(diff)}`,
-        new vscode.ThemeColor(MARK_LOOKS.changed.color!));
+        new vscode.ThemeColor(MODIFIED_COLOR));
 };
 
 /**

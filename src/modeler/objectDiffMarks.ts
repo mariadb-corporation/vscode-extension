@@ -46,11 +46,13 @@ export type DiffMark = "changed" | "added" | "dropped" | "uncertain";
  * @param a A name.
  * @param b Another.
  *
- * @returns Whether they are the same, as the server compares names:
- *          without regard to case.
+ * @returns Whether they name the same object, as the server compares
+ *          names: without regard to case.
  */
-const sameName = (a: string, b: string): boolean => {
-    return a.toLowerCase() === b.toLowerCase();
+export const sameName = (a: string | undefined,
+    b: string | undefined): boolean => {
+    return a !== undefined && b !== undefined
+        && a.toLowerCase() === b.toLowerCase();
 };
 
 /** A line's mark, and why: what its tooltip says. */
@@ -84,7 +86,7 @@ export const among = (names: readonly string[] | undefined, name: string): boole
  * @returns It as text: a JSON value other than a string as JSON, none as
  *          "none".
  */
-export const diffValue = (value: unknown): string => {
+const diffValue = (value: unknown): string => {
     if (value === undefined || value === null) {
         return "none";
     }

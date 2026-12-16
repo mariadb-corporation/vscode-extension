@@ -84,8 +84,6 @@ export type CardIcon = "table" | "view" | "routine" | "primaryKey"
     | "notNull" | "nullable" | "index" | "foreignKey" | "trigger" | "event"
     | "sequence" | "rest";
 
-export type { DiffMark } from "../../../src/modeler/objectDiffMarks.js";
-
 /** What a card's title is marked with in a diff view. */
 export interface ICardDiff {
     mark: DiffMark;

@@ -28,6 +28,7 @@ import { errorText } from "../text.js";
 import type { IDetailEdits } from "../details/detailEdits.js";
 import type { DiagramViews } from "./diagramViews.js";
 import type { IMsmApi, IMsmSchemaEdit } from "../mcp/msmApi.js";
+import type { IProjectDiffs } from "../msm/projectDiffs.js";
 import type { IFolderMemento } from "../tree/customFolders.js";
 import { pickComparison } from "./diffPicker.js";
 import type {
@@ -141,10 +142,7 @@ export interface IDiffHost {
      *          its referenced schemas' (lower-cased names), whose figures
      *          the diagram marks with them.
      */
-    kept?(projectPath: string): {
-        own?: { comparison: DiffComparison; diff: IDiagramDiff };
-        referenced: Record<string, IDiagramDiff>;
-    };
+    kept?(projectPath: string): IProjectDiffs;
 }
 
 /** A panel's diff: what it was compared with, and what was found. */
@@ -273,6 +271,11 @@ export class ModelerPanel {
     #diffRun = 0;
     /** Whether a comparison of the whole schema is running. */
     #diffWhole = false;
+    /**
+     * Whether it is handing its diff to the MSM Projects view: it shows the
+     * diff itself, not again as the view's diffs change.
+     */
+    #diffSharing = false;
     /**
      * The objects a comparison of some objects under way was asked for,
      * and the ones whose findings it clears: a later one takes them along,
@@ -634,10 +637,11 @@ export class ModelerPanel {
             this.#loaded = true;
             // The page's new figures get the diff shown again, and the
             // referenced schemas' figures theirs.
-            this.#adoptKept();
+            const kept = this.#kept();
+            this.#adoptKept(kept);
             if (this.#diff !== undefined
-                || Object.keys(this.#referencedDiffs()).length > 0) {
-                this.#postDiff();
+                || Object.keys(kept?.referenced ?? {}).length > 0) {
+                this.#postDiff(undefined, kept);
             }
             if (this.#toPlace.length > 0) {
                 this.#post({ type: "placeObjects", objects: this.#toPlace });
@@ -661,9 +665,10 @@ export class ModelerPanel {
      *
      * @param status A comparison running, or why one failed.
      */
-    #postDiff(status: { busy?: string; error?: string } = {}): void {
+    #postDiff(status: { busy?: string; error?: string } = {},
+        kept = this.#kept()): void {
         const diff = this.#diff;
-        const referenced = this.#referencedDiffs();
+        const referenced = kept?.referenced ?? {};
         this.#post({
             type: "diff",
             ...(Object.keys(referenced).length === 0 ? {} : { referenced }),
@@ -683,17 +688,16 @@ export class ModelerPanel {
     }
 
     /**
-     * @returns The diffs of the schemas a project's diagram references,
-     *          made in the MSM Projects view, by lower-cased name; none
-     *          for a live schema's diagram.
+     * @returns The diffs the MSM Projects view keeps of a project's
+     *          diagram's schemas: its own, and those it references by
+     *          lower-cased name; none for a live schema's diagram.
      */
-    #referencedDiffs(): Record<string, IDiagramDiff> {
+    #kept(): IProjectDiffs | undefined {
         const place = diffPlaceOf(this.source.target(this.#diagram),
             this.#schema);
 
         return place.kind === "project"
-            ? this.host.diff?.kept?.(place.projectPath).referenced ?? {}
-            : {};
+            ? this.host.diff?.kept?.(place.projectPath) : undefined;
     }
 
     /**
@@ -702,13 +706,12 @@ export class ModelerPanel {
      * what was compared last, from either. A diff only marked stale there
      * is not taken: an edit here compares its objects again.
      *
+     * @param kept What the view keeps of the project.
+     *
      * @returns Whether the diff shown changed.
      */
-    #adoptKept(): boolean {
-        const place = diffPlaceOf(this.source.target(this.#diagram),
-            this.#schema);
-        const own = place.kind === "project"
-            ? this.host.diff?.kept?.(place.projectPath).own : undefined;
+    #adoptKept(kept: IProjectDiffs | undefined): boolean {
+        const own = kept?.own;
         if (own === undefined || own.diff.report === this.#diff?.report) {
             return false;
         }
@@ -726,10 +729,13 @@ export class ModelerPanel {
      */
     public static diffsChanged(sourceKey: string): void {
         const panel = ModelerPanel.#open.get(sourceKey);
+        if (panel === undefined || !panel.#loaded || panel.#diffSharing) {
+            return;
+        }
+        const kept = panel.#kept();
         // A compare of its own under way says so until it is done.
-        if (panel !== undefined && panel.#loaded
-            && (panel.#adoptKept() || !panel.#diffWhole)) {
-            panel.#postDiff();
+        if (panel.#adoptKept(kept) || !panel.#diffWhole) {
+            panel.#postDiff(undefined, kept);
         }
     }
 
@@ -833,8 +839,13 @@ export class ModelerPanel {
             this.#diff = { comparison, caption, report,
                 stale: objects !== undefined && previous?.stale === true };
             if (place.kind === "project") {
-                host.shown?.(place.projectPath, comparison,
-                    diagramDiffOf(comparison, report, caption));
+                this.#diffSharing = true;
+                try {
+                    host.shown?.(place.projectPath, comparison,
+                        diagramDiffOf(comparison, report, caption));
+                } finally {
+                    this.#diffSharing = false;
+                }
             }
             this.host.log(`Compared ${this.#schema} with ${against}: `
                 + (report.equal ? "no differences" : "differences found")

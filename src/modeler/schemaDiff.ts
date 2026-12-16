@@ -36,7 +36,7 @@ import type { IMsmCompareOptions, IMsmSchemaEdit } from "../mcp/msmApi.js";
 import { nameOf, routineKind } from "./editTitles.js";
 import {
     differingCount,
-    DIFF_KIND_SINGULAR,
+    diffKindOf,
     DIFF_KINDS,
     kindDiffOf,
     type DiffKind,
@@ -323,9 +323,7 @@ export const mergeDiffReports = (
     }
     const uncertain: IDiffUncertain[] = [
         ...full.uncertain.filter((entry) => {
-            const kind = DIFF_KINDS.find((each) => {
-                return DIFF_KIND_SINGULAR[each] === entry.kind;
-            });
+            const kind = diffKindOf(entry.kind);
 
             return kind === undefined || !listed(objects, kind, entry.name);
         }),

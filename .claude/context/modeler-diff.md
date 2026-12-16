@@ -116,8 +116,8 @@ connections without changing the diagram.
   msm's warnings and the old-snapshot note; for a stored reference that
   differs it offers **Refresh Stored Reference...**. **Clear Diff** (on a
   row compared) drops it.
-- `ProjectDiffs` keeps one diff per project and schema (own, or
-  `ref:<lower>`) as an `IDiagramDiff`, and is a `FileDecorationProvider`
+- `ProjectDiffs` keeps one diff per project and schema (own under `""`,
+  a referenced one under its lower-cased name) as an `IDiagramDiff`, and is a `FileDecorationProvider`
   of the `mariadb-msm-diff` scheme: schema, folder and object rows of the
   own and referenced schemas carry `diffUriOf({projectPath, reference?,
   objectType?, name?})` as `resourceUri`. Objects get git's letters and
@@ -132,7 +132,8 @@ connections without changing the diagram.
   its report is another object than the one shown (`#adoptKept`; a diff
   only marked stale there is not taken: an edit's partial re-compare
   follows) and posts the `diff` message with `referenced`
-  (`IDiffHost.kept` → `ofProject`).
+  (`IDiffHost.kept` → `ofProject`). The panel's own `shown` is skipped
+  there (`#diffSharing`): its compare posts the diff itself.
 - **Referenced figures on a diagram** are marked by their schema's diff
   from the tree (`figureDiff` in `diffMarks.ts`: `otherSchemaOf` picks
   it, the own diff for the project's figures), and a line by the diff of
