@@ -523,6 +523,7 @@ export const projectContext = (
         missingDeploymentScripts: info.missingDeploymentScripts,
         unreleasedDeploymentScripts: info.unreleasedDeploymentScripts,
         schemaDevelopmentFilePath: info.schemaDevelopmentFilePath,
+        checkReferences: info.checkReferences === true,
     };
 };
 
@@ -1568,6 +1569,12 @@ export class MsmCommands {
                             version, backup: values.backup,
                             ...(backupDirectory === undefined
                                 ? {} : { backupDirectory }),
+                            // Only where it is not the project's setting,
+                            // which msm reads itself: a shell before the
+                            // option deploys as it did.
+                            ...(values.checkReferences
+                                === project.checkReferences ? {}
+                                : { checkReferences: values.checkReferences }),
                         };
 
                         return group.step({

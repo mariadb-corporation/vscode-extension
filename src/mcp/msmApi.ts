@@ -62,6 +62,11 @@ export interface IMsmProjectInfo {
     customLicense?: string;
     yearOfCreation?: string;
     schemaDependencies?: unknown[];
+    /**
+     * Whether a deploy checks first that the server has what the version
+     * references in other schemas; false where the project has no setting.
+     */
+    checkReferences?: boolean;
     /** The version `development/<schema>_next.sql` is for. */
     currentDevelopmentVersion: string;
     /** "1.0.0", or null before the first release. */
@@ -299,6 +304,13 @@ export interface IMsmDeployOptions {
     backup?: boolean;
     /** The project's `backups` folder, left out. */
     backupDirectory?: string;
+    /**
+     * Check first that the server has the other schemas' tables, views and
+     * columns the version's foreign keys and views name, and refuse the
+     * deploy where one is missing; left out, the project's
+     * `checkReferences` setting decides.
+     */
+    checkReferences?: boolean;
 }
 
 /**
@@ -1148,6 +1160,7 @@ export const msmToolArgs = {
             version: options.version,
             backup: options.backup,
             backup_directory: options.backupDirectory,
+            check_references: options.checkReferences,
         });
     },
 };

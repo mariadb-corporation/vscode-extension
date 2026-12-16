@@ -107,6 +107,8 @@ export interface IMsmProjectContext {
     /** Deployment scripts of no release: no deploy until removed. */
     unreleasedDeploymentScripts: string[];
     schemaDevelopmentFilePath: string;
+    /** The project's `checkReferences` setting: false where it has none. */
+    checkReferences: boolean;
 }
 
 /**
@@ -204,6 +206,11 @@ export interface IMsmDeployValues {
     backup: boolean;
     /** Empty for the project's own `backups` folder. */
     backupDirectory: string;
+    /**
+     * Whether the server is checked first for what the version references
+     * in other schemas; the project's setting to start with.
+     */
+    checkReferences: boolean;
 }
 
 /** The values of each dialog, by its kind. */
@@ -1115,6 +1122,7 @@ export const deployDefaults = (
         version: newestFirst(project.deploymentScriptVersions)[0] ?? "",
         backup: true,
         backupDirectory: "",
+        checkReferences: project.checkReferences,
     };
 };
 

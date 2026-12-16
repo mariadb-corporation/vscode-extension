@@ -8,6 +8,13 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **Checking referenced schemas before a deploy.** Deploy Schema has
+  Check Referenced Schemas First: the deployment is refused where the
+  server lacks a schema, table, view or column of another schema that
+  the version's foreign keys or views name, which the deployment script
+  would otherwise not notice, as it turns foreign key checks off. It
+  starts as the project's `checkReferences` setting.
+
 - **Referenced schemas in MSM projects.** The schemas a project references
   (its `schemaDependencies`: stored references and linked projects) show
   in the MSM Projects view as rows after the project's own schema, with a

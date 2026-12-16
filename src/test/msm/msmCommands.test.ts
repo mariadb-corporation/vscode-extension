@@ -29,6 +29,7 @@ import type {
     IMsmLiveSchema,
     IMsmProjectInfo,
 } from "../../mcp/msmApi.js";
+import { msmToolArgs } from "../../mcp/msmApi.js";
 import type { ITaskState } from "../../mcp/taskApi.js";
 import {
     changedDetails,
@@ -885,6 +886,7 @@ describe("MSM Project Information", () => {
             missingDeploymentScripts: [],
             unreleasedDeploymentScripts: [],
             schemaDevelopmentFilePath: `${PROJECT}/development/sakila_next.sql`,
+            checkReferences: false,
         });
     });
 
@@ -1114,6 +1116,27 @@ describe("Deploy Schema", () => {
             version: "0.9.0", backup: false,
         });
         expect(lastAction(recorded).row.children?.[1]).toBeDefined();
+    });
+
+    it("checks the referenced schemas only where asked otherwise than the "
+        + "project's setting says", async () => {
+        const recorded = setUp();
+        await run(MSM_COMMANDS.deploy, folder(PROJECT));
+        const load = await loaded();
+        expect((load.values as IMsmDeployValues).checkReferences).toBe(false);
+
+        await receive({ type: "submit", values: {
+            ...(load.values as IMsmDeployValues), checkReferences: true,
+        } });
+
+        expect(recorded.calls.at(-1)?.args[0]).toEqual({
+            projectPath: PROJECT, connectionId: `id-of-${SERVER}`,
+            version: "0.9.0", backup: true, checkReferences: true,
+        });
+        expect(msmToolArgs.deploySchema({ projectPath: PROJECT,
+            connectionId: "c", checkReferences: true })).toEqual({
+            connection_id: "c", schema_project_path: PROJECT,
+            check_references: true });
     });
 
     it("brings up the connection's actions where a deploy fails", async () => {
