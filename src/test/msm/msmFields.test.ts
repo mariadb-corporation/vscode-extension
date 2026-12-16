@@ -19,6 +19,8 @@ import { describe, expect, it } from "vitest";
 
 import {
     copyrightsProblem,
+    dependenciesOf,
+    dependenciesProblem,
     copyrightYears,
     createDefaults,
     createProblem,
@@ -64,6 +66,7 @@ const PROJECT: IMsmProjectContext = {
     schemaDevelopmentFilePath:
         "/work/sakila.msm.project/development/sakila_next.sql",
     checkReferences: false,
+    dependencies: [],
 };
 
 const NEW: IMsmProjectContext = {
@@ -226,6 +229,28 @@ describe("copyrights", () => {
             .toBe("2024");
         expect(copyrightYears({ ...ADA, yearOfLastUpdate: "2026" }))
             .toBe("2024, 2026");
+    });
+
+    it("reads the referenced schemas msm takes, and refuses what it "
+        + "would", () => {
+        expect(dependenciesOf(["world", { schema: "hr", project: "../hr" },
+            { schema: "x" }, 3])).toEqual([
+            { schema: "world", linked: false, project: "" },
+            { schema: "hr", linked: true, project: "../hr" },
+        ]);
+        expect(dependenciesOf(undefined)).toEqual([]);
+
+        const stored = { schema: "world", linked: false, project: "" };
+        expect(dependenciesProblem(PROJECT, [stored])).toBeUndefined();
+        expect(dependenciesProblem(PROJECT, [{ ...stored, schema: " " }])
+            ?.field).toBe("dependencies.0.schema");
+        expect(dependenciesProblem(PROJECT, [stored, { ...stored,
+            schema: "WORLD" }])?.message).toBe("WORLD is listed twice.");
+        expect(dependenciesProblem(PROJECT, [{ ...stored,
+            schema: PROJECT.schemaName.toUpperCase() }])?.message)
+            .toContain("the project's own schema");
+        expect(dependenciesProblem(PROJECT, [{ schema: "hr", linked: true,
+            project: "" }])?.field).toBe("dependencies.0.project");
     });
 
     it("refuses what msm would, by its field", () => {

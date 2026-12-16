@@ -347,6 +347,13 @@ export interface IMsmProjectSettings {
     customLicense?: string | null;
     /** The whole setting, the tables' entries too; null for msm's. */
     onlineAlter?: IOnlineAlterSetting | null;
+    /**
+     * The whole list: a schema name, a stored reference; or `{schema,
+     * project}`, a linked project's folder relative to this one.
+     */
+    schemaDependencies?: Array<string | { schema: string; project: string }>;
+    /** Whether msm.deploy_schema checks the referenced schemas by default. */
+    checkReferences?: boolean;
 }
 
 /**

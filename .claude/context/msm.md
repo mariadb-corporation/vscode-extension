@@ -121,9 +121,9 @@ MSM Projects (`mariadb.msmProjects`).
   copyright holder, Year of Creation, Allow Special Characters; Edit: what
   was read and the development version; both: Allow MCP Access), Copyright
   (Edit only; below), Location (New only: Create In, Create the Folder,
-  Replace Existing Project), MSM Projects View (Folder, Caption, Color) and
-  Online Schema Change
-  (Edit only; below). New is a **wizard**: numbered steps (`.wizard-steps`, shared
+  Replace Existing Project), MSM Projects View (Folder, Caption, Color),
+  Referenced Schemas and Online Schema Change
+  (both Edit only; below). New is a **wizard**: numbered steps (`.wizard-steps`, shared
   with New Deployment in `editorStyles.css`; a step done is a button back
   to it), Back, Next, and Create Project on the last page only. Next goes on
   unless the first problem is on this page or before it, then marks that
@@ -163,8 +163,8 @@ MSM Projects (`mariadb.msmProjects`).
   no second listing. It is not in the Explorer submenu: it edits a list
   entry, which an Explorer folder may not have.
 - **One settings call**: everything Edit changes in msm.project.json - the
-  license and its text, the copyrights and the Online Schema Change
-  values - goes in one
+  license and its text, the copyrights, the referenced schemas, the
+  deploy check and the Online Schema Change values - goes in one
   `msm.set_project_settings(settings)` (mariadb-shell-plugins #102), with
   only the keys that changed; each value replaces the stored one as a
   whole. msm has no per-setting writers of msm.project.json (the user's
@@ -188,6 +188,26 @@ MSM Projects (`mariadb.msmProjects`).
   holder that follows updates, as msm moves it on with the change, else
   the first year. The information dialog shows `Ada (2024, 2026); Bob
   (2025)` (`copyrightYears`, as the notice writes them).
+- **Referenced Schemas** (Edit's fourth tab, `referenceSettings`):
+  msm.project.json's `schemaDependencies`, a row per schema - Schema,
+  Kept In (Stored reference / Linked project), the linked project's
+  folder with Browse..., Remove - and Add Stored Reference and Link
+  Project... (a linked row, the folder picker opened at once; a picked
+  folder names an unnamed row's schema, `withBrowsed` through
+  `schemaNameOfFolder`). Below them Check Referenced Schemas Before
+  Deploying, the `checkReferences` setting Deploy Schema's box starts
+  from. `IMsmDependencyValues` `{schema, linked, project}`;
+  `dependenciesOf` reads msm's two entry forms (a name; `{schema,
+  project}`) and leaves others out. Fields `dependencies.<i>.<key>`;
+  `dependenciesProblem` refuses an empty name, one listed twice (case
+  ignored), the project's own schema and a linked row without a folder;
+  msm checks the names themselves. Update sends `storedDependencies`
+  (`msmCommands.ts`: a stored reference's name, a linked project's
+  `{schema, project}` with a picked folder made relative to the project,
+  `/`-separated) where it differs from what was read, and
+  `checkReferences` where it changed. A stored reference added here has
+  no file until Import Schema Reference... writes it; msm makes the
+  snapshot's referenced schemas again when the list changes.
 - **Online Schema Change** (Edit's last tab): the project's general
   `onlineAlter` values of msm.project.json (`enabled` plus msm's limits,
   the table editor's Online Alter Table keys and parsing from

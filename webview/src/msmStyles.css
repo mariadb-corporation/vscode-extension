@@ -99,6 +99,19 @@
     justify-content: center;
 }
 
+.msm-dependency-grid {
+    display: grid;
+    grid-template-columns: minmax(8rem, 1fr) max-content minmax(10rem, 2fr)
+        max-content max-content;
+    align-items: center;
+    gap: 6px 10px;
+}
+
+.msm-dependency-grid input[type="text"] {
+    width: 100%;
+    box-sizing: border-box;
+}
+
 /* A custom license's text, as the scripts' headers show it. */
 .msm-license {
     box-sizing: border-box;

@@ -109,6 +109,24 @@ export interface IMsmProjectContext {
     schemaDevelopmentFilePath: string;
     /** The project's `checkReferences` setting: false where it has none. */
     checkReferences: boolean;
+    /** The schemas it references (`schemaDependencies`), in order. */
+    dependencies: IMsmDependencyValues[];
+}
+
+/**
+ * A schema a project references, an entry of msm.project.json's
+ * `schemaDependencies`: a stored reference, its objects kept in the
+ * project's `development/references/<schema>.sql`, or a linked MSM
+ * project, read from there.
+ */
+export interface IMsmDependencyValues {
+    schema: string;
+    linked: boolean;
+    /**
+     * A linked project's folder: as stored, relative to the project, or
+     * as picked; "" for a stored reference.
+     */
+    project: string;
 }
 
 /**
@@ -168,6 +186,10 @@ export interface IMsmEditValues extends IMsmListValues {
      * msm's default.
      */
     onlineAlter: OnlineAlterTexts;
+    /** The schemas the project references, in order. */
+    dependencies: IMsmDependencyValues[];
+    /** Whether Deploy Schema checks the referenced schemas by default. */
+    checkReferences: boolean;
 }
 
 /**
@@ -912,7 +934,80 @@ export const editDefaults = (
             return { ...copyright };
         }),
         onlineAlter: textsOf(onlineAlter),
+        dependencies: project.dependencies.map((dependency) => {
+            return { ...dependency };
+        }),
+        checkReferences: project.checkReferences,
     };
+};
+
+/**
+ * @param stored msm.project.json's `schemaDependencies`, as read.
+ *
+ * @returns Its entries msm reads: a schema name, a stored reference; or
+ *          `{schema, project}`, a linked project. Others are left out,
+ *          as msm would refuse them.
+ */
+export const dependenciesOf = (
+    stored: readonly unknown[] | undefined,
+): IMsmDependencyValues[] => {
+    return (stored ?? []).flatMap((entry): IMsmDependencyValues[] => {
+        if (typeof entry === "string") {
+            return [{ schema: entry, linked: false, project: "" }];
+        }
+        const { schema, project } = (entry ?? {}) as Record<string, unknown>;
+
+        return typeof schema === "string" && typeof project === "string"
+            ? [{ schema, linked: true, project }] : [];
+    });
+};
+
+/**
+ * @param index A referenced schema's place in the list.
+ * @param key One of its values.
+ *
+ * @returns Its field's name in Edit MSM Project: `dependencies.0.schema`.
+ */
+export const dependencyField = (index: number,
+    key: keyof IMsmDependencyValues): string => {
+    return `dependencies.${index}.${key}`;
+};
+
+/**
+ * @param project The project.
+ * @param dependencies The referenced schemas of Edit MSM Project.
+ *
+ * @returns The first that msm would refuse: a schema without a name, one
+ *          listed twice (case ignored) or the project's own, a linked
+ *          project without a folder. msm checks the names themselves.
+ */
+export const dependenciesProblem = (
+    project: IMsmProjectContext,
+    dependencies: readonly IMsmDependencyValues[],
+): IMsmProblem | undefined => {
+    const names = new Set<string>();
+    for (const [index, dependency] of dependencies.entries()) {
+        const schema = dependency.schema.trim();
+        const field = dependencyField(index, "schema");
+        if (schema === "") {
+            return { field, message: "Enter the referenced schema's name." };
+        }
+        const key = schema.toLowerCase();
+        if (key === project.schemaName.toLowerCase()) {
+            return { field, message: `${schema} is the project's own `
+                + "schema." };
+        }
+        if (names.has(key)) {
+            return { field, message: `${schema} is listed twice.` };
+        }
+        names.add(key);
+        if (dependency.linked && dependency.project.trim() === "") {
+            return { field: dependencyField(index, "project"),
+                message: `Pick the MSM project ${schema} is kept in.` };
+        }
+    }
+
+    return undefined;
 };
 
 /**
@@ -966,6 +1061,7 @@ export const editProblem = (
     // In the order of the tabs.
     return licenseProblem(values) ?? copyrightsProblem(values.copyrights)
         ?? listProblem(values)
+        ?? dependenciesProblem(project, values.dependencies)
         ?? onlineAlterProblem(values.onlineAlter);
 };
 

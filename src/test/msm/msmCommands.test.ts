@@ -887,6 +887,7 @@ describe("MSM Project Information", () => {
             unreleasedDeploymentScripts: [],
             schemaDevelopmentFilePath: `${PROJECT}/development/sakila_next.sql`,
             checkReferences: false,
+            dependencies: [],
         });
     });
 
@@ -1354,6 +1355,7 @@ describe("the MSM Projects list", () => {
             license: "MIT", customLicense: CUSTOM_LICENSE_START,
             copyrights: [{ holder: "Ada", yearOfCreation: "2024",
                 yearOfLastUpdate: "", tracksUpdates: true }],
+            dependencies: [], checkReferences: false,
         });
 
         recorded.calls.length = 0;
@@ -1421,6 +1423,37 @@ describe("the MSM Projects list", () => {
             expect(recorded.calls).toEqual([{ name: "setProjectSettings",
                 args: [PROJECT, { license: "CUSTOM", customLicense: text }] }]);
         });
+
+    it("writes the referenced schemas and the deploy check, a linked "
+        + "project's folder relative to the project", async () => {
+        const recorded = setUp({ info: { schemaDependencies: ["world",
+            { schema: "hr", project: "../hr.msm.project" }] } });
+        await run(MSM_COMMANDS.edit, { kind: "project", project: LISTED });
+        const values = (await loaded()).values as IMsmEditValues;
+        expect(values.dependencies).toEqual([
+            { schema: "world", linked: false, project: "" },
+            { schema: "hr", linked: true, project: "../hr.msm.project" },
+        ]);
+        expect(values.checkReferences).toBe(false);
+        recorded.calls.length = 0;
+
+        // Unchanged: nothing written.
+        await receive({ type: "submit", values });
+        expect(recorded.calls).toEqual([]);
+
+        await receive({ type: "submit", values: { ...values,
+            dependencies: [...values.dependencies, { schema: " crm ",
+                linked: true, project: "/work/crm/crm.msm.project" }],
+            checkReferences: true } });
+
+        expect(recorded.calls).toEqual([{ name: "setProjectSettings",
+            args: [PROJECT, {
+                schemaDependencies: ["world",
+                    { schema: "hr", project: "../hr.msm.project" },
+                    { schema: "crm", project: "../crm/crm.msm.project" }],
+                checkReferences: true,
+            }] }]);
+    });
 
     it("drops a custom license's text for a template", async () => {
         const recorded = setUp({ info: { license: "custom",

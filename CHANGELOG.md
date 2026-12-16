@@ -35,6 +35,12 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   project's script. Once a linked project changes, by an edit here, an
   agent or a saved script, the listed projects linking to it read its
   schema again and show it as changed.
+- **Referenced schemas in Edit MSM Project.** A Referenced Schemas tab
+  lists the schemas a project references: Link Project... links another
+  MSM project, its folder kept relative to the project; Add Stored
+  Reference names a schema whose objects Import Schema Reference...
+  then stores; Remove drops one. Check Referenced Schemas Before
+  Deploying sets the project's default for Deploy Schema's check.
 - **Referenced objects on diagrams, and importing references.** A
   referenced schema's tables, views and sequences go onto a project's
   diagram by a drag or Add to Diagram, as grey `schema.name` cards with

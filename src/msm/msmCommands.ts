@@ -16,7 +16,7 @@
  */
 
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 
 import * as vscode from "vscode";
 
@@ -55,6 +55,7 @@ import {
     createDefaults,
     currentYear,
     CUSTOM_LICENSE,
+    dependenciesOf,
     deployDefaults,
     deploymentScriptDefaults,
     editDefaults,
@@ -67,6 +68,7 @@ import {
     schemaNameOfFolder,
     storedCopyrights,
     type IMsmCreateValues,
+    type IMsmDependencyValues,
     type IMsmEditValues,
     type IMsmImportValues,
     type IMsmListValues,
@@ -524,7 +526,33 @@ export const projectContext = (
         unreleasedDeploymentScripts: info.unreleasedDeploymentScripts,
         schemaDevelopmentFilePath: info.schemaDevelopmentFilePath,
         checkReferences: info.checkReferences ?? false,
+        dependencies: dependenciesOf(info.schemaDependencies),
     };
+};
+
+/**
+ * @param projectPath The project folder.
+ * @param dependencies The schemas it references, as Edit MSM Project has
+ *                     them.
+ *
+ * @returns msm.project.json's `schemaDependencies` for them: a stored
+ *          reference's name; a linked project's `{schema, project}`, a
+ *          folder picked made relative to the project, with `/`.
+ */
+const storedDependencies = (
+    projectPath: string,
+    dependencies: readonly IMsmDependencyValues[],
+): Array<string | { schema: string; project: string }> => {
+    return dependencies.map((dependency) => {
+        const schema = dependency.schema.trim();
+        if (!dependency.linked) {
+            return schema;
+        }
+        const folder = dependency.project.trim();
+
+        return { schema, project: isAbsolute(folder)
+            ? relative(projectPath, folder).split(sep).join("/") : folder };
+    });
 };
 
 /**
@@ -854,6 +882,13 @@ export class MsmCommands {
             : { license: values.license, customLicense: null };
         const licenseChanged = license.license !== project.license
             || (license.customLicense ?? "") !== project.customLicense;
+        const dependencies = storedDependencies(project.projectPath,
+            values.dependencies);
+        const dependenciesChanged = JSON.stringify(dependencies)
+            !== JSON.stringify(storedDependencies(project.projectPath,
+                project.dependencies));
+        const checkChanged = values.checkReferences
+            !== project.checkReferences;
         const words = {
             doing: `Updating MSM project ${project.schemaName}`,
             done: `Updated MSM project ${project.schemaName}`,
@@ -886,7 +921,8 @@ export class MsmCommands {
                 }
                 // One call for what msm.project.json holds, with what
                 // changed; the online setting as a whole, read just now.
-                if (onlineChanged || copyrightsChanged || licenseChanged) {
+                if (onlineChanged || copyrightsChanged || licenseChanged
+                    || dependenciesChanged || checkChanged) {
                     const api = await this.host.msmApi();
                     const onlineAlter = onlineChanged ? await group.step({
                         doing: "Reading the online ALTER TABLE setting",
@@ -903,6 +939,11 @@ export class MsmCommands {
                         ...(licenseChanged ? license : {}),
                         ...(copyrightsChanged ? { copyrights } : {}),
                         ...(onlineAlter === undefined ? {} : { onlineAlter }),
+                        ...(dependenciesChanged
+                            ? { schemaDependencies: dependencies } : {}),
+                        ...(checkChanged
+                            ? { checkReferences: values.checkReferences }
+                            : {}),
                     };
                     await group.step({
                         doing: "Writing the project settings",
