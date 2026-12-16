@@ -1578,6 +1578,41 @@ export const activate = (
         return await msmProjects.snapshot(projectPath);
     };
     /**
+     * Reads again, in the other listed projects that link a schema to a
+     * project, the entries msm no longer finds current, in each one's
+     * queue, and shows those projects again where it wrote any. Their own
+     * writes come back here through the watcher, so a project linked in
+     * turn is followed too; msm writes nothing where every entry is
+     * current, which ends it.
+     *
+     * @param projectPath A project whose script or snapshot changed.
+     */
+    const referencesChanged = async (projectPath: string): Promise<void> => {
+        let linking: string[];
+        try {
+            linking = await msmProjects.linking(projectPath);
+        } catch (error) {
+            log(`Could not find the projects linking to ${projectPath}: `
+                + errorText(error));
+
+            return;
+        }
+        await Promise.all(linking.map(async (path) => {
+            const written = await projectDiagrams(path)
+                .updateReferencedSchemas().catch(() => {
+                    // The source logged why, its rows say which entries
+                    // are not current; the next change, or Refresh, tries
+                    // again.
+                    return false;
+                });
+            if (written) {
+                await snapshotUpdated(path).catch((error: unknown) => {
+                    log(`Could not show ${path} again: ${errorText(error)}`);
+                });
+            }
+        }));
+    };
+    /**
      * Shows what changed in a project's files on disk: an agent's msm
      * call, a script saved in an editor or changed by a text editor, or
      * the extension's own write, which the source finds nothing new in.
@@ -1595,6 +1630,8 @@ export const activate = (
 
             return;
         }
+        // The projects linking to it, whatever made the change.
+        void referencesChanged(projectPath);
         try {
             const source = projectSources.get(projectPath);
             if (source === undefined) {

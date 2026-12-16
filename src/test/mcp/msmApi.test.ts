@@ -320,6 +320,33 @@ describe("MsmApi", () => {
         expect(current.calls).toHaveLength(1);
     });
 
+    it("reads again only the referenced schemas, and refuses a shell that "
+        + "would make the whole snapshot", async () => {
+        const answered = { files: ["/work/shop/development/"
+            + "schema_definition.json"], warnings: [] };
+        const listing = (args: string[]): Pick<IToolCaller, "listTools"> => {
+            return { listTools: () => {
+                return Promise.resolve([{
+                    name: "msm.update_schema_definition", arguments: args }]);
+            } };
+        };
+        const current = { ...createCaller({
+            "msm.update_schema_definition": structured(answered),
+        }), ...listing(["schema_project_path", "references_only"]) };
+
+        expect(await new MsmApi(current).updateReferencedSchemas(PROJECT))
+            .toEqual(answered.files);
+        expect(current.calls).toEqual([{ name: "msm.update_schema_definition",
+            args: { schema_project_path: PROJECT, references_only: true } }]);
+
+        // A shell before the option would drop it.
+        const old = { ...createCaller(),
+            ...listing(["schema_project_path"]) };
+        await expect(new MsmApi(old).updateReferencedSchemas(PROJECT))
+            .rejects.toThrow("cannot read again only the referenced schemas");
+        expect(old.calls).toHaveLength(0);
+    });
+
     it("writes a project service's REST client SDK, with the time an SDK "
         + "takes", async () => {
         const dumped = { directory: "/out/svc.mrs.sdk",

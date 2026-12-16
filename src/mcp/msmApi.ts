@@ -771,6 +771,7 @@ export interface IMsmApi {
     renameSchema(projectPath: string, newName: string | undefined,
         dryRun: boolean): Promise<IMsmSchemaRename>;
     updateSchemaDefinition(projectPath: string): Promise<void>;
+    updateReferencedSchemas(projectPath: string): Promise<string[]>;
     /**
      * @param schema A stored reference's schema, whose file the edits
      *               change; left out, the project's own.
@@ -1174,6 +1175,12 @@ export const msmToolArgs = {
 
 /** The MariaDB Schema Management tools of the MariaDB MCP server. */
 export class MsmApi implements IMsmApi {
+    /**
+     * The server's tools and their arguments, read once: one API is one
+     * server's run.
+     */
+    #tools?: Promise<Map<string, Set<string>>>;
+
     public constructor(private readonly caller: IToolCaller) { }
 
     /**
@@ -1336,16 +1343,10 @@ export class MsmApi implements IMsmApi {
         // A shell before the option drops the argument it does not know and
         // deploys unchecked: the check asked for is refused instead.
         if (options.checkReferences === true
-            && this.caller.listTools !== undefined) {
-            const tool = (await this.caller.listTools()).find((each) => {
-                return each.name === name;
-            });
-            if (tool !== undefined
-                && !tool.arguments.includes("check_references")) {
-                throw new Error(`This MariaDB Shell's ${name} cannot check `
-                    + "the referenced schemas. Update the MariaDB Shell, or "
-                    + "deploy without Check Referenced Schemas First.");
-            }
+            && await this.#lacks(name, "check_references")) {
+            throw new Error(`This MariaDB Shell's ${name} cannot check `
+                + "the referenced schemas. Update the MariaDB Shell, or "
+                + "deploy without Check Referenced Schemas First.");
         }
 
         return decodeScalar(name, await this.caller.callTool(name,
@@ -1750,6 +1751,56 @@ export class MsmApi implements IMsmApi {
         const tool = "msm.update_schema_definition";
         decodeObject<object>(tool, await this.caller.callTool(tool,
             msmToolArgs.project(projectPath)));
+    }
+
+    /**
+     * Reads again only the schemas a project's snapshot references that
+     * are no longer current (msm's `references_only`): after a project it
+     * links to changed. Its own script is not read.
+     *
+     * @param projectPath The project folder, which has a snapshot.
+     *
+     * @returns The files written: none where every entry was current.
+     */
+    public async updateReferencedSchemas(projectPath: string): Promise<string[]> {
+        const tool = "msm.update_schema_definition";
+        // A shell before the option drops it and makes the whole snapshot
+        // again: the referencing project's own script, unasked.
+        if (await this.#lacks(tool, "references_only")) {
+            throw new Error(`This MariaDB Shell's ${tool} cannot read again `
+                + "only the referenced schemas. Update the MariaDB Shell.");
+        }
+        return filesOf(decodeObject<{ files?: unknown }>(tool,
+            await this.caller.callTool(tool, {
+                ...msmToolArgs.project(projectPath), references_only: true })));
+    }
+
+    /**
+     * @param name A tool.
+     * @param argument One of its arguments.
+     *
+     * @returns Whether the server lists the tool without the argument: a
+     *          shell older than it, which drops an argument it does not
+     *          know. Where it cannot say, the tool is taken to have it.
+     */
+    async #lacks(name: string, argument: string): Promise<boolean> {
+        if (this.caller.listTools === undefined) {
+            return false;
+        }
+        this.#tools ??= this.caller.listTools().then((tools) => {
+            return new Map(tools.map((tool) => {
+                return [tool.name, new Set(tool.arguments)];
+            }));
+        });
+        try {
+            const args = (await this.#tools).get(name);
+
+            return args !== undefined && !args.has(argument);
+        } catch (error) {
+            // Asked again next time rather than taken as "none".
+            this.#tools = undefined;
+            throw error;
+        }
     }
 
     /**

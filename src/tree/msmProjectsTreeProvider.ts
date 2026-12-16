@@ -16,7 +16,7 @@
  */
 
 import { readdir } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 import * as vscode from "vscode";
 
@@ -37,6 +37,7 @@ import {
     type IMsmReferencedSummary,
 } from "../mcp/msmApi.js";
 import { OBJECT_TYPES, type ConnectionColor } from "../mcp/types.js";
+import { linkedProjectPath } from "../msm/developmentScript.js";
 import { schemaNameOfFolder } from "../msm/msmFields.js";
 import {
     diffUriOf,
@@ -694,6 +695,43 @@ export class MsmProjectsTreeProvider
         return (await this.projects()).find((node) => {
             return node.project.projectPath === projectPath;
         });
+    }
+
+    /**
+     * @param projectPath A project folder.
+     *
+     * @returns The other listed projects whose snapshots link a schema to
+     *          it, as their listings - read once until the next refresh -
+     *          name them. One that cannot be listed is left out, and so
+     *          is an entry that names no folder.
+     */
+    public async linking(projectPath: string): Promise<string[]> {
+        const linked = resolve(projectPath);
+        const found = await Promise.all((await this.projects()).map(
+            async ({ project }) => {
+                if (resolve(project.projectPath) === linked) {
+                    return undefined;
+                }
+                try {
+                    const listing = await this.#listingOf(project.projectPath);
+                    const links = (listing?.schemaDefinition?.referenced_schemas
+                        ?? []).some((entry) => {
+                        try {
+                            return linkedProjectPath(project.projectPath,
+                                entry) === linked;
+                        } catch {
+                            // An entry naming no folder; the others count.
+                            return false;
+                        }
+                    });
+
+                    return links ? project.projectPath : undefined;
+                } catch {
+                    return undefined;
+                }
+            }));
+
+        return found.filter((path) => { return path !== undefined; });
     }
 
     /**
