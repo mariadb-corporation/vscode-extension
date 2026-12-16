@@ -26,6 +26,7 @@ import type {
     IMsmListedProject,
     IMsmProjectDetails,
 } from "../../mcp/msmApi.js";
+import { diffRowOf } from "../../msm/projectDiffs.js";
 import { McpToolError } from "../../mcp/protocol.js";
 import { parseSchemaObjectUris } from "../../modeler/modelerProtocol.js";
 import type { IFolderMemento } from "../../tree/customFolders.js";
@@ -120,6 +121,7 @@ const setUp = (
     memento?: IFolderMemento,
     restDefinition?: (projectPath: string) =>
     Promise<IMsmRestDefinition | undefined>,
+    diffed?: (projectPath: string, reference?: string) => boolean,
 ): IFake => {
     const updates: Array<[string, IMsmProjectDetails]> = [];
     const api = {
@@ -192,6 +194,7 @@ const setUp = (
         log: () => { /* not looked at */ },
         memento,
         ...(restDefinition === undefined ? {} : { restDefinition }),
+        ...(diffed === undefined ? {} : { diffed }),
     });
 
     return { tree, updates, projects };
@@ -571,6 +574,29 @@ describe("the MSM Projects view", () => {
         expect(parseSchemaObjectUris(draggedObjects.take() ?? "")).toEqual([{
             place: { projectPath: project },
             ref: { type: "table", name: "actor", schema: "Sakila" } }]);
+    });
+
+    it("gives the schemas' rows the uris their diff marks them by, and a "
+        + "schema compared Clear Diff", async () => {
+        const project = makeProject(root, "refs");
+        const fake = setUp([listed(project)], undefined, undefined,
+            (_projectPath, reference) => { return reference === "Sakila"; });
+        const [node] = await fake.tree.getChildren();
+        const [, shop, sakila] = await fake.tree.getChildren(node);
+        const own = fake.tree.getTreeItem(shop);
+        expect(own.contextValue).toBe("mariadbMsmSchema");
+        expect(diffRowOf(own.resourceUri as never)).toEqual(
+            { projectPath: project });
+        const stored = fake.tree.getTreeItem(sakila);
+        expect(stored.contextValue).toBe("mariadbMsmRefSchema.stored.diffed");
+        const [tables] = await fake.tree.getChildren(sakila);
+        expect(diffRowOf(fake.tree.getTreeItem(tables).resourceUri as never))
+            .toEqual({ projectPath: project, reference: "Sakila",
+                objectType: "table" });
+        const [actor] = await fake.tree.getChildren(tables);
+        expect(diffRowOf(fake.tree.getTreeItem(actor).resourceUri as never))
+            .toEqual({ projectPath: project, reference: "Sakila",
+                objectType: "table", name: "actor" });
     });
 
     it("lists a project's diagrams first, right below the project, which "

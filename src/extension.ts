@@ -66,6 +66,8 @@ import {
 import { projectOfScriptFile, schemaNameOfFolder } from "./msm/msmFields.js";
 import { MsmLinkHandler, notAProject } from "./msm/msmLinks.js";
 import { ReferenceImport } from "./msm/referenceImport.js";
+import { ProjectDiffs } from "./msm/projectDiffs.js";
+import { SchemaCompare } from "./msm/schemaCompare.js";
 import { closeEditorsIn, openEditorsAt } from "./msm/projectEditors.js";
 import {
     renameSchema, renameSummary, renameWords,
@@ -1066,7 +1068,12 @@ export const activate = (
     });
     context.subscriptions.push(projectWatchers);
     // The MSM Projects list the server keeps, in folders of its own.
+    // The diffs the MSM Projects view's schema rows are marked with.
+    const projectDiffs = new ProjectDiffs();
     const msmProjects = new MsmProjectsTreeProvider({
+        diffed: (projectPath, reference) => {
+            return projectDiffs.get(projectPath, reference) !== undefined;
+        },
         listed: (projectPaths) => {
             // Called once the list is read, long after activation.
             projectWatchers.set([...projectPaths, ...projectSources.keys()]);
@@ -1089,6 +1096,11 @@ export const activate = (
     msmProjectsView.onDidExpandElement((event) => {
         void msmProjects.expanded(event.element);
     });
+    context.subscriptions.push(projectDiffs,
+        projectDiffs.onDidChange(() => { msmProjects.redraw(); }),
+        msmProjects.onDidMoveProject(({ from, to }) => {
+            projectDiffs.moved(from, to);
+        }));
     msmProjectsView.onDidCollapseElement((event) => {
         void msmProjects.collapsed(event.element);
     });
@@ -1220,9 +1232,13 @@ export const activate = (
                 return stored?.caption ?? connectionLabel(uri);
             },
             state: context.workspaceState,
+            shown: (projectPath, comparison, diff) => {
+                projectDiffs.set(projectPath, undefined, { comparison, diff });
+            },
         },
         schemaChanged: (target) => {
             if (target.kind === "project") {
+                projectDiffs.changed(target.projectPath);
                 msmProjects.refreshProject(target.projectPath);
             }
             objectDetails.refreshed();
@@ -1508,6 +1524,7 @@ export const activate = (
      * reads a project's objects from.
      */
     const snapshotUpdated = async (projectPath: string): Promise<void> => {
+        projectDiffs.changed(projectPath);
         msmProjects.refreshProject(projectPath);
         objectDetails.refreshed();
         await ModelerPanel.reload(projectDiagrams(projectPath));
@@ -2574,6 +2591,18 @@ export const activate = (
             imported: snapshotUpdated,
             log,
         }).register(),
+        ...new SchemaCompare({
+            msmApi,
+            connections: storedConnections,
+            // On the Diagram session, as a diagram's Diff bar compares.
+            connect: (uri) => {
+                return connections.connect(uri, DIAGRAM_SESSION);
+            },
+            sourceKey: projectSourceKey,
+            state: context.workspaceState,
+            diffs: projectDiffs,
+            log,
+        }).register(),
         // The links an agent writes to show an MSM project it made (see
         // msmLinks.ts). Registered before activate returns: Theia looks
         // for the handler right after activating for a link.
@@ -2594,6 +2623,8 @@ export const activate = (
             new ConnectionColorDecorations()),
         // Grays out the vendors not configured (see vendorsTreeProvider.ts).
         vscode.window.registerFileDecorationProvider(new VendorDecorations()),
+        // Marks the MSM Projects view's rows with a diff, as git's.
+        vscode.window.registerFileDecorationProvider(projectDiffs),
         vendorsView,
         msmProjects,
         msmProjectsView,

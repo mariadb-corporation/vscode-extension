@@ -22,9 +22,18 @@ connections without changing the diagram.
     (`expected: "development"`, `actual: "live"`); the schema name is
     asked, defaulting to the project's.
   - The last comparison is offered first.
+- **A schema the project references** (MSM Projects view only, below):
+  development against a server's schema, with `reference: <name of
+  schemaDependencies>`: a stored reference's file, or a linked project's
+  development (its substitutions at their defaults). msm allows no other
+  sides with it; a stored reference is compared on its tables, views and
+  sequences only, and warns naming `msm.import_schema_reference` where it
+  differs. The answer carries `reference: {name, origin, project?}`, no
+  `snapshot_current`. Refused: a schema not in `schemaDependencies`, a
+  stored reference with no file yet.
 - One MCP function for every mode (user decision): `msm.compare_schema`
   takes `expected`, `actual`, `connection_id`, `schema`,
-  `schema_project_path`, `objects`. `added` = only on the actual side,
+  `schema_project_path`, `objects`, `reference`. `added` = only on the actual side,
   `dropped` = only on the expected side. Typed in `src/mcp/msmApi.ts`
   (`compareSchema`), the report's shape in `src/modeler/modelFormat.ts`
   (`IDiffReport`, `DIFF_KINDS`: tables, views, procedures, functions,
@@ -35,12 +44,15 @@ connections without changing the diagram.
 ## Only on request (user decision)
 
 - A compare reads `SHOW CREATE` for every object, so it never runs by
-  itself: not on opening or reopening a diagram, not on tree expand, no
-  diff badge in any tree. The toolbar's **Diff** button (toggle) and the
-  bar's Refresh / Compare With start one.
+  itself: not on opening or reopening a diagram, not on tree expand. The
+  toolbar's **Diff** button (toggle), the bar's Refresh / Compare With and
+  the MSM Projects view's Compare With... start one. Tree marks show only
+  a diff the user asked for; no tree compares on its own.
 - Workspace state keeps only *which* comparison a source used last
   (`comparisonKey(sourceKey)` = `mariadb.modeler.diff:<key>`), never a
-  "diff on" state.
+  "diff on" state. The tree's compare of the project's own schema shares
+  the key with its diagrams; a referenced schema's is
+  `<key>:ref:<schema lower>` (`treeComparisonKey`).
 - While a diff is shown, an edit made in the viewer re-compares **only
   the objects it touched** (`editedObjects`: a rename under both names, a
   routine of no stated kind under both procedures and functions, a table
@@ -58,6 +70,12 @@ connections without changing the diagram.
   and Compare Again (`msm.update_schema_definition`).
 
 ## How it is painted (`webview/src/modeler/diffMarks.ts`)
+
+- What one object, and its table parts, are marked with is in
+  `src/modeler/objectDiffMarks.ts` (`objectMark`, `tableTitleMark`,
+  `badgeOf`, `ownOnly` / `otherOnly`, `objectDiffMark`), shared by the
+  cards and the MSM Projects view's rows; `diffMarks.ts` builds the cards'
+  sections, ghost rows and the Diff bar's summary on it.
 
 - `diagramSide` says which side the diagram draws (`expected` for
   deployment/server, `actual` for release). What only the diagram's side
@@ -87,6 +105,35 @@ connections without changing the diagram.
   thing it is compared with, and the button there only ran Refresh again
   (user decision 2026-12-05).
 
+## In the MSM Projects view (`src/msm/projectDiffs.ts`, `src/msm/schemaCompare.ts`)
+
+- **Compare With...** (menu of the project's schema row and of each
+  referenced schema's row): the project's own schema through
+  `pickComparison` as its diagrams (a release or a server); a referenced
+  one with a server only (no releases offered, `reference` set on the
+  `server` comparison). On the `Diagram` session, in a notification's
+  progress. The message says how many objects differ (or none), with
+  msm's warnings and the old-snapshot note; for a stored reference that
+  differs it offers **Refresh Stored Reference...**. **Clear Diff** (on a
+  row compared) drops it.
+- `ProjectDiffs` keeps one diff per project and schema (own, or
+  `ref:<lower>`) as an `IDiagramDiff`, and is a `FileDecorationProvider`
+  of the `mariadb-msm-diff` scheme: schema, folder and object rows of the
+  own and referenced schemas carry `diffUriOf({projectPath, reference?,
+  objectType?, name?})` as `resourceUri`. Objects get git's letters and
+  colours by `objectDiffMark` (M changed, D / A only on the side shown,
+  ? uncertain; tooltip `badgeOf`); a folder the count of its kind's
+  objects that differ, naming those only the other side has (they have
+  no row); the schema row the count, or ✓ where nothing differs.
+- A project diagram's compare is put there too (`IDiffHost.shown`), so
+  the tree shows what the diagram's Diff bar shows. A compared schema's
+  row gets `.diffed` appended to its `contextValue` (menus match
+  `(\.diffed)?`); the tree redraws on `onDidChange`.
+- A project changing (`snapshotUpdated`, a diagram's `schemaChanged`)
+  marks its diffs stale (said in the tooltips); a diagram's partial
+  re-compare after its edit puts a fresh one. A project moved takes its
+  diffs along. Nothing persists: a restart drops them.
+
 ## Protocol
 
 `requestDiff { pick? }` and `clearDiff` from the page;
@@ -97,7 +144,8 @@ gets it again.
 ## Tests
 
 - Unit: `src/test/modeler/schemaDiff.test.ts`, the diff parts of
-  `modelerPanel.test.ts`, `webview/test/modeler/diffMarks.test.tsx`.
+  `modelerPanel.test.ts`, `webview/test/modeler/diffMarks.test.tsx`,
+  `src/test/msm/projectDiffs.test.ts`, `src/test/msm/schemaCompare.test.ts`.
 - UI (`11-msm-diagrams`, Diff): previous release against development with
   no server; a hand-made `ALTER TABLE` on the deployed schema shown on the
   Connections view's diagram. The latter needs the sandbox and skips

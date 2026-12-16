@@ -701,6 +701,11 @@ export interface IDiffReport {
     expected_version?: string | null;
     /** Whether the project's snapshot matches its development script. */
     snapshot_current?: boolean;
+    /**
+     * The schema the project references that was compared, where one was:
+     * a stored reference's file, or a linked project.
+     */
+    reference?: { name: string; origin: "file" | "project"; project?: string };
     /** Whether `objects` limited the comparison to some objects. */
     partial?: boolean;
     equal: boolean;

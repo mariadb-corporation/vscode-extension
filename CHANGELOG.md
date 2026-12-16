@@ -31,6 +31,16 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   Reference... on a project's schema row stores another schema of a
   server in the project; Refresh Stored Reference... writes a stored
   reference again from a server.
+- **Schema diffs in the MSM Projects view.** Compare With... on a
+  project's schema row compares it with a release or a server's schema,
+  as its diagram's Diff bar does; on a referenced schema's row, its
+  stored file or linked project with a server's schema. The schema's
+  rows are then marked as the Explorer marks files git changed: M for
+  an object that differs, D or A for one only one side has, ? for a text
+  the server may only have rewritten, and each folder and the schema
+  with how many differ. A diagram's compare marks the rows too. Clear
+  Diff removes the marks; a stored reference that differs offers
+  Refresh Stored Reference....
 
 ## [26.12.2] - 2026-12-15
 

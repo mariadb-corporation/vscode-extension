@@ -709,6 +709,12 @@ export interface IMsmCompareOptions {
     projectPath?: string;
     /** Only these objects, on both sides; the answer is then partial. */
     objects?: DiffObjects;
+    /**
+     * A schema the project references (a name of its
+     * `schemaDependencies`), compared in place of its own: development
+     * against live only.
+     */
+    reference?: string;
 }
 
 /** The `msm.*` tools, as typed calls. */
@@ -1055,6 +1061,7 @@ export const msmToolArgs = {
             connection_id: options.connectionId,
             schema: options.schema,
             schema_project_path: options.projectPath,
+            reference: options.reference,
             objects: options.objects,
         });
     },

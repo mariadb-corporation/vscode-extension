@@ -38,6 +38,7 @@ import {
 } from "../mcp/msmApi.js";
 import { OBJECT_TYPES, type ConnectionColor } from "../mcp/types.js";
 import { schemaNameOfFolder } from "../msm/msmFields.js";
+import { diffUriOf } from "../msm/projectDiffs.js";
 import {
     DIAGRAM_FORMAT,
     documentOf,
@@ -375,6 +376,14 @@ export interface IMsmProjectsHost {
      * read: the extension follows their files.
      */
     listed?(projectPaths: string[]): void;
+    /**
+     * @param projectPath A project folder.
+     * @param reference A schema it references; none for its own.
+     *
+     * @returns Whether the schema has a diff its rows are marked with:
+     *          its row then offers Clear Diff.
+     */
+    diffed?(projectPath: string, reference?: string): boolean;
     log(message: string): void;
 }
 
@@ -535,6 +544,14 @@ export class MsmProjectsTreeProvider
         this.#rest.clear();
         this.#diagrams.clear();
         this.relist();
+    }
+
+    /**
+     * Draws the rows again, from what is read already: a diff made or
+     * cleared changes what a schema row offers.
+     */
+    public redraw(): void {
+        this.#onDidChangeTreeData.fire(undefined);
     }
 
     /**
@@ -722,10 +739,20 @@ export class MsmProjectsTreeProvider
             }
 
             case "schema": {
-                return node.referenced === undefined
+                const item = node.referenced === undefined
                     ? schemaItem(node, this.host.resolveIcon)
                     : referencedSchemaItem(node, node.referenced,
                         this.host.resolveIcon);
+                const reference = node.referenced === undefined
+                    ? undefined : node.schema;
+                // Marked as git marks the Explorer's files, by the diff.
+                item.resourceUri = diffUriOf({ projectPath: node.projectPath,
+                    reference });
+                if (this.host.diffed?.(node.projectPath, reference) === true) {
+                    item.contextValue = `${item.contextValue}.diffed`;
+                }
+
+                return item;
             }
 
             case "diagrams": {
@@ -746,6 +773,8 @@ export class MsmProjectsTreeProvider
                 const item = new ObjectGroupTreeItem(node, this.host.resolveIcon,
                     node.reference === undefined ? "mariadbMsm" : "mariadbMsmRef");
                 item.id = rowIdOf(node);
+                item.resourceUri = diffUriOf({ projectPath: node.projectPath,
+                    reference: node.reference, objectType: node.objectType });
 
                 return item;
             }
@@ -758,6 +787,9 @@ export class MsmProjectsTreeProvider
                     node.reference === undefined ? "mariadbMsm" : "mariadbMsmRef");
                 item.id = rowIdOf(node);
                 item.command = rowClick(item, node);
+                item.resourceUri = diffUriOf({ projectPath: node.projectPath,
+                    reference: node.reference, objectType: node.objectType,
+                    name: node.name });
 
                 return item;
             }

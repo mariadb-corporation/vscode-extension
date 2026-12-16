@@ -85,6 +85,16 @@ describe("schema diff", () => {
             objects: { tables: ["orders"] } });
     });
 
+    it("compares a schema the project references with a server's", () => {
+        const options = compareOptions(PROJECT, { kind: "server",
+            connection: "c", caption: "Staging", schema: "sakila",
+            reference: "sakila" }, "id-3");
+        expect(msmToolArgs.compareSchema(options)).toEqual({
+            expected: "development", actual: "live", connection_id: "id-3",
+            schema: "sakila", schema_project_path: "/p/shop.msm.project",
+            reference: "sakila" });
+    });
+
     it("names the sides as the diagram shows them", () => {
         expect(diagramDiffOf({ kind: "deployment" },
             report({ version: "1.2.0" }), "Production")).toMatchObject({

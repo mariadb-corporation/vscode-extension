@@ -32,6 +32,7 @@ import type { IFolderMemento } from "../tree/customFolders.js";
 import { pickComparison } from "./diffPicker.js";
 import type {
     DiffObjects,
+    IDiagramDiff,
     IDiagramDocument,
     IDiffReport,
     ISchemaModel,
@@ -126,6 +127,12 @@ export interface IDiffHost {
     caption(uri: string): Promise<string>;
     /** Where each source's last comparison is kept. */
     state: IFolderMemento;
+    /**
+     * A project's diagram compared its schema: the MSM Projects view marks
+     * the schema's rows with the diff too.
+     */
+    shown?(projectPath: string, comparison: DiffComparison,
+        diff: IDiagramDiff): void;
 }
 
 /** A panel's diff: what it was compared with, and what was found. */
@@ -757,6 +764,10 @@ export class ModelerPanel {
             }
             this.#diff = { comparison, caption, report,
                 stale: objects !== undefined && previous?.stale === true };
+            if (place.kind === "project") {
+                host.shown?.(place.projectPath, comparison,
+                    diagramDiffOf(comparison, report, caption));
+            }
             this.host.log(`Compared ${this.#schema} with ${against}: `
                 + (report.equal ? "no differences" : "differences found")
                 + (objects === undefined ? "" : " (the objects edited)"));
