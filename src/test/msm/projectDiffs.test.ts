@@ -205,4 +205,25 @@ describe("ProjectDiffs", () => {
         await checking;
         expect(diffs.get(PROJECT)?.diff.stale).toBeUndefined();
     });
+
+    it("takes the hash msm compared over the snapshot the extension read, "
+        + "and watches the own schema at once", async () => {
+        // msm compared h5; the tree's snapshot read later still says h4.
+        bases.set(`${PROJECT}|`, { watch: PROJECT, hash: "h4" });
+        diffs.set(PROJECT, undefined, { comparison: SERVER,
+            diff: diagramDiffOf(SERVER, { ...REPORT, source_hash: "h5" }) });
+        // A change before the read settles is not lost.
+        bases.set(`${PROJECT}|`, { watch: PROJECT, hash: "h6" });
+        await diffs.projectChanged(PROJECT);
+        expect(diffs.get(PROJECT)?.diff.stale).toBe(true);
+
+        // Not made stale by a cache older than the compare.
+        bases.set(`${PROJECT}|`, { watch: PROJECT, hash: "h4" });
+        diffs.set(PROJECT, undefined, { comparison: SERVER,
+            diff: diagramDiffOf(SERVER, { ...REPORT, source_hash: "h5" }) });
+        await flush();
+        bases.set(`${PROJECT}|`, { watch: PROJECT, hash: "h5" });
+        await diffs.projectChanged(PROJECT);
+        expect(diffs.get(PROJECT)?.diff.stale).toBeUndefined();
+    });
 });

@@ -281,11 +281,19 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
         }
         project.set(keyOf(reference), diff);
         this.#changed(projectPath);
-        // Read after the compare: the snapshot it was made of, as near as
-        // the extension can tell.
+        // The hash msm compared, where it says it (mariadb-shell-plugins
+        // #206): a change made since, or a snapshot read before, cannot
+        // stand in for it. The own schema's is watched at once.
+        const compared = diff.diff.report.source_hash;
+        if (compared !== undefined && reference === undefined) {
+            this.#bases.set(diff, { watch: projectPath, hash: compared });
+        }
+        // Where to watch, a linked project's folder; and the hash, as near
+        // as the extension can tell, from an msm that does not say it.
         void this.basisOf?.(projectPath, reference).then((basis) => {
             if (basis !== undefined) {
-                this.#bases.set(diff, basis);
+                this.#bases.set(diff, compared === undefined ? basis
+                    : { ...basis, hash: compared });
             }
         }, () => { /* Never marked stale. */ });
     }
