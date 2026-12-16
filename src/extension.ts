@@ -66,7 +66,7 @@ import {
 import { projectOfScriptFile, schemaNameOfFolder } from "./msm/msmFields.js";
 import { MsmLinkHandler, notAProject } from "./msm/msmLinks.js";
 import { ReferenceImport } from "./msm/referenceImport.js";
-import { ProjectDiffs } from "./msm/projectDiffs.js";
+import { ProjectDiffs, type IDiffBasis } from "./msm/projectDiffs.js";
 import { SchemaCompare } from "./msm/schemaCompare.js";
 import { closeEditorsIn, openEditorsAt } from "./msm/projectEditors.js";
 import {
@@ -1068,8 +1068,30 @@ export const activate = (
     });
     context.subscriptions.push(projectWatchers);
     // The MSM Projects list the server keeps, in folders of its own.
-    // The diffs the MSM Projects view's schema rows are marked with.
-    const projectDiffs = new ProjectDiffs();
+    // The diffs the MSM Projects view's schema rows are marked with, each
+    // marked stale once the snapshot it was made against moved.
+    const projectDiffs: ProjectDiffs = new ProjectDiffs(async (projectPath,
+        reference): Promise<IDiffBasis | undefined> => {
+        const snapshot = await msmProjects.snapshot(projectPath);
+        if (reference === undefined) {
+            return snapshot === undefined ? undefined
+                : { watch: projectPath, hash: snapshot.source_hash };
+        }
+        const entry = snapshot === undefined
+            ? undefined : referencedSchemaOf(snapshot, reference);
+        if (entry === undefined) {
+            return undefined;
+        }
+        // A linked project's development, as its own snapshot has it.
+        const linked = linkedProjectPath(projectPath, entry);
+        if (linked !== undefined) {
+            return { watch: linked,
+                hash: (await msmProjects.snapshot(linked))?.source_hash };
+        }
+
+        return { watch: projectPath, hash: typeof entry.source_hash === "string"
+            ? entry.source_hash : undefined };
+    });
     const msmProjects = new MsmProjectsTreeProvider({
         diffed: (projectPath, reference) => {
             return projectDiffs.get(projectPath, reference) !== undefined;
@@ -1103,6 +1125,12 @@ export const activate = (
         }),
         msmProjects.onDidMoveProject(({ from, to }) => {
             projectDiffs.moved(from, to);
+        }),
+        // Every project read again, after a change in VS Code or outside.
+        msmProjects.onDidChangeProject((projectPath) => {
+            if (projectPath !== undefined) {
+                void projectDiffs.projectChanged(projectPath);
+            }
         }));
     msmProjectsView.onDidCollapseElement((event) => {
         void msmProjects.collapsed(event.element);
@@ -1242,7 +1270,6 @@ export const activate = (
         },
         schemaChanged: (target) => {
             if (target.kind === "project") {
-                projectDiffs.changed(target.projectPath);
                 msmProjects.refreshProject(target.projectPath);
             }
             objectDetails.refreshed();
@@ -1528,7 +1555,6 @@ export const activate = (
      * reads a project's objects from.
      */
     const snapshotUpdated = async (projectPath: string): Promise<void> => {
-        projectDiffs.changed(projectPath);
         msmProjects.refreshProject(projectPath);
         objectDetails.refreshed();
         await ModelerPanel.reload(projectDiagrams(projectPath));

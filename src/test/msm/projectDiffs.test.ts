@@ -19,8 +19,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import type { IDiffReport } from "../../modeler/modelFormat.js";
 import { diagramDiffOf, type DiffComparison } from "../../modeler/schemaDiff.js";
-import { diffRowOf, diffUriOf, ProjectDiffs } from "../../msm/projectDiffs.js";
+import { diffRowOf, diffUriOf, ProjectDiffs, type IDiffBasis }
+    from "../../msm/projectDiffs.js";
 import { resetVscodeMock, Uri } from "../mocks/vscode.js";
+
+/** @returns Once the promises queued so far settled. */
+const flush = (): Promise<void> => {
+    return new Promise((resolve) => { setTimeout(resolve, 0); });
+};
 
 const PROJECT = "/work/shop project.msm.project";
 const SERVER: DiffComparison = { kind: "server", connection: "c",
@@ -47,6 +53,8 @@ const REPORT: IDiffReport = {
 describe("ProjectDiffs", () => {
     let diffs: ProjectDiffs;
     let changed: string[];
+    /** What each schema is now, by `project|reference`; its watched one. */
+    let bases: Map<string, IDiffBasis>;
 
     const decoration = (place: Parameters<typeof diffUriOf>[0]) => {
         return diffs.provideFileDecoration(diffUriOf(place) as never);
@@ -54,7 +62,12 @@ describe("ProjectDiffs", () => {
 
     beforeEach(() => {
         resetVscodeMock();
-        diffs = new ProjectDiffs();
+        bases = new Map([[`${PROJECT}|`, { watch: PROJECT, hash: "h1" }]]);
+        diffs = new ProjectDiffs((projectPath, reference) => {
+            // Names compared as the server does.
+            return Promise.resolve(bases.get(`${projectPath}|${
+                reference?.toLowerCase() ?? ""}`));
+        });
         changed = [];
         diffs.onDidChange((projectPath) => { changed.push(projectPath); });
         diffs.set(PROJECT, undefined, { comparison: SERVER,
@@ -119,10 +132,20 @@ describe("ProjectDiffs", () => {
             expect(changed).toEqual([PROJECT, PROJECT, PROJECT]);
         });
 
-    it("says a diff is older than the schema once the project changes, "
-        + "and moves it with the project", () => {
-        diffs.changed(PROJECT);
-        diffs.changed(PROJECT);
+    it("says a diff is older than the schema once what it was made against "
+        + "moved, not for diagrams alone, and moves it with the project",
+    async () => {
+        await flush();
+        // A change of the diagrams: the snapshot's hash stays.
+        await diffs.projectChanged(PROJECT);
+        expect(diffs.get(PROJECT)?.diff.stale).toBeUndefined();
+        expect(changed).toEqual([PROJECT]);
+
+        bases.set(`${PROJECT}|`, { watch: PROJECT, hash: "h2" });
+        await diffs.projectChanged("/work/other");
+        expect(diffs.get(PROJECT)?.diff.stale).toBeUndefined();
+        await diffs.projectChanged(PROJECT);
+        await diffs.projectChanged(PROJECT);
         expect(decoration({ projectPath: PROJECT })?.tooltip).toBe(
             "3 objects differ from Staging (made before the last change: "
             + "compare again to update it)");
@@ -131,7 +154,30 @@ describe("ProjectDiffs", () => {
         diffs.moved(PROJECT, "/work/new.msm.project");
         expect(diffs.get(PROJECT)).toBeUndefined();
         expect(diffs.get("/work/new.msm.project")).toBeDefined();
-        diffs.changed("/work/other");
-        expect(changed).toHaveLength(4);
+    });
+
+    it("marks a linked schema's diff stale when the linked project changes, "
+        + "and keeps a diff replaced meanwhile", async () => {
+        const LINKED = "/work/hr.msm.project";
+        const reference: DiffComparison = { ...SERVER, schema: "hr",
+            reference: "hr" };
+        bases.set(`${PROJECT}|hr`, { watch: LINKED, hash: "l1" });
+        diffs.set(PROJECT, "HR", { comparison: reference,
+            diff: diagramDiffOf(reference, REPORT) });
+        await flush();
+        bases.set(`${PROJECT}|hr`, { watch: LINKED, hash: "l2" });
+        await diffs.projectChanged(PROJECT);
+        expect(diffs.get(PROJECT, "hr")?.diff.stale).toBeUndefined();
+        await diffs.projectChanged(LINKED);
+        expect(diffs.get(PROJECT, "hr")?.diff.stale).toBe(true);
+        expect(diffs.get(PROJECT)?.diff.stale).toBeUndefined();
+
+        // Compared again while a check runs: the new diff is not stale.
+        bases.set(`${PROJECT}|`, { watch: PROJECT, hash: "h3" });
+        const checking = diffs.projectChanged(PROJECT);
+        diffs.set(PROJECT, undefined, { comparison: SERVER,
+            diff: diagramDiffOf(SERVER, REPORT) });
+        await checking;
+        expect(diffs.get(PROJECT)?.diff.stale).toBeUndefined();
     });
 });

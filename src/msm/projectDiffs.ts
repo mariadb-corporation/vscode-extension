@@ -46,6 +46,16 @@ export interface IProjectSchemaDiff {
     diff: IDiagramDiff;
 }
 
+/**
+ * What a diff was made against: the project whose change may make it old
+ * (the project itself, or the linked project a referenced schema is of),
+ * and the hash of what was compared there.
+ */
+export interface IDiffBasis {
+    watch: string;
+    hash?: string;
+}
+
 /** A project's diffs, as its diagrams show them. */
 export interface IProjectDiffs {
     own?: IProjectSchemaDiff;
@@ -176,6 +186,8 @@ export const differ = (count: number, singular: string): string => {
 export class ProjectDiffs implements vscode.FileDecorationProvider,
     vscode.Disposable {
     readonly #diffs = new Map<string, Map<string, IProjectSchemaDiff>>();
+    /** What each diff was made against, by the diff. */
+    readonly #bases = new WeakMap<IProjectSchemaDiff, IDiffBasis>();
     readonly #onDidChange = new vscode.EventEmitter<string>();
     readonly #onDidChangeFileDecorations =
         new vscode.EventEmitter<undefined>();
@@ -184,6 +196,14 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
     public readonly onDidChange = this.#onDidChange.event;
     public readonly onDidChangeFileDecorations =
         this.#onDidChangeFileDecorations.event;
+
+    /**
+     * @param basisOf What a schema's diff is made against as things are
+     *                now; none where it cannot be read, and its diffs are
+     *                never marked stale.
+     */
+    public constructor(private readonly basisOf?: (projectPath: string,
+        reference?: string) => Promise<IDiffBasis | undefined>) {}
 
     /**
      * @param projectPath A project.
@@ -232,6 +252,13 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
         }
         project.set(keyOf(reference), diff);
         this.#changed(projectPath);
+        // Read after the compare: the snapshot it was made of, as near as
+        // the extension can tell.
+        void this.basisOf?.(projectPath, reference).then((basis) => {
+            if (basis !== undefined) {
+                this.#bases.set(diff, basis);
+            }
+        }, () => { /* Never marked stale. */ });
     }
 
     /**
@@ -247,26 +274,27 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
     }
 
     /**
-     * Marks a project's diffs as older than its schemas: they are kept, and
-     * say so.
+     * A project was read again, after a change in VS Code or outside it:
+     * the diffs made against its snapshot (its own schema's, a stored
+     * reference's, those of projects linking to it) are marked older than
+     * the schema where what they were made against moved. They are kept,
+     * and say so; a change of diagrams alone marks none.
      *
-     * @param projectPath A project that changed.
+     * @param changedPath The project that changed.
      */
-    public changed(projectPath: string): void {
-        const project = this.#diffs.get(projectPath);
-        if (project === undefined) {
-            return;
-        }
-        let any = false;
-        for (const entry of project.values()) {
-            if (entry.diff.stale !== true) {
-                entry.diff = { ...entry.diff, stale: true };
-                any = true;
+    public async projectChanged(changedPath: string): Promise<void> {
+        const checks: Array<Promise<void>> = [];
+        for (const [projectPath, project] of this.#diffs) {
+            for (const [key, entry] of project) {
+                const basis = this.#bases.get(entry);
+                if (basis?.watch !== changedPath || entry.diff.stale === true) {
+                    continue;
+                }
+                checks.push(this.#checkStale(projectPath,
+                    key === "" ? undefined : key, entry, basis));
             }
         }
-        if (any) {
-            this.#changed(projectPath);
-        }
+        await Promise.all(checks);
     }
 
     /**
@@ -282,6 +310,15 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
         }
         this.#diffs.delete(from);
         this.#diffs.set(to, project);
+        // Watched where it is now, its own and those linking to it.
+        for (const each of this.#diffs.values()) {
+            for (const entry of each.values()) {
+                const basis = this.#bases.get(entry);
+                if (basis?.watch === from) {
+                    this.#bases.set(entry, { ...basis, watch: to });
+                }
+            }
+        }
         this.#changed(from);
         this.#changed(to);
     }
@@ -312,6 +349,23 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
     public dispose(): void {
         this.#onDidChange.dispose();
         this.#onDidChangeFileDecorations.dispose();
+    }
+
+    /**
+     * Marks a diff stale where what it was made against moved, unless it
+     * was replaced or cleared meanwhile.
+     */
+    async #checkStale(projectPath: string, reference: string | undefined,
+        entry: IProjectSchemaDiff, basis: IDiffBasis): Promise<void> {
+        const now = await this.basisOf?.(projectPath, reference)
+            .catch(() => { return undefined; });
+        if (now === undefined || now.hash === basis.hash
+            || this.#diffs.get(projectPath)?.get(keyOf(reference)) !== entry) {
+            return;
+        }
+        // The report stays the same object: a diagram showing it keeps it.
+        entry.diff = { ...entry.diff, stale: true };
+        this.#changed(projectPath);
     }
 
     /** @param projectPath A project whose diffs changed. */

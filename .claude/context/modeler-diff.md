@@ -150,10 +150,21 @@ connections without changing the diagram.
   until Clear Diff on the row. A compared schema's
   row gets `.diffed` appended to its `contextValue` (menus match
   `(\.diffed)?`); the tree redraws on `onDidChange`.
-- A project changing (`snapshotUpdated`, a diagram's `schemaChanged`)
-  marks its diffs stale (said in the tooltips); a diagram's partial
-  re-compare after its edit puts a fresh one. A project moved takes its
-  diffs along. Nothing persists: a restart drops them.
+- **Stale:** each diff keeps what it was made against (`IDiffBasis`,
+  read by the extension's `basisOf` once it is set): the project to watch
+  and a hash - the own snapshot's `source_hash`, a stored reference's
+  entry's, or for a linked schema the linked project's own snapshot's,
+  watched at the linked project's folder. Every project read again goes
+  through `refreshProject` (an edit in VS Code, a table editor save, an
+  import, a change outside VS Code the watchers see), whose
+  `onDidChangeProject` calls `projectChanged`: a diff whose watched
+  project that is gets marked stale (said in the tooltips) where the hash
+  moved, so a change of diagrams alone marks none, and one replaced or
+  cleared meanwhile is left alone. A diagram's partial re-compare after
+  its edit puts a fresh one. A linked project not in the MSM Projects
+  view has no watcher: its changes go unnoticed. A project moved takes
+  its diffs, and the watched folder, along. Nothing persists: a restart
+  drops them.
 
 ## Protocol
 
