@@ -104,7 +104,8 @@ export const linkedProjectPath = (
     if (entry.origin !== "project") {
         return undefined;
     }
-    if (entry.project === undefined) {
+    // An empty folder would resolve to the project itself.
+    if (entry.project === undefined || entry.project === "") {
         throw new Error(`The MSM project ${projectPath} links the schema `
             + `${entry.name} to a project, but its snapshot names no folder `
             + "of it.");
