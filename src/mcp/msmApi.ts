@@ -400,7 +400,11 @@ export interface IMsmRemovedSchema {
 /** What msm.set_project_settings with `preview` says a change would do. */
 export interface IMsmSettingsPreview {
     removed_schemas: IMsmRemovedSchema[];
-    /** Where the lists may be incomplete: no snapshot, or a stale one. */
+    /**
+     * Where the lists may be incomplete (no snapshot, or a stale one), and
+     * the diagrams whose figures of a schema read from a new source follow
+     * its objects; neither where the change only adds schemas.
+     */
     warnings: string[];
 }
 

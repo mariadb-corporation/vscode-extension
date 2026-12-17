@@ -94,5 +94,13 @@ describe("removalQuestion", () => {
         })?.detail).toBe("crm gets another source:\n"
             + "• The stored reference's file "
             + "development/references/crm.sql is deleted.");
+
+        expect(referencesQuestion("shop", "/work/shop", ["hr"], {
+            removed_schemas: [{ schema: "hr", origin: "project",
+                project: "../hr.msm.project", diagrams: [],
+                foreign_keys: [], views: [] }],
+            warnings: [],
+        })?.detail).toBe("hr gets another source; nothing of it is "
+            + "deleted.");
     });
 });

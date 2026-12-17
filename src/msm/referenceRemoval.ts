@@ -118,12 +118,18 @@ export const referencesQuestion = (
             return sameName(schema, removed.schema);
         });
 
-        // Moved: its file and figures go, its keys and views stay valid.
-        return moved
-            ? `${removed.schema} gets another source:\n${
-                bullets(lostEffects(projectPath, removed))}`
-            : `Removing ${removed.schema}:\n${removalEffects(removed.schema,
-                projectSchema, projectPath, removed).join("\n\n")}`;
+        if (moved) {
+            // Its file and figures go; its keys and views stay valid.
+            const lost = lostEffects(projectPath, removed);
+
+            return lost.length === 0
+                ? `${removed.schema} gets another source; nothing of it `
+                    + "is deleted."
+                : `${removed.schema} gets another source:\n${bullets(lost)}`;
+        }
+
+        return `Removing ${removed.schema}:\n${removalEffects(removed.schema,
+            projectSchema, projectPath, removed).join("\n\n")}`;
     });
     if (preview.warnings.length > 0) {
         paragraphs.push(`msm warns:\n${bullets(preview.warnings)}`);
