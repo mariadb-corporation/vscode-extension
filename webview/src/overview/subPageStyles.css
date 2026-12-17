@@ -689,7 +689,7 @@ body.vscode-light .status-card {
 }
 
 /*
- * A schema an MSM project only references: a link, not the schema icon -
+ * A referenced schema msm could not read: a warning, not the schema icon -
  * a codicon, a glyph of its own color and no mask.
  */
 .schema-icon-picture.codicon {
@@ -879,6 +879,20 @@ body.vscode-light .status-card {
     gap: 8px;
     padding: 4px 6px;
     cursor: default;
+}
+
+/* A diagram of an MSM project: an account's look, opened on a click. */
+.diagram-entry {
+    cursor: pointer;
+}
+
+.diagram-entry:hover {
+    background: var(--vscode-list-hoverBackground);
+}
+
+.diagram-entry:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: -1px;
 }
 
 /* A user's picture and a role's codicon, the same size. */

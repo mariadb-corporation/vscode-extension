@@ -37,16 +37,19 @@ import {
     useSubPageMessages,
     type ISubPageProps,
 } from "../pages.js";
+import { DiagramsSection } from "./DiagramsSection.js";
 
 /**
  * The MSM Project page: what the project's files say about it, with the
- * Project Information dialog's buttons, and below it the project's schema
- * and the schemas it references, as the Database Instance page lists a
- * server's - from the project's development script, not a server.
+ * Project Information dialog's buttons, below it the project's diagrams,
+ * and then the project's schema and the schemas it references, as the
+ * Database Instance page lists a server's - from the project's
+ * development script, not a server.
  */
 
 /** The ids its sections are kept collapsed under. */
 const INFORMATION_SECTION = "project.information";
+const DIAGRAMS_SECTION = "project.diagrams";
 const SCHEMAS_SECTION = "project.schemas";
 
 /** What the page has of the project: what was read, or why it was not. */
@@ -150,7 +153,14 @@ export const ProjectPage = (
                 )}
             </CollapsibleSection>
             {/* Listed once the project was read, and not again for each
-                read after it: the host says when its schemas changed. */}
+                read after it: the host sends what changed. */}
+            <DiagramsSection
+                pageKey={pageKey}
+                reached={project === undefined ? undefined : pageKey}
+                canCreate={listed?.missing !== true}
+                {...sectionToggle(props, DIAGRAMS_SECTION)}
+                send={send}
+            />
             <SchemasSection
                 pageKey={pageKey}
                 reached={project === undefined ? undefined : pageKey}

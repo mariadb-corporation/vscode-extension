@@ -26,8 +26,10 @@ import {
     ProjectPageController,
     type IProjectPageServices,
 } from "../../overview/project/projectPageController.js";
-import type { ProjectHostMessage }
-    from "../../overview/project/projectProtocol.js";
+import type {
+    IProjectDiagram,
+    ProjectHostMessage,
+} from "../../overview/project/projectProtocol.js";
 import {
     batchOf,
     objectNames,
@@ -119,6 +121,9 @@ describe("ProjectPageController", () => {
     let calls: unknown[][];
     let logs: string[];
     let listeners: Array<(projectPath: string | undefined) => void>;
+    let diagramListeners: Array<(projectPath: string) => void>;
+    let diagrams: IProjectDiagram[];
+    let diagramsFailure: Error | undefined;
     let project: IMsmProjectContext;
     let definition: ISchemaDefinition | undefined;
     let failure: Error | undefined;
@@ -136,6 +141,9 @@ describe("ProjectPageController", () => {
         calls = [];
         logs = [];
         listeners = [];
+        diagramListeners = [];
+        diagrams = [{ name: "main", figures: 3 }];
+        diagramsFailure = undefined;
         project = PROJECT;
         definition = DEFINITION;
         failure = undefined;
@@ -151,6 +159,21 @@ describe("ProjectPageController", () => {
                 listeners.push(listener);
 
                 return { dispose: () => { listeners = []; } };
+            },
+            diagrams: () => {
+                return diagramsFailure === undefined
+                    ? Promise.resolve(diagrams) : Promise.reject(diagramsFailure);
+            },
+            onDidChangeDiagrams: (listener) => {
+                diagramListeners.push(listener);
+
+                return { dispose: () => { diagramListeners = []; } };
+            },
+            openDiagram: (...args) => { calls.push(["openDiagram", ...args]); },
+            newDiagram: (projectPath) => {
+                calls.push(["newDiagram", projectPath]);
+
+                return Promise.resolve();
             },
             open: (opened, what) => {
                 calls.push(["open", opened.projectPath, what]);
@@ -338,16 +361,80 @@ describe("ProjectPageController", () => {
             ]);
         });
 
+    it("lists the diagrams once asked, opens one, and sends them again "
+        + "only where they changed", async () => {
+        controller.start();
+        await settle();
+        // Not asked for yet: a diagram saved sends nothing.
+        diagramListeners[0]!(PAGE.projectPath);
+        await settle();
+        expect(posted).toEqual([{ type: "projectInfo", project: PROJECT }]);
+
+        await controller.onMessage({ type: "listDiagrams" });
+        await controller.onMessage({ type: "openDiagram", name: "main" });
+        await controller.onMessage({ type: "newDiagram" });
+        expect(posted.slice(1)).toEqual(
+            [{ type: "diagrams", diagrams: [{ name: "main", figures: 3 }] }]);
+        expect(calls.slice(1)).toEqual([
+            ["openDiagram", PAGE.projectPath, "main"],
+            ["newDiagram", PAGE.projectPath],
+        ]);
+
+        // The view read again, nothing changed: nothing sent.
+        listeners[0]!(PAGE.projectPath);
+        await settle(PROJECT_SETTLE_MS);
+        expect(posted).toHaveLength(2);
+
+        // A diagram saved with a figure more; another project's is not news.
+        diagrams = [{ name: "main", figures: 4 }];
+        diagramListeners[0]!("/work/other.msm.project");
+        await settle();
+        expect(posted).toHaveLength(2);
+        diagramListeners[0]!(PAGE.projectPath);
+        await settle();
+        // A diagram made, and the view read the project again.
+        diagrams = [...diagrams, { name: "sales", figures: 0 }];
+        listeners[0]!(PAGE.projectPath);
+        await settle(PROJECT_SETTLE_MS);
+        expect(posted.slice(2)).toEqual([
+            { type: "diagrams", diagrams: [{ name: "main", figures: 4 }] },
+            { type: "diagrams", diagrams: [{ name: "main", figures: 4 },
+                { name: "sales", figures: 0 }] },
+        ]);
+    });
+
+    it("says why the diagrams could not be listed, and lists them again "
+        + "with the next read", async () => {
+        diagramsFailure = new Error("busy");
+        controller.start();
+        await settle();
+        await controller.onMessage({ type: "listDiagrams" });
+        expect(posted.slice(1))
+            .toEqual([{ type: "diagramsFailed", message: "busy" }]);
+        expect(logs).toEqual(["The MSM Project page could not list the "
+            + "diagrams of '/work/shop.msm.project': busy"]);
+
+        diagramsFailure = undefined;
+        listeners[0]!(PAGE.projectPath);
+        await settle(PROJECT_SETTLE_MS);
+        expect(posted.slice(2)).toEqual(
+            [{ type: "diagrams", diagrams: [{ name: "main", figures: 3 }] }]);
+    });
+
     it("sends nothing once closed", async () => {
         controller.start();
         const [listener] = listeners;
+        const [diagramListener] = diagramListeners;
         controller.dispose();
         listener!(undefined);
+        diagramListener!(PAGE.projectPath);
         await settle(PROJECT_SETTLE_MS);
         await controller.onMessage(
             { type: "listSchemas", filter: "", offset: 0 });
+        await controller.onMessage({ type: "listDiagrams" });
 
         expect(posted).toEqual([]);
         expect(listeners).toEqual([]);
+        expect(diagramListeners).toEqual([]);
     });
 });

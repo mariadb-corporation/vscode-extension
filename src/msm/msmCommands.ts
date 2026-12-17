@@ -853,6 +853,51 @@ export class MsmCommands {
     }
 
     /**
+     * Links another MSM project to a project as a schema it references,
+     * as Edit MSM Project's Link Project... does: msm.project.json's
+     * `schemaDependencies` with the new entry, one action of the General
+     * Actions tab. msm makes the snapshot's referenced schemas again.
+     *
+     * @param project The project, as just read.
+     * @param schema The other project's schema.
+     * @param folder The other project's folder.
+     *
+     * @returns Once written; throws where msm refused.
+     */
+    public async linkProject(
+        project: IMsmProjectContext,
+        schema: string,
+        folder: string,
+    ): Promise<void> {
+        const { projectPath } = project;
+        const settings: IMsmProjectSettings = {
+            schemaDependencies: storedDependencies(projectPath, [
+                ...project.dependencies,
+                { schema, origin: "project", project: folder },
+            ]),
+        };
+        const group = new ActionGroup(this.host.put, GENERAL_ACTIONS, {
+            doing: `Linking ${schema} to MSM project ${project.schemaName}`,
+            done: `Linked ${schema} to MSM project ${project.schemaName}`,
+        });
+        try {
+            await group.run(async () => {
+                const api = await this.host.msmApi();
+                await group.step({
+                    doing: "Writing the project settings",
+                    done: "Wrote the project settings",
+                }, msmCall("msm.set_project_settings",
+                    msmToolArgs.setProjectSettings(projectPath, settings)),
+                () => {
+                    return api.setProjectSettings(projectPath, settings);
+                });
+            }, () => { return projectPath; });
+        } finally {
+            this.host.projectsChanged?.();
+        }
+    }
+
+    /**
      * Applies Edit MSM Project: the development version, where it
      * changed, then how the list files and shows it.
      *

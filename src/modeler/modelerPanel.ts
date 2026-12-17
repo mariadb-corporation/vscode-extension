@@ -103,6 +103,14 @@ export interface IModelerHost {
      * what rows dropped on the page were.
      */
     draggedObjects?(): string | undefined;
+    /**
+     * Objects of another MSM project dropped on a project's diagram: the
+     * same objects as a schema the project references, once it does -
+     * linking that project where the user agrees - and the model shown
+     * read again with it; nothing where they are not to be placed.
+     */
+    referencedObjects?(projectPath: string, from: string,
+        objects: ISchemaObjectRef[]): Promise<ISchemaObjectRef[] | undefined>;
     /** Opens a table of the shown schema in the table editor. */
     editTable?(target: ModelerTarget, table: string): void;
     /** Opens a project's REST object in the REST Object dialog. */
@@ -554,6 +562,21 @@ export class ModelerPanel {
                         + "where the pointer came back into the diagram.");
                     this.#post({ type: "treeDropped", uriList,
                         x: message.x, y: message.y });
+                }
+                break;
+            }
+
+            case "referenceDrop": {
+                const target = this.source.target(this.#diagram);
+                if (target.kind !== "project") {
+                    break;
+                }
+                const objects = await this.host.referencedObjects?.(
+                    target.projectPath, message.projectPath, message.objects);
+                if (objects !== undefined && objects.length > 0) {
+                    this.#panel.reveal(undefined, false);
+                    this.#post({ type: "placeObjects", objects,
+                        at: { x: message.x, y: message.y } });
                 }
                 break;
             }

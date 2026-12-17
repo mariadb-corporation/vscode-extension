@@ -165,6 +165,9 @@ const ONLINE_ALTER_DEFAULTS = { maxRebuildBytes: 10 * 1024 ** 3,
     galeraMaxBytes: 256 * 1024 ** 2, nboLock: null, maxLockedBytes: null,
     lockWait: 5, maxRetries: 10 };
 
+/** The commands the last `setUp` made. */
+let lastCommands: MsmCommands;
+
 const setUp = (options: ISetUp = {}): IRecorded => {
     const recorded: IRecorded = {
         calls: [], rows: [], connected: [], sessions: [], disconnected: [],
@@ -247,7 +250,7 @@ const setUp = (options: ISetUp = {}): IRecorded => {
         recorded.revealed.push((uri as Uri).fsPath);
     });
 
-    new MsmCommands({
+    lastCommands = new MsmCommands({
         extensionUri: Uri.file("/ext") as never,
         msmApi: () => { return Promise.resolve(api); },
         connect: (uri, session) => {
@@ -299,7 +302,8 @@ const setUp = (options: ISetUp = {}): IRecorded => {
             recorded.startFailed.push(`${connection} ${title}: ${error}`);
         },
         log: (message) => { recorded.logs.push(message); },
-    }).register();
+    });
+    lastCommands.register();
 
     return recorded;
 };
@@ -1459,6 +1463,24 @@ describe("the MSM Projects list", () => {
                     { schema: "crm", project: "../crm/crm.msm.project" }],
                 checkReferences: true,
             }] }]);
+    });
+
+    it("links another project as a referenced schema, as Link Project... "
+        + "does, in an action of its own", async () => {
+        const recorded = setUp();
+        const project = { ...projectContext(info(), PROJECT),
+            dependencies: [{ schema: "world", origin: "file" as const,
+                project: "" }] };
+
+        await lastCommands.linkProject(project, "hr", resolve(PROJECT,
+            "../hr.msm.project"));
+
+        expect(recorded.calls).toEqual([{ name: "setProjectSettings",
+            args: [PROJECT, { schemaDependencies: ["world",
+                { schema: "hr", project: "../hr.msm.project" }] }] }]);
+        expect(JSON.stringify([...actions(recorded).values()]))
+            .toContain("Linked hr to MSM project");
+        expect(recorded.projectsChanged).toBe(1);
     });
 
     it("drops a custom license's text for a template", async () => {

@@ -36,6 +36,27 @@ import type {
  * Instance page's, so it speaks that section's messages.
  */
 
+/** A diagram of the project, as its Diagrams section shows it. */
+export interface IProjectDiagram {
+    name: string;
+    figures: number;
+}
+
+/**
+ * The project's diagrams, as msm lists them: once the section asked, and
+ * again whenever they differ from what was sent last.
+ */
+export interface IDiagramsMessage {
+    type: "diagrams";
+    diagrams: IProjectDiagram[];
+}
+
+/** The project's diagrams could not be listed: why. */
+export interface IDiagramsFailedMessage {
+    type: "diagramsFailed";
+    message: string;
+}
+
 /** What was read of the project: what its information section shows. */
 export interface IProjectInfoMessage {
     type: "projectInfo";
@@ -51,6 +72,8 @@ export interface IProjectFailedMessage {
 export type ProjectHostMessage =
     | IProjectInfoMessage
     | IProjectFailedMessage
+    | IDiagramsMessage
+    | IDiagramsFailedMessage
     | ISchemasMessage
     | ISchemasFailedMessage
     | IObjectsMessage
@@ -69,10 +92,29 @@ export interface IProjectOpenMessage {
     what: ProjectOpenTarget;
 }
 
+/** List the project's diagrams, and send them again when they change. */
+export interface IListDiagramsMessage {
+    type: "listDiagrams";
+}
+
+/** Open one of the project's diagrams in the diagram viewer. */
+export interface IOpenDiagramMessage {
+    type: "openDiagram";
+    name: string;
+}
+
+/** Make a new diagram in the project, its name asked for, and open it. */
+export interface INewDiagramMessage {
+    type: "newDiagram";
+}
+
 export type ProjectWebviewMessage =
     /** Read the project again, after it failed. */
     | IInstanceRetryMessage
     | IProjectOpenMessage
+    | IListDiagramsMessage
+    | IOpenDiagramMessage
+    | INewDiagramMessage
     | IListSchemasMessage
     | IListObjectsMessage
     | IShowObjectMessage
