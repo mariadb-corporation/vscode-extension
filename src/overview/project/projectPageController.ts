@@ -199,12 +199,7 @@ export class ProjectPageController implements IOverviewSubPage {
                         system: [],
                         referenced: batch.names.filter((schema) => {
                             return schema.referenced;
-                        }).map((schema) => { return schema.name; }),
-                        unreadable: Object.fromEntries(batch.names
-                            .flatMap((schema) => {
-                                return schema.error === undefined ? []
-                                    : [[schema.name, schema.error]];
-                            })),
+                        }).map(({ name, error }) => { return { name, error }; }),
                     };
                 }, (error) => {
                     return { type: "schemasFailed", filter, offset,
@@ -239,36 +234,24 @@ export class ProjectPageController implements IOverviewSubPage {
                 break;
             }
 
-            case "showObject": {
-                const own = this.#project?.schemaName;
-                if (own === undefined) {
-                    break;
-                }
-                if (message.schema === own) {
-                    services.showObject(projectPath, message.objectType,
-                        message.name);
-                } else {
-                    services.showObject(projectPath, message.objectType,
-                        message.name, message.schema);
-                }
-                break;
-            }
-
-            // A referenced schema's table is edited where it is kept: its
-            // stored reference, or the project it links.
+            // A referenced schema's object is shown, and its table edited,
+            // where it is kept: its stored reference, or the project it
+            // links. The host refuses a schema the project does not
+            // reference.
+            case "showObject":
             case "objectAction": {
                 const own = this.#project?.schemaName;
                 if (own === undefined) {
                     break;
                 }
-                if (message.schema === own) {
-                    services.objectAction(projectPath, message.schema,
-                        message.name, message.action);
+                const reference = message.schema === own ? undefined
+                    : message.schema;
+                if (message.type === "showObject") {
+                    services.showObject(projectPath, message.objectType,
+                        message.name, reference);
                 } else {
-                    // The host refuses a schema the project does not
-                    // reference.
                     services.objectAction(projectPath, message.schema,
-                        message.name, message.action, message.schema);
+                        message.name, message.action, reference);
                 }
                 break;
             }

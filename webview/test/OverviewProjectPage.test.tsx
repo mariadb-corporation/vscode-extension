@@ -146,8 +146,8 @@ const openProjectPage = async (): Promise<void> => {
 const listSchemas = async (): Promise<void> => {
     await sendPage({ type: "schemas", filter: "", offset: 0,
         names: ["shop", "sakila", "hr"], more: false, pageSize: 50,
-        system: [], referenced: ["sakila", "hr"],
-        unreadable: { hr: "The folder ../hr.msm.project is gone." } });
+        system: [], referenced: [{ name: "sakila" },
+            { name: "hr", error: "The folder ../hr.msm.project is gone." }] });
 };
 
 beforeEach(() => {

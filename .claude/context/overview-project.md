@@ -99,16 +99,17 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   project's schema: their objects are listed from the entry
   (`schemaObjectsOf`), a click shows one in Object Details (`showObject`
   with the schema; the controller hands `showObject` the schema where it
-  is not the project's). Their hover buttons are Object Details' header's
-  (`REFERENCED_ACTIONS`, from `detailsActionsOf` with a schema): a table
-  has Edit Table, which the controller hands `objectAction` with the
-  schema as `reference`, so the host's `runObjectAction` edits it where
+  is not the project's). Their hover buttons are the project's own
+  (`PROJECT_ACTIONS`, as Object Details' header has them): a table has
+  Edit Table, which the controller hands `objectAction` with the schema
+  as `reference`, so the host's `runObjectAction` edits it where
   it is kept (`editReferencedTable`: the stored reference's file, or the
   linked project, added to MSM Projects where it is not listed); the host
   refuses a schema the project does not reference. A shell whose msm
   keeps no `referenced_schemas` lists the project's schema alone.
 - **A referenced schema msm could not read** (the entry's `error`): the
-  `schemas` message names it in `unreadable` (schema to why); its icon is
+  `schemas` message's `referenced` entry carries it as `error`
+  (`IReferencedListing`); its icon (`schemaLook`) is
   the `warning` codicon, its tooltip `<name> (referenced schema, could
   not be read): <why>`, and when opened a note above its groups says its
   objects are those msm had, with why.

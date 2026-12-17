@@ -208,13 +208,13 @@ describe("ProjectPageController", () => {
             expect(posted.slice(1)).toEqual([
                 { type: "schemas", filter: "", offset: 0,
                     names: ["shop", "sakila"], more: true, pageSize: 2,
-                    system: [], referenced: ["sakila"], unreadable: {} },
+                    system: [], referenced: [{ name: "sakila" }] },
                 { type: "schemas", filter: "", offset: 2, names: ["hr"],
                     more: false, pageSize: 2, system: [],
-                    referenced: ["hr"], unreadable: { hr: "gone" } },
+                    referenced: [{ name: "hr", error: "gone" }] },
                 { type: "schemas", filter: "S", offset: 0,
                     names: ["shop", "sakila"], more: false, pageSize: 2,
-                    system: [], referenced: ["sakila"], unreadable: {} },
+                    system: [], referenced: [{ name: "sakila" }] },
             ]);
         });
 
@@ -251,8 +251,7 @@ describe("ProjectPageController", () => {
 
         expect(posted.slice(1)).toEqual([
             { type: "schemas", filter: "", offset: 0, names: ["shop"],
-                more: false, pageSize: 2, system: [], referenced: [],
-                unreadable: {} },
+                more: false, pageSize: 2, system: [], referenced: [] },
             { type: "objectsFailed", schema: "shop", objectType: "table",
                 filter: "", offset: 0, message: NO_SNAPSHOT },
         ]);
@@ -279,8 +278,9 @@ describe("ProjectPageController", () => {
 
         expect(calls.slice(1)).toEqual([
             ["open", PAGE.projectPath, "release"],
-            ["showObject", PAGE.projectPath, "table", "orders"],
-            ["objectAction", PAGE.projectPath, "shop", "orders", "editTable"],
+            ["showObject", PAGE.projectPath, "table", "orders", undefined],
+            ["objectAction", PAGE.projectPath, "shop", "orders", "editTable",
+                undefined],
             ["showObject", PAGE.projectPath, "table", "film", "sakila"],
             ["objectAction", PAGE.projectPath, "sakila", "film", "editTable",
                 "sakila"],

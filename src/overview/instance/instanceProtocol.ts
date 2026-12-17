@@ -112,14 +112,19 @@ export interface ISchemasMessage extends ISchemasListing, IBatchMessage {
     system: string[];
     /**
      * Those of `names` an MSM project only references: drawn with a link,
-     * their objects read only.
+     * their tables edited where they are kept.
      */
-    referenced?: string[];
+    referenced?: IReferencedListing[];
+}
+
+/** A schema an MSM project only references, as the Schemas section lists it. */
+export interface IReferencedListing {
+    name: string;
     /**
-     * Those of `referenced` msm could not read where they are kept, with
-     * why: their objects are those msm had.
+     * Why msm could not read it where it is kept: drawn with a warning,
+     * its objects those msm had.
      */
-    unreadable?: Record<string, string>;
+    error?: string;
 }
 
 /** The schemas could not be listed: why, and the batch asked for. */

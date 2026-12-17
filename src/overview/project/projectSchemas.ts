@@ -57,8 +57,7 @@ export const projectSchemas = (
     return [
         { name: schemaName, referenced: false },
         ...(definition?.referenced_schemas ?? []).map((entry) => {
-            return { name: entry.name, referenced: true,
-                ...(entry.error === undefined ? {} : { error: entry.error }) };
+            return { name: entry.name, referenced: true, error: entry.error };
         }),
     ];
 };
