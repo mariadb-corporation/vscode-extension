@@ -53,6 +53,45 @@ export const Field = (props: {
 };
 
 /**
+ * A labelled checkbox, as the MSM dialogs' object lists tick objects and
+ * whole kinds: `some` shows a kind some of whose objects are ticked as
+ * neither ticked nor unticked.
+ */
+export const TickBox = (props: {
+    name: string;
+    checked: boolean;
+    label: string;
+    disabled: boolean;
+    onTick: (on: boolean) => void;
+    value?: string;
+    tooltip?: string;
+    some?: boolean;
+}): preact.JSX.Element => {
+    const some = props.some ?? false;
+
+    return (
+        <label class="checkbox" data-tooltip={props.tooltip}>
+            <input
+                type="checkbox"
+                name={props.name}
+                value={props.value}
+                checked={props.checked}
+                ref={(element) => {
+                    if (element !== null) {
+                        element.indeterminate = some;
+                    }
+                }}
+                disabled={props.disabled}
+                onChange={(event) => {
+                    props.onTick(event.currentTarget.checked);
+                }}
+            />
+            <span>{props.label}</span>
+        </label>
+    );
+};
+
+/**
  * The connections' six colors and None, as round swatches to pick from:
  * the Color field of the connection editor and of the MSM dialogs.
  *

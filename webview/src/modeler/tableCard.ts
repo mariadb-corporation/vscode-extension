@@ -1158,3 +1158,86 @@ export const drawLabel = (
 
     return { canvas, width };
 };
+
+/**
+ * @param kind A card's kind.
+ * @param figure Its figure.
+ *
+ * @returns The object an MSM extension would run on: a table's, view's
+ *          or sequence's; undefined for any other card. Whether the figure
+ *          is the project's own is the menu's to check.
+ */
+export const extensionObjectOf = (
+    kind: string,
+    figure: IModelFigure,
+): { kind: string; name: string } | undefined => {
+    return kind === "table" || kind === "view" || kind === "sequence"
+        ? { kind, name: shownObject(kind, figure) } : undefined;
+};
+
+/** The kinds of the card lines an MSM extension can run on. */
+export const EXTENSION_MEMBER_KINDS = ["procedure", "function", "event",
+    "trigger"];
+
+const RUN_EXTENSION = "runExtension:";
+
+/**
+ * @param object What Run MSM Extension... runs on.
+ *
+ * @returns Its menu entry's id, which names the object.
+ */
+export const runExtensionCommand = (
+    object: { kind: string; name: string },
+): string => {
+    return `${RUN_EXTENSION}${object.kind}:${object.name}`;
+};
+
+/**
+ * @param command A menu entry's id.
+ *
+ * @returns The object a Run MSM Extension... entry names; undefined for
+ *          any other entry.
+ */
+export const extensionObjectOfCommand = (
+    command: string,
+): { kind: string; name: string } | undefined => {
+    if (!command.startsWith(RUN_EXTENSION)) {
+        return undefined;
+    }
+    const rest = command.slice(RUN_EXTENSION.length);
+    const colon = rest.indexOf(":");
+
+    return colon < 0 ? undefined
+        : { kind: rest.slice(0, colon), name: rest.slice(colon + 1) };
+};
+
+/**
+ * @param item A card's line under the pointer.
+ * @param routineKind A routine's kind, by its name, as the snapshot has it.
+ *
+ * @returns The object of the line that an MSM extension can run on: a
+ *          routine or an event of a group, a trigger of a table; undefined
+ *          for any other line, or none.
+ */
+export const extensionMemberOf = (
+    item: ICardItem | undefined,
+    routineKind: (name: string) => string | undefined,
+): { kind: string; name: string } | undefined => {
+    switch (item?.kind) {
+        case "routine": {
+            // The line shows the parameters too; its key is the name.
+            const name = item.key ?? item.text;
+
+            return { kind: routineKind(name) ?? "procedure", name };
+        }
+
+        case "event":
+        case "trigger": {
+            return { kind: item.kind, name: item.text };
+        }
+
+        default: {
+            return undefined;
+        }
+    }
+};

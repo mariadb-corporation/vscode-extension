@@ -408,6 +408,42 @@ describe("ModelerPanel", () => {
         panel.dispose();
     });
 
+    it("offers Run MSM Extension... on the figures the installed "
+        + "extensions target, and passes a figure's pick to the host",
+    async () => {
+        const runs: unknown[][] = [];
+        let targets: readonly string[] = ["table"];
+        ModelerPanel.show(extensionUri as never, source("shop", {
+            key: "project:/w/shop",
+            target: (diagram): ModelerTarget => {
+                return { kind: "project", projectPath: "/w/shop", diagram };
+            },
+        }), "Main", {
+            ...host(),
+            extensionTargets: () => { return targets; },
+            runExtension: (...args) => { runs.push(args); },
+        });
+        const panel = lastPanel();
+        await ready(panel);
+        const webview = panel.webview as MockWebview;
+
+        expect(posted()[0]).toMatchObject({ type: "load",
+            extensionTargets: ["table"] });
+
+        targets = ["table", "view"];
+        ModelerPanel.extensionTargetsChanged(targets);
+        expect(posted().at(-1)).toEqual({ type: "extensionTargets",
+            targets: ["table", "view"] });
+
+        webview.receive({ type: "runExtension", kind: "table",
+            name: "orders" });
+        await flush();
+        expect(runs).toEqual([[{ kind: "project", projectPath: "/w/shop",
+            diagram: "Main" }, "table", "orders"]]);
+
+        panel.dispose();
+    });
+
     it("places what a tree's drag carried where the pointer comes back, "
         + "and nothing otherwise", async () => {
             const dragged = ["mariadb-schema-object:/table/city?project=%2Fp"];

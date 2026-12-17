@@ -822,11 +822,14 @@ export class Canvas {
      * What an item's menu offers, as things stand.
      *
      * @param id The item.
+     * @param at Where the pointer opened it, in the canvas's pixels: the
+     *           part of the item under it may have entries of its own.
      *
      * @returns The entries.
      */
-    public menu(id: string): IMenuEntry[] {
-        return this.#set?.menu(id) ?? [];
+    public menu(id: string, at?: IPoint): IMenuEntry[] {
+        return this.#set?.menu(id,
+            at === undefined ? undefined : this.#probe(at)) ?? [];
     }
 
     /**

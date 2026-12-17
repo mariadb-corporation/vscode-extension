@@ -75,6 +75,7 @@ import {
     ProgressBar,
     TabBody,
     TabStrip,
+    TickBox,
 } from "./dialogParts.js";
 import { post } from "./vscodeApi.js";
 
@@ -641,31 +642,6 @@ export const MsmDialog = (): preact.JSX.Element => {
             update("objects", tickedObjects(live, ticked, objectKind, names,
                 on));
         };
-        const tickBox = (name: string, checked: boolean, label: string,
-            onTick: (on: boolean) => void, value?: string,
-            tooltip?: string, some = false): preact.JSX.Element => {
-            return (
-                <label class="checkbox" data-tooltip={tooltip}>
-                    <input
-                        type="checkbox"
-                        name={name}
-                        value={value}
-                        checked={checked}
-                        // A kind some of whose objects are ticked: neither.
-                        ref={(element) => {
-                            if (element !== null) {
-                                element.indeterminate = some;
-                            }
-                        }}
-                        disabled={busy}
-                        onChange={(event) => {
-                            onTick(event.currentTarget.checked);
-                        }}
-                    />
-                    <span>{label}</span>
-                </label>
-            );
-        };
         // Built once, for every row to look up.
         const sets = tickedSets(ticked);
         const kinds = IMPORTED_KINDS.filter((objectKind) => {
@@ -690,16 +666,17 @@ export const MsmDialog = (): preact.JSX.Element => {
                         <fieldset key={objectKind} class="msm-object-kind"
                             name={name}>
                             <legend>
-                                {tickBox(`${name}.all`,
-                                    allTicked(live, ticked, objectKind),
-                                    `${KIND_CAPTIONS[objectKind]} `
-                                        + `(${String(objects.length)})`,
-                                    (all) => {
+                                <TickBox name={`${name}.all`}
+                                    checked={allTicked(live, ticked, objectKind)}
+                                    label={`${KIND_CAPTIONS[objectKind]} `
+                                        + `(${String(objects.length)})`}
+                                    disabled={busy}
+                                    onTick={(all) => {
                                         tick(objectKind,
                                             liveNamesOf(live, objectKind), all);
-                                    }, undefined, undefined,
-                                    on.size > 0
-                                        && !allTicked(live, ticked, objectKind))}
+                                    }}
+                                    some={on.size > 0
+                                        && !allTicked(live, ticked, objectKind)} />
                             </legend>
                             <ul>
                                 {objects.map((object) => {
@@ -709,12 +686,17 @@ export const MsmDialog = (): preact.JSX.Element => {
 
                                     return (
                                         <li key={object.name}>
-                                            {tickBox(name, on.has(object.name),
-                                                object.name, (one) => {
+                                            <TickBox name={name}
+                                                checked={on.has(object.name)}
+                                                label={object.name}
+                                                disabled={busy}
+                                                onTick={(one) => {
                                                     tick(objectKind,
                                                         [object.name], one);
-                                                }, object.name,
-                                                object.comment || undefined)}
+                                                }}
+                                                value={object.name}
+                                                tooltip={object.comment
+                                                    || undefined} />
                                             {triggers.length > 0 && (
                                                 <span class="field-hint msm-triggers">
                                                     {"Triggers, with the "

@@ -36,6 +36,9 @@ import {
     editRect,
     estimateText,
     eventCardContent,
+    extensionMemberOf,
+    extensionObjectOf,
+    extensionObjectOfCommand,
     layoutCard,
     layoutTableCard,
     MAX_AUTO_WIDTH,
@@ -43,6 +46,7 @@ import {
     referencedCardContent,
     restObjectCardContent,
     routineCardContent,
+    runExtensionCommand,
     sequenceCardContent,
     tableCardContent,
     TITLE_RESERVE,
@@ -471,4 +475,87 @@ describe("a REST object's card", () => {
             .map((line) => { return line.text; }))
             .toEqual(["Not created in MSM Section 180"]);
     });
+});
+
+describe("extensionObjectOf", () => {
+    const figure = (fields: Record<string, unknown>) => {
+        return { id: "f", name: "fig", left: 0, top: 0, ...fields } as never;
+    };
+
+    it("names a project's table, view or sequence for Run MSM Extension...",
+        () => {
+            expect(extensionObjectOf("table", figure({ table: "orders" })))
+                .toEqual({ kind: "table", name: "orders" });
+            expect(extensionObjectOf("view", figure({ view: "v_open" })))
+                .toEqual({ kind: "view", name: "v_open" });
+            expect(extensionObjectOf("sequence", figure({ sequence: "s" })))
+                .toEqual({ kind: "sequence", name: "s" });
+            // Its own name where it names none.
+            expect(extensionObjectOf("table", figure({})))
+                .toEqual({ kind: "table", name: "fig" });
+        });
+
+    it("names nothing of other cards", () => {
+            expect(extensionObjectOf("routines", figure({}))).toBeUndefined();
+            expect(extensionObjectOf("rest", figure({}))).toBeUndefined();
+        });
+});
+
+describe("extensionMemberOf", () => {
+    const kinds: Record<string, string> = { total: "function" };
+    const routineKind = (name: string) => { return kinds[name]; };
+    /** A card's lines of one kind, as the card lays them out. */
+    const linesOf = (
+        content: Parameters<typeof layoutCard>[0],
+        shown: IModelFigure,
+        kind: string,
+    ) => {
+        return layoutCard(content, shown).items.filter((item) => {
+            return item.kind === kind;
+        });
+    };
+
+    it("names the routine, event or trigger of the line under the pointer",
+        () => {
+            const group = { ...figure, type: "RoutineGroupFigure",
+                name: "Routines", routines: ["total", "refill"] };
+            const routines = linesOf(routineCardContent([
+                { name: "total", kind: "function",
+                    parameters: [{ name: "a", type: "INT" }], returns: "INT" },
+                { name: "refill", parameters: [], returns: null },
+            ], group), group, "routine");
+            // The line shows the parameters; the name is the routine's.
+            expect(routines.map((item) => {
+                return extensionMemberOf(item, routineKind);
+            })).toEqual([{ kind: "function", name: "total" },
+                { kind: "procedure", name: "refill" }]);
+
+            const events = { ...figure, type: "EventGroupFigure",
+                name: "Nightly", events: ["purge"] };
+            const [event] = linesOf(eventCardContent([{ name: "purge",
+                schedule: "EVERY 1 DAY" }], events), events, "event");
+            expect(extensionMemberOf(event, routineKind))
+                .toEqual({ kind: "event", name: "purge" });
+
+            const [trigger] = linesOf(tableCardContent(table, figure, false,
+                [{ name: "actor_bi", timing: "BEFORE", events: "INSERT",
+                    table: "actor" }]), figure, "trigger");
+            expect(extensionMemberOf(trigger, routineKind))
+                .toEqual({ kind: "trigger", name: "actor_bi" });
+        });
+
+    it("names nothing for another line, or none", () => {
+        const [column] = linesOf(tableCardContent(table, figure), figure,
+            "column");
+        expect(extensionMemberOf(column, routineKind)).toBeUndefined();
+        expect(extensionMemberOf(undefined, routineKind)).toBeUndefined();
+    });
+
+    it("names the object in the menu entry's id, whatever its name holds",
+        () => {
+            const object = { kind: "procedure", name: "a:b c" };
+            expect(extensionObjectOfCommand(runExtensionCommand(object)))
+                .toEqual(object);
+            expect(extensionObjectOfCommand("toggleExpanded")).toBeUndefined();
+        });
 });

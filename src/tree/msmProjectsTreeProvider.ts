@@ -113,6 +113,7 @@ import {
     schemaLook,
     serviceLook,
 } from "./mrsTreeItems.js";
+import { MSM_RUN_EXTENSION_COMMAND } from "../msm/extensionWizard.js";
 import { FolderTreeItem } from "./treeItems.js";
 import { ViewStateTracker, type ViewState } from "./viewState.js";
 import { counted, errorText } from "../text.js";
@@ -336,11 +337,14 @@ export const MSM_SCHEMA_COMMANDS = {
  * The overview's project tile offers the same.
  *
  * @param project The project: whether its folder is still there.
+ * @param extensions Whether an installed MSM extension targets projects:
+ *                   Run MSM Extension... is offered then.
  *
  * @returns The command ids, a group apiece.
  */
 export const msmProjectCommandGroups = (
     project: { exists: boolean },
+    extensions = false,
 ): string[][] => {
     const list = ["mariadb.msm.removeFromProjects"];
     if (!project.exists) {
@@ -358,8 +362,15 @@ export const msmProjectCommandGroups = (
         ],
         ["mariadb.msm.editProject", MSM_SCHEMA_COMMANDS.rename],
         list,
+        ...extensions ? [[MSM_RUN_EXTENSION_COMMAND]] : [],
     ];
 };
+
+/** An existing project's row's context value. */
+export const MSM_PROJECT_CONTEXT = "mariadbMsmProject";
+
+/** What a schema row's context value ends in once it was compared. */
+export const DIFFED = ".diffed";
 
 /** What the view needs from the extension. */
 export interface IMsmProjectsHost {
@@ -811,7 +822,7 @@ export class MsmProjectsTreeProvider
                 item.resourceUri = diffUriOf({ projectPath: node.projectPath,
                     reference });
                 if (this.host.diffed?.(node.projectPath, reference) === true) {
-                    item.contextValue = `${item.contextValue}.diffed`;
+                    item.contextValue = `${item.contextValue}${DIFFED}`;
                 }
 
                 return item;
@@ -1704,7 +1715,7 @@ const projectItem = (
     item.id = rowIdOf(node);
     item.description = projectDescription(node);
     item.contextValue = project.exists
-        ? "mariadbMsmProject" : "mariadbMsmProject.missing";
+        ? MSM_PROJECT_CONTEXT : `${MSM_PROJECT_CONTEXT}.missing`;
     item.iconPath = project.exists
         ? resolveIcon("msmProject.svg") : new vscode.ThemeIcon("warning");
     item.tooltip = [

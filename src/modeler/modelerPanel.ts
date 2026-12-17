@@ -113,6 +113,10 @@ export interface IModelerHost {
         objects: ISchemaObjectRef[]): Promise<ISchemaObjectRef[] | undefined>;
     /** Opens a table of the shown schema in the table editor. */
     editTable?(target: ModelerTarget, table: string): void;
+    /** The targets the installed MSM extensions have. */
+    extensionTargets?(): readonly string[];
+    /** Run MSM Extension... on an object of a project's figure. */
+    runExtension?(target: ModelerTarget, kind: string, name: string): void;
     /** Opens a project's REST object in the REST Object dialog. */
     editRestObject?(target: ModelerTarget, object: IRestObjectPaths): void;
     /** How each diagram was last looked at, kept by VS Code. */
@@ -541,6 +545,12 @@ export class ModelerPanel {
                 break;
             }
 
+            case "runExtension": {
+                this.host.runExtension?.(this.source.target(this.#diagram),
+                    message.kind, message.name);
+                break;
+            }
+
             case "editRestObject": {
                 this.host.editRestObject?.(this.source.target(this.#diagram),
                     { service: message.service, schema: message.schema,
@@ -662,6 +672,8 @@ export class ModelerPanel {
                 editable: this.source.editable,
                 target: this.source.target(this.#diagram),
                 views: this.host.views?.of(this.source.key),
+                ...(this.host.extensionTargets === undefined ? {}
+                    : { extensionTargets: [...this.host.extensionTargets()] }),
             });
             this.#loaded = true;
             // The page's new figures get the diff shown again, and the
@@ -1179,6 +1191,18 @@ export class ModelerPanel {
         panel.#post({ type: "applySchemaChange", change });
 
         return true;
+    }
+
+    /**
+     * The installed MSM extensions' targets changed: every viewer's figure
+     * menus follow.
+     *
+     * @param targets The targets now.
+     */
+    public static extensionTargetsChanged(targets: readonly string[]): void {
+        for (const panel of ModelerPanel.#open.values()) {
+            panel.#post({ type: "extensionTargets", targets: [...targets] });
+        }
     }
 
     /**

@@ -195,6 +195,10 @@ const setUp = (options: ISetUp = {}): IRecorded => {
     const api: IMsmApi = {
         createProject: answer("createProject", PROJECT),
         projectInformation: answer("projectInformation", info(options.info)),
+        listExtensions: answer("listExtensions",
+            { extensions: [], problems: [] }),
+        runExtension: answer("runExtension",
+            { extension: "", message: "", files: [], warnings: [] }),
         prepareRelease: answer("prepareRelease", [
             `${PROJECT}/releases/versions/sakila_1.0.1.sql`,
             `${PROJECT}/releases/updates/sakila_1.0.0_to_1.0.1.sql`,

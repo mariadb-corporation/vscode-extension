@@ -155,3 +155,41 @@
 .msm-reads {
     color: var(--vscode-editorWarning-foreground);
 }
+
+/* The MSM Extension wizard: the extensions offered, as a list to pick. */
+.msm-extension-list ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.msm-extension-entry {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 8px;
+    align-items: center;
+    width: 100%;
+    text-align: left;
+}
+
+.msm-extension-entry .field-hint {
+    grid-column: 2;
+}
+
+.msm-extension h2 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.msm-extension-warnings li {
+    color: var(--vscode-editorWarning-foreground);
+}
+
+.msm-extension-files,
+.msm-extension-warnings {
+    margin: 4px 0;
+}

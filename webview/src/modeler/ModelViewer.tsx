@@ -450,6 +450,9 @@ export const ModelViewer = (): JSX.Element => {
         error?: string; choice?: boolean; }>();
     const [tooltip, setTooltip] = useState<{ text: string; x: number;
         y: number; }>();
+    // The targets the installed MSM extensions have, read as a figure's
+    // menu opens.
+    const extensionTargetsRef = useRef<readonly string[]>([]);
     /**
      * The diff the figure set paints, and as JSON what was last given it:
      * a message with the same diff (a status, a load) paints nothing anew,
@@ -567,10 +570,14 @@ export const ModelViewer = (): JSX.Element => {
      * @param id The item.
      * @param x Where the menu's top left corner goes.
      * @param y Where it goes.
+     * @param at Where the pointer opened it, which picks the part of the
+     *           item it offers entries for; undefined where it was opened
+     *           otherwise.
      */
-    const openItemMenu = (id: string, x: number, y: number): void => {
+    const openItemMenu = (id: string, x: number, y: number,
+        at?: { x: number; y: number }): void => {
         const canvas = canvasRef.current;
-        const items = canvas?.menu(id) ?? [];
+        const items = canvas?.menu(id, at) ?? [];
         if (canvas !== undefined && items.length > 0) {
             setMenu({
                 owner: { kind: "item", id },
@@ -642,7 +649,7 @@ export const ModelViewer = (): JSX.Element => {
             },
             onEditEnd: () => { setEdit(undefined); },
             onOverlays: setOverlays,
-            onContextMenu: (id, x, y) => { openItemMenu(id, x, y); },
+            onContextMenu: (id, x, y) => { openItemMenu(id, x, y, { x, y }); },
             onViewMode: setView,
             onIsoAngles: (angles, final) => {
                 // Orbiting makes the user's own 3D view, kept as such once
@@ -693,6 +700,8 @@ export const ModelViewer = (): JSX.Element => {
             const message = event.data;
             switch (message.type) {
                 case "load": {
+                    extensionTargetsRef.current = message.extensionTargets
+                        ?? [];
                     setError(undefined);
                     // The edits still under way are answered in turn: their
                     // places are kept, what took them back goes with the
@@ -721,9 +730,17 @@ export const ModelViewer = (): JSX.Element => {
                         onEditTable: (table: string) => {
                             post({ type: "editTable", table });
                         },
-                        // A project's only: a live schema's diagrams have
-                        // no REST object figures.
+                        // A project's only: a run writes into the project,
+                        // and a live schema's diagrams have no REST object
+                        // figures.
                         ...(message.target.kind === "project" ? {
+                            offersExtension: (kind: string) => {
+                                return extensionTargetsRef.current
+                                    .includes(kind);
+                            },
+                            onRunExtension: (kind: string, name: string) => {
+                                post({ type: "runExtension", kind, name });
+                            },
                             onEditRestObject: (object: IRestObjectPaths) => {
                                 post({ type: "editRestObject", ...object });
                             },
@@ -814,6 +831,11 @@ export const ModelViewer = (): JSX.Element => {
 
                 case "saveState": {
                     setSave(message.save);
+                    break;
+                }
+
+                case "extensionTargets": {
+                    extensionTargetsRef.current = message.targets;
                     break;
                 }
 

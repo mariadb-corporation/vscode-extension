@@ -31,6 +31,8 @@ import { McpToolError } from "../../mcp/protocol.js";
 import { parseSchemaObjectUris } from "../../modeler/modelerProtocol.js";
 import type { IFolderMemento } from "../../tree/customFolders.js";
 import { draggedObjects } from "../../tree/schemaTree.js";
+import { EXTENSION_TARGETS } from "../../msm/extensionWizard.js";
+import { extensionRowsOf } from "../../msm/msmExtensions.js";
 import type { IServerStatus } from "../../mcp/serverStarter.js";
 import {
     MSM_ROW_CLICK_COMMAND,
@@ -293,6 +295,10 @@ describe("the MSM Projects view", () => {
         expect(gone.collapsibleState).toBe(TreeItemCollapsibleState.None);
         const kept = fake.tree.getTreeItem(byPath("/p/kept.msm.project"));
         expect(kept.contextValue).toBe("mariadbMsmProject");
+        // Run MSM Extension... names the rows as the view builds them.
+        const extensionRows = extensionRowsOf(EXTENSION_TARGETS);
+        expect(extensionRows).toContain(kept.contextValue);
+        expect(extensionRows).not.toContain(gone.contextValue);
         expect(kept.collapsibleState)
             .toBe(TreeItemCollapsibleState.Collapsed);
         // MSM's project image; a warning where the folder is gone.
@@ -463,6 +469,7 @@ describe("the MSM Projects view", () => {
             const item = fake.tree.getTreeItem(schema);
             expect(item.label).toBe("shop");
             expect(item.contextValue).toBe("mariadbMsmSchema");
+            expect(extensionRowsOf(["schema"])).toContain(item.contextValue);
             expect(String((item.iconPath as { light: Uri }).light.path))
                 .toBe("/ext/images/light/schema.svg");
             expect(item.description).toBe("snapshot older than the script");
@@ -523,6 +530,7 @@ describe("the MSM Projects view", () => {
                 name: "Customer", comment: "Who buys" });
             const item = fake.tree.getTreeItem(customer);
             expect(item.contextValue).toBe("mariadbMsmObject.table");
+            expect(extensionRowsOf(["table"])).toContain(item.contextValue);
             expect(item.tooltip).toBe("Who buys");
         });
 
@@ -599,6 +607,8 @@ describe("the MSM Projects view", () => {
             { projectPath: project });
         const stored = fake.tree.getTreeItem(sakila);
         expect(stored.contextValue).toBe("mariadbMsmRefSchema.stored.diffed");
+        expect(extensionRowsOf(EXTENSION_TARGETS))
+            .not.toContain(stored.contextValue);
         const [tables] = await fake.tree.getChildren(sakila);
         expect(diffRowOf(fake.tree.getTreeItem(tables).resourceUri as never))
             .toEqual({ projectPath: project, reference: "Sakila",

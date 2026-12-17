@@ -442,10 +442,12 @@ export interface IFigureSet {
     restore(snapshot: unknown): void;
     /**
      * @param id An item.
+     * @param probe Where the pointer opened the menu; undefined where it
+     *              was opened otherwise.
      *
      * @returns What its menu offers, as things stand.
      */
-    menu(id: string): IMenuEntry[];
+    menu(id: string, probe?: IProbe): IMenuEntry[];
     /**
      * Does what a menu entry says.
      *

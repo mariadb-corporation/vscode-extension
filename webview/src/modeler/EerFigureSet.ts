@@ -162,9 +162,14 @@ import {
     layoutCard,
     MIN_FIGURE_WIDTH,
     eventCardContent,
+    EXTENSION_MEMBER_KINDS,
+    extensionMemberOf,
+    extensionObjectOf,
+    extensionObjectOfCommand,
     restObjectCardContent,
     routineCardContent,
     referencedCardContent,
+    runExtensionCommand,
     sequenceCardContent,
     sequenceOf,
     tableCardContent,
@@ -763,6 +768,14 @@ export interface IEerFigureSetOptions {
     onConnectionsSynced?: () => void;
     /** A table card's Edit Table: the table editor opens on the table. */
     onEditTable?: (table: string) => void;
+    /**
+     * Whether an installed MSM extension targets an object kind (`table`,
+     * `procedure`, `trigger`, ...): asked as a menu opens, so the menus follow the
+     * extensions installed. A project's own figures only.
+     */
+    offersExtension?: (kind: string) => boolean;
+    /** A figure's Run MSM Extension...: the wizard opens on its object. */
+    onRunExtension?: (kind: string, name: string) => void;
     /**
      * A REST object figure's Edit REST Object: the REST Object dialog opens
      * on the object its paths name.
@@ -3384,7 +3397,48 @@ export class EerFigureSet implements IFigureSet {
 
     // --- IFigureSet: menus ------------------------------------------------
 
-    public menu(id: string): IMenuEntry[] {
+    /**
+     * Run MSM Extension... where an installed extension targets the kind
+     * of the line under the pointer (Run MSM Extension on <name>...: a
+     * routine or an event of a group, a trigger of a table), else of the
+     * figure's object; never on a referenced schema's figure, which is not
+     * the project's. The entry's id names what it runs on.
+     *
+     * @param node A card.
+     * @param probe Where the pointer opened its menu.
+     *
+     * @returns The entry and its separator; none where nothing is offered.
+     */
+    #extensionEntry(node: IFigureNode, probe?: IProbe): IMenuEntry[] {
+        const offers = this.#options.offersExtension;
+        if (this.#options.onRunExtension === undefined || offers === undefined
+            || node.figure.schema !== undefined) {
+            return [];
+        }
+        // Only these cards have such lines: the pointer is looked at only
+        // where an extension could take one.
+        const hasMembers = node.kind === "table" || node.kind === "routines"
+            || node.kind === "events";
+        const hit = probe !== undefined && hasMembers
+            && EXTENSION_MEMBER_KINDS.some(offers)
+            ? this.#figureHit(probe) : undefined;
+        const member = extensionMemberOf(
+            hit?.node === node ? hit.item : undefined,
+            (name) => { return this.#options.catalog.routine(name)?.kind; });
+        if (member !== undefined && offers(member.kind)) {
+            return [{ id: runExtensionCommand(member),
+                caption: `Run MSM Extension on ${member.name}...` },
+                { id: "separatorExtension" }];
+        }
+        const object = extensionObjectOf(node.kind, node.figure);
+
+        return object === undefined || !offers(object.kind) ? []
+            : [{ id: runExtensionCommand(object),
+                caption: "Run MSM Extension..." },
+                { id: "separatorExtension" }];
+    }
+
+    public menu(id: string, probe?: IProbe): IMenuEntry[] {
         const layer = this.#layers.get(id);
         if (layer !== undefined) {
             const empty = this.#tablesOn(layer.layer).length === 0;
@@ -3415,26 +3469,28 @@ export class EerFigureSet implements IFigureSet {
             caption: isUpright(node.kind, figure)
                 ? "Lay Flat" : "Stand Upright",
         };
-        if (node.kind === "routines") {
-            return this.#options.editable === true
-                ? [{ id: "addRoutine", caption: "Add Routine" },
-                    { id: "separator1" }, stand, autoSize]
-                : [stand, autoSize];
-        }
-        if (node.kind === "events") {
-            return this.#options.editable === true
-                ? [{ id: "addEvent", caption: "Add Event" },
-                    { id: "separator1" }, stand, autoSize]
-                : [stand, autoSize];
-        }
         if (node.kind === "rest") {
             return this.#options.onEditRestObject === undefined
                 ? [stand, autoSize]
                 : [{ id: "editRestObject", caption: "Edit REST Object..." },
                     { id: "separator0" }, stand, autoSize];
         }
+        const extension = this.#extensionEntry(node, probe);
+        if (node.kind === "routines") {
+            return this.#options.editable === true
+                ? [...extension, { id: "addRoutine", caption: "Add Routine" },
+                    { id: "separator1" }, stand, autoSize]
+                : [...extension, stand, autoSize];
+        }
+        if (node.kind === "events") {
+            return this.#options.editable === true
+                ? [...extension, { id: "addEvent", caption: "Add Event" },
+                    { id: "separator1" }, stand, autoSize]
+                : [...extension, stand, autoSize];
+        }
         if (node.kind === "view" || node.kind === "sequence") {
             return [
+                ...extension,
                 { id: "toggleExpanded",
                     caption: expanded ? "Collapse" : "Expand" },
                 { id: "separator1" },
@@ -3456,6 +3512,7 @@ export class EerFigureSet implements IFigureSet {
 
         return [
             ...editTable,
+            ...extension,
             { id: "toggleExpanded", caption: expanded ? "Collapse" : "Expand" },
             { id: "separator1" },
             {
@@ -3496,6 +3553,13 @@ export class EerFigureSet implements IFigureSet {
         }
         const node = this.#figures.get(id);
         if (node === undefined) {
+            return;
+        }
+        const extensionObject = extensionObjectOfCommand(command);
+        if (extensionObject !== undefined) {
+            this.#options.onRunExtension?.(extensionObject.kind,
+                extensionObject.name);
+
             return;
         }
         const name = node.figure.name;

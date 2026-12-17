@@ -18,6 +18,19 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   MariaDB Shell whose msm can preview the change; an older one saves
   without asking, as before.
 
+- **MSM extensions.** MariaDB Shell plugins that extend MSM, such as the
+  bundled audit log triggers, are offered by a puzzle-piece button (Run
+  MSM Extension...) on the MSM Projects view's project, schema and object
+  rows, in their menus, on the Overview's MSM project page and in the
+  diagram figures' menus, wherever an installed extension works on that
+  kind of item. The MSM Extension wizard shows the extension's
+  description, says when the schema changed since its last run, asks for
+  its values and lets you tick the objects it is to cover, starting from
+  what its last run covered. Objects you untick are named before the run,
+  since they lose what the extension generated for them. After the run it
+  shows the message, the warnings and the files written. Needs a MariaDB
+  Shell with MSM extensions.
+
 - **Remove Referenced Schema.** A referenced schema's row in MSM Projects
   has Remove Referenced Schema... in its menu. Before anything changes, a
   confirmation lists every effect: the stored reference's file that is

@@ -282,6 +282,8 @@ export type ModelerWebviewMessage =
         objects: ISchemaObjectRef[]; at?: { x: number; y: number } }
     /** A table card's menu: Edit Table, in the table editor. */
     | { type: "editTable"; table: string }
+    /** Run MSM Extension... on a project's figure's object. */
+    | { type: "runExtension"; kind: string; name: string }
     /**
      * A REST object figure's menu: Edit REST Object, in the REST Object
      * dialog; its paths as Section 180 writes them.
@@ -313,7 +315,15 @@ export type ModelerHostMessage =
         target: ModelerTarget;
         /** How each diagram was last looked at, by name. */
         views?: Record<string, IDiagramView>;
+        /**
+         * The targets the installed MSM extensions have (`table`, `view`,
+         * ...): a project's figures of those kinds offer Run MSM
+         * Extension....
+         */
+        extensionTargets?: string[];
     }
+    /** The installed MSM extensions' targets changed. */
+    | { type: "extensionTargets"; targets: string[] }
     /** Show another of the model's diagrams: opened again in the tree. */
     | { type: "showDiagram"; name: string }
     /**

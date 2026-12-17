@@ -1499,6 +1499,12 @@
         "category": "MariaDB"
       },
       {
+        "command": "mariadb.msm.runExtension",
+        "title": "Run MSM Extension...",
+        "category": "MariaDB",
+        "icon": "$(extensions)"
+      },
+      {
         "command": "mariadb.duplicateConnection",
         "title": "Duplicate Connection…",
         "category": "MariaDB"
@@ -2665,6 +2671,16 @@
           "group": "1_folder@2"
         },
         {
+          "command": "mariadb.msm.runExtension",
+          "when": "view == mariadb.msmProjects && viewItem in mariadb.msmExtensionRows",
+          "group": "inline@8"
+        },
+        {
+          "command": "mariadb.msm.runExtension",
+          "when": "view == mariadb.msmProjects && viewItem in mariadb.msmExtensionRows",
+          "group": "3_extension@0"
+        },
+        {
           "command": "mariadb.msm.openDefinition",
           "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsm(Schema(\\.diffed)?|Object\\..+|RefSchema\\..+|RefObject\\..+|RestService|RestSchema|RestObject)$/",
           "group": "inline@9"
@@ -3467,6 +3483,10 @@
         },
         {
           "command": "mariadb.msm.removeProjectFolder",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.msm.runExtension",
           "when": "false"
         },
         {
@@ -4352,7 +4372,7 @@
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
     "build:extension": "vite build && vite build --config vite.worker.config.ts",
-    "build:webview": "vite build --config vite.webview.config.ts && vite build --config vite.editor.config.ts && vite build --config vite.sandbox.config.ts && vite build --config vite.deployment.config.ts && vite build --config vite.overview.config.ts && vite build --config vite.mrs.config.ts && vite build --config vite.util.config.ts && vite build --config vite.msm.config.ts && vite build --config vite.details.config.ts && vite build --config vite.tableEditor.config.ts && vite build --config vite.schemaEditor.config.ts && vite build --config vite.modeler.config.ts && vite build --config vite.notebook.config.ts",
+    "build:webview": "vite build --config vite.webview.config.ts && vite build --config vite.editor.config.ts && vite build --config vite.sandbox.config.ts && vite build --config vite.deployment.config.ts && vite build --config vite.overview.config.ts && vite build --config vite.mrs.config.ts && vite build --config vite.util.config.ts && vite build --config vite.msm.config.ts && vite build --config vite.msmExtension.config.ts && vite build --config vite.details.config.ts && vite build --config vite.tableEditor.config.ts && vite build --config vite.schemaEditor.config.ts && vite build --config vite.modeler.config.ts && vite build --config vite.notebook.config.ts",
     "watch:webview": "vite build --config vite.webview.config.ts --watch",
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "grammar:sync": "node tools/grammar.mts sync",

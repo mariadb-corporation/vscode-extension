@@ -460,6 +460,7 @@ describe("activate", () => {
             "mariadb.msm.renameSchemaDiagram",
             "mariadb.msm.resetObjectTemplate",
             "mariadb.msm.rowClicked",
+            "mariadb.msm.runExtension",
             "mariadb.msm.setProjectFolderColor",
             "mariadb.msm.showInDiagram",
             "mariadb.msm.showProjectInformation",

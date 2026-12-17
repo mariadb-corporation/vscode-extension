@@ -117,6 +117,7 @@ export const overviewSnapshot = (
  * @param projects The projects, as `MsmProjectsTreeProvider.projects`
  *                 lists them.
  * @param titleOf A command's title, as the manifest gives it.
+ * @param extensions Whether an installed MSM extension targets projects.
  *
  * @returns Each project, filed in its folder, by label as the view sorts
  *          them, with its row's menu.
@@ -124,6 +125,7 @@ export const overviewSnapshot = (
 export const overviewProjects = (
     projects: IMsmProjectNode[],
     titleOf: (command: string) => string,
+    extensions = false,
 ): IOverviewProject[] => {
     return projects.map((node): IOverviewProject => {
         const { project } = node;
@@ -135,7 +137,7 @@ export const overviewProjects = (
             description: projectDescription(node),
             ...(project.color === undefined ? {} : { color: project.color }),
             ...(project.exists ? {} : { missing: true }),
-            menu: msmProjectCommandGroups(project).map((group) => {
+            menu: msmProjectCommandGroups(project, extensions).map((group) => {
                 return group.map((command) => {
                     return { command, title: titleOf(command) };
                 });
