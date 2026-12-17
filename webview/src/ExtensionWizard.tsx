@@ -91,7 +91,40 @@ const chosenOf = (
 ): IChosen => {
     return { ...initialSelection(extension, load.names, load.item),
         extension, values: initialOptions(extension),
-        object: initialObject(extension, load.item) };
+        object: knownObject(initialObject(extension, load.item), load) };
+};
+
+/**
+ * @param object The object an extension starts on: the item's, or the
+ *               last run's.
+ * @param load What the wizard shows.
+ *
+ * @returns It in the schema's spelling, as the Object list offers it;
+ *          undefined where the schema no longer has it.
+ */
+const knownObject = (
+    object: IMsmExtensionObject | undefined,
+    load: IExtensionLoadMessage,
+): IMsmExtensionObject | undefined => {
+    if (object === undefined) {
+        return undefined;
+    }
+    const kind = EXTENSION_KINDS.find((known) => {
+        return EXTENSION_KIND_SINGULAR[known] === object.kind;
+    });
+    const lower = object.name.toLowerCase();
+    const name = kind === undefined ? undefined
+        : load.names[kind].find((known) => {
+            return known.toLowerCase() === lower;
+        });
+    if (name === undefined) {
+        return undefined;
+    }
+    const table = object.kind === "trigger" ? load.triggerTables[name]
+        ?? object.table : undefined;
+
+    return { kind: object.kind, name,
+        ...(table === undefined ? {} : { table }) };
 };
 
 /**
@@ -273,7 +306,10 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                             setValue(parameter.name, event.currentTarget.value);
                         }}
                     >
-                        {parameter.required ? null : <option value="" />}
+                        {/* A required one with no value yet shows none,
+                            rather than a choice it does not hold. */}
+                        {parameter.required && value !== "" ? null
+                            : <option value="" />}
                         {choices.map((choice) => {
                             return (
                                 <option key={String(choice)}

@@ -364,8 +364,11 @@ describe("MsmApi", () => {
             "msm.list_extensions": structured(listed),
         }), ...listing("msm.list_extensions", ["schema_project_path"]) };
 
+        // The fields msm leaves out read as none.
         expect(await new MsmApi(current).listExtensions(PROJECT))
-            .toEqual(listed);
+            .toEqual({ ...listed, extensions: [{ ...listed.extensions[0],
+                objects: null, object: null, parameters: [], last_run: null,
+                stale: false }] });
         expect(current.calls).toEqual([{ name: "msm.list_extensions",
             args: { schema_project_path: PROJECT } }]);
 

@@ -154,7 +154,14 @@ export class MsmExtensions implements vscode.Disposable {
     /** The targets some installed extension has. */
     #targets: readonly string[] = [];
     #listed = false;
+    /**
+     * Whether the server is up, as far as the listings go: a project list
+     * changing must not start one the user stopped.
+     */
+    #up = false;
     #refreshing: Promise<void> | undefined;
+    /** Counts the listings and stops: only the latest one's answer is kept. */
+    #generation = 0;
     readonly #changed = new vscode.EventEmitter<readonly string[]>();
 
     /** The targets changed: the viewers' figure menus follow. */
@@ -175,33 +182,48 @@ export class MsmExtensions implements vscode.Disposable {
      * offers none.
      */
     public refresh(): Promise<void> {
-        this.#refreshing ??= (async () => {
-            try {
-                const [projectPath] = await this.host.projectPaths();
-                this.#listed = projectPath !== undefined;
-                const targets = projectPath === undefined ? []
-                    : await this.#targetsOf(projectPath);
+        // The latest listing has the say: one still under way from before
+        // a stop, or a restart, is dropped when it answers.
+        this.#up = true;
+        this.#generation += 1;
+        const generation = this.#generation;
+        const refreshing = (async () => {
+            const [projectPath] = await this.host.projectPaths();
+            if (generation !== this.#generation) {
+                return;
+            }
+            this.#listed = projectPath !== undefined;
+            const targets = projectPath === undefined ? []
+                : await this.#targetsOf(projectPath);
+            if (generation === this.#generation) {
                 this.#set(targets);
-            } finally {
-                this.#refreshing = undefined;
             }
         })();
+        this.#refreshing = refreshing;
+        const settled = (): void => {
+            if (this.#refreshing === refreshing) {
+                this.#refreshing = undefined;
+            }
+        };
+        refreshing.then(settled, settled);
 
-        return this.#refreshing;
+        return refreshing;
     }
 
     /**
      * The project list changed: where the extensions were never listed for
-     * want of a project, they are now.
+     * want of a project, they are now, while the server is up.
      */
     public projectsChanged(): void {
-        if (!this.#listed) {
+        if (this.#up && !this.#listed && this.#refreshing === undefined) {
             void this.refresh();
         }
     }
 
     /** The server stopped: nothing is offered until it is up again. */
     public stopped(): void {
+        this.#generation += 1;
+        this.#up = false;
         this.#listed = false;
         this.#set([]);
     }
@@ -446,8 +468,15 @@ export class ExtensionWizardPanel
             }
 
             case "openFile": {
-                await vscode.window.showTextDocument(
-                    vscode.Uri.file(message.path), { preview: false });
+                try {
+                    await vscode.window.showTextDocument(
+                        vscode.Uri.file(message.path), { preview: false });
+                } catch (error) {
+                    const text = `${message.path} could not be opened: ${
+                        errorText(error)}`;
+                    this.host.log(text);
+                    this.post({ type: "error", message: text });
+                }
                 break;
             }
 

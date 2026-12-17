@@ -259,7 +259,10 @@ export const initialOptions = (
  */
 const valueText = (parameter: IMsmExtensionParameter, value: unknown): string => {
     if (value === undefined || value === null) {
-        return "";
+        // A required boolean is a checkbox, which always has a value:
+        // unticked, it is false.
+        return parameter.required && parameter.type === "boolean"
+            && (parameter.choices ?? []).length === 0 ? "false" : "";
     }
     if (isJson(parameter) && (parameter.choices ?? []).length === 0) {
         return JSON.stringify(value);

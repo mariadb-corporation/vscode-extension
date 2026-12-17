@@ -216,6 +216,12 @@ describe("MSM extensions", () => {
         none.extensions.projectsChanged();
         await settle();
         expect(none.recorded.calls).toHaveLength(1);
+
+        // Stopped: a changed project list does not start the server again.
+        none.extensions.stopped();
+        none.extensions.projectsChanged();
+        await settle();
+        expect(none.recorded.calls).toHaveLength(1);
     });
 
     it("takes a project's, its schema's and its objects' rows, and a "

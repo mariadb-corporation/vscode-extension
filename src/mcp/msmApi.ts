@@ -1698,8 +1698,16 @@ export class MsmApi implements IMsmApi {
         const answer = decodeObject<Partial<IMsmExtensionList>>(tool,
             await this.caller.callTool(tool, msmToolArgs.project(projectPath)));
 
-        return { extensions: answer.extensions ?? [],
-            problems: answer.problems ?? [] };
+        // A field msm leaves out reads as none: the wizard tells an
+        // extension's kind by `objects` or `object` being null.
+        return { extensions: (answer.extensions ?? []).map((extension) => {
+            return { ...extension, targets: extension.targets ?? [],
+                objects: extension.objects ?? null,
+                object: extension.object ?? null,
+                parameters: extension.parameters ?? [],
+                last_run: extension.last_run ?? null,
+                stale: extension.stale ?? false };
+        }), problems: answer.problems ?? [] };
     }
 
     /**
