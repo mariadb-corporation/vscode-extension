@@ -23,10 +23,14 @@ shows and nobody is asked to update.
   `extension` (id), `caption`, `description`, `icon` (codicon),
   `targets`, `objects` `{kinds (plural), default all|none}` or `object`
   `{kinds (singular)}`, `parameters`, `last_run` `{objects, object,
-  options}` or null, `stale`.
+  options}` or null, `stale`. A field msm leaves out is filled in (null,
+  `[]`, false): the wizard tells an extension's kind by `objects` /
+  `object` being null. The kinds are msm's, the same as the compare's
+  (`MsmExtensionKind` is `DiffKind`; `EXTENSION_KINDS` /
+  `EXTENSION_KIND_SINGULAR` are `DIFF_KINDS` / `DIFF_KIND_SINGULAR`).
 - `runExtension(extension, projectPath, {objects} | {object}, options)`
   → `msm.run_extension`: `{extension, message, files (absolute),
-  warnings, result}`. Default timeout (seconds; it holds the project's
+  warnings}`; anything else it answers is dropped. Default timeout (seconds; it holds the project's
   write lock, which a diagram save waits on rather than being refused).
 
 ## Where the button is (`src/msm/msmExtensions.ts`, `package.json`)
@@ -34,8 +38,12 @@ shows and nobody is asked to update.
 - The extensions and their targets are the same for every project, so
   `MsmExtensions.refresh` makes one `listExtensions` call with any listed
   project's folder, on the server's `ready` phase (and once a first
-  project is listed, `projectsChanged`); `stopped()` on `stopped` /
-  `failed`. A failure logs and offers nothing.
+  project is listed, `projectsChanged`, only while the server is up: a
+  changed project list must not start a server the user stopped);
+  `stopped()` on `stopped` / `failed`. Each listing and stop counts a
+  generation, and only the latest listing's answer is kept, so a listing
+  still under way across a stop or restart cannot overwrite the state. A
+  failure logs and offers nothing.
 - The targets go into the context key `mariadb.msmExtensionTargets` (an
   array, `EXTENSION_TARGETS` order). `mariadb.msm.runExtension` (Run MSM
   Extension..., `$(extensions)`, the puzzle piece) has two menu entries
@@ -56,8 +64,10 @@ shows and nobody is asked to update.
   sequence figure of the project's own schema (`extensionObjectOf` in
   `tableCard.ts`: a figure with `schema` is a referenced one's) gets Run
   MSM Extension... at the top of its menu where its kind is a target, and
-  posts `runExtension {kind, name}`; the host runs the command with
-  `{projectPath, item}`.
+  posts `runExtension {kind, name}`; the host calls `MsmExtensions.run`
+  (`open` with the error reported) with `{projectPath, item}` directly,
+  not through the command, whose `extensionTargetOf` takes tree rows
+  only.
 
 ## The wizard
 
@@ -82,8 +92,13 @@ shows and nobody is asked to update.
   number inputs, `object` / `array` / `any` JSON text, else text;
   pre-filled from `last_run.options`, else `default`. `required` refuses
   an empty value; an optional left empty is left out (never null).
+- A required boolean starts as false (a checkbox always has a value). A
+  required dropdown with no value shows an empty choice, not its first
+  one, which it would not hold.
 - An extension with `object` gets the item (a trigger with its table, from
   the snapshot), else the last run's, picked from a dropdown otherwise.
+  Either is matched to the snapshot (`knownObject`, case-insensitively,
+  in its spelling); one the schema no longer has is not started with.
 - `src/msm/msmExtensions.ts`: `MsmExtensions.open` lists for the project
   (the last runs are per project), refuses with an information message
   where nothing is offered, and opens `ExtensionWizardPanel` (one at a
@@ -91,14 +106,35 @@ shows and nobody is asked to update.
   `vite.msmExtension.config.ts`). One extension offered: it opens on it;
   several: a list to pick (Back returns to it). The run is an action of
   the General Actions (`msmAction`), then `written` (`snapshotUpdated`:
-  the tree, Object Details and the viewers read the project again), the
-  listing read again (the page starts from the run just made) and the
-  result shown (message, warnings, files as links that open them). The
-  panel stays open. `problems` sit in a collapsed list at the bottom.
-- The page is `webview/src/ExtensionWizard.tsx`; its entry is
+  the tree, Object Details and the viewers read the project again; not
+  awaited, since the snapshot is dropped at once and the viewers' reload
+  need not hold up the page), the listing read again (the page starts from the run just made) and the
+  result shown (message, warnings, files as links that open them; one
+  that cannot be opened is logged and said on the page). The panel stays
+  open. `problems` sit in a collapsed list at the bottom.
+- The page is `webview/src/ExtensionWizard.tsx`; its object lists use
+  `TickBox` from `webview/src/dialogParts.tsx`, shared with the import
+  page of `MsmDialog.tsx`; `.message.warning` (the removal line) is in
+  `editorStyles.css` beside `.message.ok` / `.error`. Its entry is
   `webview/src/msmExtension.tsx` (named apart from the component: macOS's
   file system ignores case, so `MsmExtension.tsx` would be the same
   file).
+
+## Known gaps
+
+- What a run takes away (`removedBy`, `removalLine`) and the name
+  matching (`spelled`, lower-case) are worked out by the extension, not
+  msm: `msm.run_extension` has no `preview`. The warning is a guess for
+  an extension whose output is not per object, and must follow msm's
+  name rule (`_checked_objects`) if it changes. The fix is a `preview` on
+  `msm.run_extension` (as `set_project_settings` has for Remove
+  Referenced Schema), asked of mariadb-shell-plugins first.
+- `package.json` has two menu entries per target (18). One context key
+  holding the covered rows' context values (`viewItem in ...`) would make
+  it one entry per menu.
+- Figures offer the entry for tables, views and sequences only
+  (`extensionObjectOf`); routine and event group figures never do, even
+  where an extension targets their kind.
 
 ## Tests
 
