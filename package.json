@@ -2672,92 +2672,12 @@
         },
         {
           "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmProject && 'project' in mariadb.msmExtensionTargets",
+          "when": "view == mariadb.msmProjects && viewItem in mariadb.msmExtensionRows",
           "group": "inline@8"
         },
         {
           "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmSchema(\\.diffed)?$/ && 'schema' in mariadb.msmExtensionTargets",
-          "group": "inline@8"
-        },
-        {
-          "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmObject.table && 'table' in mariadb.msmExtensionTargets",
-          "group": "inline@8"
-        },
-        {
-          "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmObject.view && 'view' in mariadb.msmExtensionTargets",
-          "group": "inline@8"
-        },
-        {
-          "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmObject.procedure && 'procedure' in mariadb.msmExtensionTargets",
-          "group": "inline@8"
-        },
-        {
-          "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmObject.function && 'function' in mariadb.msmExtensionTargets",
-          "group": "inline@8"
-        },
-        {
-          "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmObject.trigger && 'trigger' in mariadb.msmExtensionTargets",
-          "group": "inline@8"
-        },
-        {
-          "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmObject.event && 'event' in mariadb.msmExtensionTargets",
-          "group": "inline@8"
-        },
-        {
-          "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmObject.sequence && 'sequence' in mariadb.msmExtensionTargets",
-          "group": "inline@8"
-        },
-        {
-          "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmProject && 'project' in mariadb.msmExtensionTargets",
-          "group": "3_extension@0"
-        },
-        {
-          "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmSchema(\\.diffed)?$/ && 'schema' in mariadb.msmExtensionTargets",
-          "group": "3_extension@0"
-        },
-        {
-          "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmObject.table && 'table' in mariadb.msmExtensionTargets",
-          "group": "3_extension@0"
-        },
-        {
-          "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmObject.view && 'view' in mariadb.msmExtensionTargets",
-          "group": "3_extension@0"
-        },
-        {
-          "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmObject.procedure && 'procedure' in mariadb.msmExtensionTargets",
-          "group": "3_extension@0"
-        },
-        {
-          "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmObject.function && 'function' in mariadb.msmExtensionTargets",
-          "group": "3_extension@0"
-        },
-        {
-          "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmObject.trigger && 'trigger' in mariadb.msmExtensionTargets",
-          "group": "3_extension@0"
-        },
-        {
-          "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmObject.event && 'event' in mariadb.msmExtensionTargets",
-          "group": "3_extension@0"
-        },
-        {
-          "command": "mariadb.msm.runExtension",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmObject.sequence && 'sequence' in mariadb.msmExtensionTargets",
+          "when": "view == mariadb.msmProjects && viewItem in mariadb.msmExtensionRows",
           "group": "3_extension@0"
         },
         {

@@ -44,15 +44,18 @@ shows and nobody is asked to update.
   generation, and only the latest listing's answer is kept, so a listing
   still under way across a stop or restart cannot overwrite the state. A
   failure logs and offers nothing.
-- The targets go into the context key `mariadb.msmExtensionTargets` (an
-  array, `EXTENSION_TARGETS` order). `mariadb.msm.runExtension` (Run MSM
-  Extension..., `$(extensions)`, the puzzle piece) has two menu entries
-  per target, inline (`inline@8`, before Open Definition) and in the
-  row's menu (`3_extension@0`): `viewItem == mariadbMsmProject`,
-  `mariadbMsmSchema(\.diffed)?`, `mariadbMsmObject.<kind>`, each `&&
-  '<target>' in mariadb.msmExtensionTargets`. Referenced schemas' rows
-  never get it (their context values differ, and `extensionTargetOf`
-  refuses `referenced` / `reference` nodes).
+- The context key `mariadb.msmExtensionRows` holds the context values of
+  the rows the targets cover (`extensionRowsOf`: `mariadbMsmProject`,
+  `mariadbMsmSchema` and `.diffed`, `mariadbMsmObject.<kind>`).
+  `mariadb.msm.runExtension` (Run MSM Extension..., `$(extensions)`, the
+  puzzle piece) has one entry inline (`inline@8`, before Open
+  Definition) and one in the row's menu (`3_extension@0`), both `view ==
+  mariadb.msmProjects && viewItem in mariadb.msmExtensionRows`; a new
+  kind changes `extensionRowsOf`, not `package.json`. Referenced
+  schemas' rows never get it (`mariadbMsmRef...` values, and
+  `extensionTargetOf` refuses `referenced` / `reference` nodes).
+  `rowCommands.test.ts`'s `offeredOn` evaluates `viewItem in <key>`
+  against a given context.
 - The Overview's MSM project page mirrors the project row's menu:
   `msmProjectCommandGroups(project, extensions)` adds the group where an
   extension targets `project`; a targets change fires the page's
@@ -60,11 +63,17 @@ shows and nobody is asked to update.
 - Diagram figures: the `load` message carries `extensionTargets`, an
   `extensionTargets` message follows changes
   (`ModelerPanel.extensionTargetsChanged`). A project's viewer gives
-  `EerFigureSet` `offersExtension` / `onRunExtension`; a table, view or
-  sequence figure of the project's own schema (`extensionObjectOf` in
-  `tableCard.ts`: a figure with `schema` is a referenced one's) gets Run
-  MSM Extension... at the top of its menu where its kind is a target, and
-  posts `runExtension {kind, name}`; the host calls `MsmExtensions.run`
+  `EerFigureSet` `offersExtension` / `onRunExtension`. A right-click
+  passes its point (`Canvas.menu(id, at)`, `IFigureSet.menu(id,
+  probe)`), so the menu knows the card line under the pointer
+  (`#figureHit`): a routine or event of a group card, or a trigger of a
+  table card (`extensionMemberOf` in `tableCard.ts`, a routine's kind
+  from the catalog), gets "Run MSM Extension on <name>..." where its
+  kind is a target; else a table, view or sequence figure gets "Run MSM
+  Extension..." (`extensionObjectOf`). Only on the project's own
+  figures (a figure with `schema` is a referenced one's), at the top of
+  the menu. The menu keeps what it offered (`#extensionTarget`) for the
+  command, which posts `runExtension {kind, name}`; the host calls `MsmExtensions.run`
   (`open` with the error reported) with `{projectPath, item}` directly,
   not through the command, whose `extensionTargetOf` takes tree rows
   only.
@@ -129,12 +138,6 @@ shows and nobody is asked to update.
   name rule (`_checked_objects`) if it changes. A `preview` on
   `msm.run_extension` (a dry run through `extension_api`) was considered
   and decided against: the wizard keeps its own guess.
-- `package.json` has two menu entries per target (18). One context key
-  holding the covered rows' context values (`viewItem in ...`) would make
-  it one entry per menu.
-- Figures offer the entry for tables, views and sequences only
-  (`extensionObjectOf`); routine and event group figures never do, even
-  where an extension targets their kind.
 
 ## Tests
 

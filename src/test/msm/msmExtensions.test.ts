@@ -29,7 +29,7 @@ import type {
     IExtensionLoadMessage,
 } from "../../msm/extensionProtocol.js";
 import {
-    MSM_EXTENSION_TARGETS_KEY,
+    MSM_EXTENSION_ROWS_KEY,
     MSM_RUN_EXTENSION_COMMAND,
 } from "../../msm/extensionWizard.js";
 import {
@@ -179,8 +179,10 @@ describe("MSM extensions", () => {
             // In the menus' order, each once.
             expect(extensions.targets).toEqual(["project", "schema", "table",
                 "view"]);
-            expect(recorded.context.get(MSM_EXTENSION_TARGETS_KEY))
-                .toEqual(["project", "schema", "table", "view"]);
+            expect(recorded.context.get(MSM_EXTENSION_ROWS_KEY))
+                .toEqual(["mariadbMsmProject", "mariadbMsmSchema",
+                    "mariadbMsmSchema.diffed", "mariadbMsmObject.table",
+                    "mariadbMsmObject.view"]);
             expect(recorded.calls).toEqual([
                 { name: "listExtensions", args: [PROJECT] }]);
             expect(changes).toHaveLength(1);
@@ -192,7 +194,7 @@ describe("MSM extensions", () => {
             // The server stopped: nothing offered.
             extensions.stopped();
             expect(extensions.targets).toEqual([]);
-            expect(recorded.context.get(MSM_EXTENSION_TARGETS_KEY))
+            expect(recorded.context.get(MSM_EXTENSION_ROWS_KEY))
                 .toEqual([]);
         });
 

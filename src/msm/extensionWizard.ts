@@ -42,8 +42,12 @@ import {
 /** The command, on the MSM Projects view's rows and the diagrams' figures. */
 export const MSM_RUN_EXTENSION_COMMAND = "mariadb.msm.runExtension";
 
-/** The context key holding the targets the installed extensions have. */
-export const MSM_EXTENSION_TARGETS_KEY = "mariadb.msmExtensionTargets";
+/**
+ * The context key holding the MSM Projects view's row context values the
+ * installed extensions target: one menu entry per menu reads it
+ * (`viewItem in mariadb.msmExtensionRows`).
+ */
+export const MSM_EXTENSION_ROWS_KEY = "mariadb.msmExtensionRows";
 
 /** The object kinds, as an extension's `objects` names them. */
 export const EXTENSION_KINDS: readonly MsmExtensionKind[] = DIFF_KINDS;
@@ -54,6 +58,31 @@ export const EXTENSION_KIND_SINGULAR = DIFF_KIND_SINGULAR;
 /** The targets an extension can name, in the order menus list rows. */
 export const EXTENSION_TARGETS: readonly string[] = ["project", "schema",
     ...EXTENSION_KINDS.map((kind) => { return EXTENSION_KIND_SINGULAR[kind]; })];
+
+/**
+ * @param targets The targets the installed extensions have.
+ *
+ * @returns The context values of the rows they are offered on: a project's,
+ *          its schema's (compared or not) and its objects' of those kinds.
+ *          A referenced schema's rows have other values, so never get it.
+ */
+export const extensionRowsOf = (targets: readonly string[]): string[] => {
+    return targets.flatMap((target) => {
+        switch (target) {
+            case "project": {
+                return ["mariadbMsmProject"];
+            }
+
+            case "schema": {
+                return ["mariadbMsmSchema", "mariadbMsmSchema.diffed"];
+            }
+
+            default: {
+                return [`mariadbMsmObject.${target}`];
+            }
+        }
+    });
+};
 
 /** What the wizard was opened on: a project's row, its schema's or an object. */
 export interface IExtensionItem {

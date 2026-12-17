@@ -25,7 +25,11 @@ import {
     restdCommandIds,
     type IRestdNode,
 } from "../../tree/restdTreeProvider.js";
-import { MSM_RUN_EXTENSION_COMMAND } from "../../msm/extensionWizard.js";
+import {
+    extensionRowsOf,
+    MSM_EXTENSION_ROWS_KEY,
+    MSM_RUN_EXTENSION_COMMAND,
+} from "../../msm/extensionWizard.js";
 import { msmProjectCommandGroups } from "../../tree/msmProjectsTreeProvider.js";
 import {
     SandboxTreeItem,
@@ -55,10 +59,20 @@ const MENU = (JSON.parse(readFileSync(
  * @param entry A menu entry.
  * @param viewItem A row's context value.
  *
- * @returns Whether the entry's `viewItem` test passes for it. Only the two
- *          forms these rows' entries use, `==` and `=~ /.../`.
+ * @param context The array context keys set, by name.
+ *
+ * @returns Whether the entry's `viewItem` test passes for it. Only the
+ *          forms these rows' entries use: `==`, `=~ /.../` and `in <key>`.
  */
-const offeredOn = (entry: IMenuEntry, viewItem: string): boolean => {
+const offeredOn = (
+    entry: IMenuEntry,
+    viewItem: string,
+    context: Readonly<Record<string, readonly string[]>> = {},
+): boolean => {
+    const within = /viewItem in (\S+)/u.exec(entry.when ?? "");
+    if (within) {
+        return context[within[1]!]?.includes(viewItem) === true;
+    }
     const equals = /viewItem == (\S+)/u.exec(entry.when ?? "");
     if (equals) {
         return equals[1] === viewItem;
@@ -98,12 +112,17 @@ const menuOf = (viewItem: string, prefix: RegExp): string[] => {
 /**
  * @param viewItem A row's context value.
  * @param prefix The commands the row's kind has.
+ * @param context The array context keys set, by name.
  *
  * @returns What the row's context menu offers, by its groups.
  */
-const menuGroupsOf = (viewItem: string, prefix: RegExp): string[][] => {
+const menuGroupsOf = (
+    viewItem: string,
+    prefix: RegExp,
+    context?: Readonly<Record<string, readonly string[]>>,
+): string[][] => {
     const groups = new Map<string, string[]>();
-    for (const entry of entriesOf(viewItem, prefix)) {
+    for (const entry of entriesOf(viewItem, prefix, context)) {
         const [name] = order(entry.group);
         groups.set(name, [...groups.get(name) ?? [], entry.command]);
     }
@@ -114,15 +133,20 @@ const menuGroupsOf = (viewItem: string, prefix: RegExp): string[][] => {
 /**
  * @param viewItem A row's context value.
  * @param prefix The commands the row's kind has.
+ * @param context The array context keys set, by name.
  *
  * @returns The row's context menu entries, inline buttons left out, in
  *          the menu's order.
  */
-const entriesOf = (viewItem: string, prefix: RegExp): IMenuEntry[] => {
+const entriesOf = (
+    viewItem: string,
+    prefix: RegExp,
+    context?: Readonly<Record<string, readonly string[]>>,
+): IMenuEntry[] => {
     return MENU.filter((entry) => {
         return prefix.test(entry.command)
             && !(entry.group ?? "").startsWith("inline")
-            && offeredOn(entry, viewItem);
+            && offeredOn(entry, viewItem, context);
     }).sort((left, right) => {
         const [leftGroup, leftAt] = order(left.group);
         const [rightGroup, rightAt] = order(right.group);
@@ -175,23 +199,20 @@ describe("a REST Daemon's commands", () => {
 describe("an MSM project's commands", () => {
     // Run MSM Extension... is there only where an extension targets
     // projects (the context key), which the row's menu says too.
-    const withoutExtensions = (groups: string[][]): string[][] => {
-        return groups.filter((group) => {
-            return !group.includes(MSM_RUN_EXTENSION_COMMAND);
-        });
-    };
-
     it.each([
         ["mariadbMsmProject", true],
         ["mariadbMsmProject.missing", false],
     ])("are its row's menu, by group: %s", (viewItem, exists) => {
         expect(msmProjectCommandGroups({ exists }))
-            .toEqual(withoutExtensions(menuGroupsOf(viewItem, /^mariadb\./u)));
+            .toEqual(menuGroupsOf(viewItem, /^mariadb\./u));
     });
 
     it("offer Run MSM Extension... where an extension targets projects, as "
         + "the row's menu does", () => {
+        const context = { [MSM_EXTENSION_ROWS_KEY]: extensionRowsOf(["project"]) };
         expect(msmProjectCommandGroups({ exists: true }, true))
-            .toEqual(menuGroupsOf("mariadbMsmProject", /^mariadb\./u));
+            .toEqual(menuGroupsOf("mariadbMsmProject", /^mariadb\./u, context));
+        expect(menuGroupsOf("mariadbMsmProject", /^mariadb\./u, context)
+            .flat()).toContain(MSM_RUN_EXTENSION_COMMAND);
     });
 });

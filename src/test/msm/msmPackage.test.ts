@@ -32,7 +32,8 @@ import { MSM_REFERENCE_COMMANDS } from "../../msm/referenceImport.js";
 import { MSM_REMOVE_REFERENCE_COMMAND } from "../../msm/referenceRemoval.js";
 import {
     EXTENSION_TARGETS,
-    MSM_EXTENSION_TARGETS_KEY,
+    extensionRowsOf,
+    MSM_EXTENSION_ROWS_KEY,
     MSM_RUN_EXTENSION_COMMAND,
 } from "../../msm/extensionWizard.js";
 import { MSM_COMPARE_COMMANDS } from "../../msm/schemaCompare.js";
@@ -510,30 +511,29 @@ describe("Run MSM Extension...", () => {
         });
     };
 
-    it("is on a project's, its schema's and its objects' rows, inline and "
-        + "in their menus, only where an installed extension targets the "
-        + "row's kind", () => {
+    it("is on the rows the installed extensions target, inline and in "
+        + "their menus: one entry each", () => {
         for (const inline of [true, false]) {
-            const shown = entries(inline);
-            expect(shown.map((entry) => {
-                return /'(\w+)' in /u.exec(entry.when ?? "")?.[1];
-            })).toEqual(EXTENSION_TARGETS);
-            for (const entry of shown) {
-                expect(entry.when).toMatch(new RegExp(`^view == `
-                    + `mariadb\\.msmProjects && viewItem .+ && '\\w+' in `
-                    + `${MSM_EXTENSION_TARGETS_KEY.replace(".", "\\.")}$`,
-                "u"));
-            }
+            expect(entries(inline).map((entry) => { return entry.when; }))
+                .toEqual([`view == mariadb.msmProjects && viewItem in `
+                    + MSM_EXTENSION_ROWS_KEY]);
         }
-        const whenOf = (target: string) => {
-            return entries(false).find((entry) => {
-                return entry.when?.includes(`'${target}' in`) === true;
-            })?.when;
-        };
-        expect(whenOf("project")).toContain("viewItem == mariadbMsmProject &&");
-        expect(whenOf("schema")).toContain(
-            "viewItem =~ /^mariadbMsmSchema(\\.diffed)?$/");
-        expect(whenOf("trigger")).toContain(
-            "viewItem == mariadbMsmObject.trigger &&");
+    });
+
+    it("names, for every target, rows the MSM Projects view has", () => {
+        const rows = extensionRowsOf(EXTENSION_TARGETS);
+        expect(rows).toEqual(["mariadbMsmProject", "mariadbMsmSchema",
+            "mariadbMsmSchema.diffed", "mariadbMsmObject.table",
+            "mariadbMsmObject.view", "mariadbMsmObject.procedure",
+            "mariadbMsmObject.function", "mariadbMsmObject.trigger",
+            "mariadbMsmObject.event", "mariadbMsmObject.sequence"]);
+        // The rows' other menus name the same context values.
+        const whens = menus["view/item/context"].map((entry) => {
+            return entry.when ?? "";
+        }).join("\n");
+        for (const row of ["mariadbMsmProject", "mariadbMsmSchema",
+            "mariadbMsmObject.table"]) {
+            expect(whens).toContain(row);
+        }
     });
 });

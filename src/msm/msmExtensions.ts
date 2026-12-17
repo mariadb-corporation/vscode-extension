@@ -36,7 +36,8 @@ import type {
 import {
     EXTENSION_TARGETS,
     type IExtensionItem,
-    MSM_EXTENSION_TARGETS_KEY,
+    extensionRowsOf,
+    MSM_EXTENSION_ROWS_KEY,
     MSM_RUN_EXTENSION_COMMAND,
     namesOf,
     offeredFor,
@@ -258,7 +259,8 @@ export class MsmExtensions implements vscode.Disposable {
             return;
         }
         this.#targets = targets;
-        void this.host.setContext(MSM_EXTENSION_TARGETS_KEY, [...targets]);
+        void this.host.setContext(MSM_EXTENSION_ROWS_KEY,
+            extensionRowsOf(targets));
         this.#changed.fire(targets);
     }
 

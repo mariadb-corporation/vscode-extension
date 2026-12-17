@@ -570,10 +570,13 @@ export const ModelViewer = (): JSX.Element => {
      * @param id The item.
      * @param x Where the menu's top left corner goes.
      * @param y Where it goes.
+     * @param pointer Whether the pointer opened it at that point, which
+     *                then picks the part of the item it offers entries for.
      */
-    const openItemMenu = (id: string, x: number, y: number): void => {
+    const openItemMenu = (id: string, x: number, y: number,
+        pointer = false): void => {
         const canvas = canvasRef.current;
-        const items = canvas?.menu(id) ?? [];
+        const items = canvas?.menu(id, pointer ? { x, y } : undefined) ?? [];
         if (canvas !== undefined && items.length > 0) {
             setMenu({
                 owner: { kind: "item", id },
@@ -645,7 +648,7 @@ export const ModelViewer = (): JSX.Element => {
             },
             onEditEnd: () => { setEdit(undefined); },
             onOverlays: setOverlays,
-            onContextMenu: (id, x, y) => { openItemMenu(id, x, y); },
+            onContextMenu: (id, x, y) => { openItemMenu(id, x, y, true); },
             onViewMode: setView,
             onIsoAngles: (angles, final) => {
                 // Orbiting makes the user's own 3D view, kept as such once

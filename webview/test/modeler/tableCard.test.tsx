@@ -36,6 +36,7 @@ import {
     editRect,
     estimateText,
     eventCardContent,
+    extensionMemberOf,
     extensionObjectOf,
     layoutCard,
     layoutTableCard,
@@ -499,4 +500,31 @@ describe("extensionObjectOf", () => {
             expect(extensionObjectOf("routines", figure({}))).toBeUndefined();
             expect(extensionObjectOf("rest", figure({}))).toBeUndefined();
         });
+});
+
+describe("extensionMemberOf", () => {
+    const line = (kind: string, text: string, key?: string) => {
+        return { kind, text, rect: { left: 0, top: 0, width: 1, height: 1 },
+            editable: false, ...(key === undefined ? {} : { key }) } as never;
+    };
+    const kinds: Record<string, string> = { total: "function" };
+    const routineKind = (name: string) => { return kinds[name]; };
+
+    it("names the routine, event or trigger of the line under the pointer",
+        () => {
+            expect(extensionMemberOf(line("routine", "total(a INT)", "total"),
+                routineKind)).toEqual({ kind: "function", name: "total" });
+            expect(extensionMemberOf(line("routine", "refill()", "refill"),
+                routineKind)).toEqual({ kind: "procedure", name: "refill" });
+            expect(extensionMemberOf(line("event", "nightly"), routineKind))
+                .toEqual({ kind: "event", name: "nightly" });
+            expect(extensionMemberOf(line("trigger", "t_ins"), routineKind))
+                .toEqual({ kind: "trigger", name: "t_ins" });
+        });
+
+    it("names nothing for another line, or none", () => {
+        expect(extensionMemberOf(line("column", "id"), routineKind))
+            .toBeUndefined();
+        expect(extensionMemberOf(undefined, routineKind)).toBeUndefined();
+    });
 });

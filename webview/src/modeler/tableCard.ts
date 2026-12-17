@@ -1175,3 +1175,34 @@ export const extensionObjectOf = (
         || kind === "view" || kind === "sequence")
         ? { kind, name: shownObject(kind, figure) } : undefined;
 };
+
+/**
+ * @param item A card's line under the pointer.
+ * @param routineKind A routine's kind, by its name, as the snapshot has it.
+ *
+ * @returns The object of the line that an MSM extension can run on: a
+ *          routine or an event of a group, a trigger of a table; undefined
+ *          for any other line, or none.
+ */
+export const extensionMemberOf = (
+    item: ICardItem | undefined,
+    routineKind: (name: string) => string | undefined,
+): { kind: string; name: string } | undefined => {
+    switch (item?.kind) {
+        case "routine": {
+            // The line shows the parameters too; its key is the name.
+            const name = item.key ?? item.text;
+
+            return { kind: routineKind(name) ?? "procedure", name };
+        }
+
+        case "event":
+        case "trigger": {
+            return { kind: item.kind, name: item.text };
+        }
+
+        default: {
+            return undefined;
+        }
+    }
+};
