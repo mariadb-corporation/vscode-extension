@@ -147,21 +147,24 @@ viewer is [`modeler.md`](modeler.md), its palette
     vscode-free, read by the viewer) takes that project's own tables,
     views and sequences (not what it references in turn; one other
     project at a time, else a hint), and the viewer sends
-    `referenceDrop` `{projectPath, objects, x, y}` - an editable diagram
-    only. The panel asks the host's `referencedObjects`
-    (`referencedObjectsOf` in `extension.ts`): both projects read
-    (`msm.get_project_information`); the same schema name refused with a
-    warning; a schema the project references already (`dependencyOf`,
-    case ignored, linked or stored) placed at once as that entry's;
-    else a modal (`linkQuestion`, button Add Referenced Schema), then
-    `MsmCommands.linkProject` (msm.set_project_settings with the
-    project's `schemaDependencies` plus `{schema, project}`, the folder
-    made relative - Link Project...'s `storedDependencies` - one General
-    Actions action), `updateReferencedSchemas` (writes nothing where msm
-    remade them with the settings) and `snapshotUpdated` (the panel's
-    model read again). The objects come back with `schema` set and the
-    panel posts `placeObjects` with `at` (the drop's client point), placed
-    there rather than in the view's middle.
+    `referenceDrop` `{projectPath, objects, at}` - an editable diagram
+    only; `at` is the drop's page point, worked out before the modal, so
+    a reload or scroll meanwhile does not move it. The panel asks the
+    host's `referencedObjects` (`referencedObjectsOf` in `extension.ts`):
+    the project read (`readProjectContext`, quiet), the other's schema
+    from the MSM Projects list (read only where it is not listed); the
+    same schema name (`sameName`) refused with a warning; a schema the
+    project references already (`dependencyOf`, linked or stored) placed
+    at once as that entry's; else a modal (`linkQuestion`, button Add
+    Referenced Schema), then `MsmCommands.linkProject` (the new list
+    checked by Edit MSM Project's `dependenciesProblem`, written by
+    `msmAction` as msm.set_project_settings, Link Project...'s
+    `storedDependencies` making the folder relative; msm remakes the
+    snapshot's referenced schemas with the settings) and
+    `snapshotUpdated` (that project shown again, the panel's model read
+    again). The objects come back with `schema` set and the panel posts
+    `placeObjects` with `at`, placed there rather than in the view's
+    middle.
   - **Import Schema Reference...** (the project's schema row; on a
     stored reference's row, **Refresh Stored Reference...**;
     `src/msm/referenceImport.ts`): a connection picked, then (import) a

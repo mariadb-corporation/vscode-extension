@@ -576,7 +576,7 @@ export class ModelerPanel {
                 if (objects !== undefined && objects.length > 0) {
                     this.#panel.reveal(undefined, false);
                     this.#post({ type: "placeObjects", objects,
-                        at: { x: message.x, y: message.y } });
+                        ...(message.at === undefined ? {} : { at: message.at }) });
                 }
                 break;
             }

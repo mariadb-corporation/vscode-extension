@@ -392,11 +392,11 @@ describe("ModelerPanel", () => {
 
         const objects = [{ type: "table" as const, name: "staff" }];
         webview.receive({ type: "referenceDrop", projectPath: "/w/hr",
-            objects, x: 10, y: 20 });
+            objects, at: { x: 10, y: 20 } });
         await flush();
         // Declined: nothing placed.
         webview.receive({ type: "referenceDrop", projectPath: "/w/hr",
-            objects, x: 30, y: 40 });
+            objects, at: { x: 30, y: 40 } });
         await flush();
 
         expect(asked).toEqual([["/w/shop", "/w/hr", objects],

@@ -275,11 +275,11 @@ export type ModelerWebviewMessage =
     | { type: "pointerArrived"; x: number; y: number }
     /**
      * Objects of another MSM project dropped on a project's diagram, at
-     * this point (client coordinates): placed as a referenced schema's,
-     * that project linked first where the user agrees.
+     * this point of the page: placed as a referenced schema's, that
+     * project linked first where the user agrees.
      */
     | { type: "referenceDrop"; projectPath: string;
-        objects: ISchemaObjectRef[]; x: number; y: number }
+        objects: ISchemaObjectRef[]; at?: { x: number; y: number } }
     /** A table card's menu: Edit Table, in the table editor. */
     | { type: "editTable"; table: string }
     /**
@@ -349,7 +349,7 @@ export type ModelerHostMessage =
     /**
      * Places objects the schema has on the diagram shown: Add to Diagram
      * on a tree's rows, in the middle of the view; a `referenceDrop`'s at
-     * its point (client coordinates).
+     * its point of the page, which a reload or a scroll leaves as it is.
      */
     | { type: "placeObjects"; objects: DiagramObjectRef[];
         at?: { x: number; y: number } }

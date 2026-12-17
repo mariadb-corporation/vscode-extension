@@ -104,6 +104,9 @@ export const ProjectPage = (
             projectPath: page.projectPath,
         });
     } : undefined;
+    // The sections list once the project was read, and not again for
+    // each read after it: the host sends what changed.
+    const reached = project === undefined ? undefined : pageKey;
     // Why it could not be read (again), and the button that reads it.
     const notes = failed !== undefined && (
         <div class="project-failed">
@@ -152,18 +155,16 @@ export const ProjectPage = (
                     />
                 )}
             </CollapsibleSection>
-            {/* Listed once the project was read, and not again for each
-                read after it: the host sends what changed. */}
             <DiagramsSection
                 pageKey={pageKey}
-                reached={project === undefined ? undefined : pageKey}
+                reached={reached}
                 canCreate={listed?.missing !== true}
                 {...sectionToggle(props, DIAGRAMS_SECTION)}
                 send={send}
             />
             <SchemasSection
                 pageKey={pageKey}
-                reached={project === undefined ? undefined : pageKey}
+                reached={reached}
                 {...sectionToggle(props, SCHEMAS_SECTION)}
                 send={send}
                 project={{ schema: project?.schemaName }}

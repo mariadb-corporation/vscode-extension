@@ -25,7 +25,6 @@ import {
     dependencyOf,
     linkQuestion,
     otherProjectDrop,
-    referencedRefs,
 } from "../../msm/referenceDrop.js";
 
 const TARGET: ModelerTarget = { kind: "project", projectPath: "/w/shop",
@@ -78,14 +77,11 @@ describe("otherProjectDrop", () => {
 });
 
 describe("a referenced schema for a drop", () => {
-    it("finds a referenced schema whatever its case, and names the objects "
-        + "by it", () => {
+    it("finds a referenced schema whatever its case", () => {
         const hr = { schema: "HR", origin: "project" as const,
             project: "../hr" };
         expect(dependencyOf([hr], "hr")).toBe(hr);
         expect(dependencyOf([hr], "crm")).toBeUndefined();
-        expect(referencedRefs([{ type: "table", name: "staff" }], "HR"))
-            .toEqual([{ type: "table", name: "staff", schema: "HR" }]);
     });
 
     it("asks to link the project, naming what is placed", () => {

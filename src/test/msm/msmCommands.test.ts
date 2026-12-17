@@ -1480,7 +1480,12 @@ describe("the MSM Projects list", () => {
                 { schema: "hr", project: "../hr.msm.project" }] }] }]);
         expect(JSON.stringify([...actions(recorded).values()]))
             .toContain("Linked hr to MSM project");
-        expect(recorded.projectsChanged).toBe(1);
+        recorded.calls.length = 0;
+
+        // Refused as Edit MSM Project refuses it: the project's own schema.
+        await expect(lastCommands.linkProject(project, "SAKILA",
+            "/work/other.msm.project")).rejects.toThrow();
+        expect(recorded.calls).toEqual([]);
     });
 
     it("drops a custom license's text for a template", async () => {

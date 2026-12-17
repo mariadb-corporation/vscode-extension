@@ -99,12 +99,12 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   does (`openProjectDiagram`). "Loading..." with the spinner until they
   come, "The project has no diagrams." or "Could not be listed: ..."
   (logged). **Sent again only where they differ** from what the page
-  has, and only once the section asked: after each read the view's
-  redraw causes (a diagram made, renamed or removed refreshes the
-  project), and on `onDidChangeDiagrams`, which the tree fires when the
-  viewer saved a diagram (`diagramSaved` updates the listing's figure
-  count without reading again, so `onDidChangeProject` does not fire). A
-  failed listing is listed again with the next read.
+  has, and only once the section asked, on the tree's
+  `onDidChangeDiagrams`: fired with the folder by `refreshProject` (a
+  diagram made, renamed or removed) and `diagramSaved` (the listing's
+  figure count updated without reading again, so `onDidChangeProject`
+  does not fire), with nothing by `refresh`. A failed listing is listed
+  again with the next change.
 - **New Schema Diagram is the Diagrams heading's `+`** (the user's call;
   `codicon-add`, as the Schemas section's Add Schema), disabled until the
   project is read and for a project whose folder is gone (the tile's

@@ -121,7 +121,7 @@ describe("ProjectPageController", () => {
     let calls: unknown[][];
     let logs: string[];
     let listeners: Array<(projectPath: string | undefined) => void>;
-    let diagramListeners: Array<(projectPath: string) => void>;
+    let diagramListeners: Array<(projectPath: string | undefined) => void>;
     let diagrams: IProjectDiagram[];
     let diagramsFailure: Error | undefined;
     let project: IMsmProjectContext;
@@ -380,9 +380,9 @@ describe("ProjectPageController", () => {
             ["newDiagram", PAGE.projectPath],
         ]);
 
-        // The view read again, nothing changed: nothing sent.
-        listeners[0]!(PAGE.projectPath);
-        await settle(PROJECT_SETTLE_MS);
+        // The project read again, nothing changed: nothing sent.
+        diagramListeners[0]!(PAGE.projectPath);
+        await settle();
         expect(posted).toHaveLength(2);
 
         // A diagram saved with a figure more; another project's is not news.
@@ -392,10 +392,10 @@ describe("ProjectPageController", () => {
         expect(posted).toHaveLength(2);
         diagramListeners[0]!(PAGE.projectPath);
         await settle();
-        // A diagram made, and the view read the project again.
+        // A diagram made, and every project read again.
         diagrams = [...diagrams, { name: "sales", figures: 0 }];
-        listeners[0]!(PAGE.projectPath);
-        await settle(PROJECT_SETTLE_MS);
+        diagramListeners[0]!(undefined);
+        await settle();
         expect(posted.slice(2)).toEqual([
             { type: "diagrams", diagrams: [{ name: "main", figures: 4 }] },
             { type: "diagrams", diagrams: [{ name: "main", figures: 4 },
@@ -404,7 +404,7 @@ describe("ProjectPageController", () => {
     });
 
     it("says why the diagrams could not be listed, and lists them again "
-        + "with the next read", async () => {
+        + "with the next change", async () => {
         diagramsFailure = new Error("busy");
         controller.start();
         await settle();
@@ -415,8 +415,8 @@ describe("ProjectPageController", () => {
             + "diagrams of '/work/shop.msm.project': busy"]);
 
         diagramsFailure = undefined;
-        listeners[0]!(PAGE.projectPath);
-        await settle(PROJECT_SETTLE_MS);
+        diagramListeners[0]!(PAGE.projectPath);
+        await settle();
         expect(posted.slice(2)).toEqual(
             [{ type: "diagrams", diagrams: [{ name: "main", figures: 3 }] }]);
     });

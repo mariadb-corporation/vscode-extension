@@ -63,13 +63,14 @@ import {
     diagramNamed, diagramNameProblem, msmAction, msmCall, MsmCommands,
     newDiagramName, projectContext, projectPathOf,
 } from "./msm/msmCommands.js";
-import { projectOfScriptFile, schemaNameOfFolder } from "./msm/msmFields.js";
-import { MsmLinkHandler, notAProject } from "./msm/msmLinks.js";
 import {
-    dependencyOf,
-    linkQuestion,
-    referencedRefs,
-} from "./msm/referenceDrop.js";
+    projectOfScriptFile,
+    schemaNameOfFolder,
+    type IMsmProjectContext,
+} from "./msm/msmFields.js";
+import { sameName } from "./modeler/objectDiffMarks.js";
+import { MsmLinkHandler, notAProject } from "./msm/msmLinks.js";
+import { dependencyOf, linkQuestion } from "./msm/referenceDrop.js";
 import { ReferenceImport } from "./msm/referenceImport.js";
 import { ProjectDiffs, type IDiffBasis } from "./msm/projectDiffs.js";
 import { SchemaCompare } from "./msm/schemaCompare.js";
@@ -1569,12 +1570,30 @@ export const activate = (
      * The tree first: it drops the snapshot it keeps, which Object Details
      * reads a project's objects from.
      */
+    const snapshotUpdated = async (projectPath: string): Promise<void> => {
+        msmProjects.refreshProject(projectPath);
+        objectDetails.refreshed();
+        await ModelerPanel.reload(projectDiagrams(projectPath));
+    };
+    /**
+     * @param projectPath A project folder.
+     *
+     * @returns What msm.get_project_information says of it, as the
+     *          dialogs show it; read quietly, no action of its own.
+     */
+    const readProjectContext = async (
+        projectPath: string,
+    ): Promise<IMsmProjectContext> => {
+        return projectContext(await (await msmApi())
+            .projectInformation(projectPath), projectPath);
+    };
     /**
      * Objects of another MSM project dropped on a project's diagram: as
      * objects of the schema the project references, linking the other
      * project first where it references no schema of that name and the
      * user agrees; the diagram's model is read again with the new
-     * reference.
+     * reference (msm makes the snapshot's referenced schemas again as the
+     * settings change).
      *
      * @param projectPath The diagram's project.
      * @param from The other project's folder.
@@ -1588,14 +1607,15 @@ export const activate = (
         from: string,
         objects: ISchemaObjectRef[],
     ): Promise<ISchemaObjectRef[] | undefined> => {
-        const api = await msmApi();
-        const [project, other] = await Promise.all([projectPath, from]
-            .map(async (folder) => {
-                return projectContext(await api.projectInformation(folder),
-                    folder);
-            }));
-        const schema = other.schemaName;
-        if (schema.toLowerCase() === project.schemaName.toLowerCase()) {
+        // The other project's schema as listed, read where it is not.
+        const [project, schema] = await Promise.all([
+            readProjectContext(projectPath),
+            msmProjects.projectAt(from).then(async (node) => {
+                return node?.project.schemaName
+                    ?? (await readProjectContext(from)).schemaName;
+            }),
+        ]);
+        if (sameName(schema, project.schemaName)) {
             void vscode.window.showWarningMessage(`The MSM project `
                 + `${path.basename(from)} is of the schema ${schema} too, `
                 + "so its objects cannot be placed on this diagram as a "
@@ -1605,29 +1625,21 @@ export const activate = (
         }
         // Referenced already, linked or stored: drawn from that entry.
         const known = dependencyOf(project.dependencies, schema);
-        if (known !== undefined) {
-            return referencedRefs(objects, known.schema);
+        if (known === undefined) {
+            const link = "Add Referenced Schema";
+            const { message, detail } = linkQuestion(objects, schema,
+                path.basename(from), project.schemaName);
+            if (await vscode.window.showInformationMessage(message,
+                { modal: true, detail }, link) !== link) {
+                return undefined;
+            }
+            await msmCommands.linkProject(project, schema, from);
+            await snapshotUpdated(projectPath);
         }
-        const link = "Add Referenced Schema";
-        const { message, detail } = linkQuestion(objects, schema,
-            path.basename(from), project.schemaName);
-        if (await vscode.window.showInformationMessage(message,
-            { modal: true, detail }, link) !== link) {
-            return undefined;
-        }
-        await msmCommands.linkProject(project, schema, from);
-        // msm makes the snapshot's referenced schemas again as the list
-        // changes; this writes nothing where it did.
-        await projectDiagrams(projectPath).updateReferencedSchemas()
-            .catch(() => { return false; });
-        await snapshotUpdated(projectPath);
 
-        return referencedRefs(objects, schema);
-    };
-    const snapshotUpdated = async (projectPath: string): Promise<void> => {
-        msmProjects.refreshProject(projectPath);
-        objectDetails.refreshed();
-        await ModelerPanel.reload(projectDiagrams(projectPath));
+        return objects.map((object) => {
+            return { ...object, schema: known?.schema ?? schema };
+        });
     };
     /**
      * @param projectPath A project folder.
@@ -3083,10 +3095,7 @@ export const activate = (
     // an action of its own, and its schemas from the snapshot the MSM
     // Projects view keeps.
     const projectPageServices: IProjectPageServices = {
-        readProject: async (projectPath) => {
-            return projectContext(await (await msmApi())
-                .projectInformation(projectPath), projectPath);
-        },
+        readProject: readProjectContext,
         snapshot: (projectPath) => { return msmProjects.snapshot(projectPath); },
         onDidChangeProjects: (listener) => {
             return msmProjects.onDidChangeProject(listener);
@@ -3095,9 +3104,7 @@ export const activate = (
         onDidChangeDiagrams: (listener) => {
             return msmProjects.onDidChangeDiagrams(listener);
         },
-        openDiagram: (projectPath, name) => {
-            openProjectDiagram(projectPath, name);
-        },
+        openDiagram: openProjectDiagram,
         newDiagram: async (projectPath) => {
             // As from the project's row; the command reports its failures.
             await vscode.commands.executeCommand(MSM_DIAGRAM_COMMANDS.create,

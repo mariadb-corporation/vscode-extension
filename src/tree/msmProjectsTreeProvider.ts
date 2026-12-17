@@ -498,11 +498,13 @@ export class MsmProjectsTreeProvider
     public readonly onDidChangeProject = this.#onDidChangeProject.event;
 
     /**
-     * Fires with a project's folder when a diagram of it was saved from
-     * the viewer: its listing's figure count changed, nothing was read
-     * again.
+     * Fires when a project's diagram listing may have changed: with its
+     * folder where its reads were dropped or a diagram of it was saved
+     * from the viewer (the listing's figure count changed, nothing read
+     * again); with nothing where every project's reads were dropped.
      */
-    readonly #onDidChangeDiagrams = new vscode.EventEmitter<string>();
+    readonly #onDidChangeDiagrams =
+        new vscode.EventEmitter<string | undefined>();
     public readonly onDidChangeDiagrams = this.#onDidChangeDiagrams.event;
 
     /**
@@ -565,6 +567,7 @@ export class MsmProjectsTreeProvider
         this.#rest.clear();
         this.#diagrams.clear();
         this.relist();
+        this.#onDidChangeDiagrams.fire(undefined);
     }
 
     /**
@@ -632,6 +635,7 @@ export class MsmProjectsTreeProvider
         }
         this.#onDidChangeTreeData.fire(undefined);
         this.#onDidChangeProject.fire(projectPath);
+        this.#onDidChangeDiagrams.fire(projectPath);
     }
 
     /**

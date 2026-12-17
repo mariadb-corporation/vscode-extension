@@ -22,7 +22,12 @@ import type { IProjectDiagram }
     from "../../../../src/overview/project/projectProtocol.js";
 import { counted } from "../../../../src/text.js";
 import { CollapsibleSection } from "../CollapsibleSection.js";
-import { breakable, ListingNotes, type IListState } from "../instance/listing.js";
+import {
+    breakable,
+    ListingNotes,
+    loading,
+    type IListState,
+} from "../instance/listing.js";
 import { useSubPageMessages } from "../pages.js";
 import { ScrollFade } from "../ScrollFade.js";
 
@@ -87,7 +92,7 @@ export const DiagramsSection = (props: {
 }): preact.JSX.Element => {
     const { pageKey, reached, canCreate, collapsed, onToggle, send } = props;
     const [diagrams, setDiagrams] = useState<IListState<IProjectDiagram>>(
-        { filter: "", names: [], more: false, loading: true });
+        loading(""));
 
     useEffect(() => {
         if (reached !== undefined) {
@@ -97,11 +102,11 @@ export const DiagramsSection = (props: {
 
     useSubPageMessages(pageKey, (message) => {
         if (message.type === "diagrams") {
-            setDiagrams({ filter: "", names: message.diagrams, more: false,
-                loading: false });
+            setDiagrams({ ...loading(""), loading: false,
+                names: message.diagrams });
         } else if (message.type === "diagramsFailed") {
-            setDiagrams({ filter: "", names: [], more: false,
-                loading: false, error: message.message });
+            setDiagrams({ ...loading(""), loading: false,
+                error: message.message });
         }
     });
 

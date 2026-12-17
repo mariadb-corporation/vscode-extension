@@ -674,11 +674,13 @@ body.vscode-light .status-card {
 }
 
 .schema-icon:hover,
-.account-entry.schema-more:hover {
+.account-entry.schema-more:hover,
+.diagram-entry:hover {
     background: var(--vscode-list-hoverBackground);
 }
 
-.schema-icon:focus-visible {
+.schema-icon:focus-visible,
+.diagram-entry:focus-visible {
     outline: 1px solid var(--vscode-focusBorder);
     outline-offset: -1px;
 }
@@ -881,20 +883,6 @@ body.vscode-light .status-card {
     cursor: default;
 }
 
-/* A diagram of an MSM project: an account's look, opened on a click. */
-.diagram-entry {
-    cursor: pointer;
-}
-
-.diagram-entry:hover {
-    background: var(--vscode-list-hoverBackground);
-}
-
-.diagram-entry:focus-visible {
-    outline: 1px solid var(--vscode-focusBorder);
-    outline-offset: -1px;
-}
-
 /* A user's picture and a role's codicon, the same size. */
 .account-picture {
     flex: 0 0 32px;
@@ -947,7 +935,9 @@ body.vscode-light .status-card {
     color: var(--vscode-descriptionForeground);
 }
 
-.account-entry.schema-more {
+/* Load More, and an MSM project's diagram: an account's look, clicked. */
+.account-entry.schema-more,
+.diagram-entry {
     cursor: pointer;
 }
 

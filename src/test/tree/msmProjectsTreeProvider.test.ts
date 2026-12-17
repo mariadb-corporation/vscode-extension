@@ -679,7 +679,7 @@ describe("the MSM Projects view", () => {
 
             // A save draws the diagram as saved, without reading it again,
             // and says the project's diagrams changed.
-            const changed: string[] = [];
+            const changed: Array<string | undefined> = [];
             const listening = fake.tree.onDidChangeDiagrams((path) => {
                 changed.push(path);
             });

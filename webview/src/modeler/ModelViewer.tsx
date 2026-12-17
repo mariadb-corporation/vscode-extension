@@ -485,7 +485,8 @@ export const ModelViewer = (): JSX.Element => {
                 ? otherProjectDrop(dropped, shown.target) : undefined;
             if (typeof other === "object") {
                 setHint("");
-                post({ type: "referenceDrop", ...other, x, y });
+                post({ type: "referenceDrop", ...other,
+                    ...(point === undefined ? {} : { at: point }) });
 
                 return;
             }
@@ -852,9 +853,7 @@ export const ModelViewer = (): JSX.Element => {
                 }
 
                 case "placeObjects": {
-                    const point = message.at === undefined
-                        ? canvas.viewCenter()
-                        : canvas.pageAt(message.at.x, message.at.y);
+                    const point = message.at ?? canvas.viewCenter();
                     if (point !== undefined) {
                         loadedRef.current?.set.placeObjects(message.objects,
                             point);

@@ -22,6 +22,7 @@ import type {
     ModelerTarget,
     SchemaObjectPlace,
 } from "../modeler/modelerProtocol.js";
+import { sameName } from "../modeler/objectDiffMarks.js";
 import type { IMsmDependencyValues } from "./msmFields.js";
 
 /**
@@ -66,10 +67,8 @@ export const otherProjectDrop = (
     if (others.length === 0) {
         return undefined;
     }
-    const projects = new Set(others.map(({ projectPath }) => {
-        return projectPath;
-    }));
-    if (projects.size > 1) {
+    const [{ projectPath }] = others;
+    if (others.some((other) => { return other.projectPath !== projectPath; })) {
         return "Objects of one other MSM project at a time can be placed on "
             + "this diagram.";
     }
@@ -84,7 +83,7 @@ export const otherProjectDrop = (
             + "schema can be placed on this diagram.";
     }
 
-    return { projectPath: others[0].projectPath, objects };
+    return { projectPath, objects };
 };
 
 /**
@@ -98,24 +97,9 @@ export const dependencyOf = (
     dependencies: readonly IMsmDependencyValues[],
     schema: string,
 ): IMsmDependencyValues | undefined => {
-    const name = schema.toLowerCase();
-
     return dependencies.find((dependency) => {
-        return dependency.schema.toLowerCase() === name;
+        return sameName(dependency.schema, schema);
     });
-};
-
-/**
- * @param objects Objects of another project's schema.
- * @param schema That schema, as the diagram's project spells it.
- *
- * @returns Them as objects of a schema the project references.
- */
-export const referencedRefs = (
-    objects: readonly ISchemaObjectRef[],
-    schema: string,
-): ISchemaObjectRef[] => {
-    return objects.map((object) => { return { ...object, schema }; });
 };
 
 /**
