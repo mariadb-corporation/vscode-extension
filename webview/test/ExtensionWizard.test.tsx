@@ -38,6 +38,7 @@ const AUDIT: IMsmExtension = {
     targets: ["project", "schema", "table"],
     objects: { kinds: ["tables"], default: "all" },
     object: null,
+    diagram: null,
     parameters: [{ name: "row_id_type", type: "string", required: false,
         default: "UUID", caption: "Row id type",
         choices: ["UUID", "BIGINT", "VARCHAR(255)"] }],
@@ -189,15 +190,37 @@ describe("MSM Extension wizard", () => {
         expect(host.textContent).toContain("Prefix needs a value.");
     });
 
+    it("runs on a diagram with its selected figures, their tables ticked "
+        + "with the last run's", async () => {
+        const onDiagram = { ...AUDIT, targets: ["diagram"], diagram: {},
+            last_run: { objects: { tables: ["orders"] }, object: null,
+                diagram: { name: "Main" }, options: {} } };
+        await open({ extensions: [onDiagram], item: { kind: "diagram",
+            name: "Main", figures: ["f1"], objects: { tables: ["staff"] } },
+        itemLabel: "the diagram Main (1 figure selected)" });
+
+        expect(["orders", "customer", "staff"].map((name) => {
+            return box(name).checked;
+        })).toEqual([true, false, true]);
+        await click(button("Run"));
+        expect(runs()).toEqual([{ type: "run", extension: AUDIT.extension,
+            caption: AUDIT.caption,
+            selection: { objects: { tables: ["orders", "staff"] },
+                diagram: { name: "Main", figures: ["f1"] } },
+            options: { row_id_type: "UUID" } }]);
+    });
+
     it("shows what a run did, its files as links", async () => {
         await open();
         await send({ type: "result",
             message: "3 tables have audit triggers.", warnings: ["Check x."],
+            diagrams: ["Main"],
             files: [{ path: "/w/shop.msm.project/development/a.sql",
                 label: "development/a.sql" }] });
 
         expect(host.textContent).toContain("3 tables have audit triggers.");
         expect(host.textContent).toContain("Check x.");
+        expect(host.textContent).toContain("Diagrams changed: Main.");
         const link = host.querySelector<HTMLAnchorElement>(
             ".msm-extension-files a")!;
         expect(link.textContent).toBe("development/a.sql");

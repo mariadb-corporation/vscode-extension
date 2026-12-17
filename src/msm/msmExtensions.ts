@@ -20,7 +20,7 @@ import { isAbsolute } from "node:path";
 import * as vscode from "vscode";
 
 import { reportError } from "../errorMessages.js";
-import { errorText } from "../text.js";
+import { counted, errorText } from "../text.js";
 import type { IMsmApi, IMsmExtensionRun } from "../mcp/msmApi.js";
 import { msmToolArgs } from "../mcp/msmApi.js";
 import type { ISchemaDefinition } from "../modeler/modelFormat.js";
@@ -42,7 +42,11 @@ import {
     offeredFor,
 } from "./extensionWizard.js";
 import { DIFFED, MSM_PROJECT_CONTEXT } from "../tree/msmProjectsTreeProvider.js";
-import { objectContextValue, schemaContextValue } from "../tree/schemaTree.js";
+import {
+    diagramContextValue,
+    objectContextValue,
+    schemaContextValue,
+} from "../tree/schemaTree.js";
 import { msmAction, msmCall } from "./msmCommands.js";
 import { schemaOfFolder } from "./msmFields.js";
 import { projectRelative } from "./referenceRemoval.js";
@@ -58,7 +62,7 @@ import { projectRelative } from "./referenceRemoval.js";
  *
  * @returns The context values of the rows they are offered on, as the MSM
  *          Projects view builds them: a project's, its schema's (compared
- *          or not) and its objects' of those kinds. A referenced schema's
+ *          or not), its objects' of those kinds and its diagrams'. A referenced schema's
  *          rows have other values, so never get it.
  */
 export const extensionRowsOf = (targets: readonly string[]): string[] => {
@@ -72,6 +76,10 @@ export const extensionRowsOf = (targets: readonly string[]): string[] => {
                 const schema = schemaContextValue("mariadbMsm");
 
                 return [schema, `${schema}${DIFFED}`];
+            }
+
+            case "diagram": {
+                return [diagramContextValue("mariadbMsm")];
             }
 
             default: {
@@ -98,7 +106,10 @@ export interface IMsmExtensionsHost {
     log(message: string): void;
 }
 
-/** What the command is run on: a tree row, or a figure's object. */
+/**
+ * What the command is run on: a tree row, a figure's object, or a diagram
+ * with its selected figures.
+ */
 export interface IExtensionTarget {
     projectPath: string;
     item: IExtensionItem;
@@ -123,6 +134,13 @@ export const extensionTargetOf = (
             return row.project?.projectPath === undefined ? undefined
                 : { projectPath: row.project.projectPath,
                     item: { kind: "project" } };
+        }
+
+        case "diagram": {
+            return row.projectPath === undefined || row.name === undefined
+                ? undefined
+                : { projectPath: row.projectPath,
+                    item: { kind: "diagram", name: row.name, figures: [] } };
         }
 
         case "schema": {
@@ -172,6 +190,13 @@ const itemLabel = (item: IExtensionItem, schema: string): string => {
 
         case "schema": {
             return `the schema ${schema}`;
+        }
+
+        case "diagram": {
+            const count = item.figures?.length ?? 0;
+
+            return `the diagram ${item.name ?? ""}${count === 0 ? ""
+                : ` (${counted(count, "figure")} selected)`}`;
         }
 
         default: {
@@ -538,7 +563,8 @@ export class ExtensionWizardPanel
                 this.host.log(`The MSM extensions could not be read again: ${
                     errorText(error)}`);
             }
-            this.post({ type: "result", message: done.run.message, warnings: done.run.warnings,
+            this.post({ type: "result", message: done.run.message,
+                warnings: done.run.warnings, diagrams: done.run.diagrams,
                 files: done.files });
         } catch (error) {
             const text = errorText(error);

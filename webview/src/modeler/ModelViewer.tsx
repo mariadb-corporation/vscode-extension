@@ -1254,6 +1254,11 @@ export const ModelViewer = (): JSX.Element => {
                 const at = pointUnder(button, hostRef.current);
                 // A project's diagram is laid out by msm, which saves it.
                 const shown = loaded?.model.diagrams[diagramIndex]?.name;
+                // An MSM extension runs on a project's diagram, with the
+                // figures selected in it.
+                const extension = shown !== undefined
+                    && loaded?.target.kind === "project"
+                    && extensionTargetsRef.current.includes("diagram");
                 setMenu({
                     owner: { kind: "toolbar" },
                     items: [{
@@ -1263,12 +1268,24 @@ export const ModelViewer = (): JSX.Element => {
                     }, ...(editable && shown !== undefined ? [{
                         id: "layout",
                         caption: "Auto Layout...",
+                    }] : []), ...(extension ? [{
+                        id: "runExtension",
+                        caption: "Run MSM Extension...",
                     }] : [])],
                     x: at.x,
                     y: Math.max(0, at.y),
                     onCommand: (command) => {
                         if (command === "layout" && shown !== undefined) {
                             post({ type: "layoutDiagram", diagram: shown });
+                        }
+                        if (command === "runExtension" && loaded !== undefined
+                            && shown !== undefined) {
+                            const figures = selectedRef.current;
+                            post({ type: "runExtension", kind: "diagram",
+                                name: shown, figures,
+                                objects: objectsOfFigures(loaded.set.diagram,
+                                    figures, loaded.set.objects(),
+                                    loaded.model.schema) });
                         }
                         if (command === "margins") {
                             keepState({ margins: !marginsVisible });

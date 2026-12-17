@@ -437,9 +437,17 @@ describe("ModelerPanel", () => {
 
         webview.receive({ type: "runExtension", kind: "table",
             name: "orders" });
+        // A diagram, with its selected figures and their objects.
+        webview.receive({ type: "runExtension", kind: "diagram",
+            name: "Main", figures: ["f1"],
+            objects: [{ type: "table", name: "orders" }] });
         await flush();
-        expect(runs).toEqual([[{ kind: "project", projectPath: "/w/shop",
-            diagram: "Main" }, "table", "orders"]]);
+        const target = { kind: "project", projectPath: "/w/shop",
+            diagram: "Main" };
+        expect(runs).toEqual([
+            [target, { kind: "table", name: "orders" }],
+            [target, { kind: "diagram", name: "Main", figures: ["f1"],
+                objects: [{ type: "table", name: "orders" }] }]]);
 
         panel.dispose();
     });

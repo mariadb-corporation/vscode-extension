@@ -646,6 +646,7 @@ describe("the MSM Projects view", () => {
             const row = fake.tree.getTreeItem(rows[0]);
             expect(row.description).toBe("3 figures");
             expect(row.contextValue).toBe("mariadbMsmDiagram");
+            expect(extensionRowsOf(["diagram"])).toContain(row.contextValue);
             expect(icon(row)).toMatch(/\/light\/schemaDiagram\.svg$/u);
             // Its figures below it: a click expands it, so it has no
             // click command; its double-click is the two expands.

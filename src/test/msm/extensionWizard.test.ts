@@ -27,6 +27,7 @@ import {
     optionsOf,
     removalLine,
     removedBy,
+    selectedObjectsOf,
     selectionOf,
     ticked,
 } from "../../msm/extensionWizard.js";
@@ -40,6 +41,7 @@ const AUDIT: IMsmExtension = {
     targets: ["project", "schema", "table"],
     objects: { kinds: ["tables"], default: "all" },
     object: null,
+    diagram: null,
     parameters: [
         { name: "row_id_type", type: "string", required: false,
             default: "UUID", caption: "Row id type",
@@ -115,6 +117,34 @@ describe("MSM Extension wizard", () => {
         expect(selectionOf(AUDIT, selection, undefined))
             .toEqual({ objects: { tables: ["orders"] } });
         expect(selectionOf(AUDIT, { tables: [] }, undefined))
+            .toEqual({ objects: { tables: [] } });
+    });
+
+    it("starts on a diagram from the last run plus its selected figures' "
+        + "objects, and sends the diagram to one that takes it", () => {
+        // The project's own tables; a referenced schema's are not.
+        const objects = selectedObjectsOf([
+            { type: "table", name: "STAFF" }, { type: "view", name: "v" },
+            { type: "table", name: "staff", schema: "hr" },
+            { type: "table", name: "STAFF" }]);
+        expect(objects).toEqual({ tables: ["STAFF"], views: ["v"] });
+
+        const ran = { ...AUDIT, targets: ["diagram"], diagram: {},
+            last_run: { objects: { tables: ["orders"] }, object: null,
+                diagram: { name: "Main" }, options: {} } };
+        const item = { kind: "diagram", name: "Main", figures: ["f1", "f2"],
+            objects };
+        expect(initialSelection(ran, NAMES, item).selection)
+            .toEqual({ tables: ["orders", "staff"] });
+
+        const diagram = { name: "Main", figures: ["f1", "f2"] };
+        expect(selectionOf(ran, { tables: ["orders"] }, undefined, diagram))
+            .toEqual({ objects: { tables: ["orders"] }, diagram });
+        // A diagram's own: the diagram only.
+        expect(selectionOf({ ...ran, objects: null }, {}, undefined, diagram))
+            .toEqual({ diagram });
+        // One that takes no diagram is not given it.
+        expect(selectionOf(AUDIT, { tables: [] }, undefined, diagram))
             .toEqual({ objects: { tables: [] } });
     });
 

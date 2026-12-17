@@ -8,6 +8,13 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **MSM extensions on diagrams.** An MSM extension that works on a
+  diagram is offered by Run MSM Extension... in a project diagram's
+  toolbar menu and on its row in MSM Projects. From the diagram it runs
+  on the figures selected there, with their tables ticked in addition to
+  those of its last run; the result names the diagrams it changed. Needs
+  a MariaDB Shell whose MSM extensions can work on diagrams.
+
 - **Edit MSM Project confirms changes to the referenced schemas.** Where
   the Referenced Schemas tab removes a schema or gives one another
   source, saving first lists what goes with it, as Remove Referenced

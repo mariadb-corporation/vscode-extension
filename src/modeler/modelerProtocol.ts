@@ -282,8 +282,13 @@ export type ModelerWebviewMessage =
         objects: ISchemaObjectRef[]; at?: { x: number; y: number } }
     /** A table card's menu: Edit Table, in the table editor. */
     | { type: "editTable"; table: string }
-    /** Run MSM Extension... on a project's figure's object. */
-    | { type: "runExtension"; kind: string; name: string }
+    /**
+     * Run MSM Extension... on a project's figure's object (`kind` its
+     * kind), or on a diagram (`kind` `diagram`, `name` the diagram's) with
+     * its selected figures and the objects they show.
+     */
+    | { type: "runExtension"; kind: string; name: string; figures?: string[];
+        objects?: ISchemaObjectRef[] }
     /**
      * A REST object figure's menu: Edit REST Object, in the REST Object
      * dialog; its paths as Section 180 writes them.

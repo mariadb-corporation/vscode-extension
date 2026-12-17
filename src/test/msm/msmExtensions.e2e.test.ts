@@ -15,7 +15,7 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -28,6 +28,7 @@ import {
     offeredFor,
     removalLine,
     removedBy,
+    selectedObjectsOf,
     selectionOf,
 } from "../../msm/extensionWizard.js";
 import { MCP_SERVER_ARGS } from "../../shell/constants.js";
@@ -45,8 +46,9 @@ import { addToSection140, makeShellHome } from "./shellHome.js";
  *
  * The shell runs with a configuration home of its own, whose plugins are
  * a mariadb-shell-plugins checkout (MARIADB_SHELL_PLUGINS, else the one
- * next to this repository; an inherited MARIADB_SHELL_PLUGINS_PATH wins
- * over the home's plugins, so set it to the same checkout).
+ * next to this repository); an inherited MARIADB_SHELL_PLUGINS_PATH is
+ * searched after them. The diagram test adds a plugin of its own there,
+ * and needs a mariadb-shell-plugins with the `diagram` target.
  */
 
 const shell = process.env.MARIADB_SHELL_E2E;
@@ -152,5 +154,137 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
             const text = readFileSync(generated!, "utf8");
             expect(text).toContain("orders");
             expect(text).not.toMatch(/ON `?customer`?/u);
+        }, 180_000);
+    });
+
+/** A plugin of the test's: an MSM extension that works on a diagram. */
+const DIAGRAM_PLUGIN = `
+from mysqlsh.plugin_manager import plugin, plugin_function
+
+
+@plugin
+class msmE2eDiagram:
+    """Marks a diagram's selected figures."""
+
+
+@plugin_function(
+    "msmE2eDiagram.markFigures",
+    shell=True,
+    msm={
+        "caption": "Mark figures",
+        "targets": ["diagram"],
+        "objects": {"kinds": ["tables"], "default": "none"},
+        "diagram": {},
+    },
+)
+def mark_figures(schema_project_path, objects=None, diagram=None):
+    """Colors the selected figures of a diagram red.
+
+    Args:
+        schema_project_path (str): The project folder.
+        objects (dict): The tables ticked.
+        diagram (dict): The diagram, its selected figures and their objects.
+
+    Returns:
+        What it did.
+    """
+    from msm_plugin.lib import extension_api
+
+    seen = extension_api.get_diagram(schema_project_path, diagram["name"])
+    edits = [{"op": "set_figure", "figure": figure, "color": "#FF0000"}
+             for figure in diagram["figures"]]
+    extension_api.edit_diagram(schema_project_path, diagram["name"], edits,
+                               seen["hash"])
+    shown = sorted(diagram["objects"].get("tables", []))
+    ticked = sorted((objects or {}).get("tables", []))
+    return {"message": f"marked {len(edits)}: {shown}, ticked {ticked}"}
+`;
+
+const MARK = "msmE2eDiagram.markFigures";
+
+describe.runIf(shell !== undefined && lspBinary !== undefined)(
+    "MSM extensions on a diagram", () => {
+        let home: string;
+        let extension: IMcpConnection;
+        let msm: MsmApi;
+        let shop: string;
+
+        beforeAll(async () => {
+            const shellHome = makeShellHome("msm_ext_diagram_e2e_", shell!,
+                lspBinary!, true);
+            ({ home } = shellHome);
+            const plugin = join(shellHome.plugins, "msm_e2e_diagram_plugin");
+            mkdirSync(plugin);
+            writeFileSync(join(plugin, "init.py"), DIAGRAM_PLUGIN);
+            extension = await shellHome.open(MCP_SERVER_ARGS);
+            msm = new MsmApi(extension);
+            shop = await msm.createProject({ schemaName: "shop",
+                targetPath: shellHome.projects, enforceTargetPath: true,
+                copyrightHolder: "MariaDB plc", mcpAccess: true });
+            addToSection140(join(shop, "development", "shop_next.sql"),
+                TABLES);
+            await msm.updateSchemaDefinition(shop);
+            // Without tables: msm places every one of the schema's.
+            await extension.callTool("msm.edit_schema_diagram", {
+                action: "create", diagram: "Main", schema_project_path: shop });
+        }, 180_000);
+
+        afterAll(async () => {
+            await extension?.close();
+            rmSync(home, { recursive: true, force: true });
+        });
+
+        /** @returns The Main diagram's figures, as msm keeps them. */
+        const figures = async (): Promise<Array<{ id: string;
+            table?: string; color?: string }>> => {
+            // The snapshot comes with it, in a row of its own.
+            const row = (await msm.getSchemaDiagrams(shop, "Main"))
+                .find((entry) => { return entry.name === "Main"; });
+            const document = (typeof row!.document === "string"
+                ? JSON.parse(row!.document) : row!.document) as {
+                figures: Array<{ id: string; table?: string; color?: string }> };
+
+            return document.figures;
+        };
+
+        it("runs on the diagram's selected figures, which msm turns into "
+            + "their objects, and names the diagram it changed",
+        async () => {
+            const { extensions } = await msm.listExtensions(shop);
+            const mark = extensions.find((entry) => {
+                return entry.extension === MARK;
+            });
+            expect(mark).toMatchObject({ targets: ["diagram"], diagram: {} });
+            expect(offeredFor(extensions, "diagram")).toContain(mark);
+
+            const orders = (await figures()).find((figure) => {
+                return figure.table === "orders";
+            });
+            expect(orders).toBeDefined();
+            // As the viewer sends it: the figures and the objects they show.
+            const item = { kind: "diagram", name: "Main", figures: [orders!.id],
+                objects: selectedObjectsOf([{ type: "table", name: "orders" }]) };
+            const names = namesOf({ tables: [{ name: "orders" },
+                { name: "customer" }] } as never);
+            const start = initialSelection(mark!, names, item);
+            expect(start.selection).toEqual({ tables: ["orders"] });
+            const selection = selectionOf(mark!, start.selection, undefined,
+                { name: "Main", figures: item.figures });
+            expect(selection).toEqual({ objects: { tables: ["orders"] },
+                diagram: { name: "Main", figures: [orders!.id] } });
+
+            const run = await msm.runExtension(MARK, shop,
+                selection as { objects: { tables: string[] } }, {});
+            expect(run.message).toBe("marked 1: ['orders'], ticked ['orders']");
+            expect(run.diagrams).toEqual(["Main"]);
+            expect((await figures()).find((figure) => {
+                return figure.id === orders!.id;
+            })?.color).toBe("#FF0000");
+
+            // Only the diagram's name is kept, never its figures.
+            const { extensions: after } = await msm.listExtensions(shop);
+            expect(after.find((entry) => {
+                return entry.extension === MARK;
+            })?.last_run?.diagram).toEqual({ name: "Main" });
         }, 180_000);
     });

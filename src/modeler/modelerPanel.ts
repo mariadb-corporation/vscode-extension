@@ -115,8 +115,12 @@ export interface IModelerHost {
     editTable?(target: ModelerTarget, table: string): void;
     /** The targets the installed MSM extensions have. */
     extensionTargets?(): readonly string[];
-    /** Run MSM Extension... on an object of a project's figure. */
-    runExtension?(target: ModelerTarget, kind: string, name: string): void;
+    /**
+     * Run MSM Extension... on an object of a project's figure, or on a
+     * diagram with its selected figures and the objects they show.
+     */
+    runExtension?(target: ModelerTarget, item: { kind: string; name: string;
+        figures?: string[]; objects?: ISchemaObjectRef[] }): void;
     /** Opens a project's REST object in the REST Object dialog. */
     editRestObject?(target: ModelerTarget, object: IRestObjectPaths): void;
     /** How each diagram was last looked at, kept by VS Code. */
@@ -546,8 +550,9 @@ export class ModelerPanel {
             }
 
             case "runExtension": {
+                const { type: _type, ...item } = message;
                 this.host.runExtension?.(this.source.target(this.#diagram),
-                    message.kind, message.name);
+                    item);
                 break;
             }
 

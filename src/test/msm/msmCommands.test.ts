@@ -198,7 +198,8 @@ const setUp = (options: ISetUp = {}): IRecorded => {
         listExtensions: answer("listExtensions",
             { extensions: [], problems: [] }),
         runExtension: answer("runExtension",
-            { extension: "", message: "", files: [], warnings: [] }),
+            { extension: "", message: "", files: [], warnings: [],
+                diagrams: [] }),
         prepareRelease: answer("prepareRelease", [
             `${PROJECT}/releases/versions/sakila_1.0.1.sql`,
             `${PROJECT}/releases/updates/sakila_1.0.0_to_1.0.1.sql`,

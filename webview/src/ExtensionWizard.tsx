@@ -69,6 +69,7 @@ const KIND_CAPTIONS: Record<MsmExtensionKind, string> = {
 interface IRunResult {
     message: string;
     warnings: string[];
+    diagrams: string[];
     files: IExtensionFile[];
 }
 
@@ -234,8 +235,11 @@ export const ExtensionWizard = (): preact.JSX.Element => {
 
             return;
         }
+        const { item } = load;
         const selection = selectionOf(chosen.extension, chosen.selection,
-            chosen.object);
+            chosen.object, item.kind === "diagram" && item.name !== undefined
+                ? { name: item.name, figures: item.figures ?? [] }
+                : undefined);
         if ("problem" in selection) {
             setProblem(selection.problem);
 
@@ -560,6 +564,11 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                             return <li key={warning}>{warning}</li>;
                         })}
                     </ul>
+                )}
+                {shown.diagrams.length === 0 ? null : (
+                    <p class="note">
+                        {`Diagrams changed: ${shown.diagrams.join(", ")}.`}
+                    </p>
                 )}
                 {shown.files.length === 0 ? null : (
                     <>

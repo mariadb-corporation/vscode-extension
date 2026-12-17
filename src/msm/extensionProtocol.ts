@@ -58,6 +58,8 @@ export type ExtensionHostMessage =
         type: "result";
         message: string;
         warnings: string[];
+        /** The diagrams the run changed, by name. */
+        diagrams: string[];
         files: IExtensionFile[];
     };
 
