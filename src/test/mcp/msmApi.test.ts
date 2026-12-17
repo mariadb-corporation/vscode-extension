@@ -371,6 +371,8 @@ describe("MsmApi", () => {
         }), ...listing("msm.set_project_settings",
             ["schema_project_path", "settings", "preview"]) };
 
+        expect(await new MsmApi(current).canPreviewProjectSettings())
+            .toBe(true);
         expect(await new MsmApi(current).previewProjectSettings(PROJECT,
             settings)).toEqual({ removed_schemas: [removed],
             warnings: ["stale"] });

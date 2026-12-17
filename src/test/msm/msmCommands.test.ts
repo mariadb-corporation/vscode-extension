@@ -141,6 +141,8 @@ interface ISetUp {
     imported?: Partial<ITaskState>;
     /** What msm.set_project_settings' preview answers. */
     preview?: IMsmSettingsPreview;
+    /** Whether the shell has the preview; not recorded as a call. */
+    canPreview?: boolean;
 }
 
 /** A schema on a server, as msm.list_live_schema_objects lists it. */
@@ -222,6 +224,9 @@ const setUp = (options: ISetUp = {}): IRecorded => {
         setProjectSettings: answer("setProjectSettings", []),
         previewProjectSettings: answer("previewProjectSettings",
             options.preview ?? { removed_schemas: [], warnings: [] }),
+        canPreviewProjectSettings: () => {
+            return Promise.resolve(options.canPreview ?? false);
+        },
         onlineAlterDefaults: answer("onlineAlterDefaults",
             ONLINE_ALTER_DEFAULTS),
         onlineAlterTable: answer("onlineAlterTable",
@@ -1470,6 +1475,66 @@ describe("the MSM Projects list", () => {
                     { schema: "crm", project: "../crm/crm.msm.project" }],
                 checkReferences: true,
             }] }]);
+    });
+
+    it("confirms what msm says goes with the References tab's changes "
+        + "before anything is written", async () => {
+        const removed = { schema: "hr", origin: "project" as const,
+            project: "../hr.msm.project", diagrams: [{ name: "Main",
+                figures: ["hr.staff"], connections: 0 }], foreign_keys: [],
+            views: [] };
+        const listed = { schemaDependencies: ["world",
+            { schema: "hr", project: "../hr.msm.project" }] };
+        const recorded = setUp({ info: listed, canPreview: true,
+            preview: { removed_schemas: [removed],
+                warnings: ["world gets another source."] } });
+        await run(MSM_COMMANDS.edit, { kind: "project", project: LISTED });
+        const values = (await loaded()).values as IMsmEditValues;
+        recorded.calls.length = 0;
+        const changed = { ...values, dependencies: [{ schema: "world",
+            origin: "project" as const, project: "../world.msm.project" }] };
+        const written = { schemaDependencies: [
+            { schema: "world", project: "../world.msm.project" }] };
+
+        // Declined: asked, nothing written, the dialog says why.
+        await receive({ type: "submit", values: changed });
+        expect(recorded.calls).toEqual([
+            { name: "previewProjectSettings", args: [PROJECT, written] }]);
+        expect(warningMessageCalls.at(-1)?.message)
+            .toBe("Save the changes to sakila's referenced schemas?");
+        expect(JSON.stringify(warningMessageCalls.at(-1)?.items))
+            .toContain("world gets another source.");
+        expect(errorsPosted().at(-1)).toContain("Nothing was saved");
+
+        // Agreed: written.
+        recorded.calls.length = 0;
+        setWarningMessageAnswer("Save");
+        await receive({ type: "submit", values: changed });
+        expect(recorded.calls).toEqual([
+            { name: "previewProjectSettings", args: [PROJECT, written] },
+            { name: "setProjectSettings", args: [PROJECT, written] }]);
+    });
+
+    it("saves the References tab as before where msm names nothing, or "
+        + "the shell has no preview", async () => {
+        const listed = { schemaDependencies: ["world"] };
+        for (const canPreview of [true, false]) {
+            const recorded = setUp({ info: listed, canPreview });
+            await run(MSM_COMMANDS.edit, { kind: "project",
+                project: LISTED });
+            const values = (await loaded()).values as IMsmEditValues;
+            recorded.calls.length = 0;
+            const asked = warningMessageCalls.length;
+
+            await receive({ type: "submit", values: { ...values,
+                dependencies: [...values.dependencies,
+                    { schema: "crm", origin: "file", project: "" }] } });
+
+            expect(recorded.calls.map((call) => { return call.name; }))
+                .toEqual([...canPreview ? ["previewProjectSettings"] : [],
+                    "setProjectSettings"]);
+            expect(warningMessageCalls).toHaveLength(asked);
+        }
     });
 
     it("links another project as a referenced schema, as Link Project... "

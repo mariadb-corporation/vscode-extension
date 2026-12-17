@@ -26,7 +26,10 @@ import {
     type IDiagramDocument,
 } from "../../modeler/modelFormat.js";
 import type { IMcpConnection } from "../../mcp/session.js";
-import { removalQuestion } from "../../msm/referenceRemoval.js";
+import {
+    referencesQuestion,
+    removalQuestion,
+} from "../../msm/referenceRemoval.js";
 import { MCP_SERVER_ARGS } from "../../shell/constants.js";
 import { addToSection140, makeShellHome } from "./shellHome.js";
 
@@ -119,6 +122,26 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
                     ? name : `${figure.schema}.${name}`;
             }).sort();
         };
+
+        it("warns, writing nothing, where a schema would get another "
+            + "source", async () => {
+            const settings = { schemaDependencies: [
+                { schema: "hr", project: "../hr.msm.project" },
+                { schema: "crm", project: "../hr.msm.project" }] };
+
+            const preview = await msm.previewProjectSettings(shop, settings);
+            // crm's stored file goes; the figures follow the new source.
+            expect(preview.removed_schemas).toMatchObject([
+                { schema: "crm", origin: "file", file: crmFile }]);
+            expect(preview.warnings.join(" ")).toContain("`Main`");
+            const detail = referencesQuestion("shop", shop, ["hr", "crm"],
+                preview)?.detail;
+            expect(detail).toContain("crm gets another source:\n• The "
+                + "stored reference's file development/references/crm.sql "
+                + "is deleted.");
+            expect(detail).toContain("msm warns:");
+            expect(existsSync(crmFile)).toBe(true);
+        }, 180_000);
 
         it("names what goes with a linked project's schema, then drops its "
             + "figures", async () => {
