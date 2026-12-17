@@ -454,6 +454,7 @@ describe("activate", () => {
             "mariadb.msm.refreshSchemaReference",
             "mariadb.msm.removeFromProjects",
             "mariadb.msm.removeProjectFolder",
+            "mariadb.msm.removeReferencedSchema",
             "mariadb.msm.renameProjectFolder",
             "mariadb.msm.renameSchema",
             "mariadb.msm.renameSchemaDiagram",

@@ -1410,6 +1410,11 @@
         "category": "MariaDB"
       },
       {
+        "command": "mariadb.msm.removeReferencedSchema",
+        "title": "Remove Referenced Schema...",
+        "category": "MariaDB"
+      },
+      {
         "command": "mariadb.msm.compareSchema",
         "title": "Compare With...",
         "category": "MariaDB"
@@ -2530,6 +2535,11 @@
           "group": "1_diff@1"
         },
         {
+          "command": "mariadb.msm.removeReferencedSchema",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmRefSchema\\.(stored|linked)(\\.diffed)?$/",
+          "group": "9_delete@0"
+        },
+        {
           "command": "mariadb.msm.openSchemaDiagram",
           "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmDiagrams?$/",
           "group": "inline@1"
@@ -3045,6 +3055,10 @@
         },
         {
           "command": "mariadb.msm.refreshSchemaReference",
+          "when": "false"
+        },
+        {
+          "command": "mariadb.msm.removeReferencedSchema",
           "when": "false"
         },
         {

@@ -71,6 +71,7 @@ import {
 import { sameName } from "./modeler/objectDiffMarks.js";
 import { MsmLinkHandler, notAProject } from "./msm/msmLinks.js";
 import { dependencyOf, linkQuestion } from "./msm/referenceDrop.js";
+import { MSM_REMOVE_REFERENCE_COMMAND } from "./msm/referenceRemoval.js";
 import { ReferenceImport } from "./msm/referenceImport.js";
 import { ProjectDiffs, type IDiffBasis } from "./msm/projectDiffs.js";
 import { SchemaCompare } from "./msm/schemaCompare.js";
@@ -2480,6 +2481,24 @@ export const activate = (
                     openProjectDiagram(projectPath, name);
                 } catch (error) {
                     reportError(log, error, "create the schema diagram");
+                }
+            }),
+        // Remove Referenced Schema...: what goes with it listed upfront,
+        // then the project shown again without it.
+        vscode.commands.registerCommand(MSM_REMOVE_REFERENCE_COMMAND,
+            async (node?: MsmProjectsNode) => {
+                if (node?.kind !== "schema" || node.referenced === undefined) {
+                    return;
+                }
+                const { projectPath, schema } = node;
+                try {
+                    if (await msmCommands.removeReference(
+                        await readProjectContext(projectPath), schema)) {
+                        projectDiffs.clear(projectPath, schema);
+                        await snapshotUpdated(projectPath);
+                    }
+                } catch (error) {
+                    reportError(log, error, "remove the referenced schema");
                 }
             }),
         vscode.commands.registerCommand(MSM_SCHEMA_COMMANDS.rename,

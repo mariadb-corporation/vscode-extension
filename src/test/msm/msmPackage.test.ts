@@ -29,6 +29,7 @@ import {
 import { MRS_ADD_OBJECT_COMMANDS } from "../../mrs/mrsCommands.js";
 import { MSM_NAVIGATION_COMMANDS } from "../../msm/projectNavigation.js";
 import { MSM_REFERENCE_COMMANDS } from "../../msm/referenceImport.js";
+import { MSM_REMOVE_REFERENCE_COMMAND } from "../../msm/referenceRemoval.js";
 import { MSM_COMPARE_COMMANDS } from "../../msm/schemaCompare.js";
 import { MSM_FOLDER_COMMANDS } from "../../msm/msmProjectsCommands.js";
 import {
@@ -182,7 +183,7 @@ describe("the MariaDB Schema Management menu", () => {
             ...Object.values(MSM_TEMPLATE_COMMANDS),
             ...Object.values(MSM_REFERENCE_COMMANDS),
             ...Object.values(MSM_COMPARE_COMMANDS), MSM_IMPORT_COMMAND,
-            MSM_ROW_CLICK_COMMAND];
+            MSM_ROW_CLICK_COMMAND, MSM_REMOVE_REFERENCE_COMMAND];
         expect(commands.filter((entry) => {
             return entry.command.startsWith("mariadb.msm.");
         }).map((entry) => { return entry.command; }).sort())
@@ -379,16 +380,17 @@ describe("the MSM Projects view's menus", () => {
         }
         // A stored reference is refreshed from a server; a linked
         // project's schema is changed in that project.
-        // Both are compared with a server.
+        // Both are compared with a server, and removed from the project.
         expect(onRow("mariadbMsmRefSchema.stored", false)).toEqual([
             MSM_REFERENCE_COMMANDS.refresh, MSM_COMPARE_COMMANDS.compare,
+            MSM_REMOVE_REFERENCE_COMMAND,
             MSM_NAVIGATION_COMMANDS.openDefinition]);
         expect(onRow("mariadbMsmRefSchema.linked", false)).toEqual([
-            MSM_COMPARE_COMMANDS.compare,
+            MSM_COMPARE_COMMANDS.compare, MSM_REMOVE_REFERENCE_COMMAND,
             MSM_NAVIGATION_COMMANDS.openDefinition]);
         expect(onRow("mariadbMsmRefSchema.stored.diffed", false)).toEqual([
             MSM_REFERENCE_COMMANDS.refresh, MSM_COMPARE_COMMANDS.compare,
-            MSM_COMPARE_COMMANDS.clear,
+            MSM_COMPARE_COMMANDS.clear, MSM_REMOVE_REFERENCE_COMMAND,
             MSM_NAVIGATION_COMMANDS.openDefinition]);
         expect(onRow("mariadbMsmRefSchema.linked.diffed", true))
             .toEqual([MSM_NAVIGATION_COMMANDS.openDefinition]);

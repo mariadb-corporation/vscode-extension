@@ -146,6 +146,11 @@ change belongs to up to date, and this table with it.
   the floor since extension 26.12.1, is the first to ship them; an older
   shell gets the Update the MariaDB Shell message (see
   [`context/object-scripts.md`](context/object-scripts.md)).
+- Remove Referenced Schema needs `preview` on `msm.set_project_settings`
+  and msm's cleanup of diagrams and the stored file in the real call
+  (mariadb-shell-plugins #214); a shell without it gets the Update the
+  MariaDB Shell message (see
+  [`context/object-details.md`](context/object-details.md)).
 - The result grid edits every value as text; there is no type-aware editor
   (date picker, BLOB viewer) yet. Its cell menu has Save / Load Value and
   Set Field to Null only - none of the MySQL Shell's Copy items.

@@ -16,7 +16,7 @@
  */
 
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
 
 import * as vscode from "vscode";
 
@@ -92,6 +92,12 @@ import type { ITaskStarted, ITaskState } from "../mcp/taskApi.js";
 import type { IFollowOptions } from "../util/taskMonitor.js";
 import { pickFolder } from "../webview/dialogPanel.js";
 import type { IMsmOpenMessage } from "./msmProtocol.js";
+import {
+    projectRelative,
+    REMOVE_REFERENCE,
+    removalQuestion,
+} from "./referenceRemoval.js";
+import { sameName } from "../modeler/objectDiffMarks.js";
 import {
     msmFolderOf,
     type MsmProjectsNode,
@@ -552,9 +558,30 @@ const storedDependencies = (
         }
         const folder = dependency.project.trim();
 
-        return { schema, project: isAbsolute(folder)
-            ? relative(projectPath, folder).split(sep).join("/") : folder };
+        return { schema, project: projectRelative(projectPath, folder) };
     });
+};
+
+/**
+ * @param project The project.
+ * @param schema One of its referenced schemas.
+ *
+ * @returns Its referenced schemas without that one; throws where it
+ *          references no such schema.
+ */
+const withoutReference = (
+    project: IMsmProjectContext,
+    schema: string,
+): IMsmDependencyValues[] => {
+    const kept = project.dependencies.filter((dependency) => {
+        return !sameName(dependency.schema, schema);
+    });
+    if (kept.length === project.dependencies.length) {
+        throw new Error(`The MSM project ${project.schemaName} references `
+            + `no schema ${schema}.`);
+    }
+
+    return kept;
 };
 
 /**
@@ -879,19 +906,84 @@ export class MsmCommands {
         if (problem !== undefined) {
             throw new Error(problem.message);
         }
+        await this.#writeDependencies(project, dependencies, {
+            doing: `Linking ${schema} to MSM project ${project.schemaName}`,
+            done: `Linked ${schema} to MSM project ${project.schemaName}`,
+        });
+    }
+
+    /**
+     * Writes a project's referenced schemas (msm.set_project_settings), in
+     * one action of the General Actions tab.
+     *
+     * @param project The project.
+     * @param dependencies The whole new list.
+     * @param words The action's texts.
+     * @param words.doing While it runs.
+     * @param words.done Once done.
+     */
+    async #writeDependencies(
+        project: IMsmProjectContext,
+        dependencies: readonly IMsmDependencyValues[],
+        words: { doing: string; done: string },
+    ): Promise<void> {
         const { projectPath } = project;
         const settings: IMsmProjectSettings = {
             schemaDependencies: storedDependencies(projectPath, dependencies),
         };
-        await msmAction(this.host, {
-            doing: `Linking ${schema} to MSM project ${project.schemaName}`,
-            done: `Linked ${schema} to MSM project ${project.schemaName}`,
-        }, msmCall("msm.set_project_settings",
+        await msmAction(this.host, words, msmCall("msm.set_project_settings",
             msmToolArgs.setProjectSettings(projectPath, settings)),
         async () => {
             return (await this.host.msmApi()).setProjectSettings(projectPath,
                 settings);
         }, () => { return projectPath; });
+    }
+
+    /**
+     * Remove Referenced Schema...: takes a schema out of the project's
+     * `schemaDependencies` once the user agreed to what msm says goes with
+     * it (msm.set_project_settings' preview, listed upfront in the
+     * confirmation), written in one action of the General Actions tab. msm
+     * drops the schema's figures from the diagrams and deletes a stored
+     * reference's file in that write; the caller shows the project again.
+     *
+     * @param project The project, as just read.
+     * @param schema The referenced schema.
+     *
+     * @returns Whether it was removed: not where the user declined.
+     */
+    public async removeReference(
+        project: IMsmProjectContext,
+        schema: string,
+    ): Promise<boolean> {
+        const { projectPath } = project;
+        const settings: IMsmProjectSettings = {
+            schemaDependencies: storedDependencies(projectPath,
+                withoutReference(project, schema)),
+        };
+        const api = await this.host.msmApi();
+        const preview = await api.previewProjectSettings(projectPath,
+            settings);
+        const { message, detail } = removalQuestion(schema,
+            project.schemaName, projectPath,
+            preview.removed_schemas.find((removed) => {
+                return sameName(removed.schema, schema);
+            }), preview.warnings);
+        if (await vscode.window.showWarningMessage(message,
+            { modal: true, detail }, REMOVE_REFERENCE) !== REMOVE_REFERENCE) {
+            return false;
+        }
+        // Read again, as a drop does after its question: a change made
+        // meanwhile (Edit MSM Project, a drop, outside VS Code) is kept,
+        // only this schema taken out.
+        const now = projectContext(await api.projectInformation(projectPath),
+            projectPath);
+        await this.#writeDependencies(now, withoutReference(now, schema), {
+            doing: `Removing ${schema} from MSM project ${project.schemaName}`,
+            done: `Removed ${schema} from MSM project ${project.schemaName}`,
+        });
+
+        return true;
     }
 
     /**

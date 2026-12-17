@@ -82,6 +82,21 @@ const failure = (message: string): IToolResult => {
     return { content: [{ type: "text", text: message }], isError: true };
 };
 
+/**
+ * @param tool A tool.
+ * @param args The arguments its input schema lists.
+ *
+ * @returns A caller's listTools answering that tool alone.
+ */
+const listing = (
+    tool: string,
+    args: string[],
+): Pick<IToolCaller, "listTools"> => {
+    return { listTools: () => {
+        return Promise.resolve([{ name: tool, arguments: args }]);
+    } };
+};
+
 const createCaller = (
     answers: Record<string, IToolResult
         | ((args: Record<string, unknown>) => IToolResult)> = {},
@@ -294,10 +309,8 @@ describe("MsmApi", () => {
         + "deploy unchecked", async () => {
         const withArguments = (args: string[]): IToolCaller
             & { calls: ICall[] } => {
-            return { ...createCaller(), listTools: () => {
-                return Promise.resolve([{ name: "msm.deploy_schema",
-                    arguments: args }]);
-            } };
+            return { ...createCaller(), ...listing("msm.deploy_schema",
+                args) };
         };
         const options = { projectPath: PROJECT, connectionId: "c1" };
 
@@ -324,15 +337,10 @@ describe("MsmApi", () => {
         + "would make the whole snapshot", async () => {
         const answered = { files: ["/work/shop/development/"
             + "schema_definition.json"], warnings: [] };
-        const listing = (args: string[]): Pick<IToolCaller, "listTools"> => {
-            return { listTools: () => {
-                return Promise.resolve([{
-                    name: "msm.update_schema_definition", arguments: args }]);
-            } };
-        };
         const current = { ...createCaller({
             "msm.update_schema_definition": structured(answered),
-        }), ...listing(["schema_project_path", "references_only"]) };
+        }), ...listing("msm.update_schema_definition",
+            ["schema_project_path", "references_only"]) };
 
         expect(await new MsmApi(current).updateReferencedSchemas(PROJECT))
             .toEqual(answered.files);
@@ -341,10 +349,49 @@ describe("MsmApi", () => {
 
         // A shell before the option would drop it.
         const old = { ...createCaller(),
-            ...listing(["schema_project_path"]) };
+            ...listing("msm.update_schema_definition",
+                ["schema_project_path"]) };
         await expect(new MsmApi(old).updateReferencedSchemas(PROJECT))
             .rejects.toThrow("cannot read again only the referenced schemas");
         expect(old.calls).toHaveLength(0);
+    });
+
+    it("asks what a settings change removes, and refuses a shell that "
+        + "would make the change", async () => {
+        const removed = { schema: "hr", origin: "file", file:
+            "/work/shop/development/references/hr.sql", diagrams: [
+                { name: "Main", figures: ["hr.staff"], connections: 1 }],
+            foreign_keys: [{ table: "orders", name: "fk_staff",
+                references: { schema: "hr", table: "staff" } }],
+            views: [{ name: "staff_orders" }] };
+        const settings = { schemaDependencies: [] };
+        const current = { ...createCaller({
+            "msm.set_project_settings": structured(
+                { removed_schemas: [removed], warnings: ["stale"] }),
+        }), ...listing("msm.set_project_settings",
+            ["schema_project_path", "settings", "preview"]) };
+
+        expect(await new MsmApi(current).previewProjectSettings(PROJECT,
+            settings)).toEqual({ removed_schemas: [removed],
+            warnings: ["stale"] });
+        expect(current.calls).toEqual([{ name: "msm.set_project_settings",
+            args: { schema_project_path: PROJECT, settings, preview: true } }]);
+
+        // A shell before the option would drop it, and write.
+        const old = { ...createCaller(),
+            ...listing("msm.set_project_settings",
+                ["schema_project_path", "settings"]) };
+        await expect(new MsmApi(old).previewProjectSettings(PROJECT,
+            settings)).rejects.toThrow("Update the MariaDB Shell");
+        expect(old.calls).toHaveLength(0);
+
+        // Where the listing cannot say, it is not risked either.
+        for (const unsure of [createCaller(), { ...createCaller(),
+            ...listing("msm.get_project_information", []) }]) {
+            await expect(new MsmApi(unsure).previewProjectSettings(PROJECT,
+                settings)).rejects.toThrow("Update the MariaDB Shell");
+            expect(unsure.calls).toHaveLength(0);
+        }
     });
 
     it("writes a project service's REST client SDK, with the time an SDK "
