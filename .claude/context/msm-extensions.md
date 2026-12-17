@@ -126,9 +126,9 @@ shows and nobody is asked to update.
   matching (`spelled`, lower-case) are worked out by the extension, not
   msm: `msm.run_extension` has no `preview`. The warning is a guess for
   an extension whose output is not per object, and must follow msm's
-  name rule (`_checked_objects`) if it changes. The fix is a `preview` on
-  `msm.run_extension` (as `set_project_settings` has for Remove
-  Referenced Schema), asked of mariadb-shell-plugins first.
+  name rule (`_checked_objects`) if it changes. A `preview` on
+  `msm.run_extension` (a dry run through `extension_api`) was considered
+  and decided against: the wizard keeps its own guess.
 - `package.json` has two menu entries per target (18). One context key
   holding the covered rows' context values (`viewItem in ...`) would make
   it one entry per menu.
