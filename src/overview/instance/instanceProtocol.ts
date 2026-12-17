@@ -115,6 +115,11 @@ export interface ISchemasMessage extends ISchemasListing, IBatchMessage {
      * their objects read only.
      */
     referenced?: string[];
+    /**
+     * Those of `referenced` msm could not read where they are kept, with
+     * why: their objects are those msm had.
+     */
+    unreadable?: Record<string, string>;
 }
 
 /** The schemas could not be listed: why, and the batch asked for. */

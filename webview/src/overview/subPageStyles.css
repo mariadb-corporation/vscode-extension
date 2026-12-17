@@ -959,6 +959,12 @@ body.vscode-light .status-card {
     color: var(--vscode-errorForeground);
 }
 
+/* A referenced schema msm could not read: above its objects, and its icon. */
+.schema-unreadable .codicon,
+.schema-icon-picture.codicon-warning {
+    color: var(--vscode-editorWarning-foreground);
+}
+
 /* A listing's last entry, as the others are drawn: Load More. */
 .schema-more {
     color: var(--vscode-textLink-foreground);

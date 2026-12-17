@@ -139,11 +139,15 @@ const openProjectPage = async (): Promise<void> => {
     await sendPage({ type: "projectInfo", project: PROJECT });
 };
 
-/** Answers the page's first listing: the project's schema and two more. */
+/**
+ * Answers the page's first listing: the project's schema and two more,
+ * one of them msm could not read.
+ */
 const listSchemas = async (): Promise<void> => {
     await sendPage({ type: "schemas", filter: "", offset: 0,
         names: ["shop", "sakila", "hr"], more: false, pageSize: 50,
-        system: [], referenced: ["sakila", "hr"] });
+        system: [], referenced: ["sakila", "hr"],
+        unreadable: { hr: "The folder ../hr.msm.project is gone." } });
 };
 
 beforeEach(() => {
@@ -357,21 +361,19 @@ describe("The MSM Project page's Schemas section", () => {
     });
 
     it("draws a referenced schema with a link, opened as the project's "
-        + "is, its objects shown and not edited", async () => {
+        + "is", async () => {
         await mount();
         await openProjectPage();
         await listSchemas();
 
         expect(iconOf("shop")!.querySelector(".overview-icon-schema"))
             .not.toBeNull();
-        for (const name of ["sakila", "hr"]) {
-            const icon = iconOf(name)!;
-            expect(icon.querySelector(".codicon-link")).not.toBeNull();
-            expect(icon.querySelector(".overview-icon-schema")).toBeNull();
-            expect((icon as HTMLElement).dataset.tooltip)
-                .toBe(`${name} (referenced schema)`);
-            expect(icon.hasAttribute("aria-disabled")).toBe(false);
-        }
+        const sakila = iconOf("sakila")!;
+        expect(sakila.querySelector(".codicon-link")).not.toBeNull();
+        expect(sakila.querySelector(".overview-icon-schema")).toBeNull();
+        expect((sakila as HTMLElement).dataset.tooltip)
+            .toBe("sakila (referenced schema)");
+        expect(sakila.hasAttribute("aria-disabled")).toBe(false);
 
         // A click opens it in place of the project's schema, and lists
         // its tables.
@@ -385,6 +387,52 @@ describe("The MSM Project page's Schemas section", () => {
             .toBe("true");
         expect(host.querySelector(".schema-panel")
             ?.getAttribute("aria-label")).toBe("sakila");
+    });
+
+    it("warns of a referenced schema msm could not read, on its icon and "
+        + "above its objects", async () => {
+        await mount();
+        await openProjectPage();
+        await listSchemas();
+
+        const hr = iconOf("hr")!;
+        expect(hr.querySelector(".codicon-warning")).not.toBeNull();
+        expect(hr.querySelector(".codicon-link")).toBeNull();
+        expect((hr as HTMLElement).dataset.tooltip).toBe("hr (referenced "
+            + "schema, could not be read): The folder ../hr.msm.project is "
+            + "gone.");
+        // The project's own schema, opened first, has no note.
+        expect(host.querySelector(".schema-unreadable")).toBeNull();
+
+        await click(hr);
+        expect(host.querySelector(".schema-panel .schema-unreadable")
+            ?.textContent?.trim()).toBe("msm could not read these objects "
+            + "where they are kept, so they are those it had: The folder "
+            + "../hr.msm.project is gone.");
+        await click(iconOf("sakila"));
+        expect(host.querySelector(".schema-unreadable")).toBeNull();
+    });
+
+    it("edits a referenced schema's table, as Object Details' header "
+        + "does", async () => {
+        await mount();
+        await openProjectPage();
+        await listSchemas();
+        await click(iconOf("sakila"));
+        await sendPage({ type: "objects", schema: "sakila",
+            objectType: "table", filter: "", offset: 0, names: ["film"],
+            more: false, pageSize: 50 });
+
+        const film = objectOf("film")!;
+        expect([...film.querySelectorAll(".schema-object-action")]
+            .map((action) => { return action.getAttribute("aria-label"); }))
+            .toEqual(["Edit Table... film"]);
+        posted.length = 0;
+        await click(film.querySelector(".schema-object-action"));
+        expect(sent()).toEqual([
+            { type: "objectAction", action: "editTable", schema: "sakila",
+                name: "film" },
+        ]);
     });
 
     it("adds and edits no schema: they are the project's", async () => {

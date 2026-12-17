@@ -36,6 +36,11 @@ export interface IProjectSchema {
     name: string;
     /** Whether the project only references it: something else deploys it. */
     referenced: boolean;
+    /**
+     * Why msm could not read a referenced schema where it is kept: its
+     * objects are then those msm had.
+     */
+    error?: string;
 }
 
 /**
@@ -52,7 +57,8 @@ export const projectSchemas = (
     return [
         { name: schemaName, referenced: false },
         ...(definition?.referenced_schemas ?? []).map((entry) => {
-            return { name: entry.name, referenced: true };
+            return { name: entry.name, referenced: true,
+                ...(entry.error === undefined ? {} : { error: entry.error }) };
         }),
     ];
 };

@@ -96,18 +96,22 @@ export interface IProjectPageServices {
         reference?: string): void;
     /**
      * Does what an object's hover button says: edits a table of the
-     * project's schema.
+     * project's schema, or of a schema it references where that table is
+     * kept.
      *
      * @param projectPath The project folder.
-     * @param schema The project's schema.
+     * @param schema The table's schema.
      * @param name The table.
      * @param action What to do.
+     * @param reference The schema it is of, where that is one the project
+     *                  references; left out for the project's own.
      */
     objectAction(
         projectPath: string,
         schema: string,
         name: string,
         action: DetailsAction,
+        reference?: string,
     ): void;
     /** How many schemas and objects a batch holds: the views' settings. */
     readonly pageSizes: { schemas(): number; objects(): number };
@@ -196,6 +200,11 @@ export class ProjectPageController implements IOverviewSubPage {
                         referenced: batch.names.filter((schema) => {
                             return schema.referenced;
                         }).map((schema) => { return schema.name; }),
+                        unreadable: Object.fromEntries(batch.names
+                            .flatMap((schema) => {
+                                return schema.error === undefined ? []
+                                    : [[schema.name, schema.error]];
+                            })),
                     };
                 }, (error) => {
                     return { type: "schemasFailed", filter, offset,
@@ -230,9 +239,6 @@ export class ProjectPageController implements IOverviewSubPage {
                 break;
             }
 
-            // A referenced schema's objects are shown, not edited from
-            // here: they are kept in a stored reference or another
-            // project.
             case "showObject": {
                 const own = this.#project?.schemaName;
                 if (own === undefined) {
@@ -248,10 +254,21 @@ export class ProjectPageController implements IOverviewSubPage {
                 break;
             }
 
+            // A referenced schema's table is edited where it is kept: its
+            // stored reference, or the project it links.
             case "objectAction": {
-                if (message.schema === this.#project?.schemaName) {
+                const own = this.#project?.schemaName;
+                if (own === undefined) {
+                    break;
+                }
+                if (message.schema === own) {
                     services.objectAction(projectPath, message.schema,
                         message.name, message.action);
+                } else {
+                    // The host refuses a schema the project does not
+                    // reference.
+                    services.objectAction(projectPath, message.schema,
+                        message.name, message.action, message.schema);
                 }
                 break;
             }
