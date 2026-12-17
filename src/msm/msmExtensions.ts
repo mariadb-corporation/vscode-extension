@@ -23,7 +23,11 @@ import { reportError } from "../errorMessages.js";
 import { counted, errorText } from "../text.js";
 import type { IMsmApi, IMsmExtensionRun } from "../mcp/msmApi.js";
 import { msmToolArgs } from "../mcp/msmApi.js";
-import type { ISchemaDefinition } from "../modeler/modelFormat.js";
+import {
+    documentOf,
+    type IDiagramDocument,
+    type ISchemaDefinition,
+} from "../modeler/modelFormat.js";
 import type { ActionPutter } from "../restd/actionGroup.js";
 import { DialogPanel } from "../webview/dialogPanel.js";
 import { buildWebviewHtml } from "../webview/html.js";
@@ -332,13 +336,60 @@ export class MsmExtensions implements vscode.Disposable {
 
             return;
         }
+        // What it is on now: a run can take a diagram's figures away.
+        let current = target;
         ExtensionWizardPanel.show(this.host.extensionUri, load, {
-            load: () => { return this.#load(target); },
-            run: (message) => {
-                return this.#run(target.projectPath, load.schema, message);
+            load: () => { return this.#load(current); },
+            run: async (message) => {
+                const done = await this.#run(target.projectPath, load.schema,
+                    message);
+                const { item } = current;
+                if (done !== undefined && item.kind === "diagram"
+                    && item.name !== undefined
+                    && done.run.diagrams.includes(item.name)) {
+                    current = { ...current, item: {
+                        ...item, figures: await this.#figuresLeft(
+                            target.projectPath, item.name, item.figures ?? []),
+                    } };
+                }
+
+                return done;
             },
             log: this.host.log,
         });
+    }
+
+    /**
+     * @param projectPath The project folder.
+     * @param diagram A diagram a run changed.
+     * @param figures Its figures the wizard was opened on.
+     *
+     * @returns Those of them the diagram still has; all of them where it
+     *          cannot be read, as msm drops the others with a warning.
+     */
+    async #figuresLeft(projectPath: string, diagram: string,
+        figures: string[]): Promise<string[]> {
+        if (figures.length === 0) {
+            return figures;
+        }
+        try {
+            // The snapshot comes with it, in a row of its own.
+            const row = (await (await this.host.msmApi())
+                .getSchemaDiagrams(projectPath, diagram))
+                .find((entry) => { return entry.name === diagram; });
+            if (row === undefined) {
+                return [];
+            }
+            const ids = new Set((documentOf(row) as unknown as IDiagramDocument)
+                .figures.map((figure) => { return figure.id; }));
+
+            return figures.filter((id) => { return ids.has(id); });
+        } catch (error) {
+            this.host.log(`The diagram ${diagram} could not be read again: ${
+                errorText(error)}`);
+
+            return figures;
+        }
     }
 
     /**

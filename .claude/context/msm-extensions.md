@@ -96,11 +96,14 @@ shows and nobody is asked to update.
 - A diagram: its row in MSM Projects (`mariadbMsmDiagram`, no figures
   selected) and, on a project's diagram, the toolbar menu's Run MSM
   Extension... where an extension targets `diagram`. The viewer posts
-  `runExtension {kind: "diagram", name, figures, objects}`, the objects
-  the selected figures show (`objectsOfFigures`); the host keeps the
-  project's own of them by kind (`selectedObjectsOf`). The whole
-  project's panel reloads after a run anyway, so the answer's
-  `diagrams` is only listed in the result.
+  `runExtension {kind: "diagram", name, figures, objects}`: the selected
+  ids that are figures (not connections or layers), and the project's own
+  objects they show by kind (`selectedObjectsOf(objectsOfFigures(...))`).
+  The whole project's panel reloads after a run anyway, so the answer's
+  `diagrams` is only listed in the result. After a run that names the
+  wizard's diagram, `MsmExtensions.open` reads that diagram again and
+  keeps only the figures it still has (`#figuresLeft`), so Run again
+  sends no deleted figure.
 
 ## The wizard
 
