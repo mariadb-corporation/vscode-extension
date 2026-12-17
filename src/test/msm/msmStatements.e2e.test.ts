@@ -15,12 +15,7 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { execFileSync } from "node:child_process";
-import {
-    existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync,
-    writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -28,7 +23,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
     isCreated, MsmApi, type IMsmSchemaEditResult,
 } from "../../mcp/msmApi.js";
-import { createSdkConnector } from "../../mcp/sdkConnector.js";
 import type { IMcpConnection } from "../../mcp/session.js";
 import {
     documentOf, type ISchemaDefinition,
@@ -48,6 +42,8 @@ import { fillTemplate } from "../../msm/schemaObjects.js";
 import { MCP_SERVER_ARGS } from "../../shell/constants.js";
 import { dropInSchemaSql } from "../../sql/objectStatements.js";
 import { LspEdit } from "../../tableEditor/lspEdit.js";
+
+import { addToSection140, makeShellHome } from "./shellHome.js";
 
 /**
  * A project's statements written by msm, not by the extension: what the
@@ -119,39 +115,17 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
         };
 
         beforeAll(async () => {
-            home = mkdtempSync(join(tmpdir(), "msm_rest_e2e_"));
-            const plugins = join(home, "plugins");
-            mkdirSync(plugins, { recursive: true });
-            const repo = resolve(process.env.MARIADB_SHELL_PLUGINS
-                ?? join(__dirname, "../../../..", "mariadb-shell-plugins"));
-            for (const plugin of ["mcp_plugin", "rest_plugin", "msm_plugin"]) {
-                symlinkSync(join(repo, plugin), join(plugins, plugin));
-            }
-            // The mariadb-lsp msm uses, as the user sets it.
-            execFileSync(shell!, ["--", "mcp", "setup",
-                `--lspPath=${lspBinary!}`], { env: { ...process.env,
-                MARIADB_SHELL_USER_CONFIG_HOME: home } });
-            connection = await createSdkConnector().open({
-                command: "/usr/bin/env",
-                args: [`MARIADB_SHELL_USER_CONFIG_HOME=${home}`, shell!,
-                    ...MCP_SERVER_ARGS],
-            }, () => { /* the shell's log is not checked */ });
+            const shellHome = makeShellHome("msm_rest_e2e_", shell!,
+                lspBinary!);
+            ({ home } = shellHome);
+            connection = await shellHome.open(MCP_SERVER_ARGS);
             msm = new MsmApi(connection);
             project = await msm.createProject({ schemaName: "shop",
                 targetPath: join(home, "projects"), enforceTargetPath: true,
                 copyrightHolder: "MariaDB plc", mcpAccess: true });
             // The tables, as a user writes them in Section 140.
             script = join(project, "development", "shop_next.sql");
-            const text = readFileSync(script, "utf8");
-            // Below the section's banner: the `-- ###` line that closes it.
-            const banner = text.indexOf("MSM Section 140");
-            const closing = text.indexOf("\n-- ###", banner);
-            if (banner < 0 || closing < 0) {
-                throw new Error("No MSM Section 140 banner in the script.");
-            }
-            const end = text.indexOf("\n", closing + 1);
-            writeFileSync(script, `${text.slice(0, end)}\n${TABLES}`
-                + text.slice(end));
+            addToSection140(script, TABLES);
             await msm.updateSchemaDefinition(project);
             baseHash = (await snapshotOf()).source_hash as string;
         }, 120_000);

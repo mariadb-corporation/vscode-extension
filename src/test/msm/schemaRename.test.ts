@@ -36,7 +36,7 @@ const NEW = "/work/store.msm.project";
 const answer = (extra: Partial<IMsmSchemaRename> = {}): IMsmSchemaRename => {
     return { allowed: true, projectPath: NEW, previousProjectPath: OLD,
         files: [`${NEW}/msm.project.json`], migration: [], warnings: [],
-        ...extra };
+        dependents: [], ...extra };
 };
 
 /**
@@ -156,6 +156,83 @@ describe("Rename Schema", () => {
         ]);
     });
 
+    it("closes and opens again the projects linking to it, and says what "
+        + "is left there", async () => {
+        const HR = "/work/hr.msm.project";
+        const dependents = [{ projectPath: HR,
+            files: [`${HR}/msm.project.json`, `${HR}/development/hr.sql`],
+            warnings: [] }];
+        const { host, steps } = setUp({ shown: "Main",
+            plan: answer({ dependents }),
+            done: answer({ dependents: [{ ...dependents[0], warnings: [
+                "The project has releases whose keys or views name `shop`; "
+                    + "its next release has to move them to `store`."] }] }) });
+        // The linking project's editors and viewer too.
+        host.closeEditors = (projectPath) => {
+            steps.push(`close editors ${projectPath}`);
+
+            return Promise.resolve([{ path: `${projectPath}/msm.project.json`,
+                column: 1 }]);
+        };
+
+        expect(await renameSchema({ projectPath: OLD, schema: "shop" }, host))
+            .toBe(NEW);
+        expect(steps.slice(3)).toEqual([
+            "confirm Rename the schema shop to store? | Everything in the "
+                + "project that names shop will name store: its settings, its "
+                + "SQL scripts, the schema snapshot and the project list.\n"
+                + `The project folder moves to ${NEW}.\n1 file will be `
+                + "written.\nProjects linking to it follow, in development "
+                + "only (their releases are not changed):\n"
+                + `${HR}: 2 files`,
+            `close editors ${OLD}`,
+            `close ${OLD}`,
+            `close editors ${HR}`,
+            `close ${HR}`,
+            "action shop -> store",
+            `rename ${OLD} store`,
+            `moved ${OLD} -> ${NEW}`,
+            `open editors ${NEW}/msm.project.json@1`,
+            `open ${NEW} Main`,
+            `open editors ${HR}/msm.project.json@1`,
+            `open ${HR} Main`,
+            `warn The schema shop is now store. Left to you: ${HR}: The `
+                + "project has releases whose keys or views name `shop`; its "
+                + "next release has to move them to `store`.",
+        ]);
+    });
+
+    it("opens what it closed again where closing a linking project's "
+        + "viewer fails", async () => {
+        const HR = "/work/hr.msm.project";
+        const { host, steps } = setUp({ shown: "Main",
+            plan: answer({ dependents: [{ projectPath: HR, files: [],
+                warnings: [] }] }) });
+        const close = host.closeViewer;
+        host.closeViewer = (projectPath) => {
+            return projectPath === HR
+                ? Promise.reject(new Error("not saved")) : close(projectPath);
+        };
+
+        await expect(renameSchema({ projectPath: OLD, schema: "shop" },
+            host)).rejects.toThrow("not saved");
+        expect(steps.slice(-4)).toEqual([`close editors ${HR}`,
+            "open editors ", `open ${OLD} Main`, "open editors "]);
+        expect(steps.some((step) => { return step.startsWith("rename"); }))
+            .toBe(false);
+    });
+
+    it("opens a linking project again where the rename no longer lists "
+        + "it", async () => {
+        const HR = "/work/hr.msm.project";
+        const { host, steps } = setUp({ shown: "Main",
+            plan: answer({ dependents: [{ projectPath: HR, files: [],
+                warnings: [] }] }) });
+
+        await renameSchema({ projectPath: OLD, schema: "shop" }, host);
+        expect(steps.slice(-2)).toEqual(["open editors ", `open ${HR} Main`]);
+    });
+
     it("refuses a released project before asking for a name", async () => {
         const { host, steps } = setUp();
 
@@ -240,6 +317,9 @@ describe("Rename Schema", () => {
         expect(renameSummary(answer({ files: ["a", "b"] })))
             .toBe(`2 files, ${NEW}`);
         expect(renameSummary(answer({ projectPath: OLD }))).toBe("1 file");
+        expect(renameSummary(answer({ projectPath: OLD, dependents: [
+            { projectPath: "/work/hr.msm.project", files: [], warnings: [] },
+        ] }))).toBe("1 file, 1 linking project");
     });
 
     describe("movedFile", () => {

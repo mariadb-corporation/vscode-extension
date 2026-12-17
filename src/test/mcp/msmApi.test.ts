@@ -654,7 +654,7 @@ describe("MsmApi", () => {
         expect(await api.renameSchema(PROJECT, "store", true)).toEqual({
             allowed: true, projectPath: moved, previousProjectPath: PROJECT,
             files: [`${moved}/msm.project.json`], migration: [],
-            warnings: ["Project shop2 depends on sakila."],
+            warnings: ["Project shop2 depends on sakila."], dependents: [],
         });
         expect(caller.calls[0]).toEqual({ name: "msm.rename_schema",
             args: { schema_project_path: PROJECT, new_schema_name: "store",
@@ -663,6 +663,33 @@ describe("MsmApi", () => {
         await api.renameSchema(PROJECT, undefined, true);
         expect(caller.calls[1].args).toEqual({ schema_project_path: PROJECT,
             dry_run: true });
+    });
+
+    it("reads the projects that follow a rename", async () => {
+        const hr = "/work/hr.msm.project";
+        const caller = createCaller({
+            "msm.rename_schema": {
+                content: [{ type: "text", text: JSON.stringify({
+                    allowed: true, project_path: PROJECT,
+                    previous_project_path: PROJECT, files: [], migration: [],
+                    warnings: [], dependents: [
+                        { project_path: hr,
+                            files: [`${hr}/msm.project.json`],
+                            warnings: ["The project could not follow the "
+                                + "rename, it was left as it is: denied"] },
+                        // Not one msm writes: left out.
+                        { files: [] },
+                    ],
+                }) }],
+                isError: false,
+            },
+        });
+
+        expect((await new MsmApi(caller).renameSchema(PROJECT, "store",
+            false)).dependents).toEqual([{ projectPath: hr,
+            files: [`${hr}/msm.project.json`],
+            warnings: ["The project could not follow the rename, it was "
+                + "left as it is: denied"] }]);
     });
 
     it("reads and writes a table's online ALTER TABLE, and starts one",
