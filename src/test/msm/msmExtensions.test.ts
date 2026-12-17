@@ -229,9 +229,6 @@ describe("MSM extensions", () => {
         expect(extensionTargetOf({ kind: "object", projectPath: PROJECT,
             objectType: "table", name: "orders" })).toEqual(
             { projectPath: PROJECT, item: { kind: "table", name: "orders" } });
-        expect(extensionTargetOf({ projectPath: PROJECT,
-            item: { kind: "view", name: "v" } })).toEqual(
-            { projectPath: PROJECT, item: { kind: "view", name: "v" } });
         expect(extensionTargetOf({ kind: "schema", projectPath: PROJECT,
             referenced: {} })).toBeUndefined();
         expect(extensionTargetOf({ kind: "object", projectPath: PROJECT,
@@ -262,7 +259,7 @@ describe("MSM extensions", () => {
         await receive({ type: "ready" });
         const load = posted()[0] as IExtensionLoadMessage;
         expect(load).toMatchObject({ type: "load", schema: "shop",
-            projectPath: PROJECT, item: { kind: "table", name: "orders" },
+            item: { kind: "table", name: "orders" },
             itemLabel: "the table orders", problems: ["x: bad"],
             triggerTables: { t_ins: "orders" } });
         expect(load.extensions.map((extension) => {
@@ -310,7 +307,7 @@ describe("MSM extensions", () => {
         expect(types.slice(-4)).toEqual(["busy", "load", "result", "busy"]);
         expect(posted().find((sent) => {
             return sent.type === "result";
-        })).toEqual({ type: "result", extension: AUDIT.extension,
+        })).toEqual({ type: "result",
             message: "2 tables have audit triggers.", warnings: ["w"],
             files: [{ path: `${PROJECT}/development/sections/150-50_audit.sql`,
                 label: "development/sections/150-50_audit.sql" }] });

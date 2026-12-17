@@ -35,7 +35,6 @@ export interface IExtensionLoadMessage {
     type: "load";
     /** The project's schema. */
     schema: string;
-    projectPath: string;
     /** What it was opened on. */
     item: IExtensionItem;
     /** How the item is named: "table orders", "schema shop". */
@@ -57,7 +56,6 @@ export type ExtensionHostMessage =
     | { type: "error"; message: string }
     | {
         type: "result";
-        extension: string;
         message: string;
         warnings: string[];
         files: IExtensionFile[];

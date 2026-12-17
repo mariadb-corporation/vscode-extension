@@ -44,7 +44,7 @@ import {
     selectionOf,
     ticked,
 } from "../../src/msm/extensionWizard.js";
-import { Field, ProgressBar } from "./dialogParts.js";
+import { Field, ProgressBar, TickBox } from "./dialogParts.js";
 import { post } from "./vscodeApi.js";
 
 /**
@@ -73,11 +73,9 @@ interface IRunResult {
 }
 
 /** What the page holds of the chosen extension. */
-interface IChosen {
+interface IChosen extends IInitialSelection {
     extension: IMsmExtension;
     values: Record<string, string>;
-    start: IInitialSelection;
-    selection: IInitialSelection["selection"];
     object?: IMsmExtensionObject;
 }
 
@@ -91,11 +89,28 @@ const chosenOf = (
     extension: IMsmExtension,
     load: IExtensionLoadMessage,
 ): IChosen => {
-    const start = initialSelection(extension, load.names, load.item);
-
-    return { extension, values: initialOptions(extension), start,
-        selection: start.selection,
+    return { ...initialSelection(extension, load.names, load.item),
+        extension, values: initialOptions(extension),
         object: initialObject(extension, load.item) };
+};
+
+/**
+ * @param covered Whether the last run covered the object.
+ * @param on Whether it is ticked.
+ * @param ranBefore Whether the extension ran on the project.
+ *
+ * @returns What its row says of it; undefined where nothing.
+ */
+const hintOf = (
+    covered: boolean,
+    on: boolean,
+    ranBefore: boolean,
+): string | undefined => {
+    if (covered) {
+        return on ? undefined : "loses what the last run generated";
+    }
+
+    return on && ranBefore ? "new" : undefined;
 };
 
 export const ExtensionWizard = (): preact.JSX.Element => {
@@ -160,8 +175,20 @@ export const ExtensionWizard = (): preact.JSX.Element => {
         post<ExtensionWebviewMessage>({ type: "close" });
     };
 
+    /** Drops what the page said of the last run or the last try. */
+    const clear = (): void => {
+        setProblem(undefined);
+        setResult(undefined);
+    };
+
+    /** @param next The extension now chosen; undefined back at the list. */
+    const choose = (next?: IChosen): void => {
+        clear();
+        setChosen(next);
+    };
+
     const removed = chosen === undefined ? {}
-        : removedBy(chosen.start.covered, chosen.selection);
+        : removedBy(chosen.covered, chosen.selection);
     const removal = removalLine(removed);
 
     const run = (): void => {
@@ -181,8 +208,7 @@ export const ExtensionWizard = (): preact.JSX.Element => {
 
             return;
         }
-        setProblem(undefined);
-        setResult(undefined);
+        clear();
         post<ExtensionWebviewMessage>({ type: "run",
             extension: chosen.extension.extension,
             caption: chosen.extension.caption, selection,
@@ -206,11 +232,11 @@ export const ExtensionWizard = (): preact.JSX.Element => {
         });
     };
 
-    const field = (parameter: IMsmExtensionParameter): preact.JSX.Element => {
-        if (chosen === undefined) {
-            return <div />;
-        }
-        const value = chosen.values[parameter.name] ?? "";
+    const field = (
+        current: IChosen,
+        parameter: IMsmExtensionParameter,
+    ): preact.JSX.Element => {
+        const value = current.values[parameter.name] ?? "";
         const caption = parameter.caption ?? parameter.name;
         const invalid = problem?.field === parameter.name;
         const choices = parameter.choices ?? [];
@@ -276,59 +302,48 @@ export const ExtensionWizard = (): preact.JSX.Element => {
         );
     };
 
-    const selectionList = (): preact.JSX.Element | null => {
-        if (chosen === undefined || chosen.extension.objects === null) {
+    const selectionList = (current: IChosen): preact.JSX.Element | null => {
+        if (current.extension.objects === null) {
             return null;
         }
-        const { kinds } = chosen.extension.objects;
+        const { kinds } = current.extension.objects;
+        const ranBefore = current.extension.last_run !== null;
 
         return (
             <section class="msm-objects">
                 {kinds.map((kind) => {
                     const names = load.names[kind];
-                    const on = chosen.selection[kind] ?? [];
-                    const covered = chosen.start.covered[kind] ?? [];
-                    const missing = chosen.start.missing[kind] ?? [];
+                    // Sets, for every row to look up.
+                    const on = new Set(current.selection[kind]);
+                    const covered = new Set(current.covered[kind]);
+                    const missing = current.missing[kind] ?? [];
                     const all = names.length > 0 && names.every((name) => {
-                        return on.includes(name);
+                        return on.has(name);
                     });
 
                     return (
                         <fieldset key={kind} class="msm-object-kind"
                             name={`objects.${kind}`}>
                             <legend>
-                                <label class="checkbox">
-                                    <input
-                                        type="checkbox"
-                                        name={`objects.${kind}.all`}
-                                        checked={all}
-                                        disabled={busy || names.length === 0}
-                                        ref={(element) => {
-                                            if (element !== null) {
-                                                element.indeterminate = !all
-                                                    && on.length > 0;
-                                            }
-                                        }}
-                                        onChange={(event) => {
-                                            const tick = event.currentTarget
-                                                .checked;
-                                            select((selection) => {
-                                                const was = selection[kind]
-                                                    ?? [];
+                                <TickBox name={`objects.${kind}.all`}
+                                    checked={all}
+                                    label={`${KIND_CAPTIONS[kind]} `
+                                        + `(${String(on.size)} of `
+                                        + `${String(names.length)})`}
+                                    disabled={busy || names.length === 0}
+                                    some={!all && on.size > 0}
+                                    onTick={(tick) => {
+                                        select((selection) => {
+                                            const was = selection[kind] ?? [];
 
-                                                return { ...selection,
-                                                    [kind]: tick ? [...was,
-                                                        ...names.filter((name) => {
-                                                            return !was
-                                                                .includes(name);
-                                                        })] : [] };
-                                            });
-                                        }}
-                                    />
-                                    <span>{`${KIND_CAPTIONS[kind]} `
-                                        + `(${String(on.length)} of `
-                                        + `${String(names.length)})`}</span>
-                                </label>
+                                            return { ...selection,
+                                                [kind]: tick ? [...was,
+                                                    ...names.filter((name) => {
+                                                        return !was
+                                                            .includes(name);
+                                                    })] : [] };
+                                        });
+                                    }} />
                             </legend>
                             {names.length === 0 ? (
                                 <p class="note">{`The schema has no `
@@ -336,38 +351,23 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                             ) : (
                                 <ul>
                                     {names.map((name) => {
-                                        const isOn = on.includes(name);
-                                        const hint = covered.includes(name)
-                                            ? (isOn ? undefined
-                                                : "loses what the last run "
-                                                    + "generated")
-                                            : (isOn && chosen.extension
-                                                .last_run !== null
-                                                ? "new" : undefined);
+                                        const hint = hintOf(covered.has(name),
+                                            on.has(name), ranBefore);
 
                                         return (
                                             <li key={name}>
-                                                <label class="checkbox">
-                                                    <input
-                                                        type="checkbox"
-                                                        name={`objects.${kind}`}
-                                                        value={name}
-                                                        checked={isOn}
-                                                        disabled={busy}
-                                                        onChange={(event) => {
-                                                            const tick = event
-                                                                .currentTarget
-                                                                .checked;
-                                                            select((selection) => {
-                                                                return ticked(
-                                                                    selection,
-                                                                    kind, name,
-                                                                    tick);
-                                                            });
-                                                        }}
-                                                    />
-                                                    <span>{name}</span>
-                                                </label>
+                                                <TickBox name={`objects.${kind}`}
+                                                    value={name}
+                                                    label={name}
+                                                    checked={on.has(name)}
+                                                    disabled={busy}
+                                                    onTick={(tick) => {
+                                                        select((selection) => {
+                                                            return ticked(
+                                                                selection, kind,
+                                                                name, tick);
+                                                        });
+                                                    }} />
                                                 {hint === undefined ? null : (
                                                     <span class="field-hint">
                                                         {` - ${hint}`}
@@ -391,11 +391,11 @@ export const ExtensionWizard = (): preact.JSX.Element => {
         );
     };
 
-    const objectChoice = (): preact.JSX.Element | null => {
-        if (chosen?.extension.object === null || chosen === undefined) {
+    const objectChoice = (current: IChosen): preact.JSX.Element | null => {
+        if (current.extension.object === null) {
             return null;
         }
-        const kinds = chosen.extension.object?.kinds ?? [];
+        const { kinds } = current.extension.object;
         const options = EXTENSION_KINDS.filter((kind) => {
             return kinds.includes(EXTENSION_KIND_SINGULAR[kind]);
         }).flatMap((kind) => {
@@ -405,14 +405,14 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                 return { key: `${singular}:${name}`, kind: singular, name };
             });
         });
-        const current = chosen.object === undefined ? ""
-            : `${chosen.object.kind}:${chosen.object.name}`;
+        const shown = current.object === undefined ? ""
+            : `${current.object.kind}:${current.object.name}`;
 
         return (
             <Field caption="Object">
                 <select
                     name="object"
-                    value={current}
+                    value={shown}
                     disabled={busy}
                     onChange={(event) => {
                         const picked = options.find((option) => {
@@ -462,9 +462,7 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                                     class="msm-extension-entry"
                                     disabled={busy}
                                     onClick={() => {
-                                        setProblem(undefined);
-                                        setResult(undefined);
-                                        setChosen(chosenOf(extension, load));
+                                        choose(chosenOf(extension, load));
                                     }}
                                 >
                                     <span class={`codicon codicon-${
@@ -482,7 +480,9 @@ export const ExtensionWizard = (): preact.JSX.Element => {
         );
     };
 
-    const details = (extension: IMsmExtension): preact.JSX.Element => {
+    const details = (current: IChosen): preact.JSX.Element => {
+        const { extension } = current;
+
         return (
             <section class="msm-extension">
                 <h2>
@@ -503,11 +503,13 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                 </p>
                 {extension.parameters.length === 0 ? null : (
                     <div class="group">
-                        {extension.parameters.map(field)}
+                        {extension.parameters.map((parameter) => {
+                            return field(current, parameter);
+                        })}
                     </div>
                 )}
-                {objectChoice()}
-                {selectionList()}
+                {objectChoice(current)}
+                {selectionList(current)}
             </section>
         );
     };
@@ -562,7 +564,7 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                 </p>
             </header>
 
-            {chosen === undefined ? picker() : details(chosen.extension)}
+            {chosen === undefined ? picker() : details(chosen)}
 
             {result === undefined ? null : resultView(result)}
             {load.problems.length === 0 ? null : (
@@ -596,11 +598,7 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                     <button
                         type="button"
                         disabled={busy}
-                        onClick={() => {
-                            setChosen(undefined);
-                            setProblem(undefined);
-                            setResult(undefined);
-                        }}
+                        onClick={() => { choose(); }}
                     >
                         Back
                     </button>

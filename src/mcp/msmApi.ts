@@ -24,6 +24,7 @@ import {
     McpToolError,
 } from "./protocol.js";
 import type {
+    DiffKind,
     DiffObjects,
     IDiagramDocument,
     IDiagramRow,
@@ -399,10 +400,10 @@ export interface IMsmRemovedSchema {
 
 /**
  * The kinds of schema object an MSM extension works on, as `objects`
- * names them (plural) and `object.kind` names one (singular).
+ * names them (plural) and `object.kind` names one (singular): msm's
+ * kinds, as its compare names them too.
  */
-export type MsmExtensionKind = "tables" | "views" | "procedures"
-    | "functions" | "triggers" | "events" | "sequences";
+export type MsmExtensionKind = DiffKind;
 
 /** The one object an extension with `object` works on. */
 export interface IMsmExtensionObject {
@@ -473,8 +474,6 @@ export interface IMsmExtensionRun {
     /** The files written, absolute. */
     files: string[];
     warnings: string[];
-    /** Whatever else the extension answered. */
-    result?: unknown;
 }
 
 /** What msm.set_project_settings with `preview` says a change would do. */
@@ -1730,8 +1729,7 @@ export class MsmApi implements IMsmApi {
 
         return { extension: answer.extension ?? extension,
             message: answer.message ?? "",
-            files: answer.files ?? [], warnings: answer.warnings ?? [],
-            ...(answer.result === undefined ? {} : { result: answer.result }) };
+            files: answer.files ?? [], warnings: answer.warnings ?? [] };
     }
 
     /**

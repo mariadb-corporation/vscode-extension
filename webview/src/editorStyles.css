@@ -437,6 +437,12 @@ button.primary:hover:not(:disabled) {
     color: var(--vscode-errorForeground);
 }
 
+/* What an action takes away, above the button that does it. */
+.message.warning {
+    border-left-color: var(--vscode-editorWarning-foreground);
+    background: var(--vscode-textBlockQuote-background);
+}
+
 .editor-footer {
     display: flex;
     align-items: center;

@@ -185,12 +185,6 @@
     gap: 6px;
 }
 
-/* What the run takes away, above Run. */
-.message.warning {
-    border-left-color: var(--vscode-editorWarning-foreground);
-    background: var(--vscode-textBlockQuote-background);
-}
-
 .msm-extension-warnings li {
     color: var(--vscode-editorWarning-foreground);
 }

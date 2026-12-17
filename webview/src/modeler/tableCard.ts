@@ -1171,24 +1171,7 @@ export const extensionObjectOf = (
     kind: string,
     figure: IModelFigure,
 ): { kind: string; name: string } | undefined => {
-    if (figure.schema !== undefined) {
-        return undefined;
-    }
-    switch (kind) {
-        case "table": {
-            return { kind, name: tableOf(figure) };
-        }
-
-        case "view": {
-            return { kind, name: viewOf(figure) };
-        }
-
-        case "sequence": {
-            return { kind, name: sequenceOf(figure) };
-        }
-
-        default: {
-            return undefined;
-        }
-    }
+    return figure.schema === undefined && (kind === "table"
+        || kind === "view" || kind === "sequence")
+        ? { kind, name: shownObject(kind, figure) } : undefined;
 };

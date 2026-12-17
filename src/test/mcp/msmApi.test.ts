@@ -378,11 +378,12 @@ describe("MsmApi", () => {
 
     it("runs an MSM extension on the whole selection, or one object", async () => {
         const answered = { extension: "a.b", message: "3 triggers written.",
-            files: ["/work/x.sql"], warnings: [], result: { n: 3 } };
+            files: ["/work/x.sql"], warnings: [] };
         const caller = createCaller({
-            "msm.run_extension": structured(answered) });
+            "msm.run_extension": structured({ ...answered, result: { n: 3 } }) });
         const api = new MsmApi(caller);
 
+        // What else the extension answered is not kept.
         expect(await api.runExtension("a.b", PROJECT,
             { objects: { tables: [] } }, { row_id_type: "UUID" }))
             .toEqual(answered);

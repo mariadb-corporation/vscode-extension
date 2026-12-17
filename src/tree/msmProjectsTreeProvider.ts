@@ -113,6 +113,7 @@ import {
     schemaLook,
     serviceLook,
 } from "./mrsTreeItems.js";
+import { MSM_RUN_EXTENSION_COMMAND } from "../msm/extensionWizard.js";
 import { FolderTreeItem } from "./treeItems.js";
 import { ViewStateTracker, type ViewState } from "./viewState.js";
 import { counted, errorText } from "../text.js";
@@ -361,7 +362,7 @@ export const msmProjectCommandGroups = (
         ],
         ["mariadb.msm.editProject", MSM_SCHEMA_COMMANDS.rename],
         list,
-        ...extensions ? [["mariadb.msm.runExtension"]] : [],
+        ...extensions ? [[MSM_RUN_EXTENSION_COMMAND]] : [],
     ];
 };
 

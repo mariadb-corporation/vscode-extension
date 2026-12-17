@@ -48,7 +48,6 @@ const AUDIT: IMsmExtension = {
 const LOAD: IExtensionLoadMessage = {
     type: "load",
     schema: "shop",
-    projectPath: "/w/shop.msm.project",
     item: { kind: "schema" },
     itemLabel: "the schema shop",
     extensions: [AUDIT],
@@ -192,7 +191,7 @@ describe("MSM Extension wizard", () => {
 
     it("shows what a run did, its files as links", async () => {
         await open();
-        await send({ type: "result", extension: AUDIT.extension,
+        await send({ type: "result",
             message: "3 tables have audit triggers.", warnings: ["Check x."],
             files: [{ path: "/w/shop.msm.project/development/a.sql",
                 label: "development/a.sql" }] });

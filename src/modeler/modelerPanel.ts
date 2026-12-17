@@ -1194,15 +1194,6 @@ export class ModelerPanel {
     }
 
     /**
-     * Reads the model again in the source's panel, where one is up: after
-     * its schema snapshot was made again, which edits made against the old
-     * one would be refused for.
-     *
-     * @param source Where the model comes from.
-     *
-     * @returns Once the panel has it.
-     */
-    /**
      * The installed MSM extensions' targets changed: every viewer's figure
      * menus follow.
      *
@@ -1214,6 +1205,15 @@ export class ModelerPanel {
         }
     }
 
+    /**
+     * Reads the model again in the source's panel, where one is up: after
+     * its schema snapshot was made again, which edits made against the old
+     * one would be refused for.
+     *
+     * @param source Where the model comes from.
+     *
+     * @returns Once the panel has it.
+     */
     public static async reload(source: IModelSource): Promise<void> {
         const panel = ModelerPanel.#open.get(source.key);
         if (panel !== undefined) {

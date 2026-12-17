@@ -450,14 +450,14 @@ export const ModelViewer = (): JSX.Element => {
         error?: string; choice?: boolean; }>();
     const [tooltip, setTooltip] = useState<{ text: string; x: number;
         y: number; }>();
+    // The targets the installed MSM extensions have, read as a figure's
+    // menu opens.
+    const extensionTargetsRef = useRef<readonly string[]>([]);
     /**
      * The diff the figure set paints, and as JSON what was last given it:
      * a message with the same diff (a status, a load) paints nothing anew,
      * and a new set is made with it.
      */
-    // The targets the installed MSM extensions have, read as a figure's
-    // menu opens.
-    const extensionTargetsRef = useRef<readonly string[]>([]);
     const diffRef = useRef<{ diff?: IDiagramDiff;
         referenced?: Record<string, IDiagramDiff>; applied: string }>({
         applied: "null" });
@@ -726,7 +726,9 @@ export const ModelViewer = (): JSX.Element => {
                         onEditTable: (table: string) => {
                             post({ type: "editTable", table });
                         },
-                        // A project's only: a run writes into the project.
+                        // A project's only: a run writes into the project,
+                        // and a live schema's diagrams have no REST object
+                        // figures.
                         ...(message.target.kind === "project" ? {
                             offersExtension: (kind: string) => {
                                 return extensionTargetsRef.current
@@ -735,10 +737,6 @@ export const ModelViewer = (): JSX.Element => {
                             onRunExtension: (kind: string, name: string) => {
                                 post({ type: "runExtension", kind, name });
                             },
-                        } : {}),
-                        // A project's only: a live schema's diagrams have
-                        // no REST object figures.
-                        ...(message.target.kind === "project" ? {
                             onEditRestObject: (object: IRestObjectPaths) => {
                                 post({ type: "editRestObject", ...object });
                             },

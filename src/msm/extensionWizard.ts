@@ -22,7 +22,11 @@ import type {
     IMsmExtensionSelection,
     MsmExtensionKind,
 } from "../mcp/msmApi.js";
-import type { ISchemaObjects } from "../modeler/modelFormat.js";
+import {
+    DIFF_KIND_SINGULAR,
+    DIFF_KINDS,
+    type ISchemaObjects,
+} from "../modeler/modelFormat.js";
 
 /**
  * The MSM Extension wizard's rules, shared by the extension and the
@@ -42,20 +46,10 @@ export const MSM_RUN_EXTENSION_COMMAND = "mariadb.msm.runExtension";
 export const MSM_EXTENSION_TARGETS_KEY = "mariadb.msmExtensionTargets";
 
 /** The object kinds, as an extension's `objects` names them. */
-export const EXTENSION_KINDS: readonly MsmExtensionKind[] = ["tables",
-    "views", "procedures", "functions", "triggers", "events", "sequences"];
+export const EXTENSION_KINDS: readonly MsmExtensionKind[] = DIFF_KINDS;
 
 /** One object of each kind: a target, and `object.kind`. */
-export const EXTENSION_KIND_SINGULAR: Readonly<Record<MsmExtensionKind,
-    string>> = {
-    tables: "table",
-    views: "view",
-    procedures: "procedure",
-    functions: "function",
-    triggers: "trigger",
-    events: "event",
-    sequences: "sequence",
-};
+export const EXTENSION_KIND_SINGULAR = DIFF_KIND_SINGULAR;
 
 /** The targets an extension can name, in the order menus list rows. */
 export const EXTENSION_TARGETS: readonly string[] = ["project", "schema",
@@ -437,14 +431,13 @@ export const selectionOf = (
 export const removalLine = (
     removed: Partial<Record<MsmExtensionKind, string[]>>,
 ): string | undefined => {
-    let total = 0;
+    const total = Object.values(removed).flat().length;
     const parts = EXTENSION_KINDS.flatMap((kind) => {
         const names = removed[kind] ?? [];
         if (names.length === 0) {
             return [];
         }
         const noun = names.length === 1 ? EXTENSION_KIND_SINGULAR[kind] : kind;
-        total += names.length;
 
         return [`${String(names.length)} ${noun} (${names.join(", ")})`];
     });

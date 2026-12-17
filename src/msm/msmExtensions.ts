@@ -15,17 +15,13 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { basename, isAbsolute, relative, sep } from "node:path";
+import { isAbsolute } from "node:path";
 
 import * as vscode from "vscode";
 
 import { reportError } from "../errorMessages.js";
 import { errorText } from "../text.js";
-import type {
-    IMsmApi,
-    IMsmExtensionRun,
-    IMsmExtensionSelection,
-} from "../mcp/msmApi.js";
+import type { IMsmApi, IMsmExtensionRun } from "../mcp/msmApi.js";
 import { msmToolArgs } from "../mcp/msmApi.js";
 import type { ISchemaDefinition } from "../modeler/modelFormat.js";
 import type { ActionPutter } from "../restd/actionGroup.js";
@@ -46,6 +42,8 @@ import {
     offeredFor,
 } from "./extensionWizard.js";
 import { msmAction, msmCall } from "./msmCommands.js";
+import { schemaOfFolder } from "./msmFields.js";
+import { projectRelative } from "./referenceRemoval.js";
 
 /**
  * MSM extensions: shell plugin functions declared with `msm=`, offered on
@@ -77,8 +75,7 @@ export interface IExtensionTarget {
 }
 
 /**
- * @param node A row of the MSM Projects view, or what a figure's menu
- *             passes.
+ * @param node A row of the MSM Projects view.
  *
  * @returns What the wizard is opened on; undefined for any other row.
  */
@@ -90,11 +87,7 @@ export const extensionTargetOf = (
     }
     const row = node as { kind?: string; projectPath?: string;
         project?: { projectPath?: string }; objectType?: string;
-        name?: string; referenced?: unknown; reference?: unknown;
-        item?: IExtensionItem };
-    if (row.item !== undefined && row.projectPath !== undefined) {
-        return { projectPath: row.projectPath, item: row.item };
-    }
+        name?: string; referenced?: unknown; reference?: unknown };
     switch (row.kind) {
         case "project": {
             return row.project?.projectPath === undefined ? undefined
@@ -129,10 +122,10 @@ export const extensionTargetOf = (
  * @returns How the result lists it: relative to the project where in it.
  */
 const fileOf = (projectPath: string, file: string): IExtensionFile => {
-    const inside = isAbsolute(file) ? relative(projectPath, file) : file;
+    const inside = projectRelative(projectPath, file);
 
     return { path: file, label: inside.startsWith("..") || isAbsolute(inside)
-        ? file : inside.split(sep).join("/") };
+        ? file : inside };
 };
 
 /**
@@ -282,8 +275,7 @@ export class MsmExtensions implements vscode.Disposable {
             (await this.host.msmApi()).listExtensions(projectPath),
             this.host.snapshot(projectPath),
         ]);
-        const schema = snapshot?.schema
-            ?? basename(projectPath).replace(/\.msm\.project$/, "");
+        const schema = snapshot?.schema ?? schemaOfFolder(projectPath);
         const triggerTables = Object.fromEntries((snapshot?.triggers ?? [])
             .map((trigger) => { return [trigger.name, trigger.table]; }));
         const table = item.kind === "trigger" && item.name !== undefined
@@ -292,7 +284,6 @@ export class MsmExtensions implements vscode.Disposable {
         return {
             type: "load",
             schema,
-            projectPath,
             item: table === undefined ? item : { ...item, table },
             itemLabel: itemLabel(item, schema),
             extensions: offeredFor(list.extensions, item.kind),
@@ -329,15 +320,19 @@ export class MsmExtensions implements vscode.Disposable {
             }
         }
         const api = await this.host.msmApi();
-        const args: IMsmExtensionSelection = selection;
         const run = await msmAction(this.host, {
             doing: `Running ${caption} on MSM project ${schema}`,
             done: `Ran ${caption} on MSM project ${schema}`,
         }, msmCall("msm.run_extension", msmToolArgs.runExtension(extension,
-            projectPath, args, options)), () => {
-            return api.runExtension(extension, projectPath, args, options);
+            projectPath, selection, options)), () => {
+            return api.runExtension(extension, projectPath, selection, options);
         }, (answer) => { return answer.message; });
-        await this.host.written(projectPath);
+        // The snapshot is dropped at once; the open diagrams' reload is not
+        // waited for, so the page reads the new last run sooner.
+        void this.host.written(projectPath).catch((error: unknown) => {
+            this.host.log(`The MSM project could not be read again: ${
+                errorText(error)}`);
+        });
 
         return { run, files: run.files.map((file) => {
             return fileOf(projectPath, file);
@@ -345,22 +340,30 @@ export class MsmExtensions implements vscode.Disposable {
     }
 
     /**
+     * Opens the wizard, reporting a failure: the command's and the
+     * figures' menus' way in.
+     *
+     * @param target What it is opened on.
+     */
+    public async run(target: IExtensionTarget): Promise<void> {
+        try {
+            await this.open(target);
+        } catch (error) {
+            reportError(this.host.log, error, "open the MSM Extension wizard");
+        }
+    }
+
+    /**
      * @returns The command, on the MSM Projects view's rows (where the
-     *          targets context key offers it) and the figures' menus.
+     *          targets context key offers it).
      */
     public register(): vscode.Disposable[] {
         return [
             vscode.commands.registerCommand(MSM_RUN_EXTENSION_COMMAND,
                 async (node: unknown) => {
                     const target = extensionTargetOf(node);
-                    if (target === undefined) {
-                        return;
-                    }
-                    try {
-                        await this.open(target);
-                    } catch (error) {
-                        reportError(this.host.log, error,
-                            "open the MSM Extension wizard");
+                    if (target !== undefined) {
+                        await this.run(target);
                     }
                 }),
         ];
@@ -475,8 +478,7 @@ export class ExtensionWizardPanel
                 this.host.log(`The MSM extensions could not be read again: ${
                     errorText(error)}`);
             }
-            this.post({ type: "result", extension: done.run.extension,
-                message: done.run.message, warnings: done.run.warnings,
+            this.post({ type: "result", message: done.run.message, warnings: done.run.warnings,
                 files: done.files });
         } catch (error) {
             const text = errorText(error);
