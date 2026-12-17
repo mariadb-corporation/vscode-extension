@@ -273,6 +273,13 @@ export type ModelerWebviewMessage =
      * coming back after the drag stands in for the drop.
      */
     | { type: "pointerArrived"; x: number; y: number }
+    /**
+     * Objects of another MSM project dropped on a project's diagram, at
+     * this point of the page: placed as a referenced schema's, that
+     * project linked first where the user agrees.
+     */
+    | { type: "referenceDrop"; projectPath: string;
+        objects: ISchemaObjectRef[]; at?: { x: number; y: number } }
     /** A table card's menu: Edit Table, in the table editor. */
     | { type: "editTable"; table: string }
     /**
@@ -341,9 +348,11 @@ export type ModelerHostMessage =
     | { type: "saveState"; save: SaveState }
     /**
      * Places objects the schema has on the diagram shown: Add to Diagram
-     * on a tree's rows, in the middle of the view.
+     * on a tree's rows, in the middle of the view; a `referenceDrop`'s at
+     * its point of the page, which a reload or a scroll leaves as it is.
      */
-    | { type: "placeObjects"; objects: DiagramObjectRef[] }
+    | { type: "placeObjects"; objects: DiagramObjectRef[];
+        at?: { x: number; y: number } }
     /**
      * The project's MSM Section 180 changed: what its REST object
      * figures show.

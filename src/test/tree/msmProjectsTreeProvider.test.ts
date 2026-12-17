@@ -540,7 +540,7 @@ describe("the MSM Projects view", () => {
 
         const stored = fake.tree.getTreeItem(sakila);
         expect(stored.contextValue).toBe("mariadbMsmRefSchema.stored");
-        expect((stored.iconPath as { id: string }).id).toBe("link");
+        expect(stored.iconPath).toEqual(resolveIcon("schemaReferenced.svg"));
         expect(stored.description).toBe("stored reference, snapshot older");
         expect(stored.id).toBe(`msmRefSchema:${project}:sakila`);
         const linked = fake.tree.getTreeItem(hr);
@@ -677,7 +677,12 @@ describe("the MSM Projects view", () => {
             ]);
             expect(fake.tree.getTreeItem(rows[2]).description).toBe("/svc");
 
-            // A save draws the diagram as saved, without reading it again.
+            // A save draws the diagram as saved, without reading it again,
+            // and says the project's diagrams changed.
+            const changed: Array<string | undefined> = [];
+            const listening = fake.tree.onDidChangeDiagrams((path) => {
+                changed.push(path);
+            });
             fake.tree.diagramSaved(project, { ...MAIN_DIAGRAM, layers: [],
                 figures: [MAIN_DIAGRAM.figures[0]] } as never);
             expect(labels(await fake.tree.getChildren(diagram)))
@@ -685,6 +690,10 @@ describe("the MSM Projects view", () => {
             const [listedAgain] = await fake.tree.getChildren(diagrams);
             expect(fake.tree.getTreeItem(listedAgain).description)
                 .toBe("1 figure");
+            expect(changed).toEqual([project]);
+            expect(await fake.tree.diagrams(project)).toMatchObject(
+                [{ name: MAIN_DIAGRAM.name, figures: 1 }]);
+            listening.dispose();
         });
 
     it("names the listed projects linking a schema to a project",

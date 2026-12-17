@@ -106,7 +106,7 @@ viewer is [`modeler.md`](modeler.md), its palette
   `docs/plans/referenced-schemas.md`) are schema rows after the
   project's own, in the order msm's listing names them
   (`IMsmDiagramListing.schemaDefinition.referenced_schemas`, no snapshot
-  read to draw them; the user picked sibling rows over one folder). The `link` codicon (until the user's own icon), the
+  read to draw them; the user picked sibling rows over one folder). The user's referenced schema icon (`schemaReferenced.svg`, light and dark), the
   description `stored reference` or `linked project <folder as stored>`,
   `, snapshot older` where msm says the entry is not its file's or
   project's now; an entry msm could not read (`error`) gets the
@@ -141,6 +141,30 @@ viewer is [`modeler.md`](modeler.md), its palette
     trigger or event, a schema that is no dependency, a name the entry
     lacks: skipped with a reason. The project's own schema named in the
     ref is the project's.
+  - **Another MSM project's objects dropped** on a project's diagram
+    (the user's call, in place of "Only objects of this diagram's schema
+    can be placed on it."): `otherProjectDrop` (`src/msm/referenceDrop.ts`,
+    vscode-free, read by the viewer) takes that project's own tables,
+    views and sequences (not what it references in turn; one other
+    project at a time, else a hint), and the viewer sends
+    `referenceDrop` `{projectPath, objects, at}` - an editable diagram
+    only; `at` is the drop's page point, worked out before the modal, so
+    a reload or scroll meanwhile does not move it. The panel asks the
+    host's `referencedObjects` (`referencedObjectsOf` in `extension.ts`):
+    the project read (`readProjectContext`, quiet), the other's schema
+    from the MSM Projects list (read only where it is not listed); the
+    same schema name (`sameName`) refused with a warning; a schema the
+    project references already (`dependencyOf`, linked or stored) placed
+    at once as that entry's; else a modal (`linkQuestion`, button Add
+    Referenced Schema), then `MsmCommands.linkProject` (the new list
+    checked by Edit MSM Project's `dependenciesProblem`, written by
+    `msmAction` as msm.set_project_settings, Link Project...'s
+    `storedDependencies` making the folder relative; msm remakes the
+    snapshot's referenced schemas with the settings) and
+    `snapshotUpdated` (that project shown again, the panel's model read
+    again). The objects come back with `schema` set and the panel posts
+    `placeObjects` with `at`, placed there rather than in the view's
+    middle.
   - **Import Schema Reference...** (the project's schema row; on a
     stored reference's row, **Refresh Stored Reference...**;
     `src/msm/referenceImport.ts`): a connection picked, then (import) a
@@ -409,6 +433,27 @@ viewer is [`modeler.md`](modeler.md), its palette
   outline list lookup in `schemaTree.ts` (`outlineObjects`),
   `objectDetails.ts` (`outlineDetails`) and `placeObjects.ts`
   (`placementOf`); both trees' `handleDrag` filling `draggedObjects`.
+- A drop mixing the diagram's own objects with another MSM project's
+  places the own ones only: the other project's are left out silently
+  (`placeDropped` asks `otherProjectDrop` only where none is the
+  diagram's own).
+- **Remove Referenced Schema... is missing** on referenced schema rows.
+  The user's decisions: the project's own foreign keys and views into
+  the schema are warnings, not refusals, listed upfront in the
+  confirmation with every other effect (the figures each diagram loses,
+  the stored reference's file deleted); msm does the cleanup in the one
+  write. The interface msm agreed (mariadb-shell-plugins; check its
+  `set_project_settings` docstring for what shipped): msm.set_project_settings
+  with `preview: true` checks as a real call does, writes nothing, and
+  answers `{removed_schemas: [{schema, origin, project?, file?,
+  diagrams: [{name, figures: [labels as "hr.staff"], connections}],
+  foreign_keys: [{table, name, references: {schema, table}}], views:
+  [{name}]}], warnings}`; the real call reconciles every diagram in
+  `update_referenced_schemas` and deletes a removed stored reference's
+  file (a file → project change too), answering the plain list of files
+  written or deleted. Gate on `preview` in the tool's input schema
+  (`#lacks`), an older shell asked to update; then reload the open
+  diagrams and clear the reference's compare marks.
 
 ## Not yet tried in VS Code
 

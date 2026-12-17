@@ -58,6 +58,7 @@ import {
     type SaveState,
 } from "../../../src/modeler/modelerProtocol.js";
 import type { IPageSettings } from "../../../src/modeler/pageSettings.js";
+import { otherProjectDrop } from "../../../src/msm/referenceDrop.js";
 import { Canvas, ZOOM_RANGE } from "../canvas/Canvas.js";
 import {
     CanvasMenu,
@@ -464,7 +465,10 @@ export const ModelViewer = (): JSX.Element => {
     /**
      * Places the objects of a drop's `text/uri-list` that are of this
      * diagram's schema, at a point of the page; says why where none is.
-     * Reads refs only: the host's answer to a tree drop calls it too.
+     * Another MSM project's tables, views and sequences go to the host,
+     * which places them as a referenced schema's, linking that project
+     * where the user agrees. Reads refs only: the host's answer to a tree
+     * drop calls it too.
      */
     const placeDropped = (uriList: string, x: number, y: number): void => {
         const shown = loadedRef.current;
@@ -477,10 +481,20 @@ export const ModelViewer = (): JSX.Element => {
         });
         const point = canvasRef.current?.pageAt(x, y);
         if (ours.length === 0) {
-            setHint(dropped.length === 0
+            const other = shown.editable
+                ? otherProjectDrop(dropped, shown.target) : undefined;
+            if (typeof other === "object") {
+                setHint("");
+                post({ type: "referenceDrop", ...other,
+                    ...(point === undefined ? {} : { at: point }) });
+
+                return;
+            }
+            setHint(other ?? (dropped.length === 0
                 ? "Only tables, views, routines, triggers, events, "
                     + "sequences and REST objects can be placed on a diagram."
-                : "Only objects of this diagram's schema can be placed on it.");
+                : "Only objects of this diagram's schema can be placed on "
+                    + "it."));
 
             return;
         }
@@ -839,7 +853,7 @@ export const ModelViewer = (): JSX.Element => {
                 }
 
                 case "placeObjects": {
-                    const point = canvas.viewCenter();
+                    const point = message.at ?? canvas.viewCenter();
                     if (point !== undefined) {
                         loadedRef.current?.set.placeObjects(message.objects,
                             point);

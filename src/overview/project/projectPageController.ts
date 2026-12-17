@@ -23,6 +23,7 @@ import { errorText } from "../../text.js";
 import type { IOverviewSubPage } from "../overviewSubPage.js";
 import type { IProjectPageRef } from "../overviewProtocol.js";
 import type {
+    IProjectDiagram,
     ProjectHostMessage,
     ProjectOpenTarget,
     ProjectWebviewMessage,
@@ -75,6 +76,39 @@ export interface IProjectPageServices {
         listener: (projectPath: string | undefined) => void,
     ): { dispose(): void };
     /**
+     * @param projectPath The project folder.
+     *
+     * @returns Its schema diagrams, as the MSM Projects view lists them.
+     */
+    diagrams(projectPath: string): Promise<IProjectDiagram[]>;
+    /**
+     * @param listener Called whenever the MSM Projects view's diagram
+     *                 listing may have changed: with a project's folder
+     *                 (read again, or a diagram of it saved), with nothing
+     *                 for every project.
+     *
+     * @returns What stops the listening.
+     */
+    onDidChangeDiagrams(
+        listener: (projectPath: string | undefined) => void,
+    ): { dispose(): void };
+    /**
+     * Opens one of the project's diagrams in the diagram viewer.
+     *
+     * @param projectPath The project folder.
+     * @param name The diagram.
+     */
+    openDiagram(projectPath: string, name: string): void;
+    /**
+     * Runs New Schema Diagram on the project: asks for the name, makes the
+     * diagram and opens it.
+     *
+     * @param projectPath The project folder.
+     *
+     * @returns Once done or cancelled.
+     */
+    newDiagram(projectPath: string): Promise<void>;
+    /**
      * Opens the development script, or one of the project's dialogs, as
      * the project information's buttons do.
      *
@@ -123,7 +157,9 @@ export interface IProjectPageServices {
  * The host's half of the MSM Project page: reads the project's
  * information once the page opens, when its Read Again asks after a
  * failure, and whenever the MSM Projects view was redrawn - then sent
- * only where it differs from what the page has. Its Schemas section lists
+ * only where it differs from what the page has. Its Diagrams section gets
+ * the project's diagrams once it asks, and again where they differ after
+ * the view's diagram listing changed. Its Schemas section lists
  * the project's schema and the schemas it references from msm's snapshot,
  * the one the MSM Projects view keeps, a batch at a time as a server's
  * are; a snapshot read anew tells the section to list again.
@@ -133,12 +169,25 @@ export class ProjectPageController implements IOverviewSubPage {
     /** Each read; a newer one makes the one under way stale. */
     #reading = 0;
     #listening?: { dispose(): void };
+    #diagramsListening?: { dispose(): void };
     #settling?: ReturnType<typeof setTimeout>;
     /** What the last read found, and as what text the page has it. */
     #project?: IMsmProjectContext;
     #sent?: string;
     /** The snapshot the section last listed from. */
     #listed?: { definition: ISchemaDefinition | undefined };
+    /**
+     * The diagrams as the page has them, as text; nothing until the
+     * Diagrams section asked for them.
+     */
+    #diagramsSent?: string;
+    /**
+     * Whether the Diagrams section asked for them: a change while the
+     * first listing is under way lists again.
+     */
+    #diagramsAsked = false;
+    /** Each listing of the diagrams; a newer one makes the one under way stale. */
+    #diagramsListing = 0;
 
     /**
      * @param page The page: the project it is of.
@@ -162,6 +211,13 @@ export class ProjectPageController implements IOverviewSubPage {
                 void this.#read(false);
             }, PROJECT_SETTLE_MS);
         });
+        this.#diagramsListening = this.services.onDidChangeDiagrams(
+            (changed) => {
+                if (changed === undefined
+                    || changed === this.page.projectPath) {
+                    void this.#sendDiagrams(false);
+                }
+            });
         void this.#read(true);
     }
 
@@ -178,6 +234,22 @@ export class ProjectPageController implements IOverviewSubPage {
                 if (this.#project !== undefined) {
                     await services.open(this.#project, message.what);
                 }
+                break;
+            }
+
+            case "listDiagrams": {
+                await this.#sendDiagrams(true);
+                break;
+            }
+
+            case "openDiagram": {
+                services.openDiagram(projectPath, message.name);
+                break;
+            }
+
+            // The view's refresh after it sends the new list.
+            case "newDiagram": {
+                await services.newDiagram(projectPath);
                 break;
             }
 
@@ -266,6 +338,48 @@ export class ProjectPageController implements IOverviewSubPage {
         this.#disposed = true;
         clearTimeout(this.#settling);
         this.#listening?.dispose();
+        this.#diagramsListening?.dispose();
+    }
+
+    /**
+     * Lists the project's diagrams and sends them, or why they could not be
+     * listed; neither once the page closed or a newer listing started.
+     *
+     * @param asked Whether the section asked for them: sent even where
+     *              they are what the page has. Otherwise sent only where
+     *              they differ, and only once the section asked before.
+     *
+     * @returns Nothing.
+     */
+    async #sendDiagrams(asked: boolean): Promise<void> {
+        if (asked) {
+            this.#diagramsAsked = true;
+        } else if (!this.#diagramsAsked) {
+            return;
+        }
+        const listing = ++this.#diagramsListing;
+        const current = (): boolean => {
+            return !this.#disposed && listing === this.#diagramsListing;
+        };
+        const { projectPath } = this.page;
+        try {
+            const diagrams = (await this.services.diagrams(projectPath))
+                .map(({ name, figures }) => { return { name, figures }; });
+            const text = JSON.stringify(diagrams);
+            if (current() && (asked || text !== this.#diagramsSent)) {
+                this.#diagramsSent = text;
+                this.post({ type: "diagrams", diagrams });
+            }
+        } catch (error) {
+            if (current()) {
+                this.services.log("The MSM Project page could not list the "
+                    + `diagrams of '${projectPath}': ${errorText(error)}`);
+                // Listed again by the next change, whatever it finds.
+                this.#diagramsSent = "";
+                this.post({ type: "diagramsFailed",
+                    message: errorText(error) });
+            }
+        }
     }
 
     /**

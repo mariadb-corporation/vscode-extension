@@ -57,6 +57,7 @@ import {
     currentYear,
     CUSTOM_LICENSE,
     dependenciesOf,
+    dependenciesProblem,
     deployDefaults,
     deploymentScriptDefaults,
     editDefaults,
@@ -850,6 +851,47 @@ export class MsmCommands {
         } catch {
             return [];
         }
+    }
+
+    /**
+     * Links another MSM project to a project as a schema it references,
+     * as Edit MSM Project's Link Project... does: msm.project.json's
+     * `schemaDependencies` with the new entry, checked as the dialog
+     * checks them, written in one action of the General Actions tab. msm
+     * makes the snapshot's referenced schemas again; the caller shows the
+     * project again.
+     *
+     * @param project The project, as just read.
+     * @param schema The other project's schema.
+     * @param folder The other project's folder.
+     *
+     * @returns Once written; throws where the list is refused, here or by
+     *          msm.
+     */
+    public async linkProject(
+        project: IMsmProjectContext,
+        schema: string,
+        folder: string,
+    ): Promise<void> {
+        const dependencies: IMsmDependencyValues[] = [...project.dependencies,
+            { schema, origin: "project", project: folder }];
+        const problem = dependenciesProblem(project, dependencies);
+        if (problem !== undefined) {
+            throw new Error(problem.message);
+        }
+        const { projectPath } = project;
+        const settings: IMsmProjectSettings = {
+            schemaDependencies: storedDependencies(projectPath, dependencies),
+        };
+        await msmAction(this.host, {
+            doing: `Linking ${schema} to MSM project ${project.schemaName}`,
+            done: `Linked ${schema} to MSM project ${project.schemaName}`,
+        }, msmCall("msm.set_project_settings",
+            msmToolArgs.setProjectSettings(projectPath, settings)),
+        async () => {
+            return (await this.host.msmApi()).setProjectSettings(projectPath,
+                settings);
+        }, () => { return projectPath; });
     }
 
     /**

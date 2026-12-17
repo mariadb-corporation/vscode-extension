@@ -99,8 +99,9 @@ const PROJECT_ACTIONS = Object.fromEntries(OBJECT_TYPES.map((type) => {
  * @param referenced The schemas an MSM project only references, each with
  *                   why msm could not read it where it could not.
  *
- * @returns Its icon's picture class and tooltip: a link for a referenced
- *          schema, a warning for one msm could not read.
+ * @returns Its icon's picture class and tooltip: the referenced schema
+ *          icon for a referenced schema, a warning for one msm could not
+ *          read.
  */
 const schemaLook = (
     name: string,
@@ -112,7 +113,7 @@ const schemaLook = (
     const error = referenced.get(name);
 
     return error === undefined
-        ? { picture: "codicon codicon-link",
+        ? { picture: "overview-icon-schemaReferenced",
             tooltip: `${name} (referenced schema)` }
         : { picture: "codicon codicon-warning",
             tooltip: `${name} (referenced schema, could not be read): ${error}` };

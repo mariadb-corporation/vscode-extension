@@ -320,6 +320,89 @@ describe("The MSM Project page", () => {
         });
 });
 
+describe("The MSM Project page's Diagrams section", () => {
+    const entries = (): string[][] => {
+        return [...host.querySelectorAll(".diagram-entry")].map((entry) => {
+            return [entry.querySelector(".account-user")?.textContent ?? "",
+                entry.querySelector(".account-host")?.textContent ?? ""];
+        });
+    };
+
+    it("sits between the information and the schemas, listed once the "
+        + "project is read", async () => {
+        await mount();
+        await click(tile("Web Shop"));
+        const titles = [...host.querySelectorAll(".overview-project > section")]
+            .map((node) => { return node.getAttribute("aria-label"); });
+        expect(titles).toEqual(
+            ["MSM Project Information", "Diagrams", "Schemas"]);
+        expect(section("Diagrams")?.textContent)
+            .toContain("The diagrams are listed once the project is read.");
+        expect(sent()).not.toContainEqual({ type: "listDiagrams" });
+
+        await sendPage({ type: "projectInfo", project: PROJECT });
+        expect(sent()).toContainEqual({ type: "listDiagrams" });
+        expect(section("Diagrams")?.textContent).toContain("Loading...");
+    });
+
+    it("draws each diagram as an account is drawn, and opens one on a "
+        + "click", async () => {
+        await mount();
+        await openProjectPage();
+        await sendPage({ type: "diagrams", diagrams: [
+            { name: "main", figures: 1 }, { name: "sales_2026", figures: 12 },
+        ] });
+
+        expect(entries()).toEqual(
+            [["main", "1 figure"], ["sales_2026", "12 figures"]]);
+        const sales = host.querySelectorAll(".diagram-entry")[1]!;
+        expect(sales.querySelector(".account-picture.overview-icon-schemaDiagram"))
+            .not.toBeNull();
+        expect((sales as HTMLElement).dataset.tooltip)
+            .toBe("Open the diagram sales_2026");
+
+        posted.length = 0;
+        await click(sales);
+        expect(sent()).toEqual([{ type: "openDiagram", name: "sales_2026" }]);
+
+        // A diagram saved: the list as the host sends it now.
+        await sendPage({ type: "diagrams",
+            diagrams: [{ name: "main", figures: 2 }] });
+        expect(entries()).toEqual([["main", "2 figures"]]);
+    });
+
+    it("makes a new diagram from its heading's +, once the project is read",
+        async () => {
+            await mount();
+            await click(tile("Web Shop"));
+            const add = (): HTMLButtonElement => {
+                return section("Diagrams")!.querySelector<HTMLButtonElement>(
+                    "button[aria-label='New Schema Diagram']")!;
+            };
+            expect(add().dataset.tooltip).toBe("New Schema Diagram…");
+            expect(add().disabled).toBe(true);
+
+            await sendPage({ type: "projectInfo", project: PROJECT });
+            expect(add().disabled).toBe(false);
+            posted.length = 0;
+            await click(add());
+            expect(sent()).toEqual([{ type: "newDiagram" }]);
+        });
+
+    it("says the project has none, or why they could not be listed",
+        async () => {
+            await mount();
+            await openProjectPage();
+            await sendPage({ type: "diagrams", diagrams: [] });
+            expect(section("Diagrams")?.textContent)
+                .toContain("The project has no diagrams.");
+
+            await sendPage({ type: "diagramsFailed", message: "busy" });
+            expect(section("Diagrams")?.textContent)
+                .toContain("Could not be listed: busy");
+        });
+});
+
 describe("The MSM Project page's Schemas section", () => {
     const icons = (): string[] => {
         return [...host.querySelectorAll(".schema-icon-name")]
@@ -347,6 +430,7 @@ describe("The MSM Project page's Schemas section", () => {
         await openProjectPage();
 
         expect(sent()).toEqual([
+            { type: "listDiagrams" },
             { type: "listSchemas", filter: "", offset: 0 },
             { type: "listObjects", schema: "shop", objectType: "table",
                 filter: "", offset: 0 },
@@ -360,8 +444,8 @@ describe("The MSM Project page's Schemas section", () => {
             ?.getAttribute("aria-label")).toBe("shop");
     });
 
-    it("draws a referenced schema with a link, opened as the project's "
-        + "is", async () => {
+    it("draws a referenced schema with its own icon, opened as the "
+        + "project's is", async () => {
         await mount();
         await openProjectPage();
         await listSchemas();
@@ -369,7 +453,8 @@ describe("The MSM Project page's Schemas section", () => {
         expect(iconOf("shop")!.querySelector(".overview-icon-schema"))
             .not.toBeNull();
         const sakila = iconOf("sakila")!;
-        expect(sakila.querySelector(".codicon-link")).not.toBeNull();
+        expect(sakila.querySelector(".overview-icon-schemaReferenced"))
+            .not.toBeNull();
         expect(sakila.querySelector(".overview-icon-schema")).toBeNull();
         expect((sakila as HTMLElement).dataset.tooltip)
             .toBe("sakila (referenced schema)");
@@ -397,7 +482,8 @@ describe("The MSM Project page's Schemas section", () => {
 
         const hr = iconOf("hr")!;
         expect(hr.querySelector(".codicon-warning")).not.toBeNull();
-        expect(hr.querySelector(".codicon-link")).toBeNull();
+        expect(hr.querySelector(".overview-icon-schemaReferenced"))
+            .toBeNull();
         expect((hr as HTMLElement).dataset.tooltip).toBe("hr (referenced "
             + "schema, could not be read): The folder ../hr.msm.project is "
             + "gone.");

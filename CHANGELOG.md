@@ -8,6 +8,18 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **Placing another MSM project's tables on a diagram.** Tables, views
+  and sequences dragged from another MSM project onto a project's diagram
+  are placed as a referenced schema's. Where the project does not
+  reference that schema yet, it asks whether to link the other project
+  as a referenced schema first, rather than refusing the drop.
+
+- **Diagrams on the Overview's MSM project page.** A Diagrams section,
+  above the Schemas section, lists the project's schema diagrams as large
+  icons, each name over its figure count, as the Database Instance page
+  lists user accounts. A click opens the diagram, and the heading's `+`
+  makes a new one. The list follows diagrams made, removed and saved.
+
 - **Checking referenced schemas before a deploy.** Deploy Schema has
   Check Referenced Schemas First: the deployment is refused where the
   server lacks a schema, table, view or column of another schema that
@@ -20,7 +32,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 - **Referenced schemas in MSM projects.** The schemas a project references
   (its `schemaDependencies`: stored references and linked projects) show
   in the MSM Projects view as rows after the project's own schema, with a
-  link icon, where their objects are kept, and why msm could not read
+  referenced schema icon of their own, where their objects are kept, and why msm could not read
   them where it could not. Their tables, views and sequences are listed
   there and on the Overview's project page, and a click shows one in
   Object Details. On diagrams, a referenced schema's views and sequences

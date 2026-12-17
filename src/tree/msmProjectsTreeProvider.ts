@@ -33,7 +33,8 @@ import { McpToolError } from "../mcp/protocol.js";
 import type { IServerStatus } from "../mcp/serverStarter.js";
 import {
     OutdatedMsmError,
-    type IMsmApi, type IMsmDiagramListing, type IMsmListedProject,
+    type IMsmApi, type IMsmDiagramListing, type IMsmDiagramSummary,
+    type IMsmListedProject,
     type IMsmReferencedSummary,
 } from "../mcp/msmApi.js";
 import { OBJECT_TYPES, type ConnectionColor } from "../mcp/types.js";
@@ -497,6 +498,16 @@ export class MsmProjectsTreeProvider
     public readonly onDidChangeProject = this.#onDidChangeProject.event;
 
     /**
+     * Fires when a project's diagram listing may have changed: with its
+     * folder where its reads were dropped or a diagram of it was saved
+     * from the viewer (the listing's figure count changed, nothing read
+     * again); with nothing where every project's reads were dropped.
+     */
+    readonly #onDidChangeDiagrams =
+        new vscode.EventEmitter<string | undefined>();
+    public readonly onDidChangeDiagrams = this.#onDidChangeDiagrams.event;
+
+    /**
      * Fires when a project's folder moved (its schema renamed), before the
      * list is read again: what is open on the project can follow it.
      */
@@ -556,6 +567,7 @@ export class MsmProjectsTreeProvider
         this.#rest.clear();
         this.#diagrams.clear();
         this.relist();
+        this.#onDidChangeDiagrams.fire(undefined);
     }
 
     /**
@@ -623,6 +635,7 @@ export class MsmProjectsTreeProvider
         }
         this.#onDidChangeTreeData.fire(undefined);
         this.#onDidChangeProject.fire(projectPath);
+        this.#onDidChangeDiagrams.fire(projectPath);
     }
 
     /**
@@ -649,6 +662,7 @@ export class MsmProjectsTreeProvider
             }, () => { /* Read again on the next expand. */ })
             .finally(() => {
                 this.#onDidChangeTreeData.fire(undefined);
+                this.#onDidChangeDiagrams.fire(projectPath);
             });
     }
 
@@ -1022,6 +1036,17 @@ export class MsmProjectsTreeProvider
                     ...documentOf(row) as unknown as IDiagramDocument,
                     name };
             });
+    }
+
+    /**
+     * @param projectPath A project folder.
+     *
+     * @returns Its schema diagrams, as msm lists them, read once until the
+     *          next refresh; none from a MariaDB Shell too old to have
+     *          them.
+     */
+    public async diagrams(projectPath: string): Promise<IMsmDiagramSummary[]> {
+        return (await this.#listingOf(projectPath))?.diagrams ?? [];
     }
 
     /**
@@ -1540,6 +1565,7 @@ export class MsmProjectsTreeProvider
         this.#viewState.dispose();
         this.#onDidChangeTreeData.dispose();
         this.#onDidChangeProject.dispose();
+        this.#onDidChangeDiagrams.dispose();
         this.#onDidMoveProject.dispose();
     }
 }
@@ -1736,9 +1762,9 @@ const schemaItem = (
  * @param entry What msm's listing says of it.
  * @param resolveIcon The icons' lookup.
  *
- * @returns Its row, after the project's own schema: the link icon (until
- *          the user's own design), where its objects are kept, and why
- *          msm could not read them where it could not.
+ * @returns Its row, after the project's own schema: the referenced
+ *          schema icon, where its objects are kept, and why msm could not
+ *          read them where it could not.
  */
 const referencedSchemaItem = (
     node: IMsmSchemaNode,
@@ -1762,7 +1788,7 @@ const referencedSchemaItem = (
 
         return item;
     }
-    item.iconPath = new vscode.ThemeIcon("link");
+    item.iconPath = resolveIcon("schemaReferenced.svg");
     item.description = entry.current ? where : `${where}, snapshot older`;
     item.tooltip = `${node.schema}, referenced by the project: its objects as `
         + `${keptIn} has them${entry.current ? "" : " (changed since the "

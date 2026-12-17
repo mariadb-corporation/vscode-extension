@@ -63,8 +63,14 @@ import {
     diagramNamed, diagramNameProblem, msmAction, msmCall, MsmCommands,
     newDiagramName, projectContext, projectPathOf,
 } from "./msm/msmCommands.js";
-import { projectOfScriptFile, schemaNameOfFolder } from "./msm/msmFields.js";
+import {
+    projectOfScriptFile,
+    schemaNameOfFolder,
+    type IMsmProjectContext,
+} from "./msm/msmFields.js";
+import { sameName } from "./modeler/objectDiffMarks.js";
 import { MsmLinkHandler, notAProject } from "./msm/msmLinks.js";
+import { dependencyOf, linkQuestion } from "./msm/referenceDrop.js";
 import { ReferenceImport } from "./msm/referenceImport.js";
 import { ProjectDiffs, type IDiffBasis } from "./msm/projectDiffs.js";
 import { SchemaCompare } from "./msm/schemaCompare.js";
@@ -167,6 +173,7 @@ import {
 } from "./modeler/modelerPanel.js";
 import type {
     DiagramObjectRef,
+    ISchemaObjectRef,
     ModelerTarget,
     SchemaObjectPlace,
 } from "./modeler/modelerProtocol.js";
@@ -1275,6 +1282,15 @@ export const activate = (
             objectDetails.refreshed();
         },
         draggedObjects: () => { return draggedObjects.take(); },
+        referencedObjects: async (projectPath, from, objects) => {
+            try {
+                return await referencedObjectsOf(projectPath, from, objects);
+            } catch (error) {
+                reportError(log, error, "place the other project's objects");
+
+                return undefined;
+            }
+        },
         selected: (target, objects, item, edit) => {
             const place = target.kind === "project"
                 ? { projectPath: target.projectPath }
@@ -1558,6 +1574,79 @@ export const activate = (
         msmProjects.refreshProject(projectPath);
         objectDetails.refreshed();
         await ModelerPanel.reload(projectDiagrams(projectPath));
+    };
+    /**
+     * @param projectPath A project folder.
+     *
+     * @returns What msm.get_project_information says of it, as the
+     *          dialogs show it; read quietly, no action of its own.
+     */
+    const readProjectContext = async (
+        projectPath: string,
+    ): Promise<IMsmProjectContext> => {
+        return projectContext(await (await msmApi())
+            .projectInformation(projectPath), projectPath);
+    };
+    /**
+     * Objects of another MSM project dropped on a project's diagram: as
+     * objects of the schema the project references, linking the other
+     * project first where it references no schema of that name and the
+     * user agrees; the diagram's model is read again with the new
+     * reference (msm makes the snapshot's referenced schemas again as the
+     * settings change).
+     *
+     * @param projectPath The diagram's project.
+     * @param from The other project's folder.
+     * @param objects Its objects dropped.
+     *
+     * @returns The objects to place, as the referenced schema's; nothing
+     *          where the user declined or the schemas are one.
+     */
+    const referencedObjectsOf = async (
+        projectPath: string,
+        from: string,
+        objects: ISchemaObjectRef[],
+    ): Promise<ISchemaObjectRef[] | undefined> => {
+        // The other project's schema as listed, read where it is not.
+        const [project, schema] = await Promise.all([
+            readProjectContext(projectPath),
+            msmProjects.projectAt(from).then(async (node) => {
+                return node?.project.schemaName
+                    ?? (await readProjectContext(from)).schemaName;
+            }),
+        ]);
+        if (sameName(schema, project.schemaName)) {
+            void vscode.window.showWarningMessage(`The MSM project `
+                + `${path.basename(from)} is of the schema ${schema} too, `
+                + "so its objects cannot be placed on this diagram as a "
+                + "referenced schema's.");
+
+            return undefined;
+        }
+        // Referenced already, linked or stored: drawn from that entry.
+        let known = dependencyOf(project.dependencies, schema);
+        if (known === undefined) {
+            const link = "Add Referenced Schema";
+            const { message, detail } = linkQuestion(objects, schema,
+                path.basename(from), project.schemaName);
+            if (await vscode.window.showInformationMessage(message,
+                { modal: true, detail }, link) !== link) {
+                return undefined;
+            }
+            // Read again: the list written is the one msm has now, not the
+            // one read before the question (another drop or Edit MSM
+            // Project may have changed it meanwhile).
+            const now = await readProjectContext(projectPath);
+            known = dependencyOf(now.dependencies, schema);
+            if (known === undefined) {
+                await msmCommands.linkProject(now, schema, from);
+                await snapshotUpdated(projectPath);
+            }
+        }
+
+        return objects.map((object) => {
+            return { ...object, schema: known?.schema ?? schema };
+        });
     };
     /**
      * @param projectPath A project folder.
@@ -3013,13 +3102,21 @@ export const activate = (
     // an action of its own, and its schemas from the snapshot the MSM
     // Projects view keeps.
     const projectPageServices: IProjectPageServices = {
-        readProject: async (projectPath) => {
-            return projectContext(await (await msmApi())
-                .projectInformation(projectPath), projectPath);
-        },
+        readProject: readProjectContext,
         snapshot: (projectPath) => { return msmProjects.snapshot(projectPath); },
         onDidChangeProjects: (listener) => {
             return msmProjects.onDidChangeProject(listener);
+        },
+        diagrams: (projectPath) => { return msmProjects.diagrams(projectPath); },
+        onDidChangeDiagrams: (listener) => {
+            return msmProjects.onDidChangeDiagrams(listener);
+        },
+        openDiagram: openProjectDiagram,
+        newDiagram: async (projectPath) => {
+            // As from the project's row; the command reports its failures.
+            await vscode.commands.executeCommand(MSM_DIAGRAM_COMMANDS.create,
+                await msmProjects.projectAt(projectPath)
+                    ?? vscode.Uri.file(projectPath));
         },
         open: async (project, what) => {
             await guard(log, async () => {

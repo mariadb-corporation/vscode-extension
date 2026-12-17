@@ -366,6 +366,48 @@ describe("ModelerPanel", () => {
             panel.dispose();
         });
 
+    it("places another project's objects dropped as a referenced "
+        + "schema's, where they were dropped, once the host has them",
+    async () => {
+        const asked: unknown[][] = [];
+        const answers: Array<{ type: "table"; name: string;
+            schema: string }[] | undefined> = [
+            [{ type: "table", name: "staff", schema: "hr" }], undefined];
+        ModelerPanel.show(extensionUri as never, source("shop", {
+            key: "project:/w/shop",
+            target: (diagram): ModelerTarget => {
+                return { kind: "project", projectPath: "/w/shop", diagram };
+            },
+        }), "Main", {
+            ...host(),
+            referencedObjects: (...args) => {
+                asked.push(args);
+
+                return Promise.resolve(answers.shift());
+            },
+        });
+        const panel = lastPanel();
+        await ready(panel);
+        const webview = panel.webview as MockWebview;
+
+        const objects = [{ type: "table" as const, name: "staff" }];
+        webview.receive({ type: "referenceDrop", projectPath: "/w/hr",
+            objects, at: { x: 10, y: 20 } });
+        await flush();
+        // Declined: nothing placed.
+        webview.receive({ type: "referenceDrop", projectPath: "/w/hr",
+            objects, at: { x: 30, y: 40 } });
+        await flush();
+
+        expect(asked).toEqual([["/w/shop", "/w/hr", objects],
+            ["/w/shop", "/w/hr", objects]]);
+        expect(posted().slice(1)).toEqual([{ type: "placeObjects",
+            objects: [{ type: "table", name: "staff", schema: "hr" }],
+            at: { x: 10, y: 20 } }]);
+
+        panel.dispose();
+    });
+
     it("places what a tree's drag carried where the pointer comes back, "
         + "and nothing otherwise", async () => {
             const dragged = ["mariadb-schema-object:/table/city?project=%2Fp"];

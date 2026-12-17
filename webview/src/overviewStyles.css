@@ -85,6 +85,7 @@ body.vscode-light .overview {
 .schema-icon-picture,
 .schema-object-icon,
 .account-picture.overview-icon-user,
+.account-picture.overview-icon-schemaDiagram,
 .overview-tile-action span,
 .overview-close span {
     display: block;
@@ -194,6 +195,11 @@ body.vscode-high-contrast:not(.vscode-high-contrast-light)
 
 .overview-icon-schemaEvent {
     mask-image: url("../../images/light/schemaEvent.svg");
+}
+
+/* A schema an MSM project only references: the MSM Projects view's icon. */
+.overview-icon-schemaReferenced {
+    mask-image: url("../../images/light/schemaReferenced.svg");
 }
 
 /* A user account's: the REST service users' icon. */

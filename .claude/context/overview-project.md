@@ -11,10 +11,11 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 
 | File | Purpose |
 | --- | --- |
-| `src/overview/project/projectProtocol.ts` | `projectInfo` / `projectFailed` to the page, with the Schemas section's `schemas`, `objects`, their `...Failed` and `schemasChanged`; `retry` (Read Again), `projectOpen` (the information's buttons) and the section's `listSchemas`, `listObjects`, `showObject`, `objectAction` from it. |
+| `src/overview/project/projectProtocol.ts` | `projectInfo` / `projectFailed` to the page, the Diagrams section's `diagrams` / `diagramsFailed` (`IProjectDiagram`: name, figures), with the Schemas section's `schemas`, `objects`, their `...Failed` and `schemasChanged`; `retry` (Read Again), `projectOpen` (the information's buttons), `listDiagrams` / `openDiagram` / `newDiagram`, and the Schemas section's `listSchemas`, `listObjects`, `showObject`, `objectAction` from it. |
 | `src/overview/project/projectSchemas.ts` | Pure: `projectSchemas` (the project's schema, then the referenced ones), `schemaObjectsOf`, `objectNames`, `batchOf` (a prefix filter, whatever its case, and a page of what is all there already). |
 | `src/overview/project/projectPageController.ts` | `ProjectPageController` and `IProjectPageServices` (built in `extension.ts`): reads, lists, and follows the MSM Projects view's redraws. |
-| `webview/src/overview/project/ProjectPage.tsx` | The page: MSM Project Information, then `SchemasSection` with its `project` prop. |
+| `webview/src/overview/project/ProjectPage.tsx` | The page: MSM Project Information, then `DiagramsSection`, then `SchemasSection` with its `project` prop. |
+| `webview/src/overview/project/DiagramsSection.tsx` | The Diagrams section: `DiagramEntry` (a button drawn with the User Accounts section's `account-*` classes, plus `diagram-entry`), listing once the project is read. |
 | `webview/src/msm/ProjectInformation.tsx`, `projectInformation.css` | `ProjectInformation` (the title, the two columns and the four buttons) and `ProjectTitle`, shared with the Project Information dialog (`MsmDialog.tsx`'s `info`). The CSS, with `webview/src/pageHeader.css` (the `page-title` / `page-facts` classes the Database Instance page's title uses too), is imported by both entries (`msm.tsx`, `overview.tsx`). |
 
 ## What the user asked for
@@ -25,10 +26,14 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   on the right.
 - First section: the MSM Project Information, as the standalone editor
   has it, its action buttons included.
+- Then a **Diagrams section, above the Schemas section, drawn as the
+  Database Instance page's User Accounts** (the user's call).
 - Below it a Schemas section reusing the Connections sub-page's UI on the
   project's data (as the view's tree does), the project's schema
-  auto-selected, the referenced schemas shown too. **Their icon is the
-  `link` codicon for now: the user will design a referenced-schema icon.**
+  auto-selected, the referenced schemas shown too. **Referenced schemas
+  get the user's icon, `images/{light,dark}/schemaReferenced.svg`,
+  wherever the MSM UI needs one** (the MSM Projects view's rows, the
+  Schemas section's entries).
 - **Referenced schemas** open as the project's schema does, their
   objects shown in Object Details, whose header edits a table where it
   is kept (see [object-details.md](object-details.md)).
@@ -82,6 +87,32 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   each group with the filter it was last listed with (`filters` in
   `SchemasSection`; the first batch only, not what Load More added). So a release prepared from the
   page, or a script saved, shows without a reload.
+- **The Diagrams section** (`project.diagrams`, expanded unless the user
+  collapsed it) asks `listDiagrams` once the project is read (`reached`,
+  as the Schemas section). The diagrams are the MSM Projects view's
+  listing (`MsmProjectsTreeProvider.diagrams`, msm's
+  `msm.get_schema_diagrams` read once until the project's next refresh),
+  all at once: no paging and no filter, a project has few. Each is
+  `schemaDiagram.svg` (the tree's diagram icon) at 32px, its name over
+  `N figures`, tooltip `Open the diagram <name>`; a click sends
+  `openDiagram`, which opens it in the diagram viewer as the tree's row
+  does (`openProjectDiagram`). "Loading..." with the spinner until they
+  come, "The project has no diagrams." or "Could not be listed: ..."
+  (logged). **Sent again only where they differ** from what the page
+  has, and only once the section asked, on the tree's
+  `onDidChangeDiagrams`: fired with the folder by `refreshProject` (a
+  diagram made, renamed or removed) and `diagramSaved` (the listing's
+  figure count updated without reading again, so `onDidChangeProject`
+  does not fire), with nothing by `refresh`. A failed listing is listed
+  again with the next change.
+- **New Schema Diagram is the Diagrams heading's `+`** (the user's call;
+  `codicon-add`, as the Schemas section's Add Schema), disabled until the
+  project is read and for a project whose folder is gone (the tile's
+  `missing`). It sends `newDiagram`; the host runs
+  `MSM_DIAGRAM_COMMANDS.create` on the project's row, as the tile's
+  diagram button does for a project with none: the name asked for, the
+  diagram made and opened, the view refreshed - which sends the section
+  the new list.
 - **The Schemas section is `SchemasSection`** (`project` prop): listed
   once the project is read (`reached` is the page's key, constant, so a
   later `projectInfo` lists nothing again). The data is msm's snapshot as
@@ -94,8 +125,9 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   (`IReferencedSchema` in `modelFormat.ts`; msm's
   `docs/plans/referenced-schemas.md`, mariadb-shell-plugins #196: stored
   references and linked projects of `schemaDependencies`). The `schemas`
-  message names them in `referenced`; the section draws them with the
-  link and "(referenced schema)" in the tooltip, and opens them as the
+  message names them in `referenced`; the section draws them with
+  `overview-icon-schemaReferenced` (a mask of `schemaReferenced.svg`) and
+  "(referenced schema)" in the tooltip, and opens them as the
   project's schema: their objects are listed from the entry
   (`schemaObjectsOf`), a click shows one in Object Details (`showObject`
   with the schema; the controller hands `showObject` the schema where it
