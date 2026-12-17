@@ -1281,7 +1281,12 @@ export const ModelViewer = (): JSX.Element => {
                         }
                         if (command === "runExtension" && loaded !== undefined
                             && shown !== undefined) {
-                            const figures = selectedRef.current;
+                            // Figures only: a selected connection or layer
+                            // is not one msm knows by that id.
+                            const ids = new Set(loaded.set.diagram.figures
+                                .map((figure) => { return figure.id; }));
+                            const figures = selectedRef.current.filter(
+                                (id) => { return ids.has(id); });
                             post({ type: "runExtension", kind: "diagram",
                                 name: shown, figures,
                                 objects: selectedObjectsOf(objectsOfFigures(
