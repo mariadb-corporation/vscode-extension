@@ -1526,21 +1526,30 @@ describe("the MSM Projects list", () => {
         expect(JSON.stringify([...actions(recorded).values()]))
             .toContain("Removed hr from MSM project sakila");
 
-        // The list changed while the question was up: nothing written.
-        recorded.calls.length = 0;
-        const before = { ...project, dependencies: [...project.dependencies,
-            { schema: "crm", origin: "file" as const, project: "" }] };
+        // The list changed while the question was up: the change is kept,
+        // only hr taken out of the list read again.
+        const meanwhile = { schemaDependencies: ["world", "HR", "crm"] };
+        const changed = setUp({ info: meanwhile,
+            preview: { removed_schemas: [removed], warnings: [] } });
         setWarningMessageAnswer("Remove Referenced Schema");
-        await expect(lastCommands.removeReference(before, "hr"))
-            .rejects.toThrow("changed meanwhile");
-        expect(recorded.calls.map((call) => { return call.name; }))
+        expect(await lastCommands.removeReference(project, "hr")).toBe(true);
+        expect(changed.calls.at(-1)).toEqual({ name: "setProjectSettings",
+            args: [PROJECT, { schemaDependencies: ["world", "crm"] }] });
+
+        // Gone meanwhile: refused, nothing written.
+        const gone = setUp({ info: kept,
+            preview: { removed_schemas: [removed], warnings: [] } });
+        setWarningMessageAnswer("Remove Referenced Schema");
+        await expect(lastCommands.removeReference(project, "hr"))
+            .rejects.toThrow("references no schema hr");
+        expect(gone.calls.map((call) => { return call.name; }))
             .toEqual(["previewProjectSettings", "projectInformation"]);
 
         // A schema the project does not reference: refused, nothing asked.
-        recorded.calls.length = 0;
+        const unknown = setUp({ info: listed });
         await expect(lastCommands.removeReference(project, "crm"))
             .rejects.toThrow("references no schema crm");
-        expect(recorded.calls).toEqual([]);
+        expect(unknown.calls).toEqual([]);
     });
 
     it("drops a custom license's text for a template", async () => {

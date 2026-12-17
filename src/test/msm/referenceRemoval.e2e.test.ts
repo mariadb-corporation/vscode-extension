@@ -21,6 +21,10 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { MsmApi } from "../../mcp/msmApi.js";
+import {
+    documentOf,
+    type IDiagramDocument,
+} from "../../modeler/modelFormat.js";
 import type { IMcpConnection } from "../../mcp/session.js";
 import { removalQuestion } from "../../msm/referenceRemoval.js";
 import { MCP_SERVER_ARGS } from "../../shell/constants.js";
@@ -106,13 +110,13 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
         const figures = async (): Promise<string[]> => {
             const [row] = (await msm.getSchemaDiagrams(shop, "Main"))
                 .filter((entry) => { return entry.name === "Main"; });
-            const document = row.document as { figures: Array<{
-                name?: string; schema?: string; table?: string }> };
+            const document = documentOf(row) as unknown as IDiagramDocument;
 
             return document.figures.map((figure) => {
+                const name = figure.table ?? figure.name;
+
                 return figure.schema === undefined
-                    ? String(figure.table ?? figure.name)
-                    : `${figure.schema}.${String(figure.table ?? figure.name)}`;
+                    ? name : `${figure.schema}.${name}`;
             }).sort();
         };
 

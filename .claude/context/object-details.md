@@ -231,7 +231,8 @@ viewer is [`modeler.md`](modeler.md), its palette
     each diagram loses, and, as warnings rather than refusals (the
     user's call), the project's own foreign keys and views that still
     use the schema, plus msm's warnings. Agreed, the project is read
-    again (a list changed meanwhile is refused, not written over), and
+    again and the schema taken out of that list, as a drop does (a
+    change made meanwhile is kept; a schema gone meanwhile is refused), and
     the real call does it
     all in one write (msm reconciles the diagrams in
     `update_referenced_schemas` and deletes the file, a stored → linked

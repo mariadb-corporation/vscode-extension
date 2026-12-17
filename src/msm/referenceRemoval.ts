@@ -36,13 +36,14 @@ export const REMOVE_REFERENCE = "Remove Referenced Schema";
 
 /**
  * @param projectPath The project folder.
- * @param file A file msm named, absolute.
+ * @param path A path; an absolute one is made relative.
  *
- * @returns It relative to the project, with `/`.
+ * @returns It relative to the project, with `/`, as msm.project.json and
+ *          the confirmation name it.
  */
-const projectFile = (projectPath: string, file: string): string => {
-    return isAbsolute(file)
-        ? relative(projectPath, file).split(sep).join("/") : file;
+export const projectRelative = (projectPath: string, path: string): string => {
+    return isAbsolute(path)
+        ? relative(projectPath, path).split(sep).join("/") : path;
 };
 
 /**
@@ -69,7 +70,7 @@ export const removalQuestion = (
     const effects: string[] = [];
     if (removed?.file !== undefined) {
         effects.push(`The stored reference's file `
-            + `${projectFile(projectPath, removed.file)} is deleted.`);
+            + `${projectRelative(projectPath, removed.file)} is deleted.`);
     }
     for (const diagram of removed?.diagrams ?? []) {
         effects.push(`The diagram ${diagram.name} loses `
