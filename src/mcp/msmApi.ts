@@ -1597,8 +1597,10 @@ export class MsmApi implements IMsmApi {
         settings: IMsmProjectSettings,
     ): Promise<IMsmSettingsPreview> {
         const tool = "msm.set_project_settings";
-        // A shell before the option drops it and makes the change.
-        if (await this.#lacks(tool, "preview")) {
+        // A shell before the option drops it and makes the change: where
+        // the listing cannot say, it is not risked.
+        if (await this.#arguments(tool) === undefined
+            || await this.#lacks(tool, "preview")) {
             throw new Error(`This MariaDB Shell's ${tool} cannot `
                 + "say what a change of the referenced schemas removes. "
                 + "Update the MariaDB Shell.");
@@ -1880,8 +1882,20 @@ export class MsmApi implements IMsmApi {
      *          know. Where it cannot say, the tool is taken to have it.
      */
     async #lacks(name: string, argument: string): Promise<boolean> {
+        const args = await this.#arguments(name);
+
+        return args !== undefined && !args.has(argument);
+    }
+
+    /**
+     * @param name A tool.
+     *
+     * @returns The arguments its input schema lists; undefined where the
+     *          caller has no listing or the listing leaves the tool out.
+     */
+    async #arguments(name: string): Promise<Set<string> | undefined> {
         if (this.caller.listTools === undefined) {
-            return false;
+            return undefined;
         }
         this.#tools ??= this.caller.listTools().then((tools) => {
             return new Map(tools.map((tool) => {
@@ -1889,9 +1903,7 @@ export class MsmApi implements IMsmApi {
             }));
         });
         try {
-            const args = (await this.#tools).get(name);
-
-            return args !== undefined && !args.has(argument);
+            return (await this.#tools).get(name);
         } catch (error) {
             // Asked again next time rather than taken as "none".
             this.#tools = undefined;

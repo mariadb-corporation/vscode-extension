@@ -384,6 +384,14 @@ describe("MsmApi", () => {
         await expect(new MsmApi(old).previewProjectSettings(PROJECT,
             settings)).rejects.toThrow("Update the MariaDB Shell");
         expect(old.calls).toHaveLength(0);
+
+        // Where the listing cannot say, it is not risked either.
+        for (const unsure of [createCaller(), { ...createCaller(),
+            ...listing("msm.get_project_information", []) }]) {
+            await expect(new MsmApi(unsure).previewProjectSettings(PROJECT,
+                settings)).rejects.toThrow("Update the MariaDB Shell");
+            expect(unsure.calls).toHaveLength(0);
+        }
     });
 
     it("writes a project service's REST client SDK, with the time an SDK "
