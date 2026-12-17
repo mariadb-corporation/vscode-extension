@@ -372,6 +372,15 @@ describe("MsmApi", () => {
         expect(current.calls).toEqual([{ name: "msm.list_extensions",
             args: { schema_project_path: PROJECT } }]);
 
+        // A last run from before the diagram target names no diagram.
+        const ran = { ...createCaller({
+            "msm.list_extensions": structured({ extensions: [{ extension: "a.b",
+                last_run: { objects: null, object: null, options: {} } }] }),
+        }), ...listing("msm.list_extensions", ["schema_project_path"]) };
+        expect((await new MsmApi(ran).listExtensions(PROJECT)).extensions[0]
+            .last_run).toEqual({ objects: null, object: null, diagram: null,
+            options: {} });
+
         const old = { ...createCaller(),
             ...listing("msm.get_project_information", []) };
         expect(await new MsmApi(old).listExtensions(PROJECT))

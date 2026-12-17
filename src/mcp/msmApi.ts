@@ -458,7 +458,7 @@ export interface IMsmExtension {
         objects: Partial<Record<MsmExtensionKind, string[]>> | null;
         object: IMsmExtensionObject | null;
         /** The diagram's name only, never its figures. */
-        diagram?: { name: string } | null;
+        diagram: { name: string } | null;
         options: Record<string, unknown>;
     } | null;
     /** The development script changed since that run. */
@@ -1730,7 +1730,10 @@ export class MsmApi implements IMsmApi {
                 object: extension.object ?? null,
                 diagram: extension.diagram ?? null,
                 parameters: extension.parameters ?? [],
-                last_run: extension.last_run ?? null,
+                last_run: extension.last_run === undefined
+                    || extension.last_run === null ? null
+                    : { ...extension.last_run,
+                        diagram: extension.last_run.diagram ?? null },
                 stale: extension.stale ?? false };
         }), problems: answer.problems ?? [] };
     }
@@ -1743,7 +1746,8 @@ export class MsmApi implements IMsmApi {
      * @param extension Its id.
      * @param projectPath The project folder.
      * @param selection `objects` (every object it is to cover) or
-     *                  `object`, as the extension takes.
+     *                  `object`, as the extension takes, and `diagram`
+     *                  for one that takes it.
      * @param options The other values it asks for; one left out takes
      *                its default.
      *

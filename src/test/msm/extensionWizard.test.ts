@@ -19,6 +19,7 @@ import { describe, expect, it } from "vitest";
 
 import type { IMsmExtension } from "../../mcp/msmApi.js";
 import {
+    diagramOf,
     initialObject,
     initialOptions,
     initialSelection,
@@ -79,7 +80,7 @@ describe("MSM Extension wizard", () => {
     it("ticks exactly what the last run covered, adds the clicked table, and "
         + "says what the schema no longer has", () => {
         const ran = { ...AUDIT, last_run: { objects: { tables: ["ORDERS",
-            "dropped"] }, object: null, options: {} } };
+            "dropped"] }, object: null, diagram: null, options: {} } };
 
         const start = initialSelection(ran, NAMES,
             { kind: "table", name: "staff" });
@@ -92,7 +93,7 @@ describe("MSM Extension wizard", () => {
         });
         // A last run on msm's default (null): the extension's default.
         expect(initialSelection({ ...ran, last_run: { objects: null,
-            object: null, options: {} } }, NAMES, { kind: "project" })
+            object: null, diagram: null, options: {} } }, NAMES, { kind: "project" })
             .selection.tables).toHaveLength(3);
     });
 
@@ -137,7 +138,9 @@ describe("MSM Extension wizard", () => {
         expect(initialSelection(ran, NAMES, item).selection)
             .toEqual({ tables: ["orders", "staff"] });
 
-        const diagram = { name: "Main", figures: ["f1", "f2"] };
+        const diagram = diagramOf(item);
+        expect(diagram).toEqual({ name: "Main", figures: ["f1", "f2"] });
+        expect(diagramOf({ kind: "table", name: "orders" })).toBeUndefined();
         expect(selectionOf(ran, { tables: ["orders"] }, undefined, diagram))
             .toEqual({ objects: { tables: ["orders"] }, diagram });
         // A diagram's own: the diagram only.
@@ -153,7 +156,8 @@ describe("MSM Extension wizard", () => {
         expect(initialOptions(AUDIT)).toEqual({ row_id_type: "UUID",
             file_name: "150-50_audit_log_triggers.sql" });
         expect(initialOptions({ ...AUDIT, last_run: { objects: null,
-            object: null, options: { row_id_type: "BIGINT" } } }).row_id_type)
+            object: null, diagram: null, options: { row_id_type: "BIGINT" } } })
+            .row_id_type)
             .toBe("BIGINT");
 
         expect(optionsOf(AUDIT, { row_id_type: "BIGINT", file_name: "" }))

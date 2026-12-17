@@ -28,6 +28,7 @@ import type { IDetailEdits } from "../details/detailEdits.js";
 import type { IMsmSchemaEdit } from "../mcp/msmApi.js";
 import { OBJECT_TYPES, type ObjectType } from "../mcp/types.js";
 import type {
+    DiffKind,
     IDiagramDocument,
     IDiagramDiff,
     IRestObjectDefinition,
@@ -288,7 +289,7 @@ export type ModelerWebviewMessage =
      * its selected figures and the objects they show.
      */
     | { type: "runExtension"; kind: string; name: string; figures?: string[];
-        objects?: ISchemaObjectRef[] }
+        objects?: Partial<Record<DiffKind, string[]>> }
     /**
      * A REST object figure's menu: Edit REST Object, in the REST Object
      * dialog; its paths as Section 180 writes them.

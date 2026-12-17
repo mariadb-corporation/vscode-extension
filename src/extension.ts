@@ -72,7 +72,6 @@ import { sameName } from "./modeler/objectDiffMarks.js";
 import { MsmLinkHandler, notAProject } from "./msm/msmLinks.js";
 import { dependencyOf, linkQuestion } from "./msm/referenceDrop.js";
 import { MSM_REMOVE_REFERENCE_COMMAND } from "./msm/referenceRemoval.js";
-import { selectedObjectsOf } from "./msm/extensionWizard.js";
 import { MsmExtensions } from "./msm/msmExtensions.js";
 import { ReferenceImport } from "./msm/referenceImport.js";
 import { ProjectDiffs, type IDiffBasis } from "./msm/projectDiffs.js";
@@ -2780,11 +2779,9 @@ export const activate = (
         log,
     });
     modelerHost.extensionTargets = () => { return msmExtensions.targets; };
-    modelerHost.runExtension = (target, { objects, ...item }) => {
+    modelerHost.runExtension = (target, item) => {
         if (target.kind === "project") {
-            void msmExtensions.run({ projectPath: target.projectPath,
-                item: { ...item, ...(objects === undefined ? {}
-                    : { objects: selectedObjectsOf(objects) }) } });
+            void msmExtensions.run({ projectPath: target.projectPath, item });
         }
     };
     const extensionsFollow = (phase: string): void => {

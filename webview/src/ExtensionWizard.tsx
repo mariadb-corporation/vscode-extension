@@ -30,6 +30,7 @@ import type {
     IExtensionLoadMessage,
 } from "../../src/msm/extensionProtocol.js";
 import {
+    diagramOf,
     EXTENSION_KIND_SINGULAR,
     EXTENSION_KINDS,
     type IExtensionProblem,
@@ -237,9 +238,7 @@ export const ExtensionWizard = (): preact.JSX.Element => {
         }
         const { item } = load;
         const selection = selectionOf(chosen.extension, chosen.selection,
-            chosen.object, item.kind === "diagram" && item.name !== undefined
-                ? { name: item.name, figures: item.figures ?? [] }
-                : undefined);
+            chosen.object, diagramOf(item));
         if ("problem" in selection) {
             setProblem(selection.problem);
 

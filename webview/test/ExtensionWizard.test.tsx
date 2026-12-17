@@ -139,7 +139,8 @@ describe("MSM Extension wizard", () => {
             itemLabel: "the table staff",
             extensions: [{ ...AUDIT, stale: true, last_run: {
                 objects: { tables: ["orders", "customer", "gone"] },
-                object: null, options: { row_id_type: "BIGINT" } } }] });
+                object: null, diagram: null,
+                options: { row_id_type: "BIGINT" } } }] });
 
         expect(host.textContent).toContain("shop changed since the last run");
         expect(["orders", "customer", "staff"].map((name) => {

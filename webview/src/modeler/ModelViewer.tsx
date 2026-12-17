@@ -58,6 +58,7 @@ import {
     type SaveState,
 } from "../../../src/modeler/modelerProtocol.js";
 import type { IPageSettings } from "../../../src/modeler/pageSettings.js";
+import { selectedObjectsOf } from "../../../src/msm/extensionWizard.js";
 import { otherProjectDrop } from "../../../src/msm/referenceDrop.js";
 import { Canvas, ZOOM_RANGE } from "../canvas/Canvas.js";
 import {
@@ -1283,9 +1284,10 @@ export const ModelViewer = (): JSX.Element => {
                             const figures = selectedRef.current;
                             post({ type: "runExtension", kind: "diagram",
                                 name: shown, figures,
-                                objects: objectsOfFigures(loaded.set.diagram,
-                                    figures, loaded.set.objects(),
-                                    loaded.model.schema) });
+                                objects: selectedObjectsOf(objectsOfFigures(
+                                    loaded.set.diagram, figures,
+                                    loaded.set.objects(),
+                                    loaded.model.schema)) });
                         }
                         if (command === "margins") {
                             keepState({ margins: !marginsVisible });

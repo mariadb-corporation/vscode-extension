@@ -23,6 +23,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MsmApi, type IMsmExtension } from "../../mcp/msmApi.js";
 import type { IMcpConnection } from "../../mcp/session.js";
 import {
+    diagramOf,
     initialSelection,
     namesOf,
     offeredFor,
@@ -31,6 +32,11 @@ import {
     selectedObjectsOf,
     selectionOf,
 } from "../../msm/extensionWizard.js";
+import {
+    documentOf,
+    type IDiagramDocument,
+    type IModelFigure,
+} from "../../modeler/modelFormat.js";
 import { MCP_SERVER_ARGS } from "../../shell/constants.js";
 import { addToSection140, makeShellHome } from "./shellHome.js";
 
@@ -235,16 +241,12 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
         });
 
         /** @returns The Main diagram's figures, as msm keeps them. */
-        const figures = async (): Promise<Array<{ id: string;
-            table?: string; color?: string }>> => {
+        const figures = async (): Promise<IModelFigure[]> => {
             // The snapshot comes with it, in a row of its own.
             const row = (await msm.getSchemaDiagrams(shop, "Main"))
                 .find((entry) => { return entry.name === "Main"; });
-            const document = (typeof row!.document === "string"
-                ? JSON.parse(row!.document) : row!.document) as {
-                figures: Array<{ id: string; table?: string; color?: string }> };
 
-            return document.figures;
+            return (documentOf(row!) as unknown as IDiagramDocument).figures;
         };
 
         it("runs on the diagram's selected figures, which msm turns into "
@@ -269,7 +271,7 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
             const start = initialSelection(mark!, names, item);
             expect(start.selection).toEqual({ tables: ["orders"] });
             const selection = selectionOf(mark!, start.selection, undefined,
-                { name: "Main", figures: item.figures });
+                diagramOf(item));
             expect(selection).toEqual({ objects: { tables: ["orders"] },
                 diagram: { name: "Main", figures: [orders!.id] } });
 

@@ -26,6 +26,7 @@ import type {
 import {
     DIFF_KIND_SINGULAR,
     DIFF_KINDS,
+    diffKindOf,
     type ISchemaObjects,
 } from "../modeler/modelFormat.js";
 import type { ISchemaObjectRef } from "../modeler/modelerProtocol.js";
@@ -80,6 +81,20 @@ export interface IExtensionItem {
 }
 
 /**
+ * @param item What the wizard was opened on.
+ *
+ * @returns The diagram a run is given, with its selected figures, where it
+ *          was opened on one.
+ */
+export const diagramOf = (
+    item: IExtensionItem,
+): IMsmExtensionDiagram | undefined => {
+    return item.kind === "diagram" && item.name !== undefined
+        ? { name: item.name, figures: item.figures ?? [] }
+        : undefined;
+};
+
+/**
  * @param refs The objects a diagram's selected figures show.
  *
  * @returns The project's own of them, by kind, as a selection names them:
@@ -90,12 +105,12 @@ export const selectedObjectsOf = (
 ): Partial<Record<MsmExtensionKind, string[]>> => {
     const objects: Partial<Record<MsmExtensionKind, string[]>> = {};
     for (const ref of refs) {
-        const kind = EXTENSION_KINDS.find((known) => {
-            return EXTENSION_KIND_SINGULAR[known] === ref.type;
-        });
-        if (kind !== undefined && ref.schema === undefined
-            && !(objects[kind] ?? []).includes(ref.name)) {
-            objects[kind] = [...objects[kind] ?? [], ref.name];
+        const kind = diffKindOf(ref.type);
+        if (kind !== undefined && ref.schema === undefined) {
+            const kindNames = (objects[kind] ??= []);
+            if (!kindNames.includes(ref.name)) {
+                kindNames.push(ref.name);
+            }
         }
     }
 
@@ -158,14 +173,20 @@ export interface IInitialSelection {
 
 /**
  * @param names A kind's names in the schema.
- * @param name A name as msm stored it.
  *
- * @returns The schema's spelling of it; undefined where it has none.
+ * @returns The schema's spelling of each name, by its lower case: msm may
+ *          store a name in another case.
  */
-const spelled = (names: readonly string[], name: string): string | undefined => {
-    const lower = name.toLowerCase();
+const spellings = (names: readonly string[]): Map<string, string> => {
+    const spelling = new Map<string, string>();
+    for (const known of names) {
+        // The first, where two differ only in case, as a search finds it.
+        if (!spelling.has(known.toLowerCase())) {
+            spelling.set(known.toLowerCase(), known);
+        }
+    }
 
-    return names.find((known) => { return known.toLowerCase() === lower; });
+    return spelling;
 };
 
 /**
@@ -191,18 +212,19 @@ export const initialSelection = (
     const last = extension.last_run?.objects ?? undefined;
     for (const kind of extension.objects?.kinds ?? []) {
         const known = names[kind];
-        let ticked: string[];
+        const spelling = spellings(known);
+        let ticked: Set<string>;
         if (last === undefined) {
-            ticked = extension.objects?.default === "all" ? [...known] : [];
+            ticked = new Set(extension.objects?.default === "all" ? known : []);
         } else {
-            ticked = [];
+            ticked = new Set();
             const gone: string[] = [];
             for (const name of last[kind] ?? []) {
-                const found = spelled(known, name);
+                const found = spelling.get(name.toLowerCase());
                 if (found === undefined) {
                     gone.push(name);
-                } else if (!ticked.includes(found)) {
-                    ticked.push(found);
+                } else {
+                    ticked.add(found);
                 }
             }
             result.covered[kind] = [...ticked];
@@ -210,19 +232,19 @@ export const initialSelection = (
                 result.missing[kind] = gone;
             }
         }
-        // The item it was opened on, or a diagram's selected figures'
-        // objects, in addition.
-        const added = item.kind === "diagram" ? item.objects?.[kind] ?? []
-            : item.name !== undefined
+        // The objects a diagram's selected figures show, or the object it
+        // was opened on, in addition.
+        const added = [...item.objects?.[kind] ?? [],
+            ...item.name !== undefined
                 && EXTENSION_KIND_SINGULAR[kind] === item.kind
-                ? [item.name] : [];
+                ? [item.name] : []];
         for (const name of added) {
-            const found = spelled(known, name);
-            if (found !== undefined && !ticked.includes(found)) {
-                ticked.push(found);
+            const found = spelling.get(name.toLowerCase());
+            if (found !== undefined) {
+                ticked.add(found);
             }
         }
-        result.selection[kind] = ticked;
+        result.selection[kind] = [...ticked];
     }
 
     return result;
