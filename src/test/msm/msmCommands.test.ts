@@ -17,7 +17,7 @@
 
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -887,6 +887,7 @@ describe("MSM Project Information", () => {
             unreleasedDeploymentScripts: [],
             schemaDevelopmentFilePath: `${PROJECT}/development/sakila_next.sql`,
             checkReferences: false,
+            dependencies: [],
         });
     });
 
@@ -1354,6 +1355,7 @@ describe("the MSM Projects list", () => {
             license: "MIT", customLicense: CUSTOM_LICENSE_START,
             copyrights: [{ holder: "Ada", yearOfCreation: "2024",
                 yearOfLastUpdate: "", tracksUpdates: true }],
+            dependencies: [], checkReferences: false,
         });
 
         recorded.calls.length = 0;
@@ -1421,6 +1423,43 @@ describe("the MSM Projects list", () => {
             expect(recorded.calls).toEqual([{ name: "setProjectSettings",
                 args: [PROJECT, { license: "CUSTOM", customLicense: text }] }]);
         });
+
+    it("writes the referenced schemas and the deploy check, a linked "
+        + "project's folder relative to the project", async () => {
+        const recorded = setUp({ info: { schemaDependencies: ["world",
+            { schema: "hr", project: "../hr.msm.project" }] } });
+        await run(MSM_COMMANDS.edit, { kind: "project", project: LISTED });
+        const values = (await loaded()).values as IMsmEditValues;
+        expect(values.dependencies).toEqual([
+            { schema: "world", origin: "file", project: "" },
+            { schema: "hr", origin: "project", project: "../hr.msm.project" },
+        ]);
+        expect(values.checkReferences).toBe(false);
+        recorded.calls.length = 0;
+
+        // Browse... starts where the stored relative folder points.
+        await receive({ type: "browse", field: "dependencies.1.project",
+            current: "../hr.msm.project" });
+        expect((fileDialogs.openCalls.at(-1) as { defaultUri: Uri })
+            .defaultUri.fsPath).toBe(resolve(PROJECT, "../hr.msm.project"));
+
+        // Unchanged: nothing written.
+        await receive({ type: "submit", values });
+        expect(recorded.calls).toEqual([]);
+
+        await receive({ type: "submit", values: { ...values,
+            dependencies: [...values.dependencies, { schema: " crm ",
+                origin: "project", project: "/work/crm/crm.msm.project" }],
+            checkReferences: true } });
+
+        expect(recorded.calls).toEqual([{ name: "setProjectSettings",
+            args: [PROJECT, {
+                schemaDependencies: ["world",
+                    { schema: "hr", project: "../hr.msm.project" },
+                    { schema: "crm", project: "../crm/crm.msm.project" }],
+                checkReferences: true,
+            }] }]);
+    });
 
     it("drops a custom license's text for a template", async () => {
         const recorded = setUp({ info: { license: "custom",

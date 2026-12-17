@@ -54,6 +54,7 @@ const PROJECT: IMsmProjectContext = {
     schemaDevelopmentFilePath:
         "/work/shop.msm.project/development/shop_next.sql",
     checkReferences: false,
+    dependencies: [],
 };
 
 const table = (name: string): never => {

@@ -63,6 +63,7 @@ const PROJECT: IMsmProjectContext = {
     schemaDevelopmentFilePath:
         "/work/sakila.msm.project/development/sakila_next.sql",
     checkReferences: false,
+    dependencies: [],
 };
 
 const CONNECTIONS: IMsmConnectionChoice[] = [
@@ -689,8 +690,61 @@ describe("Edit MSM Project", () => {
                 color: "red", mcpAccess: true, onlineAlter: textsOf({}),
                 copyrights: PROJECT.copyrights,
                 license: "MIT", customLicense: CUSTOM_LICENSE_START,
+                dependencies: [], checkReferences: false,
             },
         }]);
+    });
+
+    it("links a project and keeps a stored reference on the Referenced "
+        + "Schemas tab", async () => {
+        const project: IMsmProjectContext = { ...PROJECT, dependencies: [
+            { schema: "world", origin: "file", project: "" }] };
+        await open({
+            kind: "edit", title: "Edit MSM Project - shop", project,
+            values: editDefaults(project, LIST_DEFAULTS), folders: [],
+        });
+        await click("Referenced Schemas");
+
+        expect(input("dependencies.0.schema").value).toBe("world");
+        expect(input("dependencies.0.project").disabled).toBe(true);
+        await click("Link Project...");
+        expect(posted.at(-1)).toEqual({ type: "browse",
+            field: "dependencies.1.project", current: "" });
+        // The schema is named after the folder picked.
+        await send({ type: "browsed", field: "dependencies.1.project",
+            path: "/work/hr.msm.project" });
+        expect(input("dependencies.1.schema").value).toBe("hr");
+        // A folder picked for a row removed meanwhile changes nothing.
+        await send({ type: "browsed", field: "dependencies.2.project",
+            path: "/work/crm.msm.project" });
+        expect(host.querySelector("[name='dependencies.2.schema']"))
+            .toBeNull();
+        await change("checkReferences", true);
+        await click("Update");
+
+        expect(submitted()).toEqual([{ type: "submit",
+            values: expect.objectContaining({ checkReferences: true,
+                dependencies: [
+                    { schema: "world", origin: "file", project: "" },
+                    { schema: "hr", origin: "project",
+                        project: "/work/hr.msm.project" },
+                ] }) as unknown,
+        }]);
+    });
+
+    it("refuses a linked project without a folder, on its tab", async () => {
+        const project: IMsmProjectContext = { ...PROJECT, dependencies: [
+            { schema: "hr", origin: "project", project: "" }] };
+        await open({
+            kind: "edit", title: "Edit MSM Project - shop", project,
+            values: editDefaults(project, LIST_DEFAULTS), folders: [],
+        });
+        await click("Update");
+
+        expect(submitted()).toEqual([]);
+        expect(currentPage()).toBe("Referenced Schemas");
+        expect(host.textContent).toContain("Pick the MSM project hr is kept "
+            + "in.");
     });
 
     it("edits the holders and their years on the Copyright tab", async () => {

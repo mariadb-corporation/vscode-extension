@@ -20,6 +20,9 @@ import { useEffect, useState } from "preact/hooks";
 import {
     copyrightField,
     CUSTOM_LICENSE,
+    dependencyField,
+    schemaOfFolder,
+    type IMsmDependencyValues,
     LICENSE_PLACEHOLDERS,
     currentYear,
     type IMsmCopyrightValues,
@@ -106,8 +109,8 @@ const DESCRIPTIONS: Record<MsmDialogKind, string> = {
         + "clauses, the schema's name or AUTO_INCREMENT counters, so it "
         + "deploys anywhere. No data, users or grants.",
     edit: "Changes the version development goes on with, the project's "
-        + "copyrights, how the MSM Projects view files and shows it, and how "
-        + "its tables are altered online.",
+        + "copyrights, how the MSM Projects view files and shows it, the "
+        + "schemas it references, and how its tables are altered online.",
     info: "What the project's files say about it.",
     release: "Writes the development script out as a released version, "
         + "with the update script from the version before, and moves "
@@ -126,14 +129,14 @@ const DESCRIPTIONS: Record<MsmDialogKind, string> = {
  * page.
  */
 type MsmPage = "Schema Objects" | "Project" | "Copyright" | "Location"
-    | "MSM Projects View" | "Online Schema Change";
+    | "MSM Projects View" | "Referenced Schemas" | "Online Schema Change";
 
 /** The pages of each dialog that has them, in order. */
 const PAGES: Partial<Record<MsmDialogKind, readonly MsmPage[]>> = {
     create: ["Project", "Location", "MSM Projects View"],
     import: ["Schema Objects", "Project", "Location", "MSM Projects View"],
     edit: ["Project", "Copyright", "MSM Projects View",
-        "Online Schema Change"],
+        "Referenced Schemas", "Online Schema Change"],
 };
 
 /** The dialogs that are wizards: Back, Next, and their button at the end. */
@@ -150,6 +153,8 @@ const PAGE_FIELDS: Record<MsmPage, readonly string[]> = {
     Copyright: ["copyrights"],
     Location: ["targetPath", "createTargetPath", "overwriteExisting"],
     "MSM Projects View": ["folder", "caption", "color"],
+    // Each schema's fields: `dependencies.0.schema`.
+    "Referenced Schemas": ["dependencies", "checkReferences"],
     // Each value's field: `onlineAlter.lockWait`.
     "Online Schema Change": ["onlineAlter"],
 };
@@ -164,6 +169,8 @@ const PAGE_TOOLTIPS: Record<MsmPage, string> = {
     Location: "Where the project folder is created.",
     "MSM Projects View": "How the MSM Projects view files and shows the "
         + "project.",
+    "Referenced Schemas": "The other schemas whose objects the project's "
+        + "foreign keys and views use, and where they are kept.",
     "Online Schema Change": "How deployments run the project's ALTER TABLE "
         + "statements: online, and within which limits.",
 };
@@ -183,6 +190,36 @@ const pageOf = (kind: MsmDialogKind | undefined, field: string | undefined,
                 return field === name || field.startsWith(`${name}.`);
             });
         });
+};
+
+/**
+ * @param values The dialog's values.
+ * @param field The field a folder was picked for: `targetPath`, or a
+ *              linked project's `dependencies.0.project`.
+ * @param path The folder.
+ *
+ * @returns The values with it; a linked project still without a schema
+ *          named takes the one its folder is named after.
+ */
+const withBrowsed = (values: MsmValues, field: string,
+    path: string): MsmValues => {
+    const linked = /^dependencies\.(\d+)\.project$/u.exec(field);
+    if (linked === null) {
+        return withPath(values, field.split("."), path) as MsmValues;
+    }
+    const index = Number(linked[1]);
+    // Not a row removed while the picker was open.
+    const dependency = (values as IMsmEditValues).dependencies.at(index);
+    if (dependency === undefined) {
+        return values;
+    }
+    const next = withPath(values, field.split("."), path) as MsmValues;
+    if (dependency.schema.trim() !== "") {
+        return next;
+    }
+
+    return withPath(next, dependencyField(index, "schema").split("."),
+        schemaOfFolder(path)) as MsmValues;
 };
 
 /**
@@ -236,9 +273,8 @@ export const MsmDialog = (): preact.JSX.Element => {
 
                 case "browsed": {
                     setValues((current) => {
-                        return {
-                            ...current, [message.field]: message.path,
-                        } as MsmValues;
+                        return withBrowsed(current, message.field,
+                            message.path);
                     });
                     setTouched((current) => {
                         return new Set([...current, message.field]);
@@ -441,17 +477,22 @@ export const MsmDialog = (): preact.JSX.Element => {
         );
     };
 
-    const browse = (name: string): preact.JSX.Element => {
+    /** @param name The field to pick a folder for, with the host's picker. */
+    const requestBrowse = (name: string): void => {
+        post<MsmWebviewMessage>({ type: "browse", field: name,
+            current: String(field(name) ?? "") });
+    };
+
+    const browse = (name: string, off = false): preact.JSX.Element => {
         return (
             <button
                 type="button"
-                disabled={busy}
+                disabled={busy || off}
                 onClick={(event) => {
                     // Not the label's own click, which would focus the
                     // input instead.
                     event.preventDefault();
-                    post<MsmWebviewMessage>({ type: "browse", field: name,
-                        current: String(field(name) ?? "") });
+                    requestBrowse(name);
                 }}
             >
                 Browse...
@@ -847,7 +888,7 @@ export const MsmDialog = (): preact.JSX.Element => {
             === PAGES.edit?.indexOf("Copyright") ? shownProblem : undefined;
 
         return (
-            <section class="msm-copyrights">
+            <section class="msm-list-page">
                 <div class="msm-copyright-grid" role="table">
                     <span class="field-caption">Holder</span>
                     <span class="field-caption">First Year</span>
@@ -920,6 +961,117 @@ export const MsmDialog = (): preact.JSX.Element => {
         );
     };
 
+    /**
+     * Edit MSM Project's Referenced Schemas tab: msm.project.json's
+     * `schemaDependencies`, each a stored reference (its objects in the
+     * project's `development/references/<schema>.sql`) or a linked MSM
+     * project; and whether Deploy Schema checks them by default.
+     */
+    const referenceSettings = (): preact.JSX.Element => {
+        const dependencies = (values as IMsmEditValues).dependencies;
+        const setDependencies = (list: IMsmDependencyValues[]): void => {
+            update("dependencies", list);
+        };
+        // A row's problem: dependenciesProblem names its field.
+        const listProblem = shownProblem?.field?.startsWith("dependencies.")
+            ? shownProblem : undefined;
+        const add = (origin: IMsmDependencyValues["origin"]): void => {
+            setDependencies([...dependencies,
+                { schema: "", origin, project: "" }]);
+        };
+
+        return (
+            <section class="msm-list-page">
+                {dependencies.length === 0 ? (
+                    <p class="field-hint">
+                        {"The project references no other schema."}
+                    </p>
+                ) : (
+                    <div class="msm-dependency-grid" role="table">
+                        <span class="field-caption">Schema</span>
+                        <span class="field-caption">Kept In</span>
+                        <span class="field-caption">Linked Project</span>
+                        <span />
+                        <span />
+                        {dependencies.map((dependency, index) => {
+                            const name = (key: keyof IMsmDependencyValues,
+                            ): string => {
+                                return dependencyField(index, key);
+                            };
+                            const linked = dependency.origin === "project";
+
+                            return [
+                                <span key={`${index}-schema`}>
+                                    {text(name("schema"), "sakila")}
+                                </span>,
+                                <span key={`${index}-kept`}>
+                                    {select(name("origin"), [
+                                        ["file", "Stored reference"],
+                                        ["project", "Linked project"]])}
+                                </span>,
+                                <span key={`${index}-project`}>
+                                    {text(name("project"), linked
+                                        ? "../hr.msm.project" : "", undefined,
+                                    !linked)}
+                                </span>,
+                                <span key={`${index}-browse`}>
+                                    {browse(name("project"), !linked)}
+                                </span>,
+                                <button key={`${index}-remove`} type="button"
+                                    disabled={busy}
+                                    title={`Remove ${dependency.schema
+                                        || "the schema"}`}
+                                    onClick={() => {
+                                        setDependencies(dependencies.filter(
+                                            (_, at) => { return at !== index; }));
+                                    }}>
+                                    Remove
+                                </button>,
+                            ];
+                        })}
+                    </div>
+                )}
+                {listProblem === undefined ? null : (
+                    <p class="field-hint field-problem">
+                        {listProblem.message}
+                    </p>
+                )}
+                <div class="row">
+                    <button type="button" disabled={busy} onClick={() => {
+                        add("file");
+                    }}>
+                        Add Stored Reference
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => {
+                        add("project");
+                        requestBrowse(dependencyField(dependencies.length,
+                            "project"));
+                    }}>
+                        Link Project...
+                    </button>
+                </div>
+                <p class="field-hint">
+                    {"A stored reference's objects are kept in the "
+                        + "project's development/references/<schema>.sql: "
+                        + "Import Schema Reference... on the project's "
+                        + "schema row writes it from a server. A linked "
+                        + "project's are read from that MSM project, its "
+                        + "folder kept relative to this one. The project's "
+                        + "deployment never creates either's objects."}
+                </p>
+                <div class="group flags">
+                    {box("checkReferences",
+                        "Check Referenced Schemas Before Deploying",
+                        "Deploy Schema starts with Check Referenced Schemas "
+                        + "First ticked: the deployment is refused where "
+                        + "the server lacks a table, view or column of "
+                        + "these schemas that the version's foreign keys "
+                        + "or views name.")}
+                </div>
+            </section>
+        );
+    };
+
     /** The page showing, of a dialog that has pages. */
     const pageBody = (): preact.JSX.Element => {
         switch (pages?.[page]) {
@@ -938,6 +1090,9 @@ export const MsmDialog = (): preact.JSX.Element => {
             }
             case "Copyright": {
                 return copyrightSettings();
+            }
+            case "Referenced Schemas": {
+                return referenceSettings();
             }
 
             default: {
