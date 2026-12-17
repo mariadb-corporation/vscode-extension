@@ -94,8 +94,10 @@ import { pickFolder } from "../webview/dialogPanel.js";
 import type { IMsmOpenMessage } from "./msmProtocol.js";
 import {
     projectRelative,
+    referencesQuestion,
     REMOVE_REFERENCE,
     removalQuestion,
+    SAVE_REFERENCES,
 } from "./referenceRemoval.js";
 import { sameName } from "../modeler/objectDiffMarks.js";
 import {
@@ -563,6 +565,23 @@ const storedDependencies = (
 };
 
 /**
+ * @param project The project, as read.
+ * @param dependencies The referenced schemas as a dialog has them.
+ *
+ * @returns Them as msm.project.json stores them; undefined where that is
+ *          the list the project has.
+ */
+const changedDependencies = (
+    project: IMsmProjectContext,
+    dependencies: readonly IMsmDependencyValues[],
+): MsmSchemaDependency[] | undefined => {
+    const stored = storedDependencies(project.projectPath, dependencies);
+
+    return JSON.stringify(stored) === JSON.stringify(storedDependencies(
+        project.projectPath, project.dependencies)) ? undefined : stored;
+};
+
+/**
  * @param project The project.
  * @param schema One of its referenced schemas.
  *
@@ -837,6 +856,9 @@ export class MsmCommands {
             ...("context" in online ? { onlineAlter: online.context }
                 : { onlineAlterProblem: online.problem }),
         }, {
+            check: (values) => {
+                return this.#confirmReferences(project, values);
+            },
             submit: (values) => {
                 return this.#update(project, before, values, general);
             },
@@ -1017,11 +1039,8 @@ export class MsmCommands {
             : { license: values.license, customLicense: null };
         const licenseChanged = license.license !== project.license
             || (license.customLicense ?? "") !== project.customLicense;
-        const dependencies = storedDependencies(project.projectPath,
+        const dependencies = changedDependencies(project,
             values.dependencies);
-        const dependenciesChanged = JSON.stringify(dependencies)
-            !== JSON.stringify(storedDependencies(project.projectPath,
-                project.dependencies));
         const checkChanged = values.checkReferences
             !== project.checkReferences;
         const words = {
@@ -1057,7 +1076,7 @@ export class MsmCommands {
                 // One call for what msm.project.json holds, with what
                 // changed; the online setting as a whole, read just now.
                 if (onlineChanged || copyrightsChanged || licenseChanged
-                    || dependenciesChanged || checkChanged) {
+                    || dependencies !== undefined || checkChanged) {
                     const api = await this.host.msmApi();
                     const onlineAlter = onlineChanged ? await group.step({
                         doing: "Reading the online ALTER TABLE setting",
@@ -1074,8 +1093,8 @@ export class MsmCommands {
                         ...(licenseChanged ? license : {}),
                         ...(copyrightsChanged ? { copyrights } : {}),
                         ...(onlineAlter === undefined ? {} : { onlineAlter }),
-                        ...(dependenciesChanged
-                            ? { schemaDependencies: dependencies } : {}),
+                        ...(dependencies === undefined
+                            ? {} : { schemaDependencies: dependencies }),
                         ...(checkChanged
                             ? { checkReferences: values.checkReferences }
                             : {}),
@@ -1093,6 +1112,47 @@ export class MsmCommands {
         } finally {
             this.host.projectsChanged?.();
         }
+    }
+
+    /**
+     * Edit MSM Project's check before anything is written: where the
+     * References tab changed the list, msm's preview of it, and what it
+     * names (the figures, files and links of a schema taken out, a
+     * schema given another source) confirmed in a modal first. A shell
+     * without the preview saves as it always did.
+     *
+     * @param project The project, as read.
+     * @param values What Edit MSM Project says.
+     *
+     * @returns Why nothing was saved, where the user declined; the dialog
+     *          stays open.
+     */
+    async #confirmReferences(
+        project: IMsmProjectContext,
+        values: IMsmEditValues,
+    ): Promise<IMsmProblem | undefined> {
+        const schemaDependencies = changedDependencies(project,
+            values.dependencies);
+        if (schemaDependencies === undefined) {
+            return undefined;
+        }
+        const api = await this.host.msmApi();
+        if (!await api.canPreviewProjectSettings()) {
+            return undefined;
+        }
+        const question = referencesQuestion(project.schemaName,
+            project.projectPath, values.dependencies.map((dependency) => {
+                return dependency.schema.trim();
+            }), await api.previewProjectSettings(project.projectPath,
+                { schemaDependencies }));
+        if (question === undefined || await vscode.window.showWarningMessage(
+            question.message, { modal: true, detail: question.detail },
+            SAVE_REFERENCES) === SAVE_REFERENCES) {
+            return undefined;
+        }
+
+        return { message: "Nothing was saved: the changes to the "
+            + "referenced schemas were not confirmed." };
     }
 
     /**

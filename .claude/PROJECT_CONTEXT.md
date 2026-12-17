@@ -150,7 +150,10 @@ change belongs to up to date, and this table with it.
   and msm's cleanup of diagrams and the stored file in the real call
   (mariadb-shell-plugins #214); a shell without it gets the Update the
   MariaDB Shell message (see
-  [`context/object-details.md`](context/object-details.md)).
+  [`context/object-details.md`](context/object-details.md)). Edit MSM
+  Project's confirmation of a changed list uses the same preview (and
+  #215's warnings for a schema given another source); without it, it
+  saves unconfirmed (see [`context/msm.md`](context/msm.md)).
 - The result grid edits every value as text; there is no type-aware editor
   (date picker, BLOB viewer) yet. Its cell menu has Save / Load Value and
   Set Field to Null only - none of the MySQL Shell's Copy items.

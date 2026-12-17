@@ -8,6 +8,16 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **Edit MSM Project confirms changes to the referenced schemas.** Where
+  the Referenced Schemas tab removes a schema or gives one another
+  source, saving first lists what goes with it, as Remove Referenced
+  Schema does: the stored reference's file deleted, the figures and
+  lines each diagram loses, the project's own foreign keys and views
+  that still use it, and the diagrams whose figures follow a new
+  source. Declined, nothing is saved and the dialog stays open. Needs a
+  MariaDB Shell whose msm can preview the change; an older one saves
+  without asking, as before.
+
 - **Remove Referenced Schema.** A referenced schema's row in MSM Projects
   has Remove Referenced Schema... in its menu. Before anything changes, a
   confirmation lists every effect: the stored reference's file that is

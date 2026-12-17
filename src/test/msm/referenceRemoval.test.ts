@@ -17,7 +17,10 @@
 
 import { describe, expect, it } from "vitest";
 
-import { removalQuestion } from "../../msm/referenceRemoval.js";
+import {
+    referencesQuestion,
+    removalQuestion,
+} from "../../msm/referenceRemoval.js";
 
 describe("removalQuestion", () => {
     it("lists every effect upfront: the file, the figures, and the "
@@ -58,5 +61,38 @@ describe("removalQuestion", () => {
             schema: "hr", origin: "project", project: "../hr",
             diagrams: [], foreign_keys: [], views: [],
         }, []).detail).toBe("No diagram shows hr's objects.");
+    });
+
+    it("asks before Edit MSM Project saves what msm names, and not where "
+        + "it names nothing", () => {
+        expect(referencesQuestion("shop", "/work/shop", [],
+            { removed_schemas: [], warnings: [] })).toBeUndefined();
+
+        expect(referencesQuestion("shop", "/work/shop", ["crm"], {
+            removed_schemas: [{ schema: "hr", origin: "file",
+                file: "/work/shop/development/references/hr.sql",
+                diagrams: [], foreign_keys: [], views: [] }],
+            warnings: ["crm's figures in Main follow the new source."],
+        })).toEqual({
+            message: "Save the changes to shop's referenced schemas?",
+            detail: "Removing hr:\n"
+                + "• The stored reference's file "
+                + "development/references/hr.sql is deleted.\n\n"
+                + "msm warns:\n"
+                + "• crm's figures in Main follow the new source.",
+        });
+    });
+
+    it("says a schema still listed gets another source", () => {
+        expect(referencesQuestion("shop", "/work/shop", ["CRM"], {
+            removed_schemas: [{ schema: "crm", origin: "file",
+                file: "/work/shop/development/references/crm.sql",
+                diagrams: [], foreign_keys: [{ table: "orders",
+                    name: "fk_lead", references: { schema: "crm",
+                        table: "lead" } }], views: [] }],
+            warnings: [],
+        })?.detail).toBe("crm gets another source:\n"
+            + "• The stored reference's file "
+            + "development/references/crm.sql is deleted.");
     });
 });

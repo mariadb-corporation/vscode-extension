@@ -17,7 +17,11 @@
 
 import { isAbsolute, relative, sep } from "node:path";
 
-import type { IMsmRemovedSchema } from "../mcp/msmApi.js";
+import type {
+    IMsmRemovedSchema,
+    IMsmSettingsPreview,
+} from "../mcp/msmApi.js";
+import { sameName } from "../modeler/objectDiffMarks.js";
 import { counted } from "../text.js";
 
 /**
@@ -33,6 +37,9 @@ export const MSM_REMOVE_REFERENCE_COMMAND = "mariadb.msm.removeReferencedSchema"
 
 /** The confirmation's button. */
 export const REMOVE_REFERENCE = "Remove Referenced Schema";
+
+/** Edit MSM Project's confirmation of a changed list: its button. */
+export const SAVE_REFERENCES = "Save";
 
 /**
  * @param projectPath The project folder.
@@ -66,6 +73,89 @@ export const removalQuestion = (
     removed: IMsmRemovedSchema | undefined,
     warnings: readonly string[],
 ): { message: string; detail: string } => {
+    const paragraphs = removalEffects(schema, projectSchema, projectPath,
+        removed);
+    if (warnings.length > 0) {
+        paragraphs.push(`msm may not have found everything: ${
+            warnings.join(" ")}`);
+    }
+
+    return {
+        message: `Remove ${schema} from ${projectSchema}'s referenced schemas?`,
+        detail: paragraphs.join("\n\n"),
+    };
+};
+
+/**
+ * Edit MSM Project's confirmation, where its References tab changed the
+ * list: what goes with each schema taken out, as Remove Referenced
+ * Schema... lists it, then msm's warnings (a schema given another
+ * source: the diagrams whose figures follow the new source's objects).
+ *
+ * @param projectSchema The project's own schema.
+ * @param projectPath The project folder.
+ * @param kept The schemas the new list references: one msm names as
+ *             removed but still listed only changes its source (a stored
+ *             reference's file goes).
+ * @param preview What msm.set_project_settings' preview says of the new
+ *                list.
+ *
+ * @returns The confirmation; undefined where msm names nothing, as for
+ *          a schema only added.
+ */
+export const referencesQuestion = (
+    projectSchema: string,
+    projectPath: string,
+    kept: readonly string[],
+    preview: IMsmSettingsPreview,
+): { message: string; detail: string } | undefined => {
+    if (preview.removed_schemas.length === 0
+        && preview.warnings.length === 0) {
+        return undefined;
+    }
+    const paragraphs = preview.removed_schemas.map((removed) => {
+        const moved = kept.some((schema) => {
+            return sameName(schema, removed.schema);
+        });
+
+        return `${moved ? `${removed.schema} gets another source`
+            : `Removing ${removed.schema}`}:\n${removalEffects(
+            removed.schema, projectSchema, projectPath, removed, !moved)
+            .join("\n\n")}`;
+    });
+    if (preview.warnings.length > 0) {
+        paragraphs.push(`msm warns:\n${preview.warnings.map((warning) => {
+            return `• ${warning}`;
+        }).join("\n")}`);
+    }
+
+    return {
+        message: `Save the changes to ${projectSchema}'s referenced schemas?`,
+        detail: paragraphs.join("\n\n"),
+    };
+};
+
+/**
+ * @param schema A schema taken out of the list.
+ * @param projectSchema The project's own schema.
+ * @param projectPath The project folder.
+ * @param removed What msm's preview says goes with it, if anything.
+ * @param gone Whether the schema is no longer referenced at all, rather
+ *             than read from another source: only then are its own
+ *             keys and views left pointing at nothing drawn, and an
+ *             empty list said.
+ *
+ * @returns The paragraphs naming what goes with it: the file deleted,
+ *          the figures each diagram loses, the project's own keys and
+ *          views left pointing into it.
+ */
+const removalEffects = (
+    schema: string,
+    projectSchema: string,
+    projectPath: string,
+    removed: IMsmRemovedSchema | undefined,
+    gone = true,
+): string[] => {
     const paragraphs: string[] = [];
     const effects: string[] = [];
     if (removed?.file !== undefined) {
@@ -79,9 +169,14 @@ export const removalQuestion = (
             + (diagram.connections === 0 ? "."
                 : ` and ${counted(diagram.connections, "line")}.`));
     }
-    paragraphs.push(effects.length === 0
-        ? `No diagram shows ${schema}'s objects.`
-        : effects.map((effect) => { return `• ${effect}`; }).join("\n"));
+    if (effects.length > 0 || gone) {
+        paragraphs.push(effects.length === 0
+            ? `No diagram shows ${schema}'s objects.`
+            : effects.map((effect) => { return `• ${effect}`; }).join("\n"));
+    }
+    if (!gone) {
+        return paragraphs;
+    }
     const left = [
         ...(removed?.foreign_keys ?? []).map((key) => {
             return `• The foreign key ${key.table}.${key.name} references `
@@ -98,13 +193,6 @@ export const removalQuestion = (
             + `schemas still needs ${schema} on the server:\n`
             + left.join("\n"));
     }
-    if (warnings.length > 0) {
-        paragraphs.push(`msm may not have found everything: ${
-            warnings.join(" ")}`);
-    }
 
-    return {
-        message: `Remove ${schema} from ${projectSchema}'s referenced schemas?`,
-        detail: paragraphs.join("\n\n"),
-    };
+    return paragraphs;
 };

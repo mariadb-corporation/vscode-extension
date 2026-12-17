@@ -814,6 +814,7 @@ export interface IMsmApi {
         settings: IMsmProjectSettings): Promise<string[]>;
     previewProjectSettings(projectPath: string,
         settings: IMsmProjectSettings): Promise<IMsmSettingsPreview>;
+    canPreviewProjectSettings(): Promise<boolean>;
     onlineAlterDefaults(): Promise<Required<IOnlineAlterOptions>>;
     onlineAlterTable(connectionId: string, schema: string, table: string,
         spec: string, options: IOnlineAlterOptions): Promise<ITaskStarted>;
@@ -1597,10 +1598,7 @@ export class MsmApi implements IMsmApi {
         settings: IMsmProjectSettings,
     ): Promise<IMsmSettingsPreview> {
         const tool = "msm.set_project_settings";
-        // A shell before the option drops it and makes the change: where
-        // the listing cannot say, it is not risked.
-        if (await this.#arguments(tool) === undefined
-            || await this.#lacks(tool, "preview")) {
+        if (!await this.canPreviewProjectSettings()) {
             throw new Error(`This MariaDB Shell's ${tool} cannot `
                 + "say what a change of the referenced schemas removes. "
                 + "Update the MariaDB Shell.");
@@ -1612,6 +1610,17 @@ export class MsmApi implements IMsmApi {
 
         return { removed_schemas: answer.removed_schemas ?? [],
             warnings: answer.warnings ?? [] };
+    }
+
+    /**
+     * @returns Whether msm.set_project_settings takes `preview`: only
+     *          where the tool listing shows it, since a shell before the
+     *          option drops it and makes the change - unlike the other
+     *          gates (`#lacks`), an unknown listing is not risked.
+     */
+    public async canPreviewProjectSettings(): Promise<boolean> {
+        return (await this.#arguments("msm.set_project_settings"))
+            ?.has("preview") === true;
     }
 
     /**

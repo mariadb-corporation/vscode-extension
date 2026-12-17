@@ -210,6 +210,19 @@ MSM Projects (`mariadb.msmProjects`).
   `checkReferences` where it changed. A stored reference added here has
   no file until Import Schema Reference... writes it; msm makes the
   snapshot's referenced schemas again when the list changes.
+  **Confirmed first** (the edit dialog's `check`,
+  `MsmCommands.#confirmReferences`, so before any write): where the list
+  changed and the shell has the preview (`canPreviewProjectSettings`,
+  the listing showing `preview`), msm.set_project_settings with
+  `preview: true` on the new list; where it names anything,
+  `referencesQuestion` (`referenceRemoval.ts`) asks in a modal - per
+  schema taken out what Remove Referenced Schema... lists (see
+  [object-details.md](object-details.md)), a schema still listed under
+  "<schema> gets another source" (its stored file deleted only), then
+  "msm warns:" with msm's warnings (a schema given another source names
+  the diagrams whose figures follow the new source). Declined, the
+  dialog stays open saying nothing was saved. Only adding, or a shell
+  without the preview, saves without asking, as before.
 - **Online Schema Change** (Edit's last tab): the project's general
   `onlineAlter` values of msm.project.json (`enabled` plus msm's limits,
   the table editor's Online Alter Table keys and parsing from
