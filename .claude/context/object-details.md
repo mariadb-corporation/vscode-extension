@@ -218,6 +218,27 @@ viewer is [`modeler.md`](modeler.md), its palette
     `updateReferencedSchemas` refuses it (`MsmApi.#lacks`, as Deploy
     Schema's `check_references`, on the tool listing read once per
     server run); failures are logged, not notified.
+  - **Remove Referenced Schema...** (`mariadb.msm.removeReferencedSchema`,
+    a stored or linked row's menu, hidden from the palette;
+    `MsmCommands.removeReference`, `referenceRemoval.ts`): the
+    dependency list without the schema goes to
+    `MsmApi.previewProjectSettings` (msm.set_project_settings with
+    `preview: true`: checks as the real call does, writes nothing,
+    answers `{removed_schemas: [{schema, origin, project?, file?,
+    diagrams: [{name, figures, connections}], foreign_keys, views}],
+    warnings}`). `removalQuestion` lists every effect upfront in a modal
+    warning: the stored reference's file deleted, the figures and lines
+    each diagram loses, and, as warnings rather than refusals (the
+    user's call), the project's own foreign keys and views that still
+    use the schema, plus msm's warnings. Agreed, the project is read
+    again (a list changed meanwhile is refused, not written over), and
+    the real call does it
+    all in one write (msm reconciles the diagrams in
+    `update_referenced_schemas` and deletes the file, a stored → linked
+    change too); then `projectDiffs.clear` and `snapshotUpdated`. A
+    shell whose tool lacks `preview` (`#lacks`) gets Update the MariaDB
+    Shell before anything is written. The e2e is
+    `src/test/msm/referenceRemoval.e2e.test.ts`.
   msm refuses two `schemaDependencies` whose names differ only in case
   (and keeps the first of a hand-edited pair), which the row ids and
   lookups, ignoring case, rely on.
@@ -437,23 +458,6 @@ viewer is [`modeler.md`](modeler.md), its palette
   places the own ones only: the other project's are left out silently
   (`placeDropped` asks `otherProjectDrop` only where none is the
   diagram's own).
-- **Remove Referenced Schema... is missing** on referenced schema rows.
-  The user's decisions: the project's own foreign keys and views into
-  the schema are warnings, not refusals, listed upfront in the
-  confirmation with every other effect (the figures each diagram loses,
-  the stored reference's file deleted); msm does the cleanup in the one
-  write. The interface msm agreed (mariadb-shell-plugins; check its
-  `set_project_settings` docstring for what shipped): msm.set_project_settings
-  with `preview: true` checks as a real call does, writes nothing, and
-  answers `{removed_schemas: [{schema, origin, project?, file?,
-  diagrams: [{name, figures: [labels as "hr.staff"], connections}],
-  foreign_keys: [{table, name, references: {schema, table}}], views:
-  [{name}]}], warnings}`; the real call reconciles every diagram in
-  `update_referenced_schemas` and deletes a removed stored reference's
-  file (a file → project change too), answering the plain list of files
-  written or deleted. Gate on `preview` in the tool's input schema
-  (`#lacks`), an older shell asked to update; then reload the open
-  diagrams and clear the reference's compare marks.
 
 ## Not yet tried in VS Code
 

@@ -8,6 +8,13 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **Remove Referenced Schema.** A referenced schema's row in MSM Projects
+  has Remove Referenced Schema... in its menu. Before anything changes, a
+  confirmation lists every effect: the stored reference's file that is
+  deleted, the figures and lines each diagram loses, and, as warnings,
+  the project's own foreign keys and views that still use the schema.
+  Needs a MariaDB Shell whose msm can preview the change.
+
 - **Placing another MSM project's tables on a diagram.** Tables, views
   and sequences dragged from another MSM project onto a project's diagram
   are placed as a referenced schema's. Where the project does not

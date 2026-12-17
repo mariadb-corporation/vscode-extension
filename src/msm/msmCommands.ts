@@ -92,6 +92,8 @@ import type { ITaskStarted, ITaskState } from "../mcp/taskApi.js";
 import type { IFollowOptions } from "../util/taskMonitor.js";
 import { pickFolder } from "../webview/dialogPanel.js";
 import type { IMsmOpenMessage } from "./msmProtocol.js";
+import { REMOVE_REFERENCE, removalQuestion } from "./referenceRemoval.js";
+import { sameName } from "../modeler/objectDiffMarks.js";
 import {
     msmFolderOf,
     type MsmProjectsNode,
@@ -892,6 +894,69 @@ export class MsmCommands {
             return (await this.host.msmApi()).setProjectSettings(projectPath,
                 settings);
         }, () => { return projectPath; });
+    }
+
+    /**
+     * Remove Referenced Schema...: takes a schema out of the project's
+     * `schemaDependencies` once the user agreed to what msm says goes with
+     * it (msm.set_project_settings' preview, listed upfront in the
+     * confirmation), written in one action of the General Actions tab. msm
+     * drops the schema's figures from the diagrams and deletes a stored
+     * reference's file in that write; the caller shows the project again.
+     *
+     * @param project The project, as just read.
+     * @param schema The referenced schema.
+     *
+     * @returns Whether it was removed: not where the user declined.
+     */
+    public async removeReference(
+        project: IMsmProjectContext,
+        schema: string,
+    ): Promise<boolean> {
+        const { projectPath } = project;
+        const kept = project.dependencies.filter((dependency) => {
+            return !sameName(dependency.schema, schema);
+        });
+        if (kept.length === project.dependencies.length) {
+            throw new Error(`The MSM project ${project.schemaName} references `
+                + `no schema ${schema}.`);
+        }
+        const settings: IMsmProjectSettings = {
+            schemaDependencies: storedDependencies(projectPath, kept),
+        };
+        const api = await this.host.msmApi();
+        const preview = await api.previewProjectSettings(projectPath,
+            settings);
+        const { message, detail } = removalQuestion(schema,
+            project.schemaName, projectPath,
+            preview.removed_schemas.find((removed) => {
+                return sameName(removed.schema, schema);
+            }), preview.warnings);
+        if (await vscode.window.showWarningMessage(message,
+            { modal: true, detail }, REMOVE_REFERENCE) !== REMOVE_REFERENCE) {
+            return false;
+        }
+        // Read again: the list written is the one confirmed, so a change
+        // made meanwhile (Edit MSM Project, a drop, outside VS Code) is
+        // not written over.
+        const now = projectContext(await api.projectInformation(projectPath),
+            projectPath);
+        if (JSON.stringify(storedDependencies(projectPath, now.dependencies))
+            !== JSON.stringify(storedDependencies(projectPath,
+                project.dependencies))) {
+            throw new Error(`The referenced schemas of MSM project `
+                + `${project.schemaName} changed meanwhile: remove ${schema} `
+                + "again.");
+        }
+        await msmAction(this.host, {
+            doing: `Removing ${schema} from MSM project ${project.schemaName}`,
+            done: `Removed ${schema} from MSM project ${project.schemaName}`,
+        }, msmCall("msm.set_project_settings",
+            msmToolArgs.setProjectSettings(projectPath, settings)), () => {
+            return api.setProjectSettings(projectPath, settings);
+        }, () => { return projectPath; });
+
+        return true;
     }
 
     /**

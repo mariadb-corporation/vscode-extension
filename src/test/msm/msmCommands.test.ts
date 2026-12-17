@@ -28,6 +28,7 @@ import type {
     IMsmListedProject,
     IMsmLiveSchema,
     IMsmProjectInfo,
+    IMsmSettingsPreview,
 } from "../../mcp/msmApi.js";
 import type { ITaskState } from "../../mcp/taskApi.js";
 import {
@@ -62,10 +63,12 @@ import {
     fileDialogs,
     registeredCommands,
     resetVscodeMock,
+    setWarningMessageAnswer,
     setWorkspaceFolders,
     shownDocuments,
     Uri,
     warningMessages,
+    warningMessageCalls,
     webviewPanels,
     workspace,
     type MockWebviewPanel,
@@ -136,6 +139,8 @@ interface ISetUp {
     online?: Record<string, unknown>;
     /** How an import's task ends. */
     imported?: Partial<ITaskState>;
+    /** What msm.set_project_settings' preview answers. */
+    preview?: IMsmSettingsPreview;
 }
 
 /** A schema on a server, as msm.list_live_schema_objects lists it. */
@@ -215,6 +220,8 @@ const setUp = (options: ISetUp = {}): IRecorded => {
         getOnlineAlterSettings: answer("getOnlineAlterSettings", {
             defaults: ONLINE_ALTER_DEFAULTS, setting: options.online ?? {} }),
         setProjectSettings: answer("setProjectSettings", []),
+        previewProjectSettings: answer("previewProjectSettings",
+            options.preview ?? { removed_schemas: [], warnings: [] }),
         onlineAlterDefaults: answer("onlineAlterDefaults",
             ONLINE_ALTER_DEFAULTS),
         onlineAlterTable: answer("onlineAlterTable",
@@ -1485,6 +1492,54 @@ describe("the MSM Projects list", () => {
         // Refused as Edit MSM Project refuses it: the project's own schema.
         await expect(lastCommands.linkProject(project, "SAKILA",
             "/work/other.msm.project")).rejects.toThrow();
+        expect(recorded.calls).toEqual([]);
+    });
+
+    it("removes a referenced schema once the user agreed to what msm says "
+        + "goes with it", async () => {
+        const removed = { schema: "hr", origin: "file" as const,
+            file: `${PROJECT}/development/references/hr.sql`,
+            diagrams: [{ name: "Main", figures: ["hr.staff"],
+                connections: 1 }], foreign_keys: [], views: [] };
+        const listed = { schemaDependencies: ["world", "HR"] };
+        const recorded = setUp({ info: listed,
+            preview: { removed_schemas: [removed], warnings: [] } });
+        const project = projectContext(info(listed), PROJECT);
+        const kept = { schemaDependencies: ["world"] };
+
+        // Declined: asked, nothing written.
+        expect(await lastCommands.removeReference(project, "hr")).toBe(false);
+        expect(recorded.calls).toEqual([
+            { name: "previewProjectSettings", args: [PROJECT, kept] }]);
+        expect(warningMessageCalls[0].message)
+            .toBe("Remove hr from sakila's referenced schemas?");
+        expect(JSON.stringify(warningMessageCalls[0].items))
+            .toContain("development/references/hr.sql is deleted.");
+
+        recorded.calls.length = 0;
+        setWarningMessageAnswer("Remove Referenced Schema");
+        expect(await lastCommands.removeReference(project, "hr")).toBe(true);
+        expect(recorded.calls).toEqual([
+            { name: "previewProjectSettings", args: [PROJECT, kept] },
+            { name: "projectInformation", args: [PROJECT] },
+            { name: "setProjectSettings", args: [PROJECT, kept] }]);
+        expect(JSON.stringify([...actions(recorded).values()]))
+            .toContain("Removed hr from MSM project sakila");
+
+        // The list changed while the question was up: nothing written.
+        recorded.calls.length = 0;
+        const before = { ...project, dependencies: [...project.dependencies,
+            { schema: "crm", origin: "file" as const, project: "" }] };
+        setWarningMessageAnswer("Remove Referenced Schema");
+        await expect(lastCommands.removeReference(before, "hr"))
+            .rejects.toThrow("changed meanwhile");
+        expect(recorded.calls.map((call) => { return call.name; }))
+            .toEqual(["previewProjectSettings", "projectInformation"]);
+
+        // A schema the project does not reference: refused, nothing asked.
+        recorded.calls.length = 0;
+        await expect(lastCommands.removeReference(project, "crm"))
+            .rejects.toThrow("references no schema crm");
         expect(recorded.calls).toEqual([]);
     });
 

@@ -377,6 +377,34 @@ export interface IMsmProjectSettings {
 }
 
 /**
+ * A referenced schema a settings change takes away (or keeps, linked
+ * now, where it was a stored reference), as msm.set_project_settings'
+ * preview says it: what goes with it.
+ */
+export interface IMsmRemovedSchema {
+    schema: string;
+    origin: "file" | "project";
+    /** A linked project's folder, as stored. */
+    project?: string;
+    /** The stored reference's file the change deletes, where there is one. */
+    file?: string;
+    /** The diagrams that lose figures: their labels, and the lines lost. */
+    diagrams: Array<{ name: string; figures: string[]; connections: number }>;
+    /** The project's own foreign keys into the schema. */
+    foreign_keys: Array<{ table: string; name: string;
+        references: { schema: string; table: string } }>;
+    /** The project's own views reading the schema. */
+    views: Array<{ name: string }>;
+}
+
+/** What msm.set_project_settings with `preview` says a change would do. */
+export interface IMsmSettingsPreview {
+    removed_schemas: IMsmRemovedSchema[];
+    /** Where the lists may be incomplete: no snapshot, or a stale one. */
+    warnings: string[];
+}
+
+/**
  * msm.set_project_settings takes the `onlineAlter` setting only as a
  * whole, so a writer of one part reads it just before: what another
  * writer changed since is kept.
@@ -784,6 +812,8 @@ export interface IMsmApi {
         table?: string): Promise<IMsmOnlineAlterSettings>;
     setProjectSettings(projectPath: string,
         settings: IMsmProjectSettings): Promise<string[]>;
+    previewProjectSettings(projectPath: string,
+        settings: IMsmProjectSettings): Promise<IMsmSettingsPreview>;
     onlineAlterDefaults(): Promise<Required<IOnlineAlterOptions>>;
     onlineAlterTable(connectionId: string, schema: string, table: string,
         spec: string, options: IOnlineAlterOptions): Promise<ITaskStarted>;
@@ -1549,6 +1579,37 @@ export class MsmApi implements IMsmApi {
 
         return decodeList<string>(tool, await this.caller.callTool(tool,
             msmToolArgs.setProjectSettings(projectPath, settings)));
+    }
+
+    /**
+     * What a settings change would do, checked as the change itself is
+     * and written nowhere: the referenced schemas it takes away, with the
+     * diagram figures, the project's own keys and views, and the stored
+     * reference's file that go with each.
+     *
+     * @param projectPath The project folder.
+     * @param settings The settings to change.
+     *
+     * @returns What msm says; throws for a shell without the preview.
+     */
+    public async previewProjectSettings(
+        projectPath: string,
+        settings: IMsmProjectSettings,
+    ): Promise<IMsmSettingsPreview> {
+        const tool = "msm.set_project_settings";
+        // A shell before the option drops it and makes the change.
+        if (await this.#lacks(tool, "preview")) {
+            throw new Error(`This MariaDB Shell's ${tool} cannot `
+                + "say what a change of the referenced schemas removes. "
+                + "Update the MariaDB Shell.");
+        }
+        const answer = decodeObject<Partial<IMsmSettingsPreview>>(tool,
+            await this.caller.callTool(tool, {
+                ...msmToolArgs.setProjectSettings(projectPath, settings),
+                preview: true }));
+
+        return { removed_schemas: answer.removed_schemas ?? [],
+            warnings: answer.warnings ?? [] };
     }
 
     /**
