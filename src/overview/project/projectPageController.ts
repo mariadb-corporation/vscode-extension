@@ -96,18 +96,22 @@ export interface IProjectPageServices {
         reference?: string): void;
     /**
      * Does what an object's hover button says: edits a table of the
-     * project's schema.
+     * project's schema, or of a schema it references where that table is
+     * kept.
      *
      * @param projectPath The project folder.
-     * @param schema The project's schema.
+     * @param schema The table's schema.
      * @param name The table.
      * @param action What to do.
+     * @param reference The schema it is of, where that is one the project
+     *                  references; left out for the project's own.
      */
     objectAction(
         projectPath: string,
         schema: string,
         name: string,
         action: DetailsAction,
+        reference?: string,
     ): void;
     /** How many schemas and objects a batch holds: the views' settings. */
     readonly pageSizes: { schemas(): number; objects(): number };
@@ -195,7 +199,7 @@ export class ProjectPageController implements IOverviewSubPage {
                         system: [],
                         referenced: batch.names.filter((schema) => {
                             return schema.referenced;
-                        }).map((schema) => { return schema.name; }),
+                        }).map(({ name, error }) => { return { name, error }; }),
                     };
                 }, (error) => {
                     return { type: "schemasFailed", filter, offset,
@@ -230,28 +234,24 @@ export class ProjectPageController implements IOverviewSubPage {
                 break;
             }
 
-            // A referenced schema's objects are shown, not edited from
-            // here: they are kept in a stored reference or another
-            // project.
-            case "showObject": {
+            // A referenced schema's object is shown, and its table edited,
+            // where it is kept: its stored reference, or the project it
+            // links. The host refuses a schema the project does not
+            // reference.
+            case "showObject":
+            case "objectAction": {
                 const own = this.#project?.schemaName;
                 if (own === undefined) {
                     break;
                 }
-                if (message.schema === own) {
+                const reference = message.schema === own ? undefined
+                    : message.schema;
+                if (message.type === "showObject") {
                     services.showObject(projectPath, message.objectType,
-                        message.name);
+                        message.name, reference);
                 } else {
-                    services.showObject(projectPath, message.objectType,
-                        message.name, message.schema);
-                }
-                break;
-            }
-
-            case "objectAction": {
-                if (message.schema === this.#project?.schemaName) {
                     services.objectAction(projectPath, message.schema,
-                        message.name, message.action);
+                        message.name, message.action, reference);
                 }
                 break;
             }

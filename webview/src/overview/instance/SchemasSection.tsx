@@ -85,13 +85,38 @@ export interface IProjectSchemas {
     schema?: string;
 }
 
-/** The buttons of an object of a schema that is only referenced: none. */
-const NO_ACTIONS: DetailsAction[] = [];
-
-/** An object's hover buttons in an MSM project: a table is edited. */
+/**
+ * An object's hover buttons in an MSM project: a table is edited, the
+ * table of a schema it only references where that is kept (Object
+ * Details' header has the same).
+ */
 const PROJECT_ACTIONS = Object.fromEntries(OBJECT_TYPES.map((type) => {
     return [type, detailsActionsOf({ projectPath: "" }, { type })];
 })) as Record<ObjectType, DetailsAction[]>;
+
+/**
+ * @param name A schema listed.
+ * @param referenced The schemas an MSM project only references, each with
+ *                   why msm could not read it where it could not.
+ *
+ * @returns Its icon's picture class and tooltip: a link for a referenced
+ *          schema, a warning for one msm could not read.
+ */
+const schemaLook = (
+    name: string,
+    referenced: ReadonlyMap<string, string | undefined>,
+): { picture: string; tooltip: string } => {
+    if (!referenced.has(name)) {
+        return { picture: "overview-icon-schema", tooltip: name };
+    }
+    const error = referenced.get(name);
+
+    return error === undefined
+        ? { picture: "codicon codicon-link",
+            tooltip: `${name} (referenced schema)` }
+        : { picture: "codicon codicon-warning",
+            tooltip: `${name} (referenced schema, could not be read): ${error}` };
+};
 
 /** The group open when a schema is first opened. */
 const OPEN_FIRST: ObjectType = "table";
@@ -229,9 +254,10 @@ export const SchemasSection = (props: {
 }): preact.JSX.Element => {
     const { pageKey, reached, collapsed, onToggle, send, project } = props;
     const [opened, setOpened] = useState<string>();
-    // The schemas a project only references, as listed.
+    // The schemas a project only references, as listed, each with why
+    // msm could not read it where it could not.
     const [referenced, setReferenced] =
-        useState<ReadonlySet<string>>(new Set());
+        useState<ReadonlyMap<string, string | undefined>>(new Map());
     const [groups, setGroups] = useState<Record<string, IListState>>({});
     // The filter each group was last listed with, by `groupKey`: a
     // project's groups are listed with it again after its snapshot is
@@ -259,12 +285,13 @@ export const SchemasSection = (props: {
         switch (message.type) {
             case "schemas": {
                 listing.reply(message);
+                const listed = (message.referenced ?? []).map(
+                    ({ name, error }) => { return [name, error] as const; });
                 if (message.offset === 0) {
-                    setReferenced(new Set(message.referenced ?? []));
-                } else if ((message.referenced ?? []).length > 0) {
+                    setReferenced(new Map(listed));
+                } else if (listed.length > 0) {
                     setReferenced((last) => {
-                        return new Set([...last,
-                            ...message.referenced ?? []]);
+                        return new Map([...last, ...listed]);
                     });
                 }
                 if (message.system.length > 0) {
@@ -421,6 +448,14 @@ export const SchemasSection = (props: {
     // The opened schema's tab, under its row: its groups.
     const panel = opened !== undefined && (
         <div class="schema-panel" role="tabpanel" aria-label={opened}>
+            {referenced.get(opened) !== undefined && (
+                <p class="schema-note schema-unreadable">
+                    <span class="codicon codicon-warning" />
+                    {" msm could not read these objects where they are "
+                        + `kept, so they are those it had: ${
+                            referenced.get(opened)}`}
+                </p>
+            )}
             {OBJECT_TYPES.map((type) => {
                 const key = groupKey(opened, type);
                 const group = groups[key];
@@ -456,8 +491,7 @@ export const SchemasSection = (props: {
                         }}
                         actions={project === undefined
                             ? OBJECT_ACTIONS[type]
-                            : referenced.has(opened) ? NO_ACTIONS
-                                : PROJECT_ACTIONS[type]}
+                            : PROJECT_ACTIONS[type]}
                         onAction={(name, action) => {
                             send({ type: "objectAction", action,
                                 schema: opened, name });
@@ -508,7 +542,7 @@ export const SchemasSection = (props: {
                     <div class="schema-grid" ref={grid} role="tablist">
                         {names.map((name, position) => {
                             const isOpened = name === opened;
-                            const isReferenced = referenced.has(name);
+                            const look = schemaLook(name, referenced);
 
                             return (
                                 <Fragment key={name}>
@@ -523,19 +557,14 @@ export const SchemasSection = (props: {
                                             aria-selected={isOpened}
                                             class={"schema-icon"
                                                 + (isOpened ? " open" : "")}
-                                            data-tooltip={isReferenced
-                                                ? `${name} (referenced `
-                                                    + "schema)"
-                                                : name}
+                                            data-tooltip={look.tooltip}
                                             onClick={() => {
                                                 setOpened(isOpened
                                                     ? undefined : name);
                                             }}
                                         >
                                             <span class={"schema-icon-picture "
-                                                + (isReferenced
-                                                    ? "codicon codicon-link"
-                                                    : "overview-icon-schema")} />
+                                                + look.picture} />
                                             <span class="schema-icon-name">
                                                 {breakable(name)}
                                             </span>

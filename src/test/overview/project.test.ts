@@ -80,7 +80,7 @@ describe("The MSM Project page's schemas", () => {
         expect(projectSchemas("shop", DEFINITION)).toEqual([
             { name: "shop", referenced: false },
             { name: "sakila", referenced: true },
-            { name: "hr", referenced: true },
+            { name: "hr", referenced: true, error: "gone" },
         ]);
         // Without a snapshot, or dependencies: the project's alone.
         expect(projectSchemas("shop", undefined))
@@ -192,7 +192,8 @@ describe("ProjectPageController", () => {
             .toEqual([{ type: "projectInfo", project: PROJECT }]);
     });
 
-    it("lists the schemas a batch at a time, the referenced ones marked",
+    it("lists the schemas a batch at a time, the referenced ones marked, "
+        + "with why msm could not read one",
         async () => {
             controller.start();
             await settle();
@@ -207,13 +208,13 @@ describe("ProjectPageController", () => {
             expect(posted.slice(1)).toEqual([
                 { type: "schemas", filter: "", offset: 0,
                     names: ["shop", "sakila"], more: true, pageSize: 2,
-                    system: [], referenced: ["sakila"] },
+                    system: [], referenced: [{ name: "sakila" }] },
                 { type: "schemas", filter: "", offset: 2, names: ["hr"],
                     more: false, pageSize: 2, system: [],
-                    referenced: ["hr"] },
+                    referenced: [{ name: "hr", error: "gone" }] },
                 { type: "schemas", filter: "S", offset: 0,
                     names: ["shop", "sakila"], more: false, pageSize: 2,
-                    system: [], referenced: ["sakila"] },
+                    system: [], referenced: [{ name: "sakila" }] },
             ]);
         });
 
@@ -259,7 +260,7 @@ describe("ProjectPageController", () => {
     });
 
     it("opens what the information's buttons say, shows the objects of "
-        + "every schema, and edits only the project's own", async () => {
+        + "every schema, and edits each table where it is kept", async () => {
         controller.start();
         await settle();
 
@@ -277,9 +278,12 @@ describe("ProjectPageController", () => {
 
         expect(calls.slice(1)).toEqual([
             ["open", PAGE.projectPath, "release"],
-            ["showObject", PAGE.projectPath, "table", "orders"],
-            ["objectAction", PAGE.projectPath, "shop", "orders", "editTable"],
+            ["showObject", PAGE.projectPath, "table", "orders", undefined],
+            ["objectAction", PAGE.projectPath, "shop", "orders", "editTable",
+                undefined],
             ["showObject", PAGE.projectPath, "table", "film", "sakila"],
+            ["objectAction", PAGE.projectPath, "sakila", "film", "editTable",
+                "sakila"],
         ]);
     });
 

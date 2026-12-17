@@ -99,10 +99,20 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   project's schema: their objects are listed from the entry
   (`schemaObjectsOf`), a click shows one in Object Details (`showObject`
   with the schema; the controller hands `showObject` the schema where it
-  is not the project's), and none has a hover button (`NO_ACTIONS`; the
-  controller still drops `objectAction` for any schema but the
-  project's). A shell whose msm keeps no `referenced_schemas` lists the
-  project's schema alone.
+  is not the project's). Their hover buttons are the project's own
+  (`PROJECT_ACTIONS`, as Object Details' header has them): a table has
+  Edit Table, which the controller hands `objectAction` with the schema
+  as `reference`, so the host's `runObjectAction` edits it where
+  it is kept (`editReferencedTable`: the stored reference's file, or the
+  linked project, added to MSM Projects where it is not listed); the host
+  refuses a schema the project does not reference. A shell whose msm
+  keeps no `referenced_schemas` lists the project's schema alone.
+- **A referenced schema msm could not read** (the entry's `error`): the
+  `schemas` message's `referenced` entry carries it as `error`
+  (`IReferencedListing`); its icon (`schemaLook`) is
+  the `warning` codicon, its tooltip `<name> (referenced schema, could
+  not be read): <why>`, and when opened a note above its groups says its
+  objects are those msm had, with why.
 - **The project's own objects**: a click shows the object in Object
   Details as selecting its row in the MSM Projects view does; a table has
   Edit Table (the table editor on the project), nothing has Select Rows.
@@ -123,11 +133,6 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 
 ## Known gaps
 
-- A referenced schema's objects have no hover buttons here
-  (`NO_ACTIONS`): `objectAction` names no reference, so Edit Table goes
-  through Object Details' header.
-- An entry's `error` (a reference that could not be read) is not shown
-  here (the MSM Projects view shows it).
 - A snapshot read that fails (`services.snapshot` rejecting) counts as a
   changed snapshot: `schemasChanged` is sent and the open groups are
   listed again. Whether a failure should count as unchanged is open.

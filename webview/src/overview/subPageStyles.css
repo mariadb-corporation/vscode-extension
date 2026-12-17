@@ -943,7 +943,10 @@ body.vscode-light .status-card {
     flex: 0 0 32px;
 }
 
-.account-denied .codicon {
+.account-denied .codicon,
+/* A referenced schema msm could not read: above its objects, and its icon. */
+.schema-unreadable .codicon,
+.schema-icon-picture.codicon-warning {
     color: var(--vscode-editorWarning-foreground);
 }
 

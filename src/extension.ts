@@ -3015,8 +3015,8 @@ export const activate = (
                 ? { type, name } : { type, name, schema: reference });
             objectDetails.reveal(place);
         },
-        objectAction: (projectPath, schema, name, action) => {
-            runObjectAction(action, { projectPath }, schema, name);
+        objectAction: (projectPath, schema, name, action, reference) => {
+            runObjectAction(action, { projectPath }, schema, name, reference);
         },
         pageSizes: { schemas: schemaPageSize, objects: objectPageSize },
         log,
