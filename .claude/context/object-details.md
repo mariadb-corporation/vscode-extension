@@ -237,8 +237,12 @@ viewer is [`modeler.md`](modeler.md), its palette
     all in one write (msm reconciles the diagrams in
     `update_referenced_schemas` and deletes the file, a stored → linked
     change too); then `projectDiffs.clear` and `snapshotUpdated`. A
-    shell whose tool lacks `preview` (`#lacks`) gets Update the MariaDB
-    Shell before anything is written. The e2e is
+    preview goes out only where the tool listing shows `preview`
+    (`MsmApi.#arguments`): with no listing, the tool left out or the
+    argument missing, Update the MariaDB Shell before anything is
+    written - unlike the other `#lacks` gates, which let an unknown
+    listing through, since a shell that drops `preview` would make the
+    change unconfirmed. The e2e is
     `src/test/msm/referenceRemoval.e2e.test.ts`.
   msm refuses two `schemaDependencies` whose names differ only in case
   (and keeps the first of a hand-edited pair), which the row ids and
