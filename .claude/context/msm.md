@@ -218,11 +218,15 @@ MSM Projects (`mariadb.msmProjects`).
   `referencesQuestion` (`referenceRemoval.ts`) asks in a modal - per
   schema taken out what Remove Referenced Schema... lists (see
   [object-details.md](object-details.md)), a schema still listed under
-  "<schema> gets another source" (its stored file deleted only), then
-  "msm warns:" with msm's warnings (a schema given another source names
-  the diagrams whose figures follow the new source). Declined, the
-  dialog stays open saying nothing was saved. Only adding, or a shell
-  without the preview, saves without asking, as before.
+  "<schema> gets another source" (`lostEffects`: its stored file and
+  any figures msm names, never its keys and views, which stay valid;
+  "nothing of it is deleted" where msm names none), then "msm warns:"
+  with msm's warnings (a schema given another source names the diagrams
+  whose figures follow the new source; the snapshot warnings come only
+  with a schema removed). Declined, the dialog stays open saying nothing
+  was saved. Only adding (msm then names nothing), or a shell without
+  the preview, saves without asking, as before. A preview that fails
+  blocks the whole save with its error, rather than writing unconfirmed.
 - **Online Schema Change** (Edit's last tab): the project's general
   `onlineAlter` values of msm.project.json (`enabled` plus msm's limits,
   the table editor's Online Alter Table keys and parsing from
