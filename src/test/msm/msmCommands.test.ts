@@ -206,7 +206,7 @@ const setUp = (options: ISetUp = {}): IRecorded => {
         renameSchemaDiagram: answer("renameSchemaDiagram", []),
         renameSchema: answer("renameSchema", { allowed: true,
             projectPath: PROJECT, previousProjectPath: PROJECT, files: [],
-            migration: [], warnings: [] }),
+            migration: [], warnings: [], dependents: [] }),
         layoutSchemaDiagram: answer("layoutSchemaDiagram",
             { name: "Main", placed: [], connections_added: 0, files: [] }),
         getOnlineAlterSettings: answer("getOnlineAlterSettings", {

@@ -68,7 +68,9 @@ import { MsmLinkHandler, notAProject } from "./msm/msmLinks.js";
 import { ReferenceImport } from "./msm/referenceImport.js";
 import { ProjectDiffs, type IDiffBasis } from "./msm/projectDiffs.js";
 import { SchemaCompare } from "./msm/schemaCompare.js";
-import { closeEditorsIn, openEditorsAt } from "./msm/projectEditors.js";
+import {
+    closeEditorsIn, editorsOpenIn, openEditorsAt,
+} from "./msm/projectEditors.js";
 import {
     renameSchema, renameSummary, renameWords,
 } from "./msm/schemaRename.js";
@@ -2459,6 +2461,11 @@ export const activate = (
                             await msmProjects.projectMoved(from, to);
                         },
                         openDiagram: openProjectDiagram,
+                        changed: (folder) => {
+                            msmProjects.refreshProject(folder);
+                            objectDetails.refreshed();
+                        },
+                        editorsOpen: editorsOpenIn,
                     });
                 } catch (error) {
                     reportError(log, error, isUnsupportedShell(error)

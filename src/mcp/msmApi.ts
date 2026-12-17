@@ -264,6 +264,22 @@ export interface IMsmSchemaRename {
     migration: string[];
     /** What msm leaves to the user: dependents, dynamic SQL, dev servers. */
     warnings: string[];
+    /**
+     * The projects linking to this one (a linked entry of their
+     * `schemaDependencies`) that follow the rename, in development only,
+     * or would: their link, their SQL's qualifiers, diagrams and snapshot.
+     * Empty from a shell whose msm predates mariadb-shell-plugins #209.
+     */
+    dependents: IMsmRenameDependent[];
+}
+
+/** A project that follows another's schema rename. */
+export interface IMsmRenameDependent {
+    projectPath: string;
+    /** Its files written, or that would be. */
+    files: string[];
+    /** What is left to the user there, or why it did not follow. */
+    warnings: string[];
 }
 
 /**
@@ -1717,6 +1733,8 @@ export class MsmApi implements IMsmApi {
             files?: string[];
             migration?: string[];
             warnings?: string[];
+            dependents?: Array<{ project_path?: string; files?: string[];
+                warnings?: string[]; }>;
         }>(tool, await this.caller.callTool(tool,
             msmToolArgs.renameSchema(projectPath, newName, dryRun)));
 
@@ -1729,6 +1747,12 @@ export class MsmApi implements IMsmApi {
             files: answer.files ?? [],
             migration: answer.migration ?? [],
             warnings: answer.warnings ?? [],
+            dependents: (answer.dependents ?? []).flatMap((dependent) => {
+                return dependent.project_path === undefined ? []
+                    : [{ projectPath: dependent.project_path,
+                        files: dependent.files ?? [],
+                        warnings: dependent.warnings ?? [] }];
+            }),
         };
     }
 
