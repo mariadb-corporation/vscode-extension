@@ -433,6 +433,27 @@ viewer is [`modeler.md`](modeler.md), its palette
   outline list lookup in `schemaTree.ts` (`outlineObjects`),
   `objectDetails.ts` (`outlineDetails`) and `placeObjects.ts`
   (`placementOf`); both trees' `handleDrag` filling `draggedObjects`.
+- A drop mixing the diagram's own objects with another MSM project's
+  places the own ones only: the other project's are left out silently
+  (`placeDropped` asks `otherProjectDrop` only where none is the
+  diagram's own).
+- **Remove Referenced Schema... is missing** on referenced schema rows.
+  The user's decisions: the project's own foreign keys and views into
+  the schema are warnings, not refusals, listed upfront in the
+  confirmation with every other effect (the figures each diagram loses,
+  the stored reference's file deleted); msm does the cleanup in the one
+  write. The interface msm agreed (mariadb-shell-plugins; check its
+  `set_project_settings` docstring for what shipped): msm.set_project_settings
+  with `preview: true` checks as a real call does, writes nothing, and
+  answers `{removed_schemas: [{schema, origin, project?, file?,
+  diagrams: [{name, figures: [labels as "hr.staff"], connections}],
+  foreign_keys: [{table, name, references: {schema, table}}], views:
+  [{name}]}], warnings}`; the real call reconciles every diagram in
+  `update_referenced_schemas` and deletes a removed stored reference's
+  file (a file → project change too), answering the plain list of files
+  written or deleted. Gate on `preview` in the tool's input schema
+  (`#lacks`), an older shell asked to update; then reload the open
+  diagrams and clear the reference's compare marks.
 
 ## Not yet tried in VS Code
 
