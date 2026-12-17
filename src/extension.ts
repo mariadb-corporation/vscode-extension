@@ -1624,7 +1624,7 @@ export const activate = (
             return undefined;
         }
         // Referenced already, linked or stored: drawn from that entry.
-        const known = dependencyOf(project.dependencies, schema);
+        let known = dependencyOf(project.dependencies, schema);
         if (known === undefined) {
             const link = "Add Referenced Schema";
             const { message, detail } = linkQuestion(objects, schema,
@@ -1633,8 +1633,15 @@ export const activate = (
                 { modal: true, detail }, link) !== link) {
                 return undefined;
             }
-            await msmCommands.linkProject(project, schema, from);
-            await snapshotUpdated(projectPath);
+            // Read again: the list written is the one msm has now, not the
+            // one read before the question (another drop or Edit MSM
+            // Project may have changed it meanwhile).
+            const now = await readProjectContext(projectPath);
+            known = dependencyOf(now.dependencies, schema);
+            if (known === undefined) {
+                await msmCommands.linkProject(now, schema, from);
+                await snapshotUpdated(projectPath);
+            }
         }
 
         return objects.map((object) => {

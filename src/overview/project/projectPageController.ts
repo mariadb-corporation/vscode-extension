@@ -181,6 +181,11 @@ export class ProjectPageController implements IOverviewSubPage {
      * Diagrams section asked for them.
      */
     #diagramsSent?: string;
+    /**
+     * Whether the Diagrams section asked for them: a change while the
+     * first listing is under way lists again.
+     */
+    #diagramsAsked = false;
     /** Each listing of the diagrams; a newer one makes the one under way stale. */
     #diagramsListing = 0;
 
@@ -347,7 +352,9 @@ export class ProjectPageController implements IOverviewSubPage {
      * @returns Nothing.
      */
     async #sendDiagrams(asked: boolean): Promise<void> {
-        if (!asked && this.#diagramsSent === undefined) {
+        if (asked) {
+            this.#diagramsAsked = true;
+        } else if (!this.#diagramsAsked) {
             return;
         }
         const listing = ++this.#diagramsListing;

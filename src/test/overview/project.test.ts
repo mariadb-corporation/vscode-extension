@@ -403,6 +403,31 @@ describe("ProjectPageController", () => {
         ]);
     });
 
+    it("lists again for a change while its first listing is under way",
+        async () => {
+            controller.start();
+            await settle();
+            // The first listing answers late, with the listing as it was.
+            let answer: (listed: IProjectDiagram[]) => void = () => { };
+            services.diagrams = () => {
+                return new Promise((resolve) => { answer = resolve; });
+            };
+            const first = controller.onMessage({ type: "listDiagrams" });
+            const late = answer;
+            // A diagram made meanwhile.
+            services.diagrams = () => {
+                return Promise.resolve([{ name: "main", figures: 3 },
+                    { name: "sales", figures: 0 }]);
+            };
+            diagramListeners[0]!(PAGE.projectPath);
+            late([{ name: "main", figures: 3 }]);
+            await first;
+            await settle();
+
+            expect(posted.slice(1)).toEqual([{ type: "diagrams", diagrams: [
+                { name: "main", figures: 3 }, { name: "sales", figures: 0 }] }]);
+        });
+
     it("says why the diagrams could not be listed, and lists them again "
         + "with the next change", async () => {
         diagramsFailure = new Error("busy");
