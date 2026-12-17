@@ -23,6 +23,8 @@ import type { EditorWebviewMessage }
     from "../../src/connections/editorProtocol.js";
 import type { MrsWebviewMessage } from "../../src/mrs/mrsDialogProtocol.js";
 import type { MsmWebviewMessage } from "../../src/msm/msmProtocol.js";
+import type { ExtensionWebviewMessage }
+    from "../../src/msm/extensionProtocol.js";
 import type { OverviewWebviewMessage }
     from "../../src/overview/overviewProtocol.js";
 import type { ModelerWebviewMessage }
@@ -77,7 +79,8 @@ const vscodeApi = (): IVsCodeApi => {
 export const post = <
     T extends WebviewMessage | EditorWebviewMessage | SandboxWebviewMessage
     | MrsWebviewMessage | UtilWebviewMessage | ModelerWebviewMessage
-    | MsmWebviewMessage | DeploymentWebviewMessage | OverviewWebviewMessage
+    | MsmWebviewMessage | ExtensionWebviewMessage
+    | DeploymentWebviewMessage | OverviewWebviewMessage
     | DetailsWebviewMessage | TableEditorWebviewMessage
     | SchemaEditorWebviewMessage,
 >(

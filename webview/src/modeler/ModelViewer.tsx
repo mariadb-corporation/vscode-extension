@@ -455,6 +455,9 @@ export const ModelViewer = (): JSX.Element => {
      * a message with the same diff (a status, a load) paints nothing anew,
      * and a new set is made with it.
      */
+    // The targets the installed MSM extensions have, read as a figure's
+    // menu opens.
+    const extensionTargetsRef = useRef<readonly string[]>([]);
     const diffRef = useRef<{ diff?: IDiagramDiff;
         referenced?: Record<string, IDiagramDiff>; applied: string }>({
         applied: "null" });
@@ -693,6 +696,8 @@ export const ModelViewer = (): JSX.Element => {
             const message = event.data;
             switch (message.type) {
                 case "load": {
+                    extensionTargetsRef.current = message.extensionTargets
+                        ?? [];
                     setError(undefined);
                     // The edits still under way are answered in turn: their
                     // places are kept, what took them back goes with the
@@ -721,6 +726,16 @@ export const ModelViewer = (): JSX.Element => {
                         onEditTable: (table: string) => {
                             post({ type: "editTable", table });
                         },
+                        // A project's only: a run writes into the project.
+                        ...(message.target.kind === "project" ? {
+                            offersExtension: (kind: string) => {
+                                return extensionTargetsRef.current
+                                    .includes(kind);
+                            },
+                            onRunExtension: (kind: string, name: string) => {
+                                post({ type: "runExtension", kind, name });
+                            },
+                        } : {}),
                         // A project's only: a live schema's diagrams have
                         // no REST object figures.
                         ...(message.target.kind === "project" ? {
@@ -814,6 +829,11 @@ export const ModelViewer = (): JSX.Element => {
 
                 case "saveState": {
                     setSave(message.save);
+                    break;
+                }
+
+                case "extensionTargets": {
+                    extensionTargetsRef.current = message.targets;
                     break;
                 }
 

@@ -36,6 +36,7 @@ import {
     editRect,
     estimateText,
     eventCardContent,
+    extensionObjectOf,
     layoutCard,
     layoutTableCard,
     MAX_AUTO_WIDTH,
@@ -471,4 +472,31 @@ describe("a REST object's card", () => {
             .map((line) => { return line.text; }))
             .toEqual(["Not created in MSM Section 180"]);
     });
+});
+
+describe("extensionObjectOf", () => {
+    const figure = (fields: Record<string, unknown>) => {
+        return { id: "f", name: "fig", left: 0, top: 0, ...fields } as never;
+    };
+
+    it("names a project's table, view or sequence for Run MSM Extension...",
+        () => {
+            expect(extensionObjectOf("table", figure({ table: "orders" })))
+                .toEqual({ kind: "table", name: "orders" });
+            expect(extensionObjectOf("view", figure({ view: "v_open" })))
+                .toEqual({ kind: "view", name: "v_open" });
+            expect(extensionObjectOf("sequence", figure({ sequence: "s" })))
+                .toEqual({ kind: "sequence", name: "s" });
+            // Its own name where it names none.
+            expect(extensionObjectOf("table", figure({})))
+                .toEqual({ kind: "table", name: "fig" });
+        });
+
+    it("names nothing of a referenced schema's figure, nor of other cards",
+        () => {
+            expect(extensionObjectOf("table", figure({ table: "staff",
+                schema: "hr" }))).toBeUndefined();
+            expect(extensionObjectOf("routines", figure({}))).toBeUndefined();
+            expect(extensionObjectOf("rest", figure({}))).toBeUndefined();
+        });
 });

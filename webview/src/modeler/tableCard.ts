@@ -1158,3 +1158,37 @@ export const drawLabel = (
 
     return { canvas, width };
 };
+
+/**
+ * @param kind A card's kind.
+ * @param figure Its figure.
+ *
+ * @returns The object an MSM extension would run on: a table, view or
+ *          sequence of the project's own schema; undefined for a
+ *          referenced schema's figure, which is not the project's.
+ */
+export const extensionObjectOf = (
+    kind: string,
+    figure: IModelFigure,
+): { kind: string; name: string } | undefined => {
+    if (figure.schema !== undefined) {
+        return undefined;
+    }
+    switch (kind) {
+        case "table": {
+            return { kind, name: tableOf(figure) };
+        }
+
+        case "view": {
+            return { kind, name: viewOf(figure) };
+        }
+
+        case "sequence": {
+            return { kind, name: sequenceOf(figure) };
+        }
+
+        default: {
+            return undefined;
+        }
+    }
+};

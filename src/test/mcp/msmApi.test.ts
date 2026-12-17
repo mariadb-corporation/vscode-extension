@@ -356,6 +356,47 @@ describe("MsmApi", () => {
         expect(old.calls).toHaveLength(0);
     });
 
+    it("lists the MSM extensions for a project, and none on a shell "
+        + "without the tool", async () => {
+        const listed = { extensions: [{ extension: "a.b", targets: ["table"] }],
+            problems: ["c.d: no targets"] };
+        const current = { ...createCaller({
+            "msm.list_extensions": structured(listed),
+        }), ...listing("msm.list_extensions", ["schema_project_path"]) };
+
+        expect(await new MsmApi(current).listExtensions(PROJECT))
+            .toEqual(listed);
+        expect(current.calls).toEqual([{ name: "msm.list_extensions",
+            args: { schema_project_path: PROJECT } }]);
+
+        const old = { ...createCaller(),
+            ...listing("msm.get_project_information", []) };
+        expect(await new MsmApi(old).listExtensions(PROJECT))
+            .toEqual({ extensions: [], problems: [] });
+        expect(old.calls).toEqual([]);
+    });
+
+    it("runs an MSM extension on the whole selection, or one object", async () => {
+        const answered = { extension: "a.b", message: "3 triggers written.",
+            files: ["/work/x.sql"], warnings: [], result: { n: 3 } };
+        const caller = createCaller({
+            "msm.run_extension": structured(answered) });
+        const api = new MsmApi(caller);
+
+        expect(await api.runExtension("a.b", PROJECT,
+            { objects: { tables: [] } }, { row_id_type: "UUID" }))
+            .toEqual(answered);
+        await api.runExtension("a.b", PROJECT,
+            { object: { kind: "trigger", name: "t", table: "orders" } }, {});
+        expect(caller.calls).toEqual([
+            { name: "msm.run_extension", args: { extension: "a.b",
+                schema_project_path: PROJECT, objects: { tables: [] },
+                options: { row_id_type: "UUID" } } },
+            { name: "msm.run_extension", args: { extension: "a.b",
+                schema_project_path: PROJECT, object: { kind: "trigger",
+                    name: "t", table: "orders" }, options: {} } }]);
+    });
+
     it("asks what a settings change removes, and refuses a shell that "
         + "would make the change", async () => {
         const removed = { schema: "hr", origin: "file", file:

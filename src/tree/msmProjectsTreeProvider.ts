@@ -336,11 +336,14 @@ export const MSM_SCHEMA_COMMANDS = {
  * The overview's project tile offers the same.
  *
  * @param project The project: whether its folder is still there.
+ * @param extensions Whether an installed MSM extension targets projects:
+ *                   Run MSM Extension... is offered then.
  *
  * @returns The command ids, a group apiece.
  */
 export const msmProjectCommandGroups = (
     project: { exists: boolean },
+    extensions = false,
 ): string[][] => {
     const list = ["mariadb.msm.removeFromProjects"];
     if (!project.exists) {
@@ -358,6 +361,7 @@ export const msmProjectCommandGroups = (
         ],
         ["mariadb.msm.editProject", MSM_SCHEMA_COMMANDS.rename],
         list,
+        ...extensions ? [["mariadb.msm.runExtension"]] : [],
     ];
 };
 

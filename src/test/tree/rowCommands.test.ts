@@ -25,6 +25,7 @@ import {
     restdCommandIds,
     type IRestdNode,
 } from "../../tree/restdTreeProvider.js";
+import { MSM_RUN_EXTENSION_COMMAND } from "../../msm/extensionWizard.js";
 import { msmProjectCommandGroups } from "../../tree/msmProjectsTreeProvider.js";
 import {
     SandboxTreeItem,
@@ -172,11 +173,25 @@ describe("a REST Daemon's commands", () => {
 });
 
 describe("an MSM project's commands", () => {
+    // Run MSM Extension... is there only where an extension targets
+    // projects (the context key), which the row's menu says too.
+    const withoutExtensions = (groups: string[][]): string[][] => {
+        return groups.filter((group) => {
+            return !group.includes(MSM_RUN_EXTENSION_COMMAND);
+        });
+    };
+
     it.each([
         ["mariadbMsmProject", true],
         ["mariadbMsmProject.missing", false],
     ])("are its row's menu, by group: %s", (viewItem, exists) => {
         expect(msmProjectCommandGroups({ exists }))
-            .toEqual(menuGroupsOf(viewItem, /^mariadb\./u));
+            .toEqual(withoutExtensions(menuGroupsOf(viewItem, /^mariadb\./u)));
+    });
+
+    it("offer Run MSM Extension... where an extension targets projects, as "
+        + "the row's menu does", () => {
+        expect(msmProjectCommandGroups({ exists: true }, true))
+            .toEqual(menuGroupsOf("mariadbMsmProject", /^mariadb\./u));
     });
 });

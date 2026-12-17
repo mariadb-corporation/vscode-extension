@@ -397,6 +397,86 @@ export interface IMsmRemovedSchema {
     views: Array<{ name: string }>;
 }
 
+/**
+ * The kinds of schema object an MSM extension works on, as `objects`
+ * names them (plural) and `object.kind` names one (singular).
+ */
+export type MsmExtensionKind = "tables" | "views" | "procedures"
+    | "functions" | "triggers" | "events" | "sequences";
+
+/** The one object an extension with `object` works on. */
+export interface IMsmExtensionObject {
+    kind: string;
+    name: string;
+    /** A trigger's table. */
+    table?: string;
+}
+
+/** A value an extension asks for: a field of the MSM Extension wizard. */
+export interface IMsmExtensionParameter {
+    name: string;
+    /** `string`, `integer`, `boolean`, `number`, `object`, `array`, `any`. */
+    type: string;
+    /** No default in the signature: msm refuses a missing or null value. */
+    required: boolean;
+    default?: unknown;
+    description?: string;
+    caption?: string;
+    /** The values to choose from, if any. */
+    choices?: unknown[] | null;
+}
+
+/**
+ * An installed MSM extension, as msm.list_extensions describes it for a
+ * project: a shell plugin function declared with `msm=`.
+ */
+export interface IMsmExtension {
+    /** Its id: the function's fully qualified name. */
+    extension: string;
+    caption: string;
+    description: string;
+    /** A codicon name. */
+    icon?: string;
+    /** Where it is offered: `project`, `schema` or an object kind. */
+    targets: string[];
+    /** It works on a selection of objects of these kinds. */
+    objects: { kinds: MsmExtensionKind[]; default: "all" | "none" } | null;
+    /** It works on one object of these kinds (singular). */
+    object: { kinds: string[] } | null;
+    parameters: IMsmExtensionParameter[];
+    /** What its last successful run on the project was given. */
+    last_run: {
+        objects: Partial<Record<MsmExtensionKind, string[]>> | null;
+        object: IMsmExtensionObject | null;
+        options: Record<string, unknown>;
+    } | null;
+    /** The development script changed since that run. */
+    stale: boolean;
+}
+
+/** What an extension is run on: a selection, or one object. */
+export type IMsmExtensionSelection =
+    | { objects: Partial<Record<MsmExtensionKind, string[]>> }
+    | { object: IMsmExtensionObject };
+
+/** What msm.list_extensions answers. */
+export interface IMsmExtensionList {
+    extensions: IMsmExtension[];
+    /** The definitions msm would not offer, and why. */
+    problems: string[];
+}
+
+/** What msm.run_extension answers. */
+export interface IMsmExtensionRun {
+    extension: string;
+    message: string;
+    /** The files written, absolute. */
+    files: string[];
+    warnings: string[];
+    /** Whatever else the extension answered. */
+    result?: unknown;
+}
+
 /** What msm.set_project_settings with `preview` says a change would do. */
 export interface IMsmSettingsPreview {
     removed_schemas: IMsmRemovedSchema[];
@@ -816,6 +896,10 @@ export interface IMsmApi {
         table?: string): Promise<IMsmOnlineAlterSettings>;
     setProjectSettings(projectPath: string,
         settings: IMsmProjectSettings): Promise<string[]>;
+    listExtensions(projectPath: string): Promise<IMsmExtensionList>;
+    runExtension(extension: string, projectPath: string,
+        selection: IMsmExtensionSelection,
+        options: Record<string, unknown>): Promise<IMsmExtensionRun>;
     previewProjectSettings(projectPath: string,
         settings: IMsmProjectSettings): Promise<IMsmSettingsPreview>;
     canPreviewProjectSettings(): Promise<boolean>;
@@ -1113,6 +1197,15 @@ export const msmToolArgs = {
         settings: IMsmProjectSettings,
     ): Record<string, unknown> => {
         return { settings, schema_project_path: projectPath };
+    },
+    runExtension: (
+        extension: string,
+        projectPath: string,
+        selection: IMsmExtensionSelection,
+        options: Record<string, unknown>,
+    ): Record<string, unknown> => {
+        return { extension, schema_project_path: projectPath, ...selection,
+            options };
     },
     onlineAlterTable: (
         connectionId: string,
@@ -1584,6 +1677,61 @@ export class MsmApi implements IMsmApi {
 
         return decodeList<string>(tool, await this.caller.callTool(tool,
             msmToolArgs.setProjectSettings(projectPath, settings)));
+    }
+
+    /**
+     * The installed MSM extensions, as offered for a project: the same
+     * extensions and targets for every project, with the project's last
+     * run of each.
+     *
+     * @param projectPath The project folder: always given, as the tool
+     *                    falls back to the server's folder without one.
+     *
+     * @returns What msm lists; nothing where the shell has no extensions
+     *          (a tool listing without msm.list_extensions).
+     */
+    public async listExtensions(projectPath: string): Promise<IMsmExtensionList> {
+        const tool = "msm.list_extensions";
+        if (this.caller.listTools !== undefined
+            && await this.#arguments(tool) === undefined) {
+            return { extensions: [], problems: [] };
+        }
+        const answer = decodeObject<Partial<IMsmExtensionList>>(tool,
+            await this.caller.callTool(tool, msmToolArgs.project(projectPath)));
+
+        return { extensions: answer.extensions ?? [],
+            problems: answer.problems ?? [] };
+    }
+
+    /**
+     * Runs an MSM extension on a project: it writes what it generates
+     * from the whole selection it gets, so what it covered and is not
+     * given any more loses what it generated.
+     *
+     * @param extension Its id.
+     * @param projectPath The project folder.
+     * @param selection `objects` (every object it is to cover) or
+     *                  `object`, as the extension takes.
+     * @param options The other values it asks for; one left out takes
+     *                its default.
+     *
+     * @returns What it answered.
+     */
+    public async runExtension(
+        extension: string,
+        projectPath: string,
+        selection: IMsmExtensionSelection,
+        options: Record<string, unknown>,
+    ): Promise<IMsmExtensionRun> {
+        const tool = "msm.run_extension";
+        const answer = decodeObject<Partial<IMsmExtensionRun>>(tool,
+            await this.caller.callTool(tool, msmToolArgs.runExtension(
+                extension, projectPath, selection, options)));
+
+        return { extension: answer.extension ?? extension,
+            message: answer.message ?? "",
+            files: answer.files ?? [], warnings: answer.warnings ?? [],
+            ...(answer.result === undefined ? {} : { result: answer.result }) };
     }
 
     /**

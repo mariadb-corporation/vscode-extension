@@ -72,6 +72,8 @@ import { sameName } from "./modeler/objectDiffMarks.js";
 import { MsmLinkHandler, notAProject } from "./msm/msmLinks.js";
 import { dependencyOf, linkQuestion } from "./msm/referenceDrop.js";
 import { MSM_REMOVE_REFERENCE_COMMAND } from "./msm/referenceRemoval.js";
+import { MSM_RUN_EXTENSION_COMMAND } from "./msm/extensionWizard.js";
+import { MsmExtensions } from "./msm/msmExtensions.js";
 import { ReferenceImport } from "./msm/referenceImport.js";
 import { ProjectDiffs, type IDiffBasis } from "./msm/projectDiffs.js";
 import { SchemaCompare } from "./msm/schemaCompare.js";
@@ -2759,6 +2761,49 @@ export const activate = (
         },
         log,
     });
+    // MSM extensions: one listing per server start offers the puzzle
+    // piece on the rows and figures whose kind some extension targets.
+    const msmExtensions = new MsmExtensions({
+        extensionUri: context.extensionUri,
+        msmApi,
+        projectPaths: async () => {
+            return (await msmProjects.projects()).filter((node) => {
+                return node.project.exists;
+            }).map((node) => { return node.project.projectPath; });
+        },
+        snapshot: (projectPath) => { return msmProjects.snapshot(projectPath); },
+        written: snapshotUpdated,
+        setContext: (key, value) => {
+            return vscode.commands.executeCommand("setContext", key, value);
+        },
+        ...actionHost,
+        log,
+    });
+    modelerHost.extensionTargets = () => { return msmExtensions.targets; };
+    modelerHost.runExtension = (target, kind, name) => {
+        if (target.kind === "project") {
+            void vscode.commands.executeCommand(MSM_RUN_EXTENSION_COMMAND,
+                { projectPath: target.projectPath, item: { kind, name } });
+        }
+    };
+    const extensionsFollow = (phase: string): void => {
+        if (phase === "ready") {
+            void msmExtensions.refresh();
+        } else if (phase === "stopped" || phase === "failed") {
+            msmExtensions.stopped();
+        }
+    };
+    starter.onDidChangePhase(extensionsFollow);
+    extensionsFollow(starter.phase);
+    context.subscriptions.push(msmExtensions, ...msmExtensions.register(),
+        msmExtensions.onDidChangeTargets((targets) => {
+            ModelerPanel.extensionTargetsChanged(targets);
+            // The Overview's project tiles offer what the rows offer.
+            projectsChanged.fire();
+        }),
+        msmProjects.onDidChangeTreeData(() => {
+            msmExtensions.projectsChanged();
+        }));
     context.subscriptions.push(...msmCommands.register(),
         ...registerMsmProjectsCommands(msmProjects, log),
         // Stored references read from a server.
@@ -3198,7 +3243,8 @@ export const activate = (
             try {
                 return {
                     projects: overviewProjects(await msmProjects.projects(),
-                        commandTitle),
+                        commandTitle,
+                        msmExtensions.targets.includes("project")),
                     customFolders: msmProjects.customFolders.list(),
                     folderColors: msmProjects.folderColors.all(),
                 };
@@ -3243,7 +3289,8 @@ export const activate = (
                 }
                 // Only what the row offers now: the page could have been
                 // drawn before its folder went.
-                if (!msmProjectCommandGroups(node.project).flat()
+                if (!msmProjectCommandGroups(node.project,
+                    msmExtensions.targets.includes("project")).flat()
                     .includes(command)) {
                     log(`'${command}' does not apply to that project now.`);
 

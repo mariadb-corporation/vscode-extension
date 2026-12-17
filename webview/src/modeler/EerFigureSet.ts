@@ -162,6 +162,7 @@ import {
     layoutCard,
     MIN_FIGURE_WIDTH,
     eventCardContent,
+    extensionObjectOf,
     restObjectCardContent,
     routineCardContent,
     referencedCardContent,
@@ -763,6 +764,14 @@ export interface IEerFigureSetOptions {
     onConnectionsSynced?: () => void;
     /** A table card's Edit Table: the table editor opens on the table. */
     onEditTable?: (table: string) => void;
+    /**
+     * Whether an installed MSM extension targets an object kind (`table`,
+     * `view`, `sequence`): asked as a menu opens, so the menus follow the
+     * extensions installed. A project's own figures only.
+     */
+    offersExtension?: (kind: string) => boolean;
+    /** A figure's Run MSM Extension...: the wizard opens on its object. */
+    onRunExtension?: (kind: string, name: string) => void;
     /**
      * A REST object figure's Edit REST Object: the REST Object dialog opens
      * on the object its paths name.
@@ -3384,6 +3393,23 @@ export class EerFigureSet implements IFigureSet {
 
     // --- IFigureSet: menus ------------------------------------------------
 
+    /**
+     * @param kind A card's kind.
+     * @param figure Its figure.
+     *
+     * @returns Run MSM Extension... where an installed extension targets
+     *          the figure's object kind and the object is the project's.
+     */
+    #extensionEntry(kind: string, figure: IModelFigure): IMenuEntry[] {
+        const object = extensionObjectOf(kind, figure);
+
+        return object === undefined || this.#options.onRunExtension === undefined
+            || this.#options.offersExtension?.(object.kind) !== true
+            ? []
+            : [{ id: "runExtension", caption: "Run MSM Extension..." },
+                { id: "separatorExtension" }];
+    }
+
     public menu(id: string): IMenuEntry[] {
         const layer = this.#layers.get(id);
         if (layer !== undefined) {
@@ -3433,8 +3459,10 @@ export class EerFigureSet implements IFigureSet {
                 : [{ id: "editRestObject", caption: "Edit REST Object..." },
                     { id: "separator0" }, stand, autoSize];
         }
+        const extension = this.#extensionEntry(node.kind, figure);
         if (node.kind === "view" || node.kind === "sequence") {
             return [
+                ...extension,
                 { id: "toggleExpanded",
                     caption: expanded ? "Collapse" : "Expand" },
                 { id: "separator1" },
@@ -3456,6 +3484,7 @@ export class EerFigureSet implements IFigureSet {
 
         return [
             ...editTable,
+            ...extension,
             { id: "toggleExpanded", caption: expanded ? "Collapse" : "Expand" },
             { id: "separator1" },
             {
@@ -3564,6 +3593,14 @@ export class EerFigureSet implements IFigureSet {
 
             case "editTable": {
                 this.#options.onEditTable?.(tableOf(node.figure));
+                break;
+            }
+
+            case "runExtension": {
+                const object = extensionObjectOf(node.kind, node.figure);
+                if (object !== undefined) {
+                    this.#options.onRunExtension?.(object.kind, object.name);
+                }
                 break;
             }
 

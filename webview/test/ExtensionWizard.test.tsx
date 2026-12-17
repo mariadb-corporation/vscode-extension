@@ -1,0 +1,209 @@
+/*
+ * Copyright (c) 2026, MariaDB plc.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License, version 2.0,
+ * as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See
+ * the GNU General Public License, version 2.0, for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software Foundation, Inc.,
+ * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
+ */
+
+import { render } from "preact";
+import { act } from "preact/test-utils";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { posted } from "./setup.js";
+import { ExtensionWizard } from "../src/ExtensionWizard.js";
+import type { IMsmExtension } from "../../src/mcp/msmApi.js";
+import type {
+    ExtensionHostMessage,
+    IExtensionLoadMessage,
+} from "../../src/msm/extensionProtocol.js";
+import { namesOf } from "../../src/msm/extensionWizard.js";
+
+let host: HTMLDivElement;
+
+const AUDIT: IMsmExtension = {
+    extension: "msmAuditLog.generateTriggers",
+    caption: "Audit log triggers",
+    description: "Writes triggers that log every change.",
+    icon: "history",
+    targets: ["project", "schema", "table"],
+    objects: { kinds: ["tables"], default: "all" },
+    object: null,
+    parameters: [{ name: "row_id_type", type: "string", required: false,
+        default: "UUID", caption: "Row id type",
+        choices: ["UUID", "BIGINT", "VARCHAR(255)"] }],
+    last_run: null,
+    stale: false,
+};
+
+const LOAD: IExtensionLoadMessage = {
+    type: "load",
+    schema: "shop",
+    projectPath: "/w/shop.msm.project",
+    item: { kind: "schema" },
+    itemLabel: "the schema shop",
+    extensions: [AUDIT],
+    problems: [],
+    names: namesOf({ tables: [{ name: "orders" }, { name: "customer" },
+        { name: "staff" }] } as never),
+    triggerTables: {},
+};
+
+const send = async (message: ExtensionHostMessage): Promise<void> => {
+    await act(async () => {
+        window.dispatchEvent(new MessageEvent("message", { data: message }));
+        await Promise.resolve();
+    });
+};
+
+const open = async (load: Partial<IExtensionLoadMessage> = {}): Promise<void> => {
+    await act(async () => {
+        render(<ExtensionWizard />, host);
+        await Promise.resolve();
+    });
+    await send({ ...LOAD, ...load });
+};
+
+const button = (label: string): HTMLButtonElement => {
+    const found = [...host.querySelectorAll("button")].find((node) => {
+        return (node.textContent ?? "").trim() === label;
+    });
+    if (!found) {
+        throw new Error(`No button '${label}'.`);
+    }
+
+    return found;
+};
+
+const click = async (element: HTMLElement): Promise<void> => {
+    await act(async () => {
+        element.click();
+        await Promise.resolve();
+    });
+};
+
+const box = (name: string): HTMLInputElement => {
+    return host.querySelector<HTMLInputElement>(
+        `input[name="objects.tables"][value="${name}"]`)!;
+};
+
+const runs = () => {
+    return posted.filter((message) => {
+        return (message as { type: string }).type === "run";
+    });
+};
+
+beforeEach(() => {
+    posted.length = 0;
+    host = document.createElement("div");
+    document.body.append(host);
+});
+
+afterEach(() => {
+    render(null, host);
+    host.remove();
+});
+
+describe("MSM Extension wizard", () => {
+    it("goes straight to the one extension offered, every table ticked on "
+        + "a first run, and runs on the whole selection", async () => {
+        await open();
+
+        expect(host.textContent).toContain("Audit log triggers");
+        expect(host.textContent).toContain("Not run on shop yet.");
+        expect(["orders", "customer", "staff"].map((name) => {
+            return box(name).checked;
+        })).toEqual([true, true, true]);
+        expect(host.querySelector<HTMLSelectElement>(
+            "select[name=\"row_id_type\"]")!.value).toBe("UUID");
+
+        await click(button("Run"));
+        expect(runs()).toEqual([{ type: "run", extension: AUDIT.extension,
+            caption: AUDIT.caption,
+            selection: { objects: { tables: ["orders", "customer", "staff"] } },
+            options: { row_id_type: "UUID" } }]);
+    });
+
+    it("starts from the last run, adds the table it was opened on, and says "
+        + "what unticking takes away", async () => {
+        await open({ item: { kind: "table", name: "staff" },
+            itemLabel: "the table staff",
+            extensions: [{ ...AUDIT, stale: true, last_run: {
+                objects: { tables: ["orders", "customer", "gone"] },
+                object: null, options: { row_id_type: "BIGINT" } } }] });
+
+        expect(host.textContent).toContain("shop changed since the last run");
+        expect(["orders", "customer", "staff"].map((name) => {
+            return box(name).checked;
+        })).toEqual([true, true, true]);
+        expect(host.textContent).toContain(
+            "No longer in the schema, left out of the run: gone.");
+        expect(host.querySelector(".message.warning")).toBeNull();
+
+        await click(box("customer"));
+        expect(host.querySelector(".message.warning")?.textContent).toBe(
+            "1 table (customer) will lose what the last run generated for it.");
+
+        await click(button("Run"));
+        expect(runs()).toEqual([{ type: "run", extension: AUDIT.extension,
+            caption: AUDIT.caption,
+            selection: { objects: { tables: ["orders", "staff"] } },
+            options: { row_id_type: "BIGINT" },
+            removal: "1 table (customer) will lose what the last run "
+                + "generated for it." }]);
+    });
+
+    it("lists the extensions offered where there are several, and the "
+        + "definitions msm would not offer", async () => {
+        await open({ extensions: [AUDIT, { ...AUDIT, extension: "other",
+            caption: "Other", description: "Does more." }],
+        problems: ["broken.fn: targets names no kind"] });
+
+        expect(host.querySelector("button.msm-extension-entry")).not.toBeNull();
+        expect(() => { return button("Run"); }).toThrow();
+        expect(host.textContent).toContain(
+            "1 MSM extension definition could not be offered");
+
+        await click([...host.querySelectorAll<HTMLButtonElement>(
+            "button.msm-extension-entry")][1]!);
+        expect(host.querySelector("h2")?.textContent).toContain("Other");
+        await click(button("Back"));
+        expect(host.querySelector("h2")).toBeNull();
+    });
+
+    it("refuses a required value left empty before anything is sent", async () => {
+        await open({ extensions: [{ ...AUDIT, parameters: [{ name: "prefix",
+            type: "string", required: true, caption: "Prefix" }] }] });
+
+        await click(button("Run"));
+
+        expect(runs()).toEqual([]);
+        expect(host.textContent).toContain("Prefix needs a value.");
+    });
+
+    it("shows what a run did, its files as links", async () => {
+        await open();
+        await send({ type: "result", extension: AUDIT.extension,
+            message: "3 tables have audit triggers.", warnings: ["Check x."],
+            files: [{ path: "/w/shop.msm.project/development/a.sql",
+                label: "development/a.sql" }] });
+
+        expect(host.textContent).toContain("3 tables have audit triggers.");
+        expect(host.textContent).toContain("Check x.");
+        const link = host.querySelector<HTMLAnchorElement>(
+            ".msm-extension-files a")!;
+        expect(link.textContent).toBe("development/a.sql");
+        await click(link);
+        expect(posted.at(-1)).toEqual({ type: "openFile",
+            path: "/w/shop.msm.project/development/a.sql" });
+    });
+});

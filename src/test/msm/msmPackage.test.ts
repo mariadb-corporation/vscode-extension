@@ -30,6 +30,11 @@ import { MRS_ADD_OBJECT_COMMANDS } from "../../mrs/mrsCommands.js";
 import { MSM_NAVIGATION_COMMANDS } from "../../msm/projectNavigation.js";
 import { MSM_REFERENCE_COMMANDS } from "../../msm/referenceImport.js";
 import { MSM_REMOVE_REFERENCE_COMMAND } from "../../msm/referenceRemoval.js";
+import {
+    EXTENSION_TARGETS,
+    MSM_EXTENSION_TARGETS_KEY,
+    MSM_RUN_EXTENSION_COMMAND,
+} from "../../msm/extensionWizard.js";
 import { MSM_COMPARE_COMMANDS } from "../../msm/schemaCompare.js";
 import { MSM_FOLDER_COMMANDS } from "../../msm/msmProjectsCommands.js";
 import {
@@ -183,7 +188,8 @@ describe("the MariaDB Schema Management menu", () => {
             ...Object.values(MSM_TEMPLATE_COMMANDS),
             ...Object.values(MSM_REFERENCE_COMMANDS),
             ...Object.values(MSM_COMPARE_COMMANDS), MSM_IMPORT_COMMAND,
-            MSM_ROW_CLICK_COMMAND, MSM_REMOVE_REFERENCE_COMMAND];
+            MSM_ROW_CLICK_COMMAND, MSM_REMOVE_REFERENCE_COMMAND,
+            MSM_RUN_EXTENSION_COMMAND];
         expect(commands.filter((entry) => {
             return entry.command.startsWith("mariadb.msm.");
         }).map((entry) => { return entry.command; }).sort())
@@ -489,5 +495,45 @@ describe("the MSM Projects view's menus", () => {
     it("builds the dialogs' frontend with the other webviews", () => {
         expect(manifest.scripts["build:webview"])
             .toContain("vite build --config vite.msm.config.ts");
+    });
+    it("builds the MSM Extension wizard with the other webviews", () => {
+        expect(manifest.scripts["build:webview"])
+            .toContain("vite build --config vite.msmExtension.config.ts");
+    });
+});
+
+describe("Run MSM Extension...", () => {
+    const entries = (inline: boolean) => {
+        return menus["view/item/context"].filter((entry) => {
+            return entry.command === MSM_RUN_EXTENSION_COMMAND
+                && (entry.group ?? "").startsWith("inline") === inline;
+        });
+    };
+
+    it("is on a project's, its schema's and its objects' rows, inline and "
+        + "in their menus, only where an installed extension targets the "
+        + "row's kind", () => {
+        for (const inline of [true, false]) {
+            const shown = entries(inline);
+            expect(shown.map((entry) => {
+                return /'(\w+)' in /u.exec(entry.when ?? "")?.[1];
+            })).toEqual(EXTENSION_TARGETS);
+            for (const entry of shown) {
+                expect(entry.when).toMatch(new RegExp(`^view == `
+                    + `mariadb\\.msmProjects && viewItem .+ && '\\w+' in `
+                    + `${MSM_EXTENSION_TARGETS_KEY.replace(".", "\\.")}$`,
+                "u"));
+            }
+        }
+        const whenOf = (target: string) => {
+            return entries(false).find((entry) => {
+                return entry.when?.includes(`'${target}' in`) === true;
+            })?.when;
+        };
+        expect(whenOf("project")).toContain("viewItem == mariadbMsmProject &&");
+        expect(whenOf("schema")).toContain(
+            "viewItem =~ /^mariadbMsmSchema(\\.diffed)?$/");
+        expect(whenOf("trigger")).toContain(
+            "viewItem == mariadbMsmObject.trigger &&");
     });
 });
