@@ -15,17 +15,12 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { execFileSync } from "node:child_process";
-import {
-    mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { MsmApi } from "../../mcp/msmApi.js";
-import { createSdkConnector } from "../../mcp/sdkConnector.js";
 import type { IMcpConnection } from "../../mcp/session.js";
 import { DiagramDrafts } from "../../modeler/diagramDrafts.js";
 import {
@@ -38,6 +33,8 @@ import {
     AGENT_MCP_SERVER_ARGS,
     MCP_SERVER_ARGS,
 } from "../../shell/constants.js";
+
+import { addToSection140, makeShellHome } from "./shellHome.js";
 
 /**
  * An agent and this extension changing one MSM project at once, each
@@ -133,45 +130,20 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
         };
 
         beforeAll(async () => {
-            home = mkdtempSync(join(tmpdir(), "msm_concurrent_e2e_"));
-            const plugins = join(home, "plugins");
-            mkdirSync(plugins, { recursive: true });
-            const repo = resolve(process.env.MARIADB_SHELL_PLUGINS
-                ?? join(__dirname, "../../../..", "mariadb-shell-plugins"));
-            for (const plugin of ["mcp_plugin", "rest_plugin", "msm_plugin"]) {
-                symlinkSync(join(repo, plugin), join(plugins, plugin));
-            }
             // The agent's server, without --gui, reaches allowed paths only,
             // as a real agent's does.
-            const projects = join(home, "projects");
-            mkdirSync(projects);
-            execFileSync(shell!, ["--", "mcp", "setup",
-                `--lspPath=${lspBinary!}`, `--addPaths=${projects}`],
-            { env: { ...process.env, MARIADB_SHELL_USER_CONFIG_HOME: home } });
-            const open = (args: string[]): Promise<IMcpConnection> => {
-                return createSdkConnector().open({
-                    command: "/usr/bin/env",
-                    args: [`MARIADB_SHELL_USER_CONFIG_HOME=${home}`, shell!,
-                        ...args],
-                }, () => { /* the shell's log is not checked */ });
-            };
-            extension = await open(MCP_SERVER_ARGS);
-            agent = await open(AGENT_MCP_SERVER_ARGS);
+            const shellHome = makeShellHome("msm_concurrent_e2e_", shell!,
+                lspBinary!, true);
+            ({ home } = shellHome);
+            const { projects } = shellHome;
+            extension = await shellHome.open(MCP_SERVER_ARGS);
+            agent = await shellHome.open(AGENT_MCP_SERVER_ARGS);
             msm = new MsmApi(extension);
             project = await msm.createProject({ schemaName: "shop",
                 targetPath: projects, enforceTargetPath: true,
                 copyrightHolder: "MariaDB plc", mcpAccess: true });
-            const script = join(project, "development", "shop_next.sql");
-            const text = readFileSync(script, "utf8");
-            // Below the section's banner: the `-- ###` line that closes it.
-            const banner = text.indexOf("MSM Section 140");
-            const closing = text.indexOf("\n-- ###", banner);
-            if (banner < 0 || closing < 0) {
-                throw new Error("No MSM Section 140 banner in the script.");
-            }
-            const end = text.indexOf("\n", closing + 1);
-            writeFileSync(script, `${text.slice(0, end)}\n${TABLES}`
-                + text.slice(end));
+            addToSection140(join(project, "development", "shop_next.sql"),
+                TABLES);
             await msm.updateSchemaDefinition(project);
             // The agent draws the diagram, every table on it.
             await agentCall("msm_edit_schema_diagram",

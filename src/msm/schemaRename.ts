@@ -26,7 +26,7 @@
  * diagram viewers, their views, rows left open) follows. Projects linking
  * to it follow the rename in development (msm's `dependents`): their
  * editors and viewer are closed and opened again around it, as the
- * project's are, and they are read again.
+ * project's are; the extension's watchers read their changed files again.
  *
  * The flow runs on a host, so it can be tested without VS Code. Built so
  * a rename of a released project (msm's `migrate`, which moves deployed
@@ -102,13 +102,6 @@ export interface ISchemaRenameHost {
     moved(from: string, to: string): Promise<void>;
     /** Opens a diagram of a project again. */
     openDiagram(projectPath: string, diagram: string): void;
-    /**
-     * Reads again a project whose files msm changed in place: one linking
-     * to the renamed one.
-     */
-    changed(projectPath: string): void;
-    /** Whether an editor is open on a file of a project. */
-    editorsOpen(projectPath: string): boolean;
 }
 
 /** An editor open on a file: the file, and the editor group it is in. */
@@ -256,7 +249,7 @@ export const renameSummary = (done: IMsmSchemaRename): string => {
  * @returns What it leaves to the user: its own warnings, then each
  *          linking project's, named by its folder.
  */
-export const renameWarnings = (done: IMsmSchemaRename): string[] => {
+const renameWarnings = (done: IMsmSchemaRename): string[] => {
     return [...done.warnings, ...done.dependents.flatMap((dependent) => {
         return dependent.warnings.map((warning) => {
             return `${dependent.projectPath}: ${warning}`;
@@ -310,22 +303,22 @@ export const renameSchema = async (
     }
 
     // Its editors and viewer save first: msm renames what is on disk.
-    // So do those of the projects linking to it, whose files msm changes.
-    const linking = plan.dependents.map((dependent) => {
-        return dependent.projectPath;
-    });
+    // So do those of the projects linking to it, whose files msm changes
+    // in place; the watchers read those files again.
     const closed: IClosedProject[] = [];
     try {
-        for (const folder of [projectPath, ...linking]) {
+        for (const folder of [projectPath, ...plan.dependents.map(
+            (dependent) => { return dependent.projectPath; })]) {
             const project: IClosedProject = { folder,
                 editors: await host.closeEditors(folder) };
+            // Listed before its viewer closes: where that fails, its
+            // editors still come back.
             closed.push(project);
             project.shown = await host.closeViewer(folder);
         }
     } catch (error) {
         // Not renamed: what was closed comes back where it was.
-        await reopenAll(host, closed, (folder) => { return folder; },
-            (path) => { return path; });
+        await reopenAll(host, closed);
         throw error;
     }
     let done: IMsmSchemaRename;
@@ -343,8 +336,7 @@ export const renameSchema = async (
             });
     } catch (error) {
         // Nothing moved: they come back where they were.
-        await reopenAll(host, closed, (folder) => { return folder; },
-            (path) => { return path; });
+        await reopenAll(host, closed);
         throw error;
     }
     try {
@@ -352,31 +344,10 @@ export const renameSchema = async (
     } finally {
         // Renamed either way: its editors and viewer follow it; the
         // linking projects' stay where they are.
-        await reopenAll(host, closed, (folder) => {
-            return folder === projectPath ? done.projectPath : folder;
-        }, (path) => {
-            return movedFile(path, { from: projectPath,
-                to: done.projectPath, schema, newName });
-        });
-        for (const folder of linking) {
-            host.changed(folder);
-        }
+        await reopenAll(host, closed, { from: projectPath,
+            to: done.projectPath, schema, newName });
     }
-    // A project that came to link to it while the user confirmed was not
-    // closed first: read again, and its open editors pointed out.
-    const unlisted = done.dependents.map((dependent) => {
-        return dependent.projectPath;
-    }).filter((folder) => { return !linking.includes(folder); });
-    for (const folder of unlisted) {
-        host.changed(folder);
-    }
-    const stale = unlisted.filter((folder) => {
-        return host.editorsOpen(folder);
-    });
-    const left = [...renameWarnings(done), ...stale.map((folder) => {
-        return `${folder}: msm changed its files while editors were open on `
-            + "them; revert any with unsaved changes before saving it.";
-    })];
+    const left = renameWarnings(done);
     if (left.length > 0) {
         host.warn(`The schema ${schema} is now ${newName}. Left to you: `
             + left.join(" "));
@@ -394,23 +365,24 @@ interface IClosedProject {
 }
 
 /**
- * Opens again what a rename closed: each project's editors, each file
- * where `where` puts it, then its viewer, in the folder `folderOf` gives.
+ * Opens again what a rename closed: each project's editors, then its
+ * viewer, where they were; after a rename, the renamed project's in its
+ * new folder (`movedFile`).
  *
  * @param host The extension.
  * @param closed What was closed, in order.
- * @param folderOf Where a project is now.
- * @param where Where a file is now.
+ * @param rename The rename done, where one was.
  */
 const reopenAll = async (host: ISchemaRenameHost, closed: IClosedProject[],
-    folderOf: (folder: string) => string,
-    where: (path: string) => string): Promise<void> => {
+    rename?: Parameters<typeof movedFile>[1]): Promise<void> => {
     for (const { folder, editors, shown } of closed) {
-        await host.openEditors(editors.map((place) => {
-            return { ...place, path: where(place.path) };
-        }));
+        await host.openEditors(rename === undefined ? editors
+            : editors.map((place) => {
+                return { ...place, path: movedFile(place.path, rename) };
+            }));
         if (shown !== undefined) {
-            host.openDiagram(folderOf(folder), shown);
+            host.openDiagram(folder === rename?.from ? rename.to : folder,
+                shown);
         }
     }
 };

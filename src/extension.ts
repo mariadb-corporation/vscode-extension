@@ -68,9 +68,7 @@ import { MsmLinkHandler, notAProject } from "./msm/msmLinks.js";
 import { ReferenceImport } from "./msm/referenceImport.js";
 import { ProjectDiffs, type IDiffBasis } from "./msm/projectDiffs.js";
 import { SchemaCompare } from "./msm/schemaCompare.js";
-import {
-    closeEditorsIn, editorsOpenIn, openEditorsAt,
-} from "./msm/projectEditors.js";
+import { closeEditorsIn, openEditorsAt } from "./msm/projectEditors.js";
 import {
     renameSchema, renameSummary, renameWords,
 } from "./msm/schemaRename.js";
@@ -2437,7 +2435,10 @@ export const activate = (
                         closeEditors: async (folder) => {
                             const places = await closeEditorsIn(folder);
                             // Its scripts' saves would make the snapshot
-                            // again in the folder msm is about to move.
+                            // again under msm: in the renamed project's
+                            // folder, about to move, or in a linking
+                            // project's, about to change. msm's own writes
+                            // set the watcher off again.
                             projectWatchers.cancel(folder);
 
                             return places;
@@ -2461,11 +2462,6 @@ export const activate = (
                             await msmProjects.projectMoved(from, to);
                         },
                         openDiagram: openProjectDiagram,
-                        changed: (folder) => {
-                            msmProjects.refreshProject(folder);
-                            objectDetails.refreshed();
-                        },
-                        editorsOpen: editorsOpenIn,
                     });
                 } catch (error) {
                     reportError(log, error, isUnsupportedShell(error)

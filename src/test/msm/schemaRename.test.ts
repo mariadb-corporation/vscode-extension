@@ -50,8 +50,6 @@ const answer = (extra: Partial<IMsmSchemaRename> = {}): IMsmSchemaRename => {
  * @param options.confirmed Whether the rename is confirmed.
  * @param options.shown The diagram the open viewer shows.
  * @param options.editors The editors open on the project's files.
- * @param options.editorsOpen The projects with editors open, asked after
- *                            the rename.
  */
 const setUp = (options: {
     check?: IMsmSchemaRename;
@@ -61,7 +59,6 @@ const setUp = (options: {
     confirmed?: boolean;
     shown?: string;
     editors?: IEditorPlace[];
-    editorsOpen?: string[];
 } = {}) => {
     const steps: string[] = [];
     const host: ISchemaRenameHost = {
@@ -122,10 +119,6 @@ const setUp = (options: {
         openDiagram: (projectPath, diagram) => {
             steps.push(`open ${projectPath} ${diagram}`);
         },
-        changed: (projectPath) => { steps.push(`changed ${projectPath}`); },
-        editorsOpen: (projectPath) => {
-            return options.editorsOpen?.includes(projectPath) ?? false;
-        },
     };
 
     return { host, steps };
@@ -163,8 +156,8 @@ describe("Rename Schema", () => {
         ]);
     });
 
-    it("closes and opens again the projects linking to it, reads them "
-        + "again and says what is left there", async () => {
+    it("closes and opens again the projects linking to it, and says what "
+        + "is left there", async () => {
         const HR = "/work/hr.msm.project";
         const dependents = [{ projectPath: HR,
             files: [`${HR}/msm.project.json`, `${HR}/development/hr.sql`],
@@ -203,7 +196,6 @@ describe("Rename Schema", () => {
             `open ${NEW} Main`,
             `open editors ${HR}/msm.project.json@1`,
             `open ${HR} Main`,
-            `changed ${HR}`,
             `warn The schema shop is now store. Left to you: ${HR}: The `
                 + "project has releases whose keys or views name `shop`; its "
                 + "next release has to move them to `store`.",
@@ -230,28 +222,15 @@ describe("Rename Schema", () => {
             .toBe(false);
     });
 
-    it("reads again a linking project the dry run did not list, and "
-        + "points out its open editors; reopens one that dropped out",
-    async () => {
+    it("opens a linking project again where the rename no longer lists "
+        + "it", async () => {
         const HR = "/work/hr.msm.project";
-        const CRM = "/work/crm.msm.project";
-        const { host, steps } = setUp({ editorsOpen: [CRM],
+        const { host, steps } = setUp({ shown: "Main",
             plan: answer({ dependents: [{ projectPath: HR, files: [],
-                warnings: [] }] }),
-            done: answer({ dependents: [{ projectPath: CRM,
-                files: [`${CRM}/msm.project.json`], warnings: [] }] }) });
+                warnings: [] }] }) });
 
         await renameSchema({ projectPath: OLD, schema: "shop" }, host);
-        // Each project closed is opened again, the one that dropped out too.
-        expect(steps.slice(-5)).toEqual([
-            "open editors ",
-            "open editors ",
-            `changed ${HR}`,
-            `changed ${CRM}`,
-            `warn The schema shop is now store. Left to you: ${CRM}: msm `
-                + "changed its files while editors were open on them; revert "
-                + "any with unsaved changes before saving it.",
-        ]);
+        expect(steps.slice(-2)).toEqual(["open editors ", `open ${HR} Main`]);
     });
 
     it("refuses a released project before asking for a name", async () => {

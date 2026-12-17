@@ -45,45 +45,6 @@ const fileOf = (tab: vscode.Tab): vscode.Uri | undefined => {
 };
 
 /**
- * @param folder A folder.
- *
- * @returns Whether a file is in it.
- */
-const insideOf = (folder: string) => {
-    return (uri: vscode.Uri): boolean => {
-        return uri.fsPath.startsWith(folder + sep);
-    };
-};
-
-/**
- * @param folder A folder.
- *
- * @returns The tabs open on files in it, with their files, in the order
- *          of their groups and tabs.
- */
-const tabsIn = (folder: string): Array<{ tab: vscode.Tab;
-    uri: vscode.Uri; }> => {
-    const inside = insideOf(folder);
-
-    return vscode.window.tabGroups.all.flatMap((group) => {
-        return group.tabs.flatMap((tab) => {
-            const uri = fileOf(tab);
-
-            return uri !== undefined && inside(uri) ? [{ tab, uri }] : [];
-        });
-    });
-};
-
-/**
- * @param folder A folder.
- *
- * @returns Whether an editor is open on a file in it.
- */
-export const editorsOpenIn = (folder: string): boolean => {
-    return tabsIn(folder).length > 0;
-};
-
-/**
  * Saves and closes the editors open on files in a folder.
  *
  * @param folder The folder.
@@ -94,8 +55,16 @@ export const editorsOpenIn = (folder: string): boolean => {
 export const closeEditorsIn = async (
     folder: string,
 ): Promise<IEditorPlace[]> => {
-    const inside = insideOf(folder);
-    const open = tabsIn(folder);
+    const inside = (uri: vscode.Uri): boolean => {
+        return uri.fsPath.startsWith(folder + sep);
+    };
+    const open = vscode.window.tabGroups.all.flatMap((group) => {
+        return group.tabs.flatMap((tab) => {
+            const uri = fileOf(tab);
+
+            return uri !== undefined && inside(uri) ? [{ tab, uri }] : [];
+        });
+    });
     if (open.length === 0) {
         return [];
     }
