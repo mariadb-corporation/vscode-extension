@@ -1141,8 +1141,9 @@ export class MsmCommands {
             return undefined;
         }
         const question = referencesQuestion(project.schemaName,
-            project.projectPath, values.dependencies.map((dependency) => {
-                return dependency.schema.trim();
+            project.projectPath, schemaDependencies.map((dependency) => {
+                return typeof dependency === "string" ? dependency
+                    : dependency.schema;
             }), await api.previewProjectSettings(project.projectPath,
                 { schemaDependencies }));
         if (question === undefined || await vscode.window.showWarningMessage(

@@ -118,15 +118,15 @@ export const referencesQuestion = (
             return sameName(schema, removed.schema);
         });
 
-        return `${moved ? `${removed.schema} gets another source`
-            : `Removing ${removed.schema}`}:\n${removalEffects(
-            removed.schema, projectSchema, projectPath, removed, !moved)
-            .join("\n\n")}`;
+        // Moved: its file and figures go, its keys and views stay valid.
+        return moved
+            ? `${removed.schema} gets another source:\n${
+                bullets(lostEffects(projectPath, removed))}`
+            : `Removing ${removed.schema}:\n${removalEffects(removed.schema,
+                projectSchema, projectPath, removed).join("\n\n")}`;
     });
     if (preview.warnings.length > 0) {
-        paragraphs.push(`msm warns:\n${preview.warnings.map((warning) => {
-            return `• ${warning}`;
-        }).join("\n")}`);
+        paragraphs.push(`msm warns:\n${bullets(preview.warnings)}`);
     }
 
     return {
@@ -136,27 +136,25 @@ export const referencesQuestion = (
 };
 
 /**
- * @param schema A schema taken out of the list.
- * @param projectSchema The project's own schema.
- * @param projectPath The project folder.
- * @param removed What msm's preview says goes with it, if anything.
- * @param gone Whether the schema is no longer referenced at all, rather
- *             than read from another source: only then are its own
- *             keys and views left pointing at nothing drawn, and an
- *             empty list said.
+ * @param lines Lines of a list.
  *
- * @returns The paragraphs naming what goes with it: the file deleted,
- *          the figures each diagram loses, the project's own keys and
- *          views left pointing into it.
+ * @returns Them as bullets, one per line.
  */
-const removalEffects = (
-    schema: string,
-    projectSchema: string,
+const bullets = (lines: readonly string[]): string => {
+    return lines.map((line) => { return `• ${line}`; }).join("\n");
+};
+
+/**
+ * @param projectPath The project folder.
+ * @param removed What msm's preview says goes with a schema, if anything.
+ *
+ * @returns What it takes along: the stored reference's file deleted, the
+ *          figures and lines each diagram loses.
+ */
+const lostEffects = (
     projectPath: string,
     removed: IMsmRemovedSchema | undefined,
-    gone = true,
 ): string[] => {
-    const paragraphs: string[] = [];
     const effects: string[] = [];
     if (removed?.file !== undefined) {
         effects.push(`The stored reference's file `
@@ -169,21 +167,36 @@ const removalEffects = (
             + (diagram.connections === 0 ? "."
                 : ` and ${counted(diagram.connections, "line")}.`));
     }
-    if (effects.length > 0 || gone) {
-        paragraphs.push(effects.length === 0
-            ? `No diagram shows ${schema}'s objects.`
-            : effects.map((effect) => { return `• ${effect}`; }).join("\n"));
-    }
-    if (!gone) {
-        return paragraphs;
-    }
+
+    return effects;
+};
+
+/**
+ * @param schema A schema no longer referenced at all.
+ * @param projectSchema The project's own schema.
+ * @param projectPath The project folder.
+ * @param removed What msm's preview says goes with it, if anything.
+ *
+ * @returns The paragraphs naming what goes with it: the file deleted and
+ *          the figures each diagram loses (or that no diagram shows it),
+ *          then the project's own keys and views left pointing into it.
+ */
+const removalEffects = (
+    schema: string,
+    projectSchema: string,
+    projectPath: string,
+    removed: IMsmRemovedSchema | undefined,
+): string[] => {
+    const effects = lostEffects(projectPath, removed);
+    const paragraphs = [effects.length === 0
+        ? `No diagram shows ${schema}'s objects.` : bullets(effects)];
     const left = [
         ...(removed?.foreign_keys ?? []).map((key) => {
-            return `• The foreign key ${key.table}.${key.name} references `
+            return `The foreign key ${key.table}.${key.name} references `
                 + `${key.references.schema}.${key.references.table}.`;
         }),
         ...(removed?.views ?? []).map((view) => {
-            return `• The view ${view.name} reads ${schema}.`;
+            return `The view ${view.name} reads ${schema}.`;
         }),
     ];
     if (left.length > 0) {
@@ -191,7 +204,7 @@ const removalEffects = (
             + "they are kept as they are, but no diagram draws their links "
             + "to it any more, and Deploy Schema's check of the referenced "
             + `schemas still needs ${schema} on the server:\n`
-            + left.join("\n"));
+            + bullets(left));
     }
 
     return paragraphs;
