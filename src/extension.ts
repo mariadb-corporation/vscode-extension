@@ -2405,6 +2405,10 @@ export const activate = (
                     const schema = node?.kind === "schema" ? node.schema
                         : listed?.schemaName
                             ?? schemaNameOfFolder(path.basename(projectPath));
+                    // The folders whose snapshot updates were cancelled:
+                    // those msm did not write (a failed rename, a linking
+                    // project that could not follow) are looked at again.
+                    const cancelled = new Set<string>();
                     await renameSchema({ projectPath, schema,
                         lastReleasedVersion: listed?.lastReleasedVersion }, {
                         api: await msmApi(),
@@ -2440,6 +2444,7 @@ export const activate = (
                             // project's, about to change. msm's own writes
                             // set the watcher off again.
                             projectWatchers.cancel(folder);
+                            cancelled.add(folder);
 
                             return places;
                         },
@@ -2462,6 +2467,15 @@ export const activate = (
                             await msmProjects.projectMoved(from, to);
                         },
                         openDiagram: openProjectDiagram,
+                    }).finally(() => {
+                        // A folder msm moved away is gone; the others are
+                        // compared with what was last read, so one msm
+                        // wrote is not made again.
+                        for (const folder of cancelled) {
+                            if (fs.existsSync(folder)) {
+                                projectWatchers.run(folder, "script");
+                            }
+                        }
                     });
                 } catch (error) {
                     reportError(log, error, isUnsupportedShell(error)
