@@ -45,8 +45,10 @@ shows and nobody is asked to update.
   still under way across a stop or restart cannot overwrite the state. A
   failure logs and offers nothing.
 - The context key `mariadb.msmExtensionRows` holds the context values of
-  the rows the targets cover (`extensionRowsOf`: `mariadbMsmProject`,
-  `mariadbMsmSchema` and `.diffed`, `mariadbMsmObject.<kind>`).
+  the rows the targets cover (`extensionRowsOf` in `msmExtensions.ts`,
+  built with the tree's own builders: `MSM_PROJECT_CONTEXT`,
+  `schemaContextValue` and `DIFFED`, `objectContextValue`; the tree's
+  tests check its rows against it).
   `mariadb.msm.runExtension` (Run MSM Extension..., `$(extensions)`, the
   puzzle piece) has one entry inline (`inline@8`, before Open
   Definition) and one in the row's menu (`3_extension@0`), both `view ==
@@ -72,8 +74,11 @@ shows and nobody is asked to update.
   kind is a target; else a table, view or sequence figure gets "Run MSM
   Extension..." (`extensionObjectOf`). Only on the project's own
   figures (a figure with `schema` is a referenced one's), at the top of
-  the menu. The menu keeps what it offered (`#extensionTarget`) for the
-  command, which posts `runExtension {kind, name}`; the host calls `MsmExtensions.run`
+  the menu. The pointer is hit-tested only on table, routine and event
+  cards, and only where an extension targets a line's kind. The entry's
+  id names the object (`runExtensionCommand` /
+  `extensionObjectOfCommand`), so the command needs nothing kept from
+  the menu; it posts `runExtension {kind, name}`; the host calls `MsmExtensions.run`
   (`open` with the error reported) with `{projectPath, item}` directly,
   not through the command, whose `extensionTargetOf` takes tree rows
   only.

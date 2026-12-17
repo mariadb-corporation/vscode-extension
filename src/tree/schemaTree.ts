@@ -106,6 +106,35 @@ const DIAGRAM_ICON = "schemaDiagram.svg";
 export type SchemaRowPrefix = "mariadb" | "mariadbMsm" | "mariadbMsmRef";
 
 /**
+ * @param prefix The tree's start of the rows' context values.
+ * @param current Whether it is the connection's current schema.
+ * @param system Whether it is one of the server's own.
+ *
+ * @returns A schema row's context value.
+ */
+export const schemaContextValue = (
+    prefix: SchemaRowPrefix,
+    current = false,
+    system = false,
+): string => {
+    return `${prefix}Schema${current ? ".current" : ""}${
+        system ? ".system" : ""}`;
+};
+
+/**
+ * @param prefix The tree's start of the rows' context values.
+ * @param objectType The object's type.
+ *
+ * @returns An object row's context value.
+ */
+export const objectContextValue = (
+    prefix: SchemaRowPrefix,
+    objectType: string,
+): string => {
+    return `${prefix}Object.${objectType}`;
+};
+
+/**
  * What every schema row is drawn from, wherever it lives. A tree's nodes
  * add where that is (`uri` or `projectPath`).
  */
@@ -420,8 +449,8 @@ export class SchemaTreeItem<T extends ISchemaRow>
         // `.current` keeps Set As Current Schema off the one that is,
         // `.system` Edit Schema off the server's own.
         const type = node.schemaType;
-        this.contextValue = `${prefix}Schema${current ? ".current" : ""}${
-            isSystemSchemaType(type) ? ".system" : ""}`;
+        this.contextValue = schemaContextValue(prefix, current,
+            isSystemSchemaType(type));
 
         // Only a system schema says what it is: a column of "User Schema"
         // down the tree is what the user came for and tells them nothing.
@@ -492,7 +521,7 @@ export class ObjectTreeItem<T extends IObjectRow>
         prefix: SchemaRowPrefix = "mariadb") {
         super(node, node.name, OBJECT_ICONS[node.objectType], false,
             resolveIcon);
-        this.contextValue = `${prefix}Object.${node.objectType}`;
+        this.contextValue = objectContextValue(prefix, node.objectType);
         this.tooltip = node.comment || undefined;
     }
 }

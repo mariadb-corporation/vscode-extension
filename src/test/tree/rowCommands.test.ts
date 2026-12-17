@@ -26,10 +26,10 @@ import {
     type IRestdNode,
 } from "../../tree/restdTreeProvider.js";
 import {
-    extensionRowsOf,
     MSM_EXTENSION_ROWS_KEY,
     MSM_RUN_EXTENSION_COMMAND,
 } from "../../msm/extensionWizard.js";
+import { extensionRowsOf } from "../../msm/msmExtensions.js";
 import { msmProjectCommandGroups } from "../../tree/msmProjectsTreeProvider.js";
 import {
     SandboxTreeItem,
@@ -210,9 +210,8 @@ describe("an MSM project's commands", () => {
     it("offer Run MSM Extension... where an extension targets projects, as "
         + "the row's menu does", () => {
         const context = { [MSM_EXTENSION_ROWS_KEY]: extensionRowsOf(["project"]) };
-        expect(msmProjectCommandGroups({ exists: true }, true))
-            .toEqual(menuGroupsOf("mariadbMsmProject", /^mariadb\./u, context));
-        expect(menuGroupsOf("mariadbMsmProject", /^mariadb\./u, context)
-            .flat()).toContain(MSM_RUN_EXTENSION_COMMAND);
+        const groups = menuGroupsOf("mariadbMsmProject", /^mariadb\./u, context);
+        expect(msmProjectCommandGroups({ exists: true }, true)).toEqual(groups);
+        expect(groups.flat()).toContain(MSM_RUN_EXTENSION_COMMAND);
     });
 });

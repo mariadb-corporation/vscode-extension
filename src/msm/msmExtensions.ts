@@ -36,12 +36,13 @@ import type {
 import {
     EXTENSION_TARGETS,
     type IExtensionItem,
-    extensionRowsOf,
     MSM_EXTENSION_ROWS_KEY,
     MSM_RUN_EXTENSION_COMMAND,
     namesOf,
     offeredFor,
 } from "./extensionWizard.js";
+import { DIFFED, MSM_PROJECT_CONTEXT } from "../tree/msmProjectsTreeProvider.js";
+import { objectContextValue, schemaContextValue } from "../tree/schemaTree.js";
 import { msmAction, msmCall } from "./msmCommands.js";
 import { schemaOfFolder } from "./msmFields.js";
 import { projectRelative } from "./referenceRemoval.js";
@@ -51,6 +52,34 @@ import { projectRelative } from "./referenceRemoval.js";
  * the MSM Projects view's rows and the diagrams' figures whose kind one
  * of them targets, and run from the MSM Extension wizard.
  */
+
+/**
+ * @param targets The targets the installed extensions have.
+ *
+ * @returns The context values of the rows they are offered on, as the MSM
+ *          Projects view builds them: a project's, its schema's (compared
+ *          or not) and its objects' of those kinds. A referenced schema's
+ *          rows have other values, so never get it.
+ */
+export const extensionRowsOf = (targets: readonly string[]): string[] => {
+    return targets.flatMap((target) => {
+        switch (target) {
+            case "project": {
+                return [MSM_PROJECT_CONTEXT];
+            }
+
+            case "schema": {
+                const schema = schemaContextValue("mariadbMsm");
+
+                return [schema, `${schema}${DIFFED}`];
+            }
+
+            default: {
+                return [objectContextValue("mariadbMsm", target)];
+            }
+        }
+    });
+};
 
 /** What the extensions need of the rest of the extension. */
 export interface IMsmExtensionsHost {

@@ -59,31 +59,6 @@ export const EXTENSION_KIND_SINGULAR = DIFF_KIND_SINGULAR;
 export const EXTENSION_TARGETS: readonly string[] = ["project", "schema",
     ...EXTENSION_KINDS.map((kind) => { return EXTENSION_KIND_SINGULAR[kind]; })];
 
-/**
- * @param targets The targets the installed extensions have.
- *
- * @returns The context values of the rows they are offered on: a project's,
- *          its schema's (compared or not) and its objects' of those kinds.
- *          A referenced schema's rows have other values, so never get it.
- */
-export const extensionRowsOf = (targets: readonly string[]): string[] => {
-    return targets.flatMap((target) => {
-        switch (target) {
-            case "project": {
-                return ["mariadbMsmProject"];
-            }
-
-            case "schema": {
-                return ["mariadbMsmSchema", "mariadbMsmSchema.diffed"];
-            }
-
-            default: {
-                return [`mariadbMsmObject.${target}`];
-            }
-        }
-    });
-};
-
 /** What the wizard was opened on: a project's row, its schema's or an object. */
 export interface IExtensionItem {
     /** `project`, `schema` or an object kind (singular). */

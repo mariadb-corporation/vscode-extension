@@ -366,6 +366,12 @@ export const msmProjectCommandGroups = (
     ];
 };
 
+/** An existing project's row's context value. */
+export const MSM_PROJECT_CONTEXT = "mariadbMsmProject";
+
+/** What a schema row's context value ends in once it was compared. */
+export const DIFFED = ".diffed";
+
 /** What the view needs from the extension. */
 export interface IMsmProjectsHost {
     msmApi(): Promise<IMsmApi>;
@@ -816,7 +822,7 @@ export class MsmProjectsTreeProvider
                 item.resourceUri = diffUriOf({ projectPath: node.projectPath,
                     reference });
                 if (this.host.diffed?.(node.projectPath, reference) === true) {
-                    item.contextValue = `${item.contextValue}.diffed`;
+                    item.contextValue = `${item.contextValue}${DIFFED}`;
                 }
 
                 return item;
@@ -1709,7 +1715,7 @@ const projectItem = (
     item.id = rowIdOf(node);
     item.description = projectDescription(node);
     item.contextValue = project.exists
-        ? "mariadbMsmProject" : "mariadbMsmProject.missing";
+        ? MSM_PROJECT_CONTEXT : `${MSM_PROJECT_CONTEXT}.missing`;
     item.iconPath = project.exists
         ? resolveIcon("msmProject.svg") : new vscode.ThemeIcon("warning");
     item.tooltip = [

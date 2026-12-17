@@ -1163,17 +1163,52 @@ export const drawLabel = (
  * @param kind A card's kind.
  * @param figure Its figure.
  *
- * @returns The object an MSM extension would run on: a table, view or
- *          sequence of the project's own schema; undefined for a
- *          referenced schema's figure, which is not the project's.
+ * @returns The object an MSM extension would run on: a table's, view's
+ *          or sequence's; undefined for any other card. Whether the figure
+ *          is the project's own is the menu's to check.
  */
 export const extensionObjectOf = (
     kind: string,
     figure: IModelFigure,
 ): { kind: string; name: string } | undefined => {
-    return figure.schema === undefined && (kind === "table"
-        || kind === "view" || kind === "sequence")
+    return kind === "table" || kind === "view" || kind === "sequence"
         ? { kind, name: shownObject(kind, figure) } : undefined;
+};
+
+/** The kinds of the card lines an MSM extension can run on. */
+export const EXTENSION_MEMBER_KINDS = ["procedure", "function", "event",
+    "trigger"];
+
+const RUN_EXTENSION = "runExtension:";
+
+/**
+ * @param object What Run MSM Extension... runs on.
+ *
+ * @returns Its menu entry's id, which names the object.
+ */
+export const runExtensionCommand = (
+    object: { kind: string; name: string },
+): string => {
+    return `${RUN_EXTENSION}${object.kind}:${object.name}`;
+};
+
+/**
+ * @param command A menu entry's id.
+ *
+ * @returns The object a Run MSM Extension... entry names; undefined for
+ *          any other entry.
+ */
+export const extensionObjectOfCommand = (
+    command: string,
+): { kind: string; name: string } | undefined => {
+    if (!command.startsWith(RUN_EXTENSION)) {
+        return undefined;
+    }
+    const rest = command.slice(RUN_EXTENSION.length);
+    const colon = rest.indexOf(":");
+
+    return colon < 0 ? undefined
+        : { kind: rest.slice(0, colon), name: rest.slice(colon + 1) };
 };
 
 /**

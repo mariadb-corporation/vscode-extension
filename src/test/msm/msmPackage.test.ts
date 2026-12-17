@@ -31,8 +31,6 @@ import { MSM_NAVIGATION_COMMANDS } from "../../msm/projectNavigation.js";
 import { MSM_REFERENCE_COMMANDS } from "../../msm/referenceImport.js";
 import { MSM_REMOVE_REFERENCE_COMMAND } from "../../msm/referenceRemoval.js";
 import {
-    EXTENSION_TARGETS,
-    extensionRowsOf,
     MSM_EXTENSION_ROWS_KEY,
     MSM_RUN_EXTENSION_COMMAND,
 } from "../../msm/extensionWizard.js";
@@ -517,23 +515,6 @@ describe("Run MSM Extension...", () => {
             expect(entries(inline).map((entry) => { return entry.when; }))
                 .toEqual([`view == mariadb.msmProjects && viewItem in `
                     + MSM_EXTENSION_ROWS_KEY]);
-        }
-    });
-
-    it("names, for every target, rows the MSM Projects view has", () => {
-        const rows = extensionRowsOf(EXTENSION_TARGETS);
-        expect(rows).toEqual(["mariadbMsmProject", "mariadbMsmSchema",
-            "mariadbMsmSchema.diffed", "mariadbMsmObject.table",
-            "mariadbMsmObject.view", "mariadbMsmObject.procedure",
-            "mariadbMsmObject.function", "mariadbMsmObject.trigger",
-            "mariadbMsmObject.event", "mariadbMsmObject.sequence"]);
-        // The rows' other menus name the same context values.
-        const whens = menus["view/item/context"].map((entry) => {
-            return entry.when ?? "";
-        }).join("\n");
-        for (const row of ["mariadbMsmProject", "mariadbMsmSchema",
-            "mariadbMsmObject.table"]) {
-            expect(whens).toContain(row);
         }
     });
 });

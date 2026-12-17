@@ -162,11 +162,14 @@ import {
     layoutCard,
     MIN_FIGURE_WIDTH,
     eventCardContent,
+    EXTENSION_MEMBER_KINDS,
     extensionMemberOf,
     extensionObjectOf,
+    extensionObjectOfCommand,
     restObjectCardContent,
     routineCardContent,
     referencedCardContent,
+    runExtensionCommand,
     sequenceCardContent,
     sequenceOf,
     tableCardContent,
@@ -853,8 +856,6 @@ export class EerFigureSet implements IFigureSet {
     #rasterFrame?: number;
     /** The cards, for hit-testing: kept, since the pointer asks often. */
     #cardMeshes: THREE.Object3D[] = [];
-    /** What the last menu's Run MSM Extension... runs on. */
-    #extensionTarget: { kind: string; name: string } | undefined;
     /**
      * The image figures' pictures, by `pictureKey`, kept across diagrams:
      * a picture can be placed on several diagrams, each figure sized and
@@ -3397,28 +3398,11 @@ export class EerFigureSet implements IFigureSet {
     // --- IFigureSet: menus ------------------------------------------------
 
     /**
-     * @param node A card.
-     * @param probe Where the pointer opened its menu.
-     *
-     * @returns The object of the line under the pointer that an MSM
-     *          extension can run on: a routine or an event of a group, a
-     *          trigger of a table.
-     */
-    #extensionMemberAt(
-        node: IFigureNode,
-        probe: IProbe | undefined,
-    ): { kind: string; name: string } | undefined {
-        const hit = probe === undefined ? undefined : this.#figureHit(probe);
-
-        return extensionMemberOf(hit?.node === node ? hit.item : undefined,
-            (name) => { return this.#options.catalog.routine(name)?.kind; });
-    }
-
-    /**
      * Run MSM Extension... where an installed extension targets the kind
-     * of the line under the pointer (Run MSM Extension on <name>...), else
-     * of the figure's object; never on a referenced schema's figure, which
-     * is not the project's. What it runs on is kept for the command.
+     * of the line under the pointer (Run MSM Extension on <name>...: a
+     * routine or an event of a group, a trigger of a table), else of the
+     * figure's object; never on a referenced schema's figure, which is not
+     * the project's. The entry's id names what it runs on.
      *
      * @param node A card.
      * @param probe Where the pointer opened its menu.
@@ -3426,28 +3410,32 @@ export class EerFigureSet implements IFigureSet {
      * @returns The entry and its separator; none where nothing is offered.
      */
     #extensionEntry(node: IFigureNode, probe?: IProbe): IMenuEntry[] {
-        this.#extensionTarget = undefined;
         const offers = this.#options.offersExtension;
         if (this.#options.onRunExtension === undefined || offers === undefined
             || node.figure.schema !== undefined) {
             return [];
         }
-        const member = this.#extensionMemberAt(node, probe);
+        // Only these cards have such lines: the pointer is looked at only
+        // where an extension could take one.
+        const hasMembers = node.kind === "table" || node.kind === "routines"
+            || node.kind === "events";
+        const hit = probe !== undefined && hasMembers
+            && EXTENSION_MEMBER_KINDS.some(offers)
+            ? this.#figureHit(probe) : undefined;
+        const member = extensionMemberOf(
+            hit?.node === node ? hit.item : undefined,
+            (name) => { return this.#options.catalog.routine(name)?.kind; });
         if (member !== undefined && offers(member.kind)) {
-            this.#extensionTarget = member;
-
-            return [{ id: "runExtension",
+            return [{ id: runExtensionCommand(member),
                 caption: `Run MSM Extension on ${member.name}...` },
                 { id: "separatorExtension" }];
         }
         const object = extensionObjectOf(node.kind, node.figure);
-        if (object === undefined || !offers(object.kind)) {
-            return [];
-        }
-        this.#extensionTarget = object;
 
-        return [{ id: "runExtension", caption: "Run MSM Extension..." },
-            { id: "separatorExtension" }];
+        return object === undefined || !offers(object.kind) ? []
+            : [{ id: runExtensionCommand(object),
+                caption: "Run MSM Extension..." },
+                { id: "separatorExtension" }];
     }
 
     public menu(id: string, probe?: IProbe): IMenuEntry[] {
@@ -3481,6 +3469,12 @@ export class EerFigureSet implements IFigureSet {
             caption: isUpright(node.kind, figure)
                 ? "Lay Flat" : "Stand Upright",
         };
+        if (node.kind === "rest") {
+            return this.#options.onEditRestObject === undefined
+                ? [stand, autoSize]
+                : [{ id: "editRestObject", caption: "Edit REST Object..." },
+                    { id: "separator0" }, stand, autoSize];
+        }
         const extension = this.#extensionEntry(node, probe);
         if (node.kind === "routines") {
             return this.#options.editable === true
@@ -3493,12 +3487,6 @@ export class EerFigureSet implements IFigureSet {
                 ? [...extension, { id: "addEvent", caption: "Add Event" },
                     { id: "separator1" }, stand, autoSize]
                 : [...extension, stand, autoSize];
-        }
-        if (node.kind === "rest") {
-            return this.#options.onEditRestObject === undefined
-                ? [stand, autoSize]
-                : [{ id: "editRestObject", caption: "Edit REST Object..." },
-                    { id: "separator0" }, stand, autoSize];
         }
         if (node.kind === "view" || node.kind === "sequence") {
             return [
@@ -3567,6 +3555,13 @@ export class EerFigureSet implements IFigureSet {
         if (node === undefined) {
             return;
         }
+        const extensionObject = extensionObjectOfCommand(command);
+        if (extensionObject !== undefined) {
+            this.#options.onRunExtension?.(extensionObject.kind,
+                extensionObject.name);
+
+            return;
+        }
         const name = node.figure.name;
         const change = (label: string, apply: (figure: IModelFigure) => void) => {
             host.change(label, () => {
@@ -3633,14 +3628,6 @@ export class EerFigureSet implements IFigureSet {
 
             case "editTable": {
                 this.#options.onEditTable?.(tableOf(node.figure));
-                break;
-            }
-
-            case "runExtension": {
-                const object = this.#extensionTarget;
-                if (object !== undefined) {
-                    this.#options.onRunExtension?.(object.kind, object.name);
-                }
                 break;
             }
 
