@@ -8,6 +8,17 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **Diagram Setup.** A project diagram's name, description, paper
+  (A3, A4, A5, Letter, Legal, Tabloid; portrait or landscape; margins),
+  its pages across and down - picked from two lists or from a grid of
+  sheets, page counts too small for the figures greyed out - and its
+  table figure sections, in one editor. It opens from the gear at the
+  left of the diagram's toolbar and from Diagram Setup... on the
+  diagram's row in MSM Projects; New Schema Diagram... opens it too, to
+  set a new diagram up before it is made. An open diagram takes the
+  change as one step to undo. Paper and pages other than one A4 page,
+  for a diagram not open, need a MariaDB Shell whose msm has them.
+
 - **Diagram sections open and close.** A click on a section's heading
   on a table or view figure (Columns, Indexes, Foreign Keys, Triggers)
   closes it to the heading, or opens it again; the table menu's Expand

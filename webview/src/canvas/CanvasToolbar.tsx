@@ -60,6 +60,12 @@ export interface ICanvasToolbarProps {
      */
     onMenu: (button: HTMLElement) => void;
     menuOpen: boolean;
+    /**
+     * The setup of what is shown (a diagram's paper, pages and options):
+     * a button at the toolbar's left end, where given, with what it says
+     * it does.
+     */
+    setup?: { title: string; onOpen: () => void };
     /** The figure set's own sections. */
     children?: ComponentChildren;
 }
@@ -102,6 +108,11 @@ export const ToolbarSection = (props: {
 
 export const CanvasToolbar = (props: ICanvasToolbarProps): JSX.Element => {
     return <div className="toolbar" role="toolbar">
+        {props.setup !== undefined && <>
+            <IconButton icon="diagramSetup" title={props.setup.title}
+                onClick={props.setup.onOpen} />
+            <span className="toolbarDivider" />
+        </>}
         <ToolbarSection label="View:">
             <IconButton icon="viewReset" title="Fit the pages (Cmd/Ctrl + 0)"
                 onClick={props.onFit} />

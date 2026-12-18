@@ -22,7 +22,7 @@ import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type * as vscode from "vscode";
 
-import { diagramNamed } from "../../msm/msmCommands.js";
+import { diagramNamed } from "../../modeler/diagramSetup.js";
 import {
     linkParameters, MsmLinkHandler, parseMsmLink, type IMsmLinkHost,
 } from "../../msm/msmLinks.js";

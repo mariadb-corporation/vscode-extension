@@ -34,8 +34,11 @@ export interface IPaperFormat {
     height: number;
 }
 
-/** The paper formats a diagram can be laid out on. */
-const PAPER_FORMATS: readonly IPaperFormat[] = [
+/**
+ * The paper formats a diagram can be laid out on: the names msm accepts in
+ * a diagram's `pageSettings` (agreed with mariadb-shell-plugins).
+ */
+export const PAPER_FORMATS: readonly IPaperFormat[] = [
     { name: "A3", width: 297, height: 420 },
     { name: "A4", width: 210, height: 297 },
     { name: "A5", width: 148, height: 210 },
@@ -73,6 +76,56 @@ export const DEFAULT_PAGE_SETTINGS: IPageSettings = {
     marginBottom: 14.46,
     scale: 5,
 };
+
+/** The margins' members. */
+const MARGIN_SETTINGS = ["marginLeft", "marginTop", "marginRight",
+    "marginBottom"] as const;
+
+/**
+ * @param settings Page settings, the stored ones over the defaults.
+ *
+ * @returns Whether msm's `check_page_settings` takes them: a paper it
+ *          knows, portrait or landscape, margins finite and 0 or more, a
+ *          scale finite and above 0, and room left on the paper.
+ */
+const usable = (settings: IPageSettings): boolean => {
+    const numbers = (value: unknown, least: number, inclusive: boolean) => {
+        return typeof value === "number" && Number.isFinite(value)
+            && (inclusive ? value >= least : value > least);
+    };
+    if (!PAPER_FORMATS.some((format) => {
+        return format.name === settings.paper;
+    }) || !["portrait", "landscape"].includes(settings.orientation)
+        || !MARGIN_SETTINGS.every((key) => {
+            return numbers(settings[key], 0, true);
+        }) || !numbers(settings.scale, 0, false)) {
+        return false;
+    }
+    const printable = printableSize(settings);
+
+    return printable.width > 0 && printable.height > 0;
+};
+
+/**
+ * @param diagram A diagram, with its stored page settings or without.
+ *
+ * @returns The paper it lies on: each member it leaves out the default's,
+ *          and all of them the default's where msm would refuse the
+ *          stored ones (a hand-edited file), as msm sizes its pages then.
+ */
+export const pageSettingsOf = (
+    diagram: { pageSettings?: Partial<IPageSettings> },
+): IPageSettings => {
+    const settings = { ...DEFAULT_PAGE_SETTINGS, ...diagram.pageSettings };
+
+    return usable(settings) ? settings : { ...DEFAULT_PAGE_SETTINGS };
+};
+
+/** How many pages a diagram has across and down. */
+export interface IPageCount {
+    horizontal: number;
+    vertical: number;
+}
 
 /** A rectangle in diagram units. */
 export interface IRect {
@@ -139,7 +192,7 @@ export const printableSize = (
 export const pageCount = (
     settings: IPageSettings,
     diagram: Pick<IModelDiagram, "width" | "height">,
-): { horizontal: number; vertical: number } => {
+): IPageCount => {
     const printable = printableSize(settings);
 
     return {

@@ -311,8 +311,16 @@ export const MSM_DIAGRAM_COMMANDS = {
      * Explorer folder's, or one picked), asking which where it has several.
      */
     open: "mariadb.msm.openSchemaDiagram",
-    /** Adds an empty diagram to a project and opens it, to model on. */
+    /**
+     * Adds an empty diagram to a project, set up in the Diagram Setup
+     * editor, and opens it, to model on.
+     */
     create: "mariadb.msm.newSchemaDiagram",
+    /**
+     * Opens a diagram's Diagram Setup editor (its name, paper, pages and
+     * options), from its row.
+     */
+    setup: "mariadb.msm.diagramSetup",
     /** Renames a diagram, from its row. */
     rename: "mariadb.msm.renameSchemaDiagram",
     /** Lays a diagram out again, once confirmed; from its row. */

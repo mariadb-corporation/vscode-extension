@@ -34,7 +34,7 @@ import type {
     IRestObjectDefinition,
     ISchemaModel,
 } from "./modelFormat.js";
-import type { IPageSettings } from "./pageSettings.js";
+import type { IDiagramSetup } from "./diagramSetup.js";
 
 /**
  * What a viewer shows, as a panel is restored from after a restart: a
@@ -297,6 +297,8 @@ export type ModelerWebviewMessage =
     | ({ type: "editRestObject" } & IRestObjectPaths)
     /** The toolbar's menu: Auto Layout, of a project's diagram. */
     | { type: "layoutDiagram"; diagram: string }
+    /** The toolbar's gear: the Diagram Setup editor, of a project's diagram. */
+    | { type: "diagramSetup"; diagram: string }
     /**
      * Compares the schema, with what it was compared with last; asks what
      * to compare with where there is nothing yet, or `pick` says to.
@@ -312,7 +314,6 @@ export type ModelerHostMessage =
         type: "load";
         model: ISchemaModel;
         source: string;
-        pageSettings: IPageSettings;
         /** The diagram to show first: the one opened in the tree. */
         diagram?: string;
         /** Whether diagrams are saved and schema objects can be edited. */
@@ -385,6 +386,12 @@ export type ModelerHostMessage =
      * history, sent as a `schemaEdit` and taken back where msm refuses it.
      */
     | { type: "applySchemaChange"; change: IDetailEdits }
+    /**
+     * A Diagram Setup applied to a diagram: shown first, then its paper,
+     * pages, description and options set as one undoable change (its name
+     * is msm's rename).
+     */
+    | { type: "applySetup"; diagram: string; setup: IDiagramSetup }
     /**
      * The diff to paint over the diagrams; none clears it. `busy` while a
      * comparison runs, with what it compares with; `error` where it failed.

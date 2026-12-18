@@ -44,10 +44,10 @@ import type {
     ISchemaEditOutcome,
 } from "../../modeler/modelSources.js";
 import { DiagramViews } from "../../modeler/diagramViews.js";
+import { setupOf } from "../../modeler/diagramSetup.js";
 import { diagramDiffOf, type DiffComparison } from "../../modeler/schemaDiff.js";
 import type { IProjectDiffs } from "../../msm/projectDiffs.js";
 import { memoryMemento } from "../../tree/customFolders.js";
-import { DEFAULT_PAGE_SETTINGS } from "../../modeler/pageSettings.js";
 import {
     errorMessages,
     setWarningMessageAnswer,
@@ -177,7 +177,6 @@ describe("ModelerPanel", () => {
                 type: "load",
                 model,
                 source: "world.msm_schema_diagrams",
-                pageSettings: DEFAULT_PAGE_SETTINGS,
                 diagram: "MRS",
                 editable: false,
                 target: { kind: "connection", connection: "dba@localhost:3310",
@@ -448,6 +447,39 @@ describe("ModelerPanel", () => {
             [target, { kind: "table", name: "orders" }],
             [target, { kind: "diagram", name: "Main", figures: ["f1"],
                 objects: { tables: ["orders"] } }]]);
+
+        panel.dispose();
+    });
+
+    it("opens the Diagram Setup from the gear, and hands a setup to the "
+        + "page that is up", async () => {
+        const setups: ModelerTarget[] = [];
+        const from = source("shop", {
+            key: "project:/w/shop",
+            editable: true,
+            target: (diagram): ModelerTarget => {
+                return { kind: "project", projectPath: "/w/shop", diagram };
+            },
+        });
+        const setup = setupOf(diagramNamed("Main"));
+
+        expect(ModelerPanel.applySetup(from, "Main", setup)).toBe(false);
+
+        ModelerPanel.show(extensionUri as never, from, "Main", {
+            ...host(),
+            diagramSetup: (target) => { setups.push(target); },
+        });
+        const panel = lastPanel();
+        await ready(panel);
+        (panel.webview as MockWebview).receive({ type: "diagramSetup",
+            diagram: "Main" });
+        await flush();
+
+        expect(setups).toEqual([{ kind: "project", projectPath: "/w/shop",
+            diagram: "Main" }]);
+        expect(ModelerPanel.applySetup(from, "Main", setup)).toBe(true);
+        expect(posted().at(-1)).toEqual({ type: "applySetup",
+            diagram: "Main", setup });
 
         panel.dispose();
     });

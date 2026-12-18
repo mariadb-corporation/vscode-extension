@@ -919,7 +919,11 @@ export interface IMsmApi {
         figureId: string): Promise<string>;
     setSchemaDiagram(projectPath: string, document: IDiagramDocument,
         baseHash?: string): Promise<IMsmDiagramSet>;
-    createEmptySchemaDiagram(projectPath: string, name: string): Promise<void>;
+    createEmptySchemaDiagram(projectPath: string, name: string,
+        settings?: Record<string, unknown>): Promise<void>;
+    setSchemaDiagramSettings(projectPath: string, name: string,
+        edit: Record<string, unknown>): Promise<string[]>;
+    checkDiagramSetup(): Promise<void>;
     removeSchemaDiagram(projectPath: string, name: string): Promise<string[]>;
     getOnlineAlterSettings(projectPath: string,
         table?: string): Promise<IMsmOnlineAlterSettings>;
@@ -1202,9 +1206,19 @@ export const msmToolArgs = {
     createEmptySchemaDiagram: (
         projectPath: string,
         name: string,
+        settings: Record<string, unknown> = {},
     ): Record<string, unknown> => {
         // No tables: msm's default is every one of the schema's.
-        return diagramEdit("create", projectPath, { diagram: name, tables: [] });
+        return diagramEdit("create", projectPath, { diagram: name, tables: [],
+            ...settings });
+    },
+    setSchemaDiagramSettings: (
+        projectPath: string,
+        name: string,
+        edit: Record<string, unknown>,
+    ): Record<string, unknown> => {
+        return diagramEdit("edit", projectPath, { diagram: name,
+            edits: [edit] });
     },
     removeSchemaDiagram: (
         projectPath: string,
@@ -2032,15 +2046,62 @@ export class MsmApi implements IMsmApi {
      *
      * @param projectPath The project folder.
      * @param name The new diagram's name; msm refuses one that is taken.
+     * @param settings Its `setup` (page settings, pages, description and
+     *                 section options), where not the defaults
+     *                 (`createArgs`): refused where the shell's msm has
+     *                 none, which would drop it.
      *
      * @returns Nothing.
      */
     public async createEmptySchemaDiagram(
         projectPath: string,
         name: string,
+        settings?: Record<string, unknown>,
     ): Promise<void> {
+        if (settings?.setup !== undefined) {
+            await this.checkDiagramSetup();
+        }
         await this.#editDiagram<object>(
-            msmToolArgs.createEmptySchemaDiagram(projectPath, name));
+            msmToolArgs.createEmptySchemaDiagram(projectPath, name, settings));
+    }
+
+    /**
+     * Refuses a Diagram Setup a shell without one would drop: `create`'s
+     * `setup` and the `set_diagram` edit came with it, and an older msm's
+     * `set` would not keep a saved diagram's `pageSettings`
+     * (mariadb-shell-plugins #225). Called before a setup is applied in
+     * an open viewer, which saves it with `set`, too.
+     *
+     * @returns Nothing: throws, saying to update the shell, where its msm
+     *          has no Diagram Setup.
+     */
+    public async checkDiagramSetup(): Promise<void> {
+        if (await this.#lacks("msm.edit_schema_diagram", "setup")) {
+            throw new Error("Paper and page settings need a MariaDB Shell "
+                + "whose msm has them. Update the MariaDB Shell.");
+        }
+    }
+
+    /**
+     * Gives a diagram of a project its settings: one `set_diagram` edit
+     * (`setDiagramEdit`), which sizes the cards again for changed section
+     * options and refuses pages too few for the figures.
+     *
+     * @param projectPath The project folder.
+     * @param name The diagram.
+     * @param edit The edit.
+     *
+     * @returns The files written.
+     */
+    public async setSchemaDiagramSettings(
+        projectPath: string,
+        name: string,
+        edit: Record<string, unknown>,
+    ): Promise<string[]> {
+        await this.checkDiagramSetup();
+
+        return this.#editedFiles(
+            msmToolArgs.setSchemaDiagramSettings(projectPath, name, edit));
     }
 
     /**

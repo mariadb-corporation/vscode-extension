@@ -42,10 +42,16 @@ import { dropInSchemaSql } from "../sql/objectStatements.js";
 import { ActionGroup, type ActionPutter } from "../restd/actionGroup.js";
 import { counted, errorText } from "../text.js";
 import type { DiagramDrafts } from "./diagramDrafts.js";
+import {
+    pagesText,
+    setDiagramEdit,
+    type IDiagramSetup,
+} from "./diagramSetup.js";
 import { editTitle, nameOf } from "./editTitles.js";
 import {
     assembleSchemaModel,
     DIAGRAM_FORMAT,
+    diagramDocumentOf,
     documentOf,
     type IDiagramDocument,
     type IDiagramRow,
@@ -709,6 +715,60 @@ export class ProjectModelSource implements IModelSource {
                     : `, ${counted(layout.connections_added, "connection")} `
                         + "added");
         });
+        // msm wrote it: the next read takes it as the project's.
+        this.#forget(name);
+        this.#adopt.add(name);
+    }
+
+    /**
+     * Reads one diagram of the project as it is now, for the Diagram Setup
+     * editor: its changes are saved first.
+     *
+     * @param name The diagram's name.
+     *
+     * @returns Its document; nothing where the project has no such
+     *          diagram.
+     */
+    public async readDiagram(
+        name: string,
+    ): Promise<IDiagramDocument | undefined> {
+        await this.flush();
+
+        return this.#enqueue(async () => {
+            const rows = await this.#quietCall(`read the diagram ${name} of `
+                + this.#schema, (api) => {
+                return api.getSchemaDiagrams(this.projectPath, name);
+            });
+
+            return diagramDocumentOf(rows, name);
+        });
+    }
+
+    /**
+     * Gives a diagram of the project the settings of a setup, but its name
+     * (msm.edit_schema_diagram's `set_diagram`). Its changes are saved
+     * first, so msm changes what the viewer shows.
+     *
+     * @param name The diagram's name.
+     * @param setup The setup.
+     *
+     * @returns Once msm wrote the diagram.
+     */
+    public async setDiagramSettings(
+        name: string,
+        setup: IDiagramSetup,
+    ): Promise<void> {
+        await this.flush();
+        const edit = setDiagramEdit(setup);
+        await this.#enqueuedAction({
+            doing: `Setting up the diagram ${name} of ${this.#schema}`,
+            done: `Set up the diagram ${name} of ${this.#schema}: `
+                + pagesText(setup),
+        }, "msm.edit_schema_diagram",
+        msmToolArgs.setSchemaDiagramSettings(this.projectPath, name, edit),
+        (api) => {
+            return api.setSchemaDiagramSettings(this.projectPath, name, edit);
+        }, (files) => { return counted(files.length, "file"); });
         // msm wrote it: the next read takes it as the project's.
         this.#forget(name);
         this.#adopt.add(name);

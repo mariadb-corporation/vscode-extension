@@ -27,8 +27,13 @@ import {
     figureType,
     IMAGE_FIGURE,
     inElevationRange,
+    isSectionOption,
     LAYER_COLOR,
+    SECTION_OPTIONS,
+    sectionOptionOn,
     showsRestObject,
+    UPRIGHT_DEPTH,
+    type SectionOption,
     type IDiagramDiff,
     type IModelConnection,
     type IModelDiagram,
@@ -46,7 +51,17 @@ import type {
     IRestObjectPaths,
     ISchemaObjects,
 } from "../../../src/modeler/modelerProtocol.js";
-import type { IRect } from "../../../src/modeler/pageSettings.js";
+import {
+    applySetup,
+    contentExtent,
+    fewestPages,
+    type IDiagramSetup,
+} from "../../../src/modeler/diagramSetup.js";
+import {
+    pageSettingsOf,
+    type IPageSettings,
+    type IRect,
+} from "../../../src/modeler/pageSettings.js";
 import type { IDetailEdits } from "../../../src/details/detailEdits.js";
 import type {
     DiagramItem,
@@ -171,10 +186,7 @@ import {
     routineCardContent,
     referencedCardContent,
     runExtensionCommand,
-    isSectionOption,
     isSectionToggle,
-    SECTION_OPTIONS,
-    sectionOptionOn,
     SECTIONS,
     sectionShown,
     sectionOpen,
@@ -189,7 +201,6 @@ import {
     type ICardItem,
     type ICardLayout,
     type MeasureText,
-    type SectionOption,
     type SectionToggle,
     withSectionOptions,
 } from "./tableCard.js";
@@ -334,9 +345,10 @@ const CONNECTION_REACH_PX = 4;
 
 /**
  * How thick a card is: the slab under it, in page units. Just thick enough
- * for the icon and name its front side shows (`drawSideLabel`).
+ * for the icon and name its front side shows (`drawSideLabel`); an
+ * upright card's depth on the page.
  */
-const CARD_THICKNESS = 20;
+const CARD_THICKNESS = UPRIGHT_DEPTH;
 
 /** How far a card's slab lies inside the card's edge, in page units. */
 const SLAB_INSET = 1;
@@ -598,15 +610,29 @@ interface ISnapshot {
     figures: Array<[IModelFigure, FigureState]>;
     layers: Array<[IModelLayer, LayerState]>;
     connections: Array<[IModelConnection, ConnectionState]>;
-    /** The diagram's own options. */
-    diagram: [IModelDiagram, SectionOptions];
+    /** The diagram's own settings. */
+    diagram: [IModelDiagram, DiagramState];
 }
+
+/** A diagram's own settings, which its setup and menu change. */
+type DiagramState = SectionOptions & Pick<IModelDiagram, "pageSettings"
+    | "width" | "height" | "description">;
 
 const sectionOptions = (diagram: IModelDiagram): SectionOptions => {
     return {
         showIndexes: diagram.showIndexes,
         showForeignKeys: diagram.showForeignKeys,
         showSectionNames: diagram.showSectionNames,
+    };
+};
+
+const diagramState = (diagram: IModelDiagram): DiagramState => {
+    return {
+        ...sectionOptions(diagram),
+        pageSettings: diagram.pageSettings,
+        width: diagram.width,
+        height: diagram.height,
+        description: diagram.description,
     };
 };
 
@@ -3375,7 +3401,7 @@ export class EerFigureSet implements IFigureSet {
             connections: this.#diagram.connections.map((connection) => {
                 return [connection, connectionState(connection)];
             }),
-            diagram: [this.#diagram, sectionOptions(this.#diagram)],
+            diagram: [this.#diagram, diagramState(this.#diagram)],
         };
     }
 
@@ -3391,7 +3417,8 @@ export class EerFigureSet implements IFigureSet {
 
     public restore(snapshot: unknown): void {
         const { figures, layers, connections, diagram } = snapshot as ISnapshot;
-        // Every card is laid out again where the options change.
+        // Every card is laid out again where the options change: only
+        // the section options are compared.
         const options = !sameState(sectionOptions(diagram[0]), diagram[1]);
         Object.assign(diagram[0], diagram[1]);
         for (const [layer, state] of layers) {
@@ -3440,6 +3467,40 @@ export class EerFigureSet implements IFigureSet {
             + SECTION_OPTIONS[option].caption.replace(/^Show /, ""), () => {
             this.#diagram[option] = !on;
             this.#relayoutSectioned();
+        });
+    }
+
+    /** @returns The paper the shown diagram lies on. */
+    public pageSettings(): IPageSettings {
+        return pageSettingsOf(this.#diagram);
+    }
+
+    /**
+     * Gives the shown diagram the settings of a Diagram Setup, but its
+     * name, which a rename changes: as one undoable change saved with it.
+     *
+     * @param setup The setup.
+     */
+    public applySetup(setup: IDiagramSetup): void {
+        const host = this.#host;
+        if (host === undefined) {
+            return;
+        }
+        // Checked against the figures as they are here, which may have
+        // moved since the editor read the diagram: the pages grow to hold
+        // them, as msm grows them.
+        const fewest = fewestPages(setup.pageSettings,
+            contentExtent(this.#diagram));
+        const pages = {
+            horizontal: Math.max(setup.pages.horizontal, fewest.horizontal),
+            vertical: Math.max(setup.pages.vertical, fewest.vertical),
+        };
+        host.change("Diagram Setup", () => {
+            const before = sectionOptions(this.#diagram);
+            applySetup(this.#diagram, { ...setup, pages });
+            if (!sameState(before, sectionOptions(this.#diagram))) {
+                this.#relayoutSectioned();
+            }
         });
     }
 

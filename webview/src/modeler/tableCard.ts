@@ -30,6 +30,8 @@ import type {
 import {
     EVENT_GROUP_FIGURE,
     figureColor,
+    sectionOptionOn,
+    type SectionOption,
     figureType,
     NOTE_FIGURE,
     REST_OBJECT_FIGURE,
@@ -162,44 +164,6 @@ export interface ICardSection {
      */
     unnamed?: boolean;
 }
-
-/** A diagram option over its cards' sections. */
-export type SectionOption = keyof Required<SectionOptions>;
-
-/**
- * The diagram's options for its cards' sections, each with what it is
- * where the diagram leaves it out and its caption in the diagram menu:
- * the indexes and foreign keys hidden, the section names shown (as msm
- * sizes the cards).
- */
-export const SECTION_OPTIONS: Readonly<Record<SectionOption,
-    { on: boolean; caption: string }>> = {
-    showIndexes: { on: false, caption: "Show Indexes" },
-    showForeignKeys: { on: false, caption: "Show Foreign Keys" },
-    showSectionNames: { on: true, caption: "Show Section Names" },
-};
-
-/**
- * @param options A diagram's options.
- * @param option One of them.
- *
- * @returns Whether it is on.
- */
-export const sectionOptionOn = (
-    options: SectionOptions,
-    option: SectionOption,
-): boolean => {
-    return options[option] ?? SECTION_OPTIONS[option].on;
-};
-
-/**
- * @param id A menu command's id.
- *
- * @returns Whether it switches a diagram option: its id is the option.
- */
-export const isSectionOption = (id: string): id is SectionOption => {
-    return Object.hasOwn(SECTION_OPTIONS, id);
-};
 
 /**
  * The closable sections, in a table card's order: each one's heading,

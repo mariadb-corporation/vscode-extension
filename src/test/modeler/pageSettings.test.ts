@@ -21,6 +21,7 @@ import {
     DEFAULT_PAGE_SETTINGS,
     layoutPages,
     pageCount,
+    pageSettingsOf,
     paperBounds,
     paperSize,
     printableSize,
@@ -30,6 +31,24 @@ import {
 const mrsDiagram = { width: 1972, height: 1380.95 };
 
 describe("page settings", () => {
+    it("reads a diagram's stored settings over the defaults, and falls "
+        + "back to the defaults where msm would refuse them", () => {
+        expect(pageSettingsOf({})).toEqual(DEFAULT_PAGE_SETTINGS);
+        expect(pageSettingsOf({ pageSettings: { paper: "A3",
+            marginLeft: 10 } })).toEqual({ ...DEFAULT_PAGE_SETTINGS,
+            paper: "A3", marginLeft: 10 });
+
+        // A hand-edited file: msm sizes its pages as A4 portrait.
+        const bad = [{ paper: "A3", marginTop: "5" }, { paper: 3 },
+            { orientation: "landscape", scale: null }, { paper: "B5" },
+            { orientation: "sideways" }, { marginTop: -1 }, { scale: 0 },
+            { orientation: "landscape", marginTop: 110, marginBottom: 110 }];
+        for (const pageSettings of bad) {
+            expect(pageSettingsOf({ pageSettings } as never))
+                .toEqual(DEFAULT_PAGE_SETTINGS);
+        }
+    });
+
     it("has the Workbench defaults: A4 portrait at 5 units per mm", () => {
         expect(paperSize(DEFAULT_PAGE_SETTINGS)).toEqual({
             width: 210, height: 297,

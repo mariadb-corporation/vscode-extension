@@ -356,6 +356,41 @@ describe("MsmApi", () => {
         expect(old.calls).toHaveLength(0);
     });
 
+    it("refuses a Diagram Setup on a shell whose msm would drop it, and "
+        + "creates a plain diagram on any", async () => {
+        const setup = { setup: { pages: { horizontal: 2 } } };
+        const edit = { op: "set_diagram", pages: { horizontal: 2 } };
+        const old = { ...createCaller({
+            "msm.edit_schema_diagram": structured({ files: [] }),
+        }), ...listing("msm.edit_schema_diagram",
+            ["schema_project_path", "name"]) };
+
+        await expect(new MsmApi(old).createEmptySchemaDiagram(PROJECT, "x",
+            setup)).rejects.toThrow("Paper and page settings need a MariaDB "
+            + "Shell");
+        await expect(new MsmApi(old).setSchemaDiagramSettings(PROJECT, "x",
+            edit)).rejects.toThrow("Paper and page settings need a MariaDB "
+            + "Shell");
+        await expect(new MsmApi(old).checkDiagramSetup()).rejects.toThrow(
+            "Paper and page settings need a MariaDB Shell");
+        expect(old.calls).toHaveLength(0);
+
+        await new MsmApi(old).createEmptySchemaDiagram(PROJECT, "x", {});
+        expect(old.calls).toHaveLength(1);
+
+        const current = { ...createCaller({
+            "msm.edit_schema_diagram": structured({ files: [] }),
+        }), ...listing("msm.edit_schema_diagram",
+            ["schema_project_path", "name", "setup"]) };
+        await new MsmApi(current).createEmptySchemaDiagram(PROJECT, "x",
+            setup);
+        await new MsmApi(current).setSchemaDiagramSettings(PROJECT, "x", edit);
+        await new MsmApi(current).checkDiagramSetup();
+        expect(current.calls.map((call) => {
+            return call.args.setup ?? call.args.edits;
+        })).toEqual([setup.setup, [edit]]);
+    });
+
     it("lists the MSM extensions for a project, and none on a shell "
         + "without the tool", async () => {
         const listed = { extensions: [{ extension: "a.b", targets: ["table"] }],

@@ -1252,6 +1252,29 @@ export const selectOption = async (
 };
 
 /**
+ * Picks an option of one of a page's selects by its value, and waits
+ * for the select to have it.
+ *
+ * @param page The webview.
+ * @param id The select's id.
+ * @param value The option's value.
+ */
+export const pickOption = async (
+    page: WebView,
+    id: string,
+    value: string,
+): Promise<void> => {
+    await (await waitFor(async () => {
+        return (await page.findWebElements(By.css(
+            `#${id} option[value='${value}']`)))[0];
+    }, `${value} in #${id}`)).click();
+    await waitFor(async () => {
+        return await (await page.findWebElement(By.css(`#${id}`)))
+            .getAttribute("value") === value;
+    }, `#${id} to be ${value}`);
+};
+
+/**
  * Clicks a button by its text.
  *
  * @param view The dialog.

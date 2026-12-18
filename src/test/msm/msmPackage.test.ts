@@ -328,8 +328,9 @@ describe("the MSM Projects view's menus", () => {
         expect(onRow("mariadbMsmDiagram", true))
             .toEqual([MSM_DIAGRAM_COMMANDS.open]);
         expect(onRow("mariadbMsmDiagram", false)).toEqual([
-            MSM_DIAGRAM_COMMANDS.open, MSM_DIAGRAM_COMMANDS.rename,
-            MSM_DIAGRAM_COMMANDS.layout, MSM_DIAGRAM_COMMANDS.remove]);
+            MSM_DIAGRAM_COMMANDS.open, MSM_DIAGRAM_COMMANDS.setup,
+            MSM_DIAGRAM_COMMANDS.rename, MSM_DIAGRAM_COMMANDS.layout,
+            MSM_DIAGRAM_COMMANDS.remove]);
     });
 
     it("makes a project's schema snapshot again from its schema row, and "

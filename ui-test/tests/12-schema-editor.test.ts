@@ -38,6 +38,7 @@ import {
     menuAction,
     menuConfirm,
     openSection,
+    pickOption,
     OVERVIEW_TITLE,
     runCommand,
     screenshot,
@@ -81,28 +82,6 @@ const previewOf = async (view: WebView): Promise<string> => {
     const shown = await view.findWebElements(By.css("pre.sql"));
 
     return shown.length === 0 ? "" : await shown[0]!.getText();
-};
-
-/**
- * Picks an option of one of the editor's selects.
- *
- * @param view The schema editor.
- * @param id The select's id.
- * @param value The option's value.
- */
-const pick = async (
-    view: WebView,
-    id: string,
-    value: string,
-): Promise<void> => {
-    await (await waitFor(async () => {
-        return (await view.findWebElements(By.css(
-            `#${id} option[value='${value}']`)))[0];
-    }, `${value} in #${id}`)).click();
-    await waitFor(async () => {
-        return await (await view.findWebElement(By.css(`#${id}`)))
-            .getAttribute("value") === value;
-    }, `#${id} to be ${value}`);
 };
 
 /**
@@ -204,8 +183,8 @@ describe("The schema editor", () => {
 
                 await driver().switchTo().activeElement()
                     .sendKeys(TREE_SCHEMA);
-                await pick(view, "schema-charset", "utf8mb4");
-                await pick(view, "schema-collation", "utf8mb4_bin");
+                await pickOption(view, "schema-charset", "utf8mb4");
+                await pickOption(view, "schema-collation", "utf8mb4_bin");
                 await typeInto(await view.findWebElement(
                     By.css("#schema-comment")), "Made by the UI test");
                 await waitFor(async () => {
@@ -248,7 +227,7 @@ describe("The schema editor", () => {
             assert.equal(await buttonEnabled(view, "Apply"),
                 false);
 
-            await pick(view, "schema-collation", "utf8mb4_general_ci");
+            await pickOption(view, "schema-collation", "utf8mb4_general_ci");
             await waitFor(async () => {
                 return await previewOf(view) === "ALTER SCHEMA "
                     + `\`${TREE_SCHEMA}\`\n    CHARACTER SET utf8mb4\n`

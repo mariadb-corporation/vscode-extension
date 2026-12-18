@@ -28,6 +28,7 @@ import type {
     IMsmSchemaEditResult,
 } from "../../mcp/msmApi.js";
 import { DiagramDrafts } from "../../modeler/diagramDrafts.js";
+import { setupOf } from "../../modeler/diagramSetup.js";
 import {
     CATALOG_FORMAT,
     DIAGRAM_FORMAT,
@@ -171,8 +172,8 @@ const setUp = (keep = false): IFake => {
 
             return Promise.resolve([...referencedFiles]);
         },
-        getSchemaDiagrams: (path: string) => {
-            calls.push(["get", path]);
+        getSchemaDiagrams: (path: string, name?: string) => {
+            calls.push(name === undefined ? ["get", path] : ["get", path, name]);
 
             return Promise.resolve(structuredClone(rows));
         },
@@ -208,6 +209,12 @@ const setUp = (keep = false): IFake => {
 
             return Promise.resolve({ name, placed: ["a", "b"],
                 connections_added: 1, files: [] });
+        },
+        setSchemaDiagramSettings: (_path: string, name: string,
+            edit: Record<string, unknown>) => {
+            calls.push(["setup", name, edit.op as string]);
+
+            return Promise.resolve(["/work/shop.msm.project/development/x.sql"]);
         },
         renameSchemaDiagram: (_path: string, name: string, newName: string) => {
             calls.push(["rename", name, newName]);
@@ -598,6 +605,35 @@ describe("ProjectModelSource", () => {
 
         expect(fake.calls.slice(-2)).toEqual([["set", "Main"],
             ["layout", "Main"]]);
+    });
+
+    it("saves a diagram's changes before reading it for its setup",
+        async () => {
+            await fake.source.read();
+            vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+            try {
+                fake.source.changed(diagram("Main", 50));
+            } finally {
+                vi.useRealTimers();
+            }
+            const document = await fake.source.readDiagram("Main");
+
+            expect(fake.calls.slice(-2)).toEqual([["set", "Main"],
+                ["get", PROJECT, "Main"]]);
+            expect(document?.name).toBe("Main");
+            expect(await fake.source.readDiagram("Gone")).toBeUndefined();
+        });
+
+    it("sets a diagram up with set_diagram, as an action", async () => {
+        await fake.source.read();
+        await fake.source.setDiagramSettings("Main",
+            setupOf(diagram("Main")));
+
+        expect(fake.calls.slice(-1)).toEqual([["setup", "Main",
+            "set_diagram"]]);
+        expect(fake.actions.some((row) => {
+            return JSON.stringify(row).includes("Set up the diagram Main");
+        })).toBe(true);
     });
 
     it("reads a picture msm left out", async () => {
