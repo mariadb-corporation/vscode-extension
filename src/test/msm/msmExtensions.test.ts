@@ -39,6 +39,7 @@ import {
     MsmExtensions,
 } from "../../msm/msmExtensions.js";
 import {
+    fileDialogs,
     informationMessages,
     registeredCommands,
     resetVscodeMock,
@@ -53,7 +54,7 @@ import {
 const PROJECT = "/work/shop.msm.project";
 
 const AUDIT: IMsmExtension = {
-    extension: "msmAuditLog.generateTriggers",
+    extension: "msmCoreExt.generateAuditLogTriggers",
     caption: "Audit log triggers",
     description: "Writes triggers that log every change.",
     icon: "history",
@@ -301,6 +302,31 @@ describe("MSM extensions", () => {
         expect(load).toMatchObject({ itemLabel:
             "the diagram Main (1 figure selected)",
             item: { kind: "diagram", name: "Main", figures: ["f2"] } });
+    });
+
+    it("opens a folder picker for Browse, where the value points, a "
+        + "relative one in the project", async () => {
+        setUp();
+        await run({ kind: "schema", projectPath: PROJECT });
+        await receive({ type: "ready" });
+        fileDialogs.openCalls = [];
+
+        fileDialogs.openAnswer = [Uri.file("/out/docs")];
+        await receive({ type: "browse", name: "directory", current: "docs" });
+        expect(fileDialogs.openCalls.at(-1)).toMatchObject({
+            canSelectFolders: true, canSelectFiles: false });
+        expect((fileDialogs.openCalls.at(-1) as { defaultUri: Uri })
+            .defaultUri.fsPath).toBe(`${PROJECT}/docs`);
+        expect(posted().at(-1)).toEqual({ type: "browsed",
+            name: "directory", path: "/out/docs" });
+
+        // Cancelled: nothing sent.
+        const sent = posted().length;
+        fileDialogs.openAnswer = undefined;
+        await receive({ type: "browse", name: "directory", current: "" });
+        expect((fileDialogs.openCalls.at(-1) as { defaultUri?: Uri })
+            .defaultUri).toBeUndefined();
+        expect(posted()).toHaveLength(sent);
     });
 
     it("says so where no extension is offered for the item", async () => {

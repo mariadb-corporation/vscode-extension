@@ -372,6 +372,16 @@ describe("MsmApi", () => {
         expect(current.calls).toEqual([{ name: "msm.list_extensions",
             args: { schema_project_path: PROJECT } }]);
 
+        // A parameter's input this side does not know reads as none.
+        const inputs = { ...createCaller({
+            "msm.list_extensions": structured({ extensions: [{ extension: "a.b",
+                parameters: [{ name: "d", input: "directory" },
+                    { name: "x", input: "color" }, { name: "y" }] }] }),
+        }), ...listing("msm.list_extensions", ["schema_project_path"]) };
+        expect((await new MsmApi(inputs).listExtensions(PROJECT)).extensions[0]
+            .parameters.map((parameter) => { return parameter.input; }))
+            .toEqual(["directory", null, null]);
+
         // A last run from before the diagram target names no diagram.
         const ran = { ...createCaller({
             "msm.list_extensions": structured({ extensions: [{ extension: "a.b",

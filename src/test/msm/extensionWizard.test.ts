@@ -35,7 +35,7 @@ import {
 
 /** The bundled audit log, as msm.list_extensions describes it. */
 const AUDIT: IMsmExtension = {
-    extension: "msmAuditLog.generateTriggers",
+    extension: "msmCoreExt.generateAuditLogTriggers",
     caption: "Audit log triggers",
     description: "Writes triggers that log every change.",
     icon: "history",

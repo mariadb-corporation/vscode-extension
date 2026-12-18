@@ -60,7 +60,7 @@ import { addToSection140, makeShellHome } from "./shellHome.js";
 const shell = process.env.MARIADB_SHELL_E2E;
 const lspBinary = process.env.MARIADB_LSP;
 
-const AUDIT = "msmAuditLog.generateTriggers";
+const AUDIT = "msmCoreExt.generateAuditLogTriggers";
 
 const TABLES = `
 CREATE TABLE IF NOT EXISTS \`orders\` (\`order_id\` INT PRIMARY KEY,

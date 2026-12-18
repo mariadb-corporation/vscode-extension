@@ -54,6 +54,8 @@ export type ExtensionHostMessage =
     | IExtensionLoadMessage
     | { type: "busy"; busy: boolean }
     | { type: "error"; message: string }
+    /** A folder picked with Browse, for the parameter it was picked for. */
+    | { type: "browsed"; name: string; path: string }
     | {
         type: "result";
         message: string;
@@ -77,4 +79,9 @@ export type ExtensionWebviewMessage =
         removal?: string;
     }
     | { type: "openFile"; path: string }
+    /**
+     * Browse, by a `directory` parameter: the extension opens a folder
+     * picker where its value points (a relative one, the project's).
+     */
+    | { type: "browse"; name: string; current: string }
     | { type: "close" };

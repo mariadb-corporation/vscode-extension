@@ -31,7 +31,7 @@ import { namesOf } from "../../src/msm/extensionWizard.js";
 let host: HTMLDivElement;
 
 const AUDIT: IMsmExtension = {
-    extension: "msmAuditLog.generateTriggers",
+    extension: "msmCoreExt.generateAuditLogTriggers",
     caption: "Audit log triggers",
     description: "Writes triggers that log every change.",
     icon: "history",
@@ -201,6 +201,30 @@ describe("MSM Extension wizard", () => {
         await click(button("Back"));
         expect(host.querySelector("h2")).toBeNull();
     });
+
+    it("takes a folder typed or picked with Browse, from the last run's",
+        async () => {
+            await open({ extensions: [{ ...AUDIT, parameters: [{
+                name: "directory", type: "string", required: true,
+                caption: "Directory", input: "directory" }],
+            last_run: { objects: null, object: null, diagram: null,
+                options: { directory: "docs" } } }] });
+            await pick();
+            const field = host.querySelector<HTMLInputElement>(
+                "input[name=\"directory\"]")!;
+            expect(field.value).toBe("docs");
+
+            await click(button("Browse..."));
+            expect(posted.at(-1)).toEqual({ type: "browse",
+                name: "directory", current: "docs" });
+            await send({ type: "browsed", name: "directory",
+                path: "/out/docs" });
+            expect(field.value).toBe("/out/docs");
+
+            await click(button("Run"));
+            expect(runs().at(-1)).toMatchObject(
+                { options: { directory: "/out/docs" } });
+        });
 
     it("refuses a required value left empty before anything is sent", async () => {
         await open({ extensions: [{ ...AUDIT, parameters: [{ name: "prefix",

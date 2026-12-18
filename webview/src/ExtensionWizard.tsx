@@ -193,6 +193,15 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                     break;
                 }
 
+                case "browsed": {
+                    setChosen((current) => {
+                        return current === undefined ? undefined
+                            : { ...current, values: { ...current.values,
+                                [message.name]: message.path } };
+                    });
+                    break;
+                }
+
                 default:
             }
         };
@@ -276,6 +285,23 @@ export const ExtensionWizard = (): preact.JSX.Element => {
         const caption = parameter.caption ?? parameter.name;
         const invalid = problem?.field === parameter.name;
         const choices = parameter.choices ?? [];
+        const input = (): preact.JSX.Element => {
+            return (
+                <input
+                    type={parameter.type === "integer"
+                        || parameter.type === "number" ? "number" : "text"}
+                    name={parameter.name}
+                    class={invalid ? "invalid" : undefined}
+                    value={value}
+                    spellcheck={false}
+                    placeholder={isJson(parameter) ? "JSON" : undefined}
+                    disabled={busy}
+                    onInput={(event) => {
+                        setValue(parameter.name, event.currentTarget.value);
+                    }}
+                />
+            );
+        };
         if (parameter.type === "boolean" && choices.length === 0) {
             return (
                 <label key={parameter.name} class="checkbox"
@@ -322,21 +348,23 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                             );
                         })}
                     </select>
-                ) : (
-                    <input
-                        type={parameter.type === "integer"
-                            || parameter.type === "number" ? "number" : "text"}
-                        name={parameter.name}
-                        class={invalid ? "invalid" : undefined}
-                        value={value}
-                        spellcheck={false}
-                        placeholder={isJson(parameter) ? "JSON" : undefined}
-                        disabled={busy}
-                        onInput={(event) => {
-                            setValue(parameter.name, event.currentTarget.value);
-                        }}
-                    />
-                )}
+                ) : parameter.input === "directory" ? (
+                    // A folder: typed, or picked; a relative one is the
+                    // project folder's.
+                    <div class="row path-row">
+                        {input()}
+                        <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                                post<ExtensionWebviewMessage>({ type: "browse",
+                                    name: parameter.name, current: value });
+                            }}
+                        >
+                            Browse...
+                        </button>
+                    </div>
+                ) : input()}
             </Field>
         );
     };
