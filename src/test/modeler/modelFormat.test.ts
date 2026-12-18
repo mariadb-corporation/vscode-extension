@@ -22,6 +22,7 @@ import {
     CATALOG_FORMAT,
     DIAGRAM_FORMAT,
     diagramDocument,
+    diagramDocumentOf,
     routineLabel,
     schemaDefinitionOf,
     SCHEMA_DEFINITION_FORMAT,
@@ -81,6 +82,17 @@ describe("schemaDefinitionOf", () => {
         expect(schemaDefinitionOf([catalogRow(), ...rows()])?.format)
             .toBe(SCHEMA_DEFINITION_FORMAT);
         expect(schemaDefinitionOf([catalogRow()])).toBeUndefined();
+    });
+});
+
+describe("diagramDocumentOf", () => {
+    it("reads a diagram by its name, never the snapshot's row", () => {
+        // The snapshot's row named like the diagram, first as msm sends it.
+        const named = [{ ...rows()[0], name: "MRS" }, ...rows()];
+
+        expect(diagramDocumentOf(named, "MRS")).toMatchObject(
+            { id: "d1", name: "MRS", figures: [] });
+        expect(diagramDocumentOf(named, "gone")).toBeUndefined();
     });
 });
 

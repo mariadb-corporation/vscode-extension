@@ -44,8 +44,8 @@ import { addToSection140, makeShellHome } from "./shellHome.js";
  *
  * The shell runs with a configuration home of its own, whose plugins are
  * a mariadb-shell-plugins checkout (MARIADB_SHELL_PLUGINS, else the one
- * next to this repository; an inherited MARIADB_SHELL_PLUGINS_PATH wins
- * over the home's plugins, so set it to the same checkout).
+ * next to this repository; the home's plugins go before an inherited
+ * MARIADB_SHELL_PLUGINS_PATH).
  */
 
 const shell = process.env.MARIADB_SHELL_E2E;

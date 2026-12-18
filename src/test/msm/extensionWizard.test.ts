@@ -19,6 +19,7 @@ import { describe, expect, it } from "vitest";
 
 import type { IMsmExtension } from "../../mcp/msmApi.js";
 import {
+    diagramOf,
     initialObject,
     initialOptions,
     initialSelection,
@@ -27,6 +28,7 @@ import {
     optionsOf,
     removalLine,
     removedBy,
+    selectedObjectsOf,
     selectionOf,
     ticked,
 } from "../../msm/extensionWizard.js";
@@ -40,6 +42,7 @@ const AUDIT: IMsmExtension = {
     targets: ["project", "schema", "table"],
     objects: { kinds: ["tables"], default: "all" },
     object: null,
+    diagram: null,
     parameters: [
         { name: "row_id_type", type: "string", required: false,
             default: "UUID", caption: "Row id type",
@@ -77,7 +80,7 @@ describe("MSM Extension wizard", () => {
     it("ticks exactly what the last run covered, adds the clicked table, and "
         + "says what the schema no longer has", () => {
         const ran = { ...AUDIT, last_run: { objects: { tables: ["ORDERS",
-            "dropped"] }, object: null, options: {} } };
+            "dropped"] }, object: null, diagram: null, options: {} } };
 
         const start = initialSelection(ran, NAMES,
             { kind: "table", name: "staff" });
@@ -90,7 +93,7 @@ describe("MSM Extension wizard", () => {
         });
         // A last run on msm's default (null): the extension's default.
         expect(initialSelection({ ...ran, last_run: { objects: null,
-            object: null, options: {} } }, NAMES, { kind: "project" })
+            object: null, diagram: null, options: {} } }, NAMES, { kind: "project" })
             .selection.tables).toHaveLength(3);
     });
 
@@ -118,12 +121,43 @@ describe("MSM Extension wizard", () => {
             .toEqual({ objects: { tables: [] } });
     });
 
+    it("starts on a diagram from the last run plus its selected figures' "
+        + "objects, and sends the diagram to one that takes it", () => {
+        // The project's own tables; a referenced schema's are not.
+        const objects = selectedObjectsOf([
+            { type: "table", name: "STAFF" }, { type: "view", name: "v" },
+            { type: "table", name: "staff", schema: "hr" },
+            { type: "table", name: "STAFF" }]);
+        expect(objects).toEqual({ tables: ["STAFF"], views: ["v"] });
+
+        const ran = { ...AUDIT, targets: ["diagram"], diagram: {},
+            last_run: { objects: { tables: ["orders"] }, object: null,
+                diagram: { name: "Main" }, options: {} } };
+        const item = { kind: "diagram", name: "Main", figures: ["f1", "f2"],
+            objects };
+        expect(initialSelection(ran, NAMES, item).selection)
+            .toEqual({ tables: ["orders", "staff"] });
+
+        const diagram = diagramOf(item);
+        expect(diagram).toEqual({ name: "Main", figures: ["f1", "f2"] });
+        expect(diagramOf({ kind: "table", name: "orders" })).toBeUndefined();
+        expect(selectionOf(ran, { tables: ["orders"] }, undefined, diagram))
+            .toEqual({ objects: { tables: ["orders"] }, diagram });
+        // A diagram's own: the diagram only.
+        expect(selectionOf({ ...ran, objects: null }, {}, undefined, diagram))
+            .toEqual({ diagram });
+        // One that takes no diagram is not given it.
+        expect(selectionOf(AUDIT, { tables: [] }, undefined, diagram))
+            .toEqual({ objects: { tables: [] } });
+    });
+
     it("fills the fields from the last run, else the defaults, and leaves "
         + "an optional one left empty out", () => {
         expect(initialOptions(AUDIT)).toEqual({ row_id_type: "UUID",
             file_name: "150-50_audit_log_triggers.sql" });
         expect(initialOptions({ ...AUDIT, last_run: { objects: null,
-            object: null, options: { row_id_type: "BIGINT" } } }).row_id_type)
+            object: null, diagram: null, options: { row_id_type: "BIGINT" } } })
+            .row_id_type)
             .toBe("BIGINT");
 
         expect(optionsOf(AUDIT, { row_id_type: "BIGINT", file_name: "" }))

@@ -438,27 +438,49 @@ export interface IMsmExtension {
     description: string;
     /** A codicon name. */
     icon?: string;
-    /** Where it is offered: `project`, `schema` or an object kind. */
+    /**
+     * Where it is offered: `project`, `schema`, an object kind or
+     * `diagram`.
+     */
     targets: string[];
     /** It works on a selection of objects of these kinds. */
     objects: { kinds: MsmExtensionKind[]; default: "all" | "none" } | null;
     /** It works on one object of these kinds (singular). */
     object: { kinds: string[] } | null;
+    /**
+     * It works on a diagram (and the figures selected in it): offered on
+     * the target `diagram`.
+     */
+    diagram: Record<string, never> | null;
     parameters: IMsmExtensionParameter[];
     /** What its last successful run on the project was given. */
     last_run: {
         objects: Partial<Record<MsmExtensionKind, string[]>> | null;
         object: IMsmExtensionObject | null;
+        /** The diagram's name only, never its figures. */
+        diagram: { name: string } | null;
         options: Record<string, unknown>;
     } | null;
     /** The development script changed since that run. */
     stale: boolean;
 }
 
-/** What an extension is run on: a selection, or one object. */
-export type IMsmExtensionSelection =
-    | { objects: Partial<Record<MsmExtensionKind, string[]>> }
-    | { object: IMsmExtensionObject };
+/** The diagram an extension with `diagram` is run on. */
+export interface IMsmExtensionDiagram {
+    name: string;
+    /** The ids of the figures selected in it; none where none is. */
+    figures: string[];
+}
+
+/**
+ * What an extension is run on: a selection, or one object; and the
+ * diagram, for one with `diagram` opened on a diagram.
+ */
+export interface IMsmExtensionSelection {
+    objects?: Partial<Record<MsmExtensionKind, string[]>>;
+    object?: IMsmExtensionObject;
+    diagram?: IMsmExtensionDiagram;
+}
 
 /** What msm.list_extensions answers. */
 export interface IMsmExtensionList {
@@ -474,6 +496,8 @@ export interface IMsmExtensionRun {
     /** The files written, absolute. */
     files: string[];
     warnings: string[];
+    /** The diagrams it changed, by name. */
+    diagrams: string[];
 }
 
 /** What msm.set_project_settings with `preview` says a change would do. */
@@ -1704,8 +1728,12 @@ export class MsmApi implements IMsmApi {
             return { ...extension, targets: extension.targets ?? [],
                 objects: extension.objects ?? null,
                 object: extension.object ?? null,
+                diagram: extension.diagram ?? null,
                 parameters: extension.parameters ?? [],
-                last_run: extension.last_run ?? null,
+                last_run: extension.last_run === undefined
+                    || extension.last_run === null ? null
+                    : { ...extension.last_run,
+                        diagram: extension.last_run.diagram ?? null },
                 stale: extension.stale ?? false };
         }), problems: answer.problems ?? [] };
     }
@@ -1718,7 +1746,8 @@ export class MsmApi implements IMsmApi {
      * @param extension Its id.
      * @param projectPath The project folder.
      * @param selection `objects` (every object it is to cover) or
-     *                  `object`, as the extension takes.
+     *                  `object`, as the extension takes, and `diagram`
+     *                  for one that takes it.
      * @param options The other values it asks for; one left out takes
      *                its default.
      *
@@ -1737,7 +1766,8 @@ export class MsmApi implements IMsmApi {
 
         return { extension: answer.extension ?? extension,
             message: answer.message ?? "",
-            files: answer.files ?? [], warnings: answer.warnings ?? [] };
+            files: answer.files ?? [], warnings: answer.warnings ?? [],
+            diagrams: answer.diagrams ?? [] };
     }
 
     /**

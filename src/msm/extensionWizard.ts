@@ -17,6 +17,7 @@
 
 import type {
     IMsmExtension,
+    IMsmExtensionDiagram,
     IMsmExtensionObject,
     IMsmExtensionParameter,
     IMsmExtensionSelection,
@@ -25,8 +26,10 @@ import type {
 import {
     DIFF_KIND_SINGULAR,
     DIFF_KINDS,
+    diffKindOf,
     type ISchemaObjects,
 } from "../modeler/modelFormat.js";
+import type { ISchemaObjectRef } from "../modeler/modelerProtocol.js";
 
 /**
  * The MSM Extension wizard's rules, shared by the extension and the
@@ -57,17 +60,62 @@ export const EXTENSION_KIND_SINGULAR = DIFF_KIND_SINGULAR;
 
 /** The targets an extension can name, in the order menus list rows. */
 export const EXTENSION_TARGETS: readonly string[] = ["project", "schema",
-    ...EXTENSION_KINDS.map((kind) => { return EXTENSION_KIND_SINGULAR[kind]; })];
+    ...EXTENSION_KINDS.map((kind) => { return EXTENSION_KIND_SINGULAR[kind]; }),
+    "diagram"];
 
-/** What the wizard was opened on: a project's row, its schema's or an object. */
+/**
+ * What the wizard was opened on: a project's row, its schema's, an object
+ * or a diagram.
+ */
 export interface IExtensionItem {
-    /** `project`, `schema` or an object kind (singular). */
+    /** `project`, `schema`, an object kind (singular) or `diagram`. */
     kind: string;
-    /** An object's name. */
+    /** An object's name, or a diagram's. */
     name?: string;
     /** A trigger's table. */
     table?: string;
+    /** A diagram's selected figures, by id. */
+    figures?: string[];
+    /** The project's objects those figures show, by kind. */
+    objects?: Partial<Record<MsmExtensionKind, string[]>>;
 }
+
+/**
+ * @param item What the wizard was opened on.
+ *
+ * @returns The diagram a run is given, with its selected figures, where it
+ *          was opened on one.
+ */
+export const diagramOf = (
+    item: IExtensionItem,
+): IMsmExtensionDiagram | undefined => {
+    return item.kind === "diagram" && item.name !== undefined
+        ? { name: item.name, figures: item.figures ?? [] }
+        : undefined;
+};
+
+/**
+ * @param refs The objects a diagram's selected figures show.
+ *
+ * @returns The project's own of them, by kind, as a selection names them:
+ *          a referenced schema's are not the project's.
+ */
+export const selectedObjectsOf = (
+    refs: readonly ISchemaObjectRef[],
+): Partial<Record<MsmExtensionKind, string[]>> => {
+    const objects: Partial<Record<MsmExtensionKind, string[]>> = {};
+    for (const ref of refs) {
+        const kind = diffKindOf(ref.type);
+        if (kind !== undefined && ref.schema === undefined) {
+            const kindNames = (objects[kind] ??= []);
+            if (!kindNames.includes(ref.name)) {
+                kindNames.push(ref.name);
+            }
+        }
+    }
+
+    return objects;
+};
 
 /** The names of a project's objects, by kind, in the snapshot's order. */
 export type ExtensionNames = Record<MsmExtensionKind, string[]>;
@@ -125,20 +173,27 @@ export interface IInitialSelection {
 
 /**
  * @param names A kind's names in the schema.
- * @param name A name as msm stored it.
  *
- * @returns The schema's spelling of it; undefined where it has none.
+ * @returns The schema's spelling of each name, by its lower case: msm may
+ *          store a name in another case.
  */
-const spelled = (names: readonly string[], name: string): string | undefined => {
-    const lower = name.toLowerCase();
+const spellings = (names: readonly string[]): Map<string, string> => {
+    const spelling = new Map<string, string>();
+    for (const known of names) {
+        // The first, where two differ only in case, as a search finds it.
+        if (!spelling.has(known.toLowerCase())) {
+            spelling.set(known.toLowerCase(), known);
+        }
+    }
 
-    return names.find((known) => { return known.toLowerCase() === lower; });
+    return spelling;
 };
 
 /**
  * What the wizard ticks first: exactly what the last run covered, or the
  * extension's default where it never ran (or ran on msm's default), and
- * the item it was opened on in addition.
+ * the item it was opened on in addition: on a diagram, the objects its
+ * selected figures show.
  *
  * @param extension The extension, which takes `objects`.
  * @param names The project's objects.
@@ -157,18 +212,19 @@ export const initialSelection = (
     const last = extension.last_run?.objects ?? undefined;
     for (const kind of extension.objects?.kinds ?? []) {
         const known = names[kind];
-        let ticked: string[];
+        const spelling = spellings(known);
+        let ticked: Set<string>;
         if (last === undefined) {
-            ticked = extension.objects?.default === "all" ? [...known] : [];
+            ticked = new Set(extension.objects?.default === "all" ? known : []);
         } else {
-            ticked = [];
+            ticked = new Set();
             const gone: string[] = [];
             for (const name of last[kind] ?? []) {
-                const found = spelled(known, name);
+                const found = spelling.get(name.toLowerCase());
                 if (found === undefined) {
                     gone.push(name);
-                } else if (!ticked.includes(found)) {
-                    ticked.push(found);
+                } else {
+                    ticked.add(found);
                 }
             }
             result.covered[kind] = [...ticked];
@@ -176,14 +232,19 @@ export const initialSelection = (
                 result.missing[kind] = gone;
             }
         }
-        if (item.name !== undefined
-            && EXTENSION_KIND_SINGULAR[kind] === item.kind) {
-            const found = spelled(known, item.name);
-            if (found !== undefined && !ticked.includes(found)) {
-                ticked.push(found);
+        // The objects a diagram's selected figures show, or the object it
+        // was opened on, in addition.
+        const added = [...item.objects?.[kind] ?? [],
+            ...item.name !== undefined
+                && EXTENSION_KIND_SINGULAR[kind] === item.kind
+                ? [item.name] : []];
+        for (const name of added) {
+            const found = spelling.get(name.toLowerCase());
+            if (found !== undefined) {
+                ticked.add(found);
             }
         }
-        result.selection[kind] = ticked;
+        result.selection[kind] = [...ticked];
     }
 
     return result;
@@ -406,27 +467,35 @@ export const initialObject = (
  * @param extension An extension.
  * @param selection What is ticked, for one with `objects`.
  * @param object The object, for one with `object`.
+ * @param diagram The diagram it was opened on, with its selected figures.
  *
  * @returns What a run is given: always the whole selection, its kinds
- *          only, or the object; the problem where there is nothing to
- *          run on.
+ *          only, or the object; and the diagram, for one with `diagram`;
+ *          the problem where there is nothing to run on.
  */
 export const selectionOf = (
     extension: IMsmExtension,
     selection: Partial<Record<MsmExtensionKind, string[]>>,
     object: IMsmExtensionObject | undefined,
+    diagram?: IMsmExtensionDiagram,
 ): IMsmExtensionSelection | { problem: IExtensionProblem } => {
+    // The diagram goes to one that takes it, where it was opened on one.
+    const onDiagram = extension.diagram !== null && diagram !== undefined
+        ? { diagram } : {};
     if (extension.object !== null) {
         return object === undefined
             ? { problem: { message: "Pick the object to run it on." } }
-            : { object };
+            : { object, ...onDiagram };
+    }
+    if (extension.objects === null) {
+        return onDiagram;
     }
     const objects: Partial<Record<MsmExtensionKind, string[]>> = {};
-    for (const kind of extension.objects?.kinds ?? []) {
+    for (const kind of extension.objects.kinds) {
         objects[kind] = [...selection[kind] ?? []];
     }
 
-    return { objects };
+    return { objects, ...onDiagram };
 };
 
 /**

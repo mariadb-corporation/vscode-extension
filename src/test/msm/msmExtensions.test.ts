@@ -33,6 +33,7 @@ import {
     MSM_RUN_EXTENSION_COMMAND,
 } from "../../msm/extensionWizard.js";
 import {
+    extensionRowsOf,
     extensionTargetOf,
     MSM_EXTENSION_VIEW_TYPE,
     MsmExtensions,
@@ -59,6 +60,7 @@ const AUDIT: IMsmExtension = {
     targets: ["project", "schema", "table"],
     objects: { kinds: ["tables"], default: "all" },
     object: null,
+    diagram: null,
     parameters: [{ name: "row_id_type", type: "string", required: false,
         default: "UUID", choices: ["UUID", "BIGINT"] }],
     last_run: null,
@@ -86,11 +88,12 @@ interface IRecorded {
  * @param options.list What msm.list_extensions answers.
  * @param options.fail Whether it fails.
  * @param options.projects The listed projects.
+ * @param options.figures The figures of the diagram Main, read after a run.
  *
  * @returns The service, and what it did.
  */
 const setUp = (options: { list?: IMsmExtensionList; fail?: boolean;
-    projects?: string[]; } = {}): { extensions: MsmExtensions;
+    projects?: string[]; figures?: string[]; } = {}): { extensions: MsmExtensions;
     recorded: IRecorded; } => {
     const recorded: IRecorded = { calls: [], context: new Map(), written: [],
         rows: 0, logs: [] };
@@ -108,7 +111,19 @@ const setUp = (options: { list?: IMsmExtensionList; fail?: boolean;
 
             return Promise.resolve({ extension: AUDIT.extension,
                 message: "2 tables have audit triggers.", warnings: ["w"],
-                files: [`${PROJECT}/development/sections/150-50_audit.sql`] });
+                files: [`${PROJECT}/development/sections/150-50_audit.sql`],
+                diagrams: ["Main"] });
+        },
+        getSchemaDiagrams: (...args: unknown[]) => {
+            recorded.calls.push({ name: "getSchemaDiagrams", args });
+
+            // The snapshot's row first, as msm answers.
+            return Promise.resolve([
+                { name: "shop", format: "msm-schema/1", document: "{}" },
+                { name: "Main", format: "msm-diagram/1", document: {
+                    figures: (options.figures ?? []).map((id) => {
+                        return { id };
+                    }) } }]);
         },
     } as unknown as IMsmApi;
     const extensions = new MsmExtensions({
@@ -226,8 +241,8 @@ describe("MSM extensions", () => {
         expect(none.recorded.calls).toHaveLength(1);
     });
 
-    it("takes a project's, its schema's and its objects' rows, and a "
-        + "figure's object, but no referenced schema's", () => {
+    it("takes a project's, its schema's, its objects' and its diagrams' "
+        + "rows, but no referenced schema's", () => {
         expect(extensionTargetOf({ kind: "project",
             project: { projectPath: PROJECT } })).toEqual(
             { projectPath: PROJECT, item: { kind: "project" } });
@@ -242,7 +257,50 @@ describe("MSM extensions", () => {
         expect(extensionTargetOf({ kind: "object", projectPath: PROJECT,
             objectType: "table", name: "x", reference: "hr" }))
             .toBeUndefined();
+        // A diagram's row: no figures selected.
+        expect(extensionTargetOf({ kind: "diagram", projectPath: PROJECT,
+            name: "Main", figures: 3 })).toEqual({ projectPath: PROJECT,
+            item: { kind: "diagram", name: "Main", figures: [] } });
         expect(extensionTargetOf({ kind: "diagrams" })).toBeUndefined();
+        expect(extensionRowsOf(["diagram"])).toEqual(["mariadbMsmDiagram"]);
+    });
+
+    it("opens the wizard on a diagram, with its selected figures and their "
+        + "objects", async () => {
+        const { extensions } = setUp({ figures: ["f1"], list: { extensions: [
+            { ...AUDIT, targets: ["diagram"], diagram: {} }], problems: [] } });
+
+        await extensions.run({ projectPath: PROJECT, item: { kind: "diagram",
+            name: "Main", figures: ["f1"], objects: { tables: ["staff"] } } });
+        await receive({ type: "ready" });
+        const load = posted()[0] as IExtensionLoadMessage;
+        expect(load).toMatchObject({ itemLabel:
+            "the diagram Main (1 figure selected)", item: { kind: "diagram",
+            name: "Main", figures: ["f1"], objects: { tables: ["staff"] } } });
+        expect(load.extensions).toHaveLength(1);
+    });
+
+    it("keeps only the selected figures the diagram still has, after a "
+        + "run too", async () => {
+        const { extensions, recorded } = setUp({ figures: ["f2", "f3"],
+            list: { extensions: [{ ...AUDIT, targets: ["diagram"],
+                objects: null, diagram: {} }], problems: [] } });
+        await extensions.run({ projectPath: PROJECT, item: {
+            kind: "diagram", name: "Main", figures: ["f1", "f2"] } });
+        await receive({ type: "ready" });
+
+        await receive({ type: "run", extension: AUDIT.extension,
+            caption: AUDIT.caption, selection: { diagram: { name: "Main",
+                figures: ["f1", "f2"] } }, options: {} });
+        expect(recorded.calls.find((call) => {
+            return call.name === "getSchemaDiagrams";
+        })?.args).toEqual([PROJECT, "Main"]);
+        const load = posted().filter((sent) => {
+            return sent.type === "load";
+        }).at(-1) as IExtensionLoadMessage;
+        expect(load).toMatchObject({ itemLabel:
+            "the diagram Main (1 figure selected)",
+            item: { kind: "diagram", name: "Main", figures: ["f2"] } });
     });
 
     it("says so where no extension is offered for the item", async () => {
@@ -317,7 +375,7 @@ describe("MSM extensions", () => {
             return sent.type === "result";
         })).toEqual({ type: "result",
             message: "2 tables have audit triggers.", warnings: ["w"],
-            files: [{ path: `${PROJECT}/development/sections/150-50_audit.sql`,
+            diagrams: ["Main"], files: [{ path: `${PROJECT}/development/sections/150-50_audit.sql`,
                 label: "development/sections/150-50_audit.sql" }] });
 
         // Nothing taken away: not asked.

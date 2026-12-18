@@ -2779,10 +2779,9 @@ export const activate = (
         log,
     });
     modelerHost.extensionTargets = () => { return msmExtensions.targets; };
-    modelerHost.runExtension = (target, kind, name) => {
+    modelerHost.runExtension = (target, item) => {
         if (target.kind === "project") {
-            void msmExtensions.run({ projectPath: target.projectPath,
-                item: { kind, name } });
+            void msmExtensions.run({ projectPath: target.projectPath, item });
         }
     };
     const extensionsFollow = (phase: string): void => {

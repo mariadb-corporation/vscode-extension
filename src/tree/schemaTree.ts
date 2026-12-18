@@ -123,6 +123,15 @@ export const schemaContextValue = (
 
 /**
  * @param prefix The tree's start of the rows' context values.
+ *
+ * @returns A diagram row's context value.
+ */
+export const diagramContextValue = (prefix: SchemaRowPrefix): string => {
+    return `${prefix}Diagram`;
+};
+
+/**
+ * @param prefix The tree's start of the rows' context values.
  * @param objectType The object's type.
  *
  * @returns An object row's context value.
@@ -487,7 +496,7 @@ export class DiagramTreeItem<T extends IDiagramEntryRow>
     public constructor(node: T, resolveIcon: IconResolver,
         prefix: SchemaRowPrefix, clickCommand: string) {
         super(node, node.name, DIAGRAM_ICON, false, resolveIcon);
-        this.contextValue = `${prefix}Diagram`;
+        this.contextValue = diagramContextValue(prefix);
         if (node.figures !== undefined) {
             this.description = counted(node.figures, "figure");
         }

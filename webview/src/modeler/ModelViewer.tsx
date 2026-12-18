@@ -58,6 +58,7 @@ import {
     type SaveState,
 } from "../../../src/modeler/modelerProtocol.js";
 import type { IPageSettings } from "../../../src/modeler/pageSettings.js";
+import { selectedObjectsOf } from "../../../src/msm/extensionWizard.js";
 import { otherProjectDrop } from "../../../src/msm/referenceDrop.js";
 import { Canvas, ZOOM_RANGE } from "../canvas/Canvas.js";
 import {
@@ -1254,6 +1255,11 @@ export const ModelViewer = (): JSX.Element => {
                 const at = pointUnder(button, hostRef.current);
                 // A project's diagram is laid out by msm, which saves it.
                 const shown = loaded?.model.diagrams[diagramIndex]?.name;
+                // An MSM extension runs on a project's diagram, with the
+                // figures selected in it.
+                const extension = shown !== undefined
+                    && loaded?.target.kind === "project"
+                    && extensionTargetsRef.current.includes("diagram");
                 setMenu({
                     owner: { kind: "toolbar" },
                     items: [{
@@ -1263,12 +1269,30 @@ export const ModelViewer = (): JSX.Element => {
                     }, ...(editable && shown !== undefined ? [{
                         id: "layout",
                         caption: "Auto Layout...",
+                    }] : []), ...(extension ? [{
+                        id: "runExtension",
+                        caption: "Run MSM Extension...",
                     }] : [])],
                     x: at.x,
                     y: Math.max(0, at.y),
                     onCommand: (command) => {
                         if (command === "layout" && shown !== undefined) {
                             post({ type: "layoutDiagram", diagram: shown });
+                        }
+                        if (command === "runExtension" && loaded !== undefined
+                            && shown !== undefined) {
+                            // Figures only: a selected connection or layer
+                            // is not one msm knows by that id.
+                            const ids = new Set(loaded.set.diagram.figures
+                                .map((figure) => { return figure.id; }));
+                            const figures = selectedRef.current.filter(
+                                (id) => { return ids.has(id); });
+                            post({ type: "runExtension", kind: "diagram",
+                                name: shown, figures,
+                                objects: selectedObjectsOf(objectsOfFigures(
+                                    loaded.set.diagram, figures,
+                                    loaded.set.objects(),
+                                    loaded.model.schema)) });
                         }
                         if (command === "margins") {
                             keepState({ margins: !marginsVisible });

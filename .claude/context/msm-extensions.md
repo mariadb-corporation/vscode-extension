@@ -22,16 +22,27 @@ shows and nobody is asked to update.
   (`#arguments`), so an older shell is not an error. Each extension:
   `extension` (id), `caption`, `description`, `icon` (codicon),
   `targets`, `objects` `{kinds (plural), default all|none}` or `object`
-  `{kinds (singular)}`, `parameters`, `last_run` `{objects, object,
-  options}` or null, `stale`. A field msm leaves out is filled in (null,
+  `{kinds (singular)}`, `diagram` (`{}` where it works on a diagram, else
+  null), `parameters`, `last_run` `{objects, object, diagram: {name},
+  options}` or null (a diagram's name only, never its figures), `stale`. A field msm leaves out is filled in (null,
   `[]`, false): the wizard tells an extension's kind by `objects` /
   `object` being null. The kinds are msm's, the same as the compare's
   (`MsmExtensionKind` is `DiffKind`; `EXTENSION_KINDS` /
   `EXTENSION_KIND_SINGULAR` are `DIFF_KINDS` / `DIFF_KIND_SINGULAR`).
-- `runExtension(extension, projectPath, {objects} | {object}, options)`
-  → `msm.run_extension`: `{extension, message, files (absolute),
-  warnings}`; anything else it answers is dropped. Default timeout (seconds; it holds the project's
-  write lock, which a diagram save waits on rather than being refused).
+- `runExtension(extension, projectPath, {objects?, object?, diagram?},
+  options)` → `msm.run_extension`: `{extension, message, files
+  (absolute), warnings, diagrams (the names it changed)}`; anything else
+  it answers is dropped. Default timeout (seconds; it holds the
+  project's write lock, which a diagram save waits on rather than being
+  refused).
+- **The diagram target** (mariadb-shell-plugins `docs/plans/extensions.md`,
+  "Diagrams"): an extension declared with `diagram={}` is offered on the
+  target `diagram` and given `diagram: {name, figures (selected ids)}`.
+  msm refuses an unknown diagram, drops ids the diagram lacks (with a
+  warning) and hands the extension the objects those figures show. It
+  changes diagrams only through `extension_api` (msm's diagram edits,
+  safe inside a run); its diagram changes are not undoable in the
+  viewer.
 
 ## Where the button is (`src/msm/msmExtensions.ts`, `package.json`)
 
@@ -82,14 +93,28 @@ shows and nobody is asked to update.
   (`open` with the error reported) with `{projectPath, item}` directly,
   not through the command, whose `extensionTargetOf` takes tree rows
   only.
+- A diagram: its row in MSM Projects (`mariadbMsmDiagram`, no figures
+  selected) and, on a project's diagram, the toolbar menu's Run MSM
+  Extension... where an extension targets `diagram`. The viewer posts
+  `runExtension {kind: "diagram", name, figures, objects}`: the selected
+  ids that are figures (not connections or layers), and the project's own
+  objects they show by kind (`selectedObjectsOf(objectsOfFigures(...))`).
+  The whole project's panel reloads after a run anyway, so the answer's
+  `diagrams` is only listed in the result. Every wizard load (`#load`,
+  through `#current`) reads a diagram item's diagram, which brings the
+  snapshot along, and keeps only the selected figures it still has
+  (`diagramDocumentOf`), so Run again after a run that deleted some
+  sends none of them.
 
 ## The wizard
 
 - `src/msm/extensionWizard.ts` (no vscode, shared with the page): the
   rules. `offeredFor` (targets hold the item's kind), `namesOf` (the
-  snapshot's objects by plural kind), `initialSelection`, `removedBy`,
+  snapshot's objects by plural kind), `initialSelection` (on a diagram,
+  the last run's objects plus the selected figures'), `removedBy`,
   `removalLine`, `initialOptions`, `optionsOf`, `initialObject`,
-  `selectionOf`.
+  `selectionOf` (the diagram to an extension that takes it; none of
+  `objects` to one without), `selectedObjectsOf`.
 - **The selection is the full state** (the extension writes its generated
   file from the whole selection; what it covered and is not given loses
   what it generated): ticked first is exactly `last_run.objects`, matched
@@ -117,8 +142,10 @@ shows and nobody is asked to update.
   (the last runs are per project), refuses with an information message
   where nothing is offered, and opens `ExtensionWizardPanel` (one at a
   time, `mariadb.msmExtension`, bundle `msmExtension`,
-  `vite.msmExtension.config.ts`). One extension offered: it opens on it;
-  several: a list to pick (Back returns to it). The run is an action of
+  `vite.msmExtension.config.ts`). It opens on the extensions
+  offered as large icons to pick (`.msm-extension-grid`, the Overview's
+  User Accounts look), one extension too; Back returns to the list, and
+  after a run the extension run stays picked. The run is an action of
   the General Actions (`msmAction`), then `written` (`snapshotUpdated`:
   the tree, Object Details and the viewers read the project again; not
   awaited, since the snapshot is dropped at once and the viewers' reload
@@ -137,7 +164,7 @@ shows and nobody is asked to update.
 ## Known gaps
 
 - What a run takes away (`removedBy`, `removalLine`) and the name
-  matching (`spelled`, lower-case) are worked out by the extension, not
+  matching (`spellings`, lower-case) are worked out by the extension, not
   msm: `msm.run_extension` has no `preview`. The warning is a guess for
   an extension whose output is not per object, and must follow msm's
   name rule (`_checked_objects`) if it changes. A `preview` on
@@ -152,4 +179,8 @@ shows and nobody is asked to update.
 `src/test/mcp/msmApi.test.ts`, `src/test/modeler/modelerPanel.test.ts`,
 `webview/test/ExtensionWizard.test.tsx`, `webview/test/modeler/
 tableCard.test.tsx`, and the opt-in `msmExtensions.e2e.test.ts`, which
-lists and runs the audit log through a real shell.
+lists and runs the audit log through a real shell, and runs a test
+plugin of its own (written into the shell home's plugins) on a
+diagram's selected figure. `shellHome.ts` puts the home's plugins first
+on an inherited `MARIADB_SHELL_PLUGINS_PATH` and leaves out a plugins
+checkout there.

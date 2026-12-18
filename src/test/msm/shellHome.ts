@@ -22,7 +22,8 @@
 
 import { execFileSync } from "node:child_process";
 import {
-    mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync,
+    existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync,
+    writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -33,6 +34,8 @@ import type { IMcpConnection } from "../../mcp/session.js";
 /** A shell configuration home, and the shells started with it. */
 export interface IShellHome {
     home: string;
+    /** Its plugins folder, which the shells load: a test's plugin goes in. */
+    plugins: string;
     /** Where the projects are made. */
     projects: string;
     /**
@@ -42,6 +45,9 @@ export interface IShellHome {
      */
     open(args: string[]): Promise<IMcpConnection>;
 }
+
+/** The plugins a shell home links, from a mariadb-shell-plugins checkout. */
+const SHELL_PLUGINS = ["mcp_plugin", "rest_plugin", "msm_plugin"];
 
 /**
  * Makes a shell configuration home in a temporary folder, whose plugins
@@ -63,25 +69,41 @@ export const makeShellHome = (prefix: string, shell: string, lsp: string,
     mkdirSync(plugins, { recursive: true });
     const repo = resolve(process.env.MARIADB_SHELL_PLUGINS
         ?? join(__dirname, "../../../..", "mariadb-shell-plugins"));
-    for (const plugin of ["mcp_plugin", "rest_plugin", "msm_plugin"]) {
+    for (const plugin of SHELL_PLUGINS) {
         symlinkSync(join(repo, plugin), join(plugins, plugin));
     }
     const projects = join(home, "projects");
     if (allowProjects) {
         mkdirSync(projects);
     }
+    // An inherited plugins path is searched instead of the home's plugins:
+    // the home's go first, and a plugins checkout there is left out.
+    const inherited = process.env.MARIADB_SHELL_PLUGINS_PATH;
+    const env: Record<string, string> = {
+        MARIADB_SHELL_USER_CONFIG_HOME: home,
+        ...inherited === undefined ? {} : {
+            MARIADB_SHELL_PLUGINS_PATH: [plugins,
+                ...inherited.split(":").filter((folder) => {
+                    return folder !== "" && !SHELL_PLUGINS.some((plugin) => {
+                        return existsSync(join(folder, plugin));
+                    });
+                })].join(":"),
+        },
+    };
     execFileSync(shell, ["--", "mcp", "setup", `--lspPath=${lsp}`,
         ...allowProjects ? [`--addPaths=${projects}`] : []],
-    { env: { ...process.env, MARIADB_SHELL_USER_CONFIG_HOME: home } });
+    { env: { ...process.env, ...env } });
 
     return {
         home,
+        plugins,
         projects,
         open: (args) => {
             return createSdkConnector().open({
                 command: "/usr/bin/env",
-                args: [`MARIADB_SHELL_USER_CONFIG_HOME=${home}`, shell,
-                    ...args],
+                args: [...Object.entries(env).map(([key, value]) => {
+                    return `${key}=${value}`;
+                }), shell, ...args],
             }, () => { /* the shell's log is not checked */ });
         },
     };

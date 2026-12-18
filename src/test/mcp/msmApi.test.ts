@@ -367,10 +367,19 @@ describe("MsmApi", () => {
         // The fields msm leaves out read as none.
         expect(await new MsmApi(current).listExtensions(PROJECT))
             .toEqual({ ...listed, extensions: [{ ...listed.extensions[0],
-                objects: null, object: null, parameters: [], last_run: null,
-                stale: false }] });
+                objects: null, object: null, diagram: null, parameters: [],
+                last_run: null, stale: false }] });
         expect(current.calls).toEqual([{ name: "msm.list_extensions",
             args: { schema_project_path: PROJECT } }]);
+
+        // A last run from before the diagram target names no diagram.
+        const ran = { ...createCaller({
+            "msm.list_extensions": structured({ extensions: [{ extension: "a.b",
+                last_run: { objects: null, object: null, options: {} } }] }),
+        }), ...listing("msm.list_extensions", ["schema_project_path"]) };
+        expect((await new MsmApi(ran).listExtensions(PROJECT)).extensions[0]
+            .last_run).toEqual({ objects: null, object: null, diagram: null,
+            options: {} });
 
         const old = { ...createCaller(),
             ...listing("msm.get_project_information", []) };
@@ -379,9 +388,10 @@ describe("MsmApi", () => {
         expect(old.calls).toEqual([]);
     });
 
-    it("runs an MSM extension on the whole selection, or one object", async () => {
+    it("runs an MSM extension on the whole selection, one object, or a "
+        + "diagram", async () => {
         const answered = { extension: "a.b", message: "3 triggers written.",
-            files: ["/work/x.sql"], warnings: [] };
+            files: ["/work/x.sql"], warnings: [], diagrams: ["Main"] };
         const caller = createCaller({
             "msm.run_extension": structured({ ...answered, result: { n: 3 } }) });
         const api = new MsmApi(caller);
@@ -392,13 +402,18 @@ describe("MsmApi", () => {
             .toEqual(answered);
         await api.runExtension("a.b", PROJECT,
             { object: { kind: "trigger", name: "t", table: "orders" } }, {});
+        await api.runExtension("a.b", PROJECT,
+            { diagram: { name: "Main", figures: ["f1"] } }, {});
         expect(caller.calls).toEqual([
             { name: "msm.run_extension", args: { extension: "a.b",
                 schema_project_path: PROJECT, objects: { tables: [] },
                 options: { row_id_type: "UUID" } } },
             { name: "msm.run_extension", args: { extension: "a.b",
                 schema_project_path: PROJECT, object: { kind: "trigger",
-                    name: "t", table: "orders" }, options: {} } }]);
+                    name: "t", table: "orders" }, options: {} } },
+            { name: "msm.run_extension", args: { extension: "a.b",
+                schema_project_path: PROJECT,
+                diagram: { name: "Main", figures: ["f1"] }, options: {} } }]);
     });
 
     it("asks what a settings change removes, and refuses a shell that "

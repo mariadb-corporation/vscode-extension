@@ -30,6 +30,7 @@ import type {
     IExtensionLoadMessage,
 } from "../../src/msm/extensionProtocol.js";
 import {
+    diagramOf,
     EXTENSION_KIND_SINGULAR,
     EXTENSION_KINDS,
     type IExtensionProblem,
@@ -69,6 +70,7 @@ const KIND_CAPTIONS: Record<MsmExtensionKind, string> = {
 interface IRunResult {
     message: string;
     warnings: string[];
+    diagrams: string[];
     files: IExtensionFile[];
 }
 
@@ -163,12 +165,12 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                     setResult(undefined);
                     setChosen((current) => {
                         // After a run the same extension stays chosen,
-                        // starting from the run just made.
+                        // starting from the run just made; on opening, the
+                        // list comes first, one extension in it too.
                         const keep = message.extensions.find((extension) => {
                             return extension.extension
                                 === current?.extension.extension;
-                        }) ?? (message.extensions.length === 1
-                            ? message.extensions[0] : undefined);
+                        });
 
                         return keep === undefined ? undefined
                             : chosenOf(keep, message);
@@ -234,8 +236,9 @@ export const ExtensionWizard = (): preact.JSX.Element => {
 
             return;
         }
+        const { item } = load;
         const selection = selectionOf(chosen.extension, chosen.selection,
-            chosen.object);
+            chosen.object, diagramOf(item));
         if ("problem" in selection) {
             setProblem(selection.problem);
 
@@ -489,23 +492,29 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                 <p class="note">
                     {`The MSM extensions offered for ${load.itemLabel}:`}
                 </p>
-                <ul>
+                <ul class="msm-extension-grid">
                     {load.extensions.map((extension) => {
                         return (
                             <li key={extension.extension}>
                                 <button
                                     type="button"
                                     class="msm-extension-entry"
+                                    data-tooltip={extension.description}
                                     disabled={busy}
                                     onClick={() => {
                                         choose(chosenOf(extension, load));
                                     }}
                                 >
-                                    <span class={`codicon codicon-${
-                                        extension.icon ?? "extensions"}`} />
-                                    <strong>{extension.caption}</strong>
-                                    <span class="field-hint">
-                                        {extension.description}
+                                    <span class={"msm-extension-picture "
+                                        + `codicon codicon-${
+                                            extension.icon ?? "extensions"}`} />
+                                    <span class="msm-extension-text">
+                                        <span class="msm-extension-caption">
+                                            {extension.caption}
+                                        </span>
+                                        <span class="msm-extension-about">
+                                            {extension.description}
+                                        </span>
                                     </span>
                                 </button>
                             </li>
@@ -560,6 +569,11 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                             return <li key={warning}>{warning}</li>;
                         })}
                     </ul>
+                )}
+                {shown.diagrams.length === 0 ? null : (
+                    <p class="note">
+                        {`Diagrams changed: ${shown.diagrams.join(", ")}.`}
+                    </p>
                 )}
                 {shown.files.length === 0 ? null : (
                     <>
@@ -630,7 +644,7 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                 <button type="button" disabled={busy} onClick={close}>
                     Close
                 </button>
-                {chosen !== undefined && load.extensions.length > 1 ? (
+                {chosen !== undefined ? (
                     <button
                         type="button"
                         disabled={busy}
