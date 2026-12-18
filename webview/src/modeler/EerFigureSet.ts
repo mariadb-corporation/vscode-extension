@@ -39,6 +39,7 @@ import {
     type IOutlineRoutine,
     type IOutlineTable,
     type IRestObjectDefinition,
+    type SectionOptions,
 } from "../../../src/modeler/modelFormat.js";
 import type {
     DiagramObjectRef,
@@ -185,6 +186,7 @@ import {
     type ICardLayout,
     type MeasureText,
     type SectionToggle,
+    withSectionOptions,
 } from "./tableCard.js";
 import { figureDiff, foreignKeyMark, withDiff } from "./diffMarks.js";
 
@@ -591,7 +593,17 @@ interface ISnapshot {
     figures: Array<[IModelFigure, FigureState]>;
     layers: Array<[IModelLayer, LayerState]>;
     connections: Array<[IModelConnection, ConnectionState]>;
+    /** The diagram's own options. */
+    diagram: [IModelDiagram, SectionOptions];
 }
+
+const sectionOptions = (diagram: IModelDiagram): SectionOptions => {
+    return {
+        showIndexes: diagram.showIndexes,
+        showForeignKeys: diagram.showForeignKeys,
+        showSectionNames: diagram.showSectionNames,
+    };
+};
 
 const figureState = (figure: IModelFigure): FigureState => {
     return {
@@ -1811,7 +1823,8 @@ export class EerFigureSet implements IFigureSet {
 
             return { ...size, contentHeight: size.height, items: [] };
         }
-        const content = this.#contentOf(kind, figure);
+        const content = withSectionOptions(this.#contentOf(kind, figure),
+            this.#diagram);
         const upright = isUpright(kind, figure);
         // Standing or lying, as wide as it was sized, else its content.
         figure.width ??= cardWidth(content, this.#measure);
@@ -3357,6 +3370,7 @@ export class EerFigureSet implements IFigureSet {
             connections: this.#diagram.connections.map((connection) => {
                 return [connection, connectionState(connection)];
             }),
+            diagram: [this.#diagram, sectionOptions(this.#diagram)],
         };
     }
 
@@ -3366,11 +3380,15 @@ export class EerFigureSet implements IFigureSet {
 
         return samePairs(first.figures, second.figures)
             && samePairs(first.layers, second.layers)
-            && samePairs(first.connections, second.connections);
+            && samePairs(first.connections, second.connections)
+            && samePairs([first.diagram], [second.diagram]);
     }
 
     public restore(snapshot: unknown): void {
-        const { figures, layers, connections } = snapshot as ISnapshot;
+        const { figures, layers, connections, diagram } = snapshot as ISnapshot;
+        // Every card is laid out again where the options change.
+        const options = !sameState(sectionOptions(diagram[0]), diagram[1]);
+        Object.assign(diagram[0], diagram[1]);
         for (const [layer, state] of layers) {
             Object.assign(layer, state);
         }
@@ -3391,13 +3409,34 @@ export class EerFigureSet implements IFigureSet {
         }
         for (const node of this.#figures.values()) {
             node.layer = this.#layerById(node.figure.layer);
-            if (changed.has(node.figure)) {
+            if (options || changed.has(node.figure)) {
                 this.#relayout(node);
             } else {
                 this.#placeFigure(node);
             }
         }
         this.#routeAll();
+    }
+
+    /**
+     * Changes the diagram's options for its cards' sections, as one
+     * undoable change saved with it: every card laid out again.
+     *
+     * @param options What changes.
+     */
+    public setSectionOptions(options: SectionOptions): void {
+        const host = this.#host;
+        if (host === undefined) {
+            return;
+        }
+        host.change("Change Figure Sections", () => {
+            Object.assign(this.#diagram, options);
+            const nodes = [...this.#figures.values()];
+            for (const node of nodes) {
+                this.#relayout(node);
+            }
+            this.#routeOf(new Set(nodes));
+        });
     }
 
     // --- IFigureSet: menus ------------------------------------------------
@@ -3516,7 +3555,14 @@ export class EerFigureSet implements IFigureSet {
                 { id: "separator0" }];
 
         // A section's heading opens and closes it too.
-        const toggles = Object.keys(SECTIONS).filter(isSectionToggle);
+        // The sections the diagram shows at all.
+        const toggles = Object.keys(SECTIONS).filter(isSectionToggle)
+            .filter((toggle) => {
+                return (toggle !== "indicesExpanded"
+                    || this.#diagram.showIndexes === true)
+                    && (toggle !== "foreignKeysExpanded"
+                        || this.#diagram.showForeignKeys === true);
+            });
         const sections = toggles.map((toggle) => {
             return {
                 id: toggle,

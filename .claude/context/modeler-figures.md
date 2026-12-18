@@ -70,10 +70,11 @@ type (`FIGURE_COLORS`) where a figure has none.
   `SECTIONS` in `tableCard.ts` maps to the heading and the default where
   the figure has none (the columns and triggers open, the indexes and
   foreign keys closed; `sectionOpen`); `closableSection` makes every such
-  section, its `fold` the flag and whether it is open. **Every section with at least one
-  entry shows its heading** (the user's rule), a triangle in the icon
-  column saying open (down) or closed (right); closed, it is the heading
-  alone, an empty one is left out. A click on the heading toggles it
+  section, its `fold` the flag and whether it is open. **Every section
+  with at least one entry shows its heading** (the user's rule), where
+  it always stood, with no open / closed marker (the user removed the
+  triangles); closed, it is the heading alone, an empty one is left
+  out. A click on the heading toggles it
   (`IFigureSet.click`, which the canvas calls for a press released
   unmoved without Shift on an unlocked diagram; `#toggleSection`), as do
   the table menu's Expand Columns / Indexes / Foreign Keys / Triggers
@@ -88,6 +89,28 @@ type (`FIGURE_COLORS`) where a figure has none.
   height. An msm without #223 counts a closed section as nothing, so
   its Auto Layout places tables with closed Indexes / Foreign Keys
   headings a little too close; the cards themselves still draw right.
+- **A diagram's options for its cards' sections** (the user's request,
+  agreed with msm: top-level members of `msm-diagram/1`,
+  `SectionOptions`): `showIndexes` and `showForeignKeys` (left out,
+  false) add those sections to table cards at all, whatever the figure's
+  flags - by default a diagram shows columns and triggers only;
+  `showSectionNames` (left out, true) false drops every closable
+  section's heading: a line (`separator` item, `CARD.separatorHeight`
+  12, inset by the card's padding, in `figureBorder`) parts consecutive
+  sections, and a closed one is left out (it is opened from the table
+  menu then). `withSectionOptions` applies them to a card's content in
+  `#layoutOf`; a card without closable sections (routines, events,
+  sequences, REST objects) keeps its heading. The table menu offers
+  Expand Indexes / Foreign Keys only where the diagram shows them. Set
+  from the viewer's diagram menu (Show Indexes, Show Foreign Keys, Show
+  Section Names; not while locked) through `setSectionOptions`: one
+  undoable change laying every card out again (the snapshot keeps the
+  diagram's options). msm sizes cards by the same rule (names hidden:
+  the open non-empty sections' rows, 12 between them) and keeps the
+  members through `set`, `edit` and reconcile; its `edit` gets a
+  `set_diagram` op for them. A diagram saved before keeps its stored
+  heights in msm until re-sized; the viewer draws from the options and
+  saves its own.
 - **RoutineGroupFigure**: ONE card for the group (its `name`), a row per
   routine the snapshot has, `name(param types): returns` (`routineLabel`,
   msm's `routine_label`), the routine icon (`schemaRoutine.svg`, the MySQL

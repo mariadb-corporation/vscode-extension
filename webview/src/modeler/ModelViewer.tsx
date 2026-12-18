@@ -1260,13 +1260,28 @@ export const ModelViewer = (): JSX.Element => {
                 const extension = shown !== undefined
                     && loaded?.target.kind === "project"
                     && extensionTargetsRef.current.includes("diagram");
+                // The diagram's own options, saved with it; not while it
+                // is locked.
+                const diagram = loaded?.set.diagram;
+                const sections = diagram === undefined ? [] : [
+                    { id: "separatorSections" },
+                    { id: "showIndexes", caption: "Show Indexes",
+                        checked: diagram.showIndexes === true,
+                        disabled: locked },
+                    { id: "showForeignKeys", caption: "Show Foreign Keys",
+                        checked: diagram.showForeignKeys === true,
+                        disabled: locked },
+                    { id: "showSectionNames", caption: "Show Section Names",
+                        checked: diagram.showSectionNames !== false,
+                        disabled: locked },
+                ];
                 setMenu({
                     owner: { kind: "toolbar" },
                     items: [{
                         id: "margins",
                         caption: "Show Printable Area",
                         checked: marginsVisible,
-                    }, ...(editable && shown !== undefined ? [{
+                    }, ...sections, ...(editable && shown !== undefined ? [{
                         id: "layout",
                         caption: "Auto Layout...",
                     }] : []), ...(extension ? [{
@@ -1276,6 +1291,15 @@ export const ModelViewer = (): JSX.Element => {
                     x: at.x,
                     y: Math.max(0, at.y),
                     onCommand: (command) => {
+                        if (diagram !== undefined && (command === "showIndexes"
+                            || command === "showForeignKeys"
+                            || command === "showSectionNames")) {
+                            loaded?.set.setSectionOptions({
+                                [command]: command === "showSectionNames"
+                                    ? diagram.showSectionNames === false
+                                    : diagram[command] !== true,
+                            });
+                        }
                         if (command === "layout" && shown !== undefined) {
                             post({ type: "layoutDiagram", diagram: shown });
                         }

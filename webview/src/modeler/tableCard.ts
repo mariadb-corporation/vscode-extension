@@ -25,6 +25,7 @@ import type {
     IOutlineTrigger,
     IOutlineView,
     IReferencedSchema,
+    SectionOptions,
 } from "../../../src/modeler/modelFormat.js";
 import {
     EVENT_GROUP_FIGURE,
@@ -66,6 +67,8 @@ export const CARD = {
     rowHeight: 18,
     headingHeight: 16,
     sectionGap: 6,
+    /** The band a line parts sections in, where they have no headings. */
+    separatorHeight: 12,
     iconSize: 10,
     gap: 5,
     radius: 8,
@@ -75,8 +78,8 @@ export const CARD = {
 } as const;
 
 /** What an item of a card shows. */
-export type CardItemKind = "title" | "heading" | "column" | "index"
-    | "foreignKey" | "routine" | "trigger" | "event" | "property"
+export type CardItemKind = "title" | "heading" | "separator" | "column"
+    | "index" | "foreignKey" | "routine" | "trigger" | "event" | "property"
     | "field";
 
 /** The icon an item carries. */
@@ -213,9 +216,52 @@ export interface ICardContent {
     icon: CardIcon;
     titleEditable: boolean;
     sections: ICardSection[];
+    /**
+     * Whether its sections are parted by lines rather than headed: the
+     * diagram hides section names (`withSectionOptions`).
+     */
+    separators?: boolean;
     /** How a diff view marks the card. */
     diff?: ICardDiff;
 }
+
+/**
+ * @param content What a card shows.
+ * @param options The diagram's options for its cards' sections.
+ *
+ * @returns What it shows on that diagram: without the Indexes and Foreign
+ *          Keys sections unless the diagram shows them, and where it hides
+ *          section names, without the closed sections, parted by lines.
+ *          A card without closable sections is left as it is.
+ */
+export const withSectionOptions = (
+    content: ICardContent,
+    options: SectionOptions,
+): ICardContent => {
+    if (!content.sections.some((section) => {
+        return section.fold !== undefined;
+    })) {
+        return content;
+    }
+    const names = options.showSectionNames !== false;
+    const sections = content.sections.filter((section) => {
+        switch (section.fold?.toggle) {
+            case "indicesExpanded": {
+                return options.showIndexes === true;
+            }
+
+            case "foreignKeysExpanded": {
+                return options.showForeignKeys === true;
+            }
+
+            default: {
+                return true;
+            }
+        }
+    }).filter((section) => { return names || section.fold?.open !== false; });
+
+    return { ...content, sections, ...(names ? {} : { separators: true }) };
+};
 
 /** The narrowest a figure can be sized to. */
 export const MIN_FIGURE_WIDTH = 60;
@@ -689,6 +735,33 @@ const markOf = (lines: ICardSection["lines"]): { diff?: DiffMark } => {
 };
 
 /**
+ * Adds a section's heading to a card's items.
+ *
+ * @param items The items so far.
+ * @param section The section.
+ * @param top Where the heading goes.
+ * @param width The card's inner width.
+ *
+ * @returns Where its rows start.
+ */
+const headSection = (items: ICardItem[], section: ICardSection, top: number,
+    width: number): number => {
+    const open = section.fold?.open !== false;
+    items.push({
+        kind: "heading",
+        rect: { left: CARD.padding, top, width, height: CARD.headingHeight },
+        text: section.heading,
+        ...(section.note === undefined ? {} : { detail: section.note }),
+        ...(section.fold === undefined ? {} : { fold: section.fold }),
+        // Closed, its heading shows that a row of it is marked.
+        ...(open ? {} : markOf(section.lines)),
+        editable: false,
+    });
+
+    return top + CARD.headingHeight;
+};
+
+/**
  * Lays a card out at the figure's width (the content's, where the figure
  * has none).
  *
@@ -722,24 +795,27 @@ export const layoutCard = (
         (section) => { return section.lines.length > 0; });
     const inner = width - 2 * CARD.padding;
     for (const section of sections) {
-        if (top > CARD.headerHeight + CARD.padding) {
-            top += CARD.sectionGap;
-        }
-        const open = section.fold?.open !== false;
-        items.push({
-            kind: "heading",
-            rect: { left: CARD.padding, top, width: inner,
-                height: CARD.headingHeight },
-            text: section.heading,
-            ...(section.note === undefined ? {} : { detail: section.note }),
-            ...(section.fold === undefined ? {} : { fold: section.fold }),
-            // Closed, its heading shows that a row of it is marked.
-            ...(open ? {} : markOf(section.lines)),
-            editable: false,
-        });
-        top += CARD.headingHeight;
-        if (!open) {
-            continue;
+        if (content.separators === true) {
+            // A line between sections, none above the first; closed ones
+            // were left out.
+            if (top > CARD.headerHeight + CARD.padding) {
+                items.push({
+                    kind: "separator",
+                    rect: { left: CARD.padding, top, width: inner,
+                        height: CARD.separatorHeight },
+                    text: "",
+                    editable: false,
+                });
+                top += CARD.separatorHeight;
+            }
+        } else {
+            if (top > CARD.headerHeight + CARD.padding) {
+                top += CARD.sectionGap;
+            }
+            top = headSection(items, section, top, inner);
+            if (section.fold?.open === false) {
+                continue;
+            }
         }
         for (const line of section.lines) {
             items.push({
@@ -976,32 +1052,6 @@ const drawBadge = (context: CanvasRenderingContext2D, diff: ICardDiff,
     return left;
 };
 
-/** The open / closed triangle's size, in diagram units. */
-const TOGGLE_SIZE = 7;
-
-/**
- * Draws a section heading's triangle in the icon column, in the current
- * fill: pointing down where the section is open, right where it is
- * closed.
- */
-const drawToggle = (context: CanvasRenderingContext2D, left: number,
-    middle: number, open: boolean): void => {
-    const half = TOGGLE_SIZE / 2;
-    const center = left + CARD.iconSize / 2;
-    context.beginPath();
-    if (open) {
-        context.moveTo(center - half, middle - half / 2);
-        context.lineTo(center + half, middle - half / 2);
-        context.lineTo(center, middle + half);
-    } else {
-        context.moveTo(center - half / 2, middle - half);
-        context.lineTo(center + half, middle);
-        context.lineTo(center - half / 2, middle + half);
-    }
-    context.closePath();
-    context.fill();
-};
-
 /**
  * Marks a row a diff view marks: its background tinted in its colour
  * with a bar at its left, a dashed outline where only the other side has
@@ -1092,28 +1142,33 @@ export const drawTableCard = (
             case "heading": {
                 // A closed section's heading carries its rows' diff mark.
                 drawRowMark(context, item, theme);
-                context.fillStyle = theme.foreground;
-                let left = rect.left;
-                if (item.fold !== undefined) {
-                    drawToggle(context, left, middle, item.fold.open);
-                    left += CARD.iconSize + CARD.gap;
-                }
-                const room = rect.left + rect.width - left;
                 context.font = `bold ${CARD.headingFontSize}px `
                     + theme.fontFamily;
+                context.fillStyle = theme.foreground;
                 const headingWidth = Math.min(
-                    context.measureText(item.text).width, room);
-                drawClipped(context, item.text, left, middle, room);
+                    context.measureText(item.text).width, rect.width);
+                drawClipped(context, item.text, rect.left, middle, rect.width);
                 // A diff view's note: the columns are reordered.
                 if (item.detail !== undefined
-                    && headingWidth + CARD.gap < room) {
+                    && headingWidth + CARD.gap < rect.width) {
                     context.font = `italic ${CARD.rowFontSize}px `
                         + theme.fontFamily;
                     context.fillStyle = theme.diffChanged;
                     drawClipped(context, item.detail,
-                        left + headingWidth + CARD.gap, middle,
-                        room - headingWidth - CARD.gap);
+                        rect.left + headingWidth + CARD.gap, middle,
+                        rect.width - headingWidth - CARD.gap);
                 }
+                break;
+            }
+
+            case "separator": {
+                // Inset from the card's sides, as the rows are.
+                context.strokeStyle = theme.figureBorder;
+                context.lineWidth = 1;
+                context.beginPath();
+                context.moveTo(rect.left, middle);
+                context.lineTo(rect.left + rect.width, middle);
+                context.stroke();
                 break;
             }
 
