@@ -98,9 +98,47 @@ describe("layoutTableCard", () => {
             .toEqual(["primaryKey", "notNull", "nullable", "notNull"]);
         expect(columns.every((item) => { return item.editable; })).toBe(true);
         expect(columns[0].detail).toBe("INT");
-        // The height follows the content.
+        // The height follows the content: the indexes and foreign keys
+        // closed, their headings alone.
         expect(layout.height).toBe(CARD.headerHeight + CARD.padding
-            + CARD.headingHeight + 4 * CARD.rowHeight + CARD.padding);
+            + CARD.headingHeight + 4 * CARD.rowHeight
+            + 2 * (CARD.sectionGap + CARD.headingHeight) + CARD.padding);
+        expect(layout.items.filter((item) => {
+            return item.kind === "heading";
+        }).map((item) => {
+            return [item.text, item.fold?.toggle, item.fold?.open];
+        })).toEqual([
+            ["Columns", "columnsExpanded", true],
+            ["Indexes", "indicesExpanded", false],
+            ["Foreign Keys", "foreignKeysExpanded", false],
+        ]);
+    });
+
+    it("closes a section to its heading and leaves an empty one out", () => {
+        const closed = layoutTableCard(table, {
+            ...figure, columnsExpanded: false,
+        });
+        expect(closed.items.some((item) => {
+            return item.kind === "column";
+        })).toBe(false);
+        expect(closed.height).toBe(CARD.headerHeight + CARD.padding
+            + 3 * CARD.headingHeight + 2 * CARD.sectionGap + CARD.padding);
+
+        const bare = layoutTableCard({ ...table, indexes: [],
+            foreign_keys: [] }, figure);
+        expect(bare.items.filter((item) => {
+            return item.kind === "heading";
+        }).map((item) => { return item.text; })).toEqual(["Columns"]);
+    });
+
+    it("marks a closed section's heading with its rows' diff", () => {
+        const content = tableCardContent(table, figure);
+        content.sections[1].lines[0].diff = "added";
+        const heading = layoutCard(content, figure).items.find((item) => {
+            return item.text === "Indexes";
+        });
+
+        expect(heading?.diff).toBe("added");
     });
 
     it("adds the indices and foreign keys where expanded", () => {
@@ -299,7 +337,7 @@ describe("the other cards", () => {
         expect(layout.items[2].icon).toBe("routine");
     });
 
-    it("lists a table's triggers unless hidden", () => {
+    it("lists a table's triggers unless closed", () => {
         const triggers = [{ name: "actor_bi", timing: "BEFORE",
             events: "INSERT OR UPDATE", table: "actor" }];
         const shown = layoutCard(tableCardContent(table, figure, false,
@@ -310,9 +348,16 @@ describe("the other cards", () => {
 
         expect(trigger).toMatchObject({ text: "actor_bi",
             detail: "BEFORE INSERT OR UPDATE", icon: "trigger" });
-        expect(tableCardContent(table, { ...figure, triggersExpanded: false },
-            false, triggers).sections.map((section) => {
-            return section.heading;
+        const closed = { ...figure, triggersExpanded: false };
+        const items = layoutCard(tableCardContent(table, closed, false,
+            triggers), closed).items;
+        expect(items.find((item) => { return item.text === "Triggers"; }))
+            .toMatchObject({ kind: "heading", fold: { open: false } });
+        expect(items.some((item) => { return item.kind === "trigger"; }))
+            .toBe(false);
+        // None, no heading.
+        expect(layoutTableCard(table, figure).items.map((item) => {
+            return item.text;
         })).not.toContain("Triggers");
     });
 

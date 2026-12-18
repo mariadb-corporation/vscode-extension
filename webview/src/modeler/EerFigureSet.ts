@@ -170,6 +170,9 @@ import {
     routineCardContent,
     referencedCardContent,
     runExtensionCommand,
+    isSectionToggle,
+    SECTIONS,
+    sectionOpen,
     sequenceCardContent,
     sequenceOf,
     tableCardContent,
@@ -181,6 +184,7 @@ import {
     type ICardItem,
     type ICardLayout,
     type MeasureText,
+    type SectionToggle,
 } from "./tableCard.js";
 import { figureDiff, foreignKeyMark, withDiff } from "./diffMarks.js";
 
@@ -570,7 +574,7 @@ const sloped = (
 
 /** What a user can change of a table figure. */
 type FigureState = Pick<IModelFigure, "left" | "top" | "width" | "height"
-    | "manualSizing" | "expanded" | "indicesExpanded"
+    | "manualSizing" | "expanded" | "columnsExpanded" | "indicesExpanded"
     | "foreignKeysExpanded" | "triggersExpanded" | "layer" | "elevation"
     | "color" | "upright" | "depth">;
 
@@ -597,6 +601,7 @@ const figureState = (figure: IModelFigure): FigureState => {
         height: figure.height,
         manualSizing: figure.manualSizing,
         expanded: figure.expanded,
+        columnsExpanded: figure.columnsExpanded,
         indicesExpanded: figure.indicesExpanded,
         foreignKeysExpanded: figure.foreignKeysExpanded,
         triggersExpanded: figure.triggersExpanded,
@@ -3510,34 +3515,75 @@ export class EerFigureSet implements IFigureSet {
             ? [] : [{ id: "editTable", caption: "Edit Table..." },
                 { id: "separator0" }];
 
+        // A section's heading opens and closes it too.
+        const toggles = Object.keys(SECTIONS).filter(isSectionToggle);
+        const sections = toggles.map((toggle) => {
+            return {
+                id: toggle,
+                caption: `Expand ${SECTIONS[toggle].heading}`,
+                checked: sectionOpen(figure, toggle),
+                disabled: !expanded,
+            };
+        });
+
         return [
             ...editTable,
             ...extension,
             { id: "toggleExpanded", caption: expanded ? "Collapse" : "Expand" },
             { id: "separator1" },
-            {
-                id: "toggleIndices",
-                caption: "Show Indexes",
-                checked: figure.indicesExpanded === true,
-                disabled: !expanded,
-            },
-            {
-                id: "toggleForeignKeys",
-                caption: "Show Foreign Keys",
-                checked: figure.foreignKeysExpanded === true,
-                disabled: !expanded,
-            },
-            {
-                id: "toggleTriggers",
-                caption: "Show Triggers",
-                checked: figure.triggersExpanded !== false,
-                disabled: !expanded,
-            },
+            ...sections,
             { id: "separator2" },
             stand,
             autoSize,
             ...rename,
         ];
+    }
+
+    /**
+     * A click on a card's section heading opens or closes the section.
+     *
+     * @param id The item clicked.
+     * @param probe Where.
+     */
+    public click(id: string, probe: IProbe): void {
+        const host = this.#host;
+        if (host === undefined || !this.#figures.has(id)) {
+            return;
+        }
+        const hit = this.#figureHit(probe);
+        const fold = hit?.node.figure.id === id ? hit.item?.fold : undefined;
+        if (fold !== undefined) {
+            this.#toggleSection(host, hit!.node, fold.toggle);
+        }
+    }
+
+    /**
+     * Opens a section of a figure's card, or closes it to its heading.
+     */
+    #toggleSection(host: ICanvasHost, node: IFigureNode,
+        toggle: SectionToggle): void {
+        const open = sectionOpen(node.figure, toggle);
+        this.#changeFlags(host, node, `${open ? "Collapse" : "Expand"} `
+            + `${SECTIONS[toggle].heading} of ${node.figure.name}`,
+        (figure) => { figure[toggle] = !open; });
+    }
+
+    /**
+     * Changes a figure's flags as one undoable change, saved with the
+     * diagram: its card laid out again and its lines routed again.
+     *
+     * @param host The canvas.
+     * @param node The figure.
+     * @param label What the history calls it.
+     * @param apply The change.
+     */
+    #changeFlags(host: ICanvasHost, node: IFigureNode, label: string,
+        apply: (figure: IModelFigure) => void): void {
+        host.change(label, () => {
+            apply(node.figure);
+            this.#relayout(node);
+            this.#routeOf(new Set([node]));
+        });
     }
 
     public runCommand(id: string, command: string): void {
@@ -3564,38 +3610,18 @@ export class EerFigureSet implements IFigureSet {
         }
         const name = node.figure.name;
         const change = (label: string, apply: (figure: IModelFigure) => void) => {
-            host.change(label, () => {
-                apply(node.figure);
-                this.#relayout(node);
-                this.#routeOf(new Set([node]));
-            });
+            this.#changeFlags(host, node, label, apply);
         };
+        if (isSectionToggle(command)) {
+            this.#toggleSection(host, node, command);
+
+            return;
+        }
         switch (command) {
             case "toggleExpanded": {
                 const expanded = node.figure.expanded !== false;
                 change(`${expanded ? "Collapse" : "Expand"} ${name}`,
                     (figure) => { figure.expanded = !expanded; });
-                break;
-            }
-
-            case "toggleIndices": {
-                const shown = node.figure.indicesExpanded === true;
-                change(`${shown ? "Hide" : "Show"} Indexes of ${name}`,
-                    (figure) => { figure.indicesExpanded = !shown; });
-                break;
-            }
-
-            case "toggleForeignKeys": {
-                const shown = node.figure.foreignKeysExpanded === true;
-                change(`${shown ? "Hide" : "Show"} Foreign Keys of ${name}`,
-                    (figure) => { figure.foreignKeysExpanded = !shown; });
-                break;
-            }
-
-            case "toggleTriggers": {
-                const shown = node.figure.triggersExpanded !== false;
-                change(`${shown ? "Hide" : "Show"} Triggers of ${name}`,
-                    (figure) => { figure.triggersExpanded = !shown; });
                 break;
             }
 

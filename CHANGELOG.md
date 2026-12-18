@@ -8,6 +8,15 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **Diagram sections open and close.** A click on a section's heading
+  on a table or view figure (Columns, Indexes, Foreign Keys, Triggers)
+  closes it to the heading, or opens it again; the table menu's Expand
+  Columns / Indexes / Foreign Keys / Triggers do the same. Every section
+  with at least one entry now shows its heading, with a triangle saying
+  whether it is open, so a table's Indexes and Foreign Keys show as
+  closed headings until opened. What is open is saved with the diagram,
+  so it opens as it was left, and undone like any other change.
+
 - **Pick a folder for an MSM extension.** An MSM extension's folder
   field, such as the one the bundled schema overview export writes
   into, has a Browse... button that opens a folder picker; a relative
