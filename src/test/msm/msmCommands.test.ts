@@ -216,6 +216,7 @@ const setUp = (options: ISetUp = {}): IRecorded => {
         setSchemaDiagram: answer("setSchemaDiagram", { files: [] }),
         createEmptySchemaDiagram: answer("createEmptySchemaDiagram", undefined),
         setSchemaDiagramSettings: answer("setSchemaDiagramSettings", []),
+        checkDiagramSetup: answer("checkDiagramSetup", undefined),
         removeSchemaDiagram: answer("removeSchemaDiagram", []),
         renameSchemaDiagram: answer("renameSchemaDiagram", []),
         renameSchema: answer("renameSchema", { allowed: true,

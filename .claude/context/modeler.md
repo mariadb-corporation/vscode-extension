@@ -177,10 +177,11 @@ figure sets, so the canvas knows nothing of tables or layers:
   msm's next grow), `create`'s `setup`, `set_diagram`'s `pages` refused
   where it would cut figures off, Workbench imports mapping
   `com.mysql.wb.papertype.*`. On a shell whose `msm.edit_schema_diagram`
-  lists no `setup` argument, `MsmApi` refuses `set_diagram` and a `setup`
-  on `create` with Update the MariaDB Shell; msm's own refusals of a setup
-  are shown as msm words them. Known gap: the viewer path (`applySetup`
-  plus the auto-store's `set`) makes no such shell check.
+  lists no `setup` argument, `MsmApi.checkDiagramSetup` refuses `set_diagram`, a `setup` on
+  `create`, and (called by the editor's Apply before the rename) a setup
+  for an open viewer, whose auto-store's `set` an older msm would save
+  without `pageSettings`, with Update the MariaDB Shell; msm's own
+  refusals of a setup are shown as msm words them.
 - **100% is life size** on the user's Apple Studio Display (`screen.ts`:
   218 ppi constant, divided by `devicePixelRatio`; 297 mm = 1274.5 CSS px
   at 2x).

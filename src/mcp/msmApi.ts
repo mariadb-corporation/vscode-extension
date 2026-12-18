@@ -923,6 +923,7 @@ export interface IMsmApi {
         settings?: Record<string, unknown>): Promise<void>;
     setSchemaDiagramSettings(projectPath: string, name: string,
         edit: Record<string, unknown>): Promise<string[]>;
+    checkDiagramSetup(): Promise<void>;
     removeSchemaDiagram(projectPath: string, name: string): Promise<string[]>;
     getOnlineAlterSettings(projectPath: string,
         table?: string): Promise<IMsmOnlineAlterSettings>;
@@ -2058,7 +2059,7 @@ export class MsmApi implements IMsmApi {
         settings?: Record<string, unknown>,
     ): Promise<void> {
         if (settings?.setup !== undefined) {
-            await this.#refuseWithoutSetup();
+            await this.checkDiagramSetup();
         }
         await this.#editDiagram<object>(
             msmToolArgs.createEmptySchemaDiagram(projectPath, name, settings));
@@ -2066,10 +2067,15 @@ export class MsmApi implements IMsmApi {
 
     /**
      * Refuses a Diagram Setup a shell without one would drop: `create`'s
-     * `setup` and the `set_diagram` edit came with it
-     * (mariadb-shell-plugins #225).
+     * `setup` and the `set_diagram` edit came with it, and an older msm's
+     * `set` would not keep a saved diagram's `pageSettings`
+     * (mariadb-shell-plugins #225). Called before a setup is applied in
+     * an open viewer, which saves it with `set`, too.
+     *
+     * @returns Nothing: throws, saying to update the shell, where its msm
+     *          has no Diagram Setup.
      */
-    async #refuseWithoutSetup(): Promise<void> {
+    public async checkDiagramSetup(): Promise<void> {
         if (await this.#lacks("msm.edit_schema_diagram", "setup")) {
             throw new Error("Paper and page settings need a MariaDB Shell "
                 + "whose msm has them. Update the MariaDB Shell.");
@@ -2092,7 +2098,7 @@ export class MsmApi implements IMsmApi {
         name: string,
         edit: Record<string, unknown>,
     ): Promise<string[]> {
-        await this.#refuseWithoutSetup();
+        await this.checkDiagramSetup();
 
         return this.#editedFiles(
             msmToolArgs.setSchemaDiagramSettings(projectPath, name, edit));

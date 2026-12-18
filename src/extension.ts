@@ -1871,6 +1871,12 @@ export const activate = (
 
                     return;
                 }
+                const changed = settingsDiffer(setup, data.setup);
+                if (changed) {
+                    // Before the rename, and for the viewer too, whose
+                    // auto-store an older msm would save without them.
+                    await (await msmApi()).checkDiagramSetup();
+                }
                 if (setup.name !== data.setup.name) {
                     await renameProjectDiagram(projectPath, data.setup.name,
                         setup.name);
@@ -1880,7 +1886,7 @@ export const activate = (
                 }
                 // Where the diagram's viewer is up, it takes the settings
                 // as a change the user can undo; else msm sets them.
-                if (settingsDiffer(setup, data.setup)
+                if (changed
                     && !ModelerPanel.applySetup(source, setup.name, setup)) {
                     await source.setDiagramSettings(setup.name, setup);
                     msmProjects.refreshProject(projectPath);

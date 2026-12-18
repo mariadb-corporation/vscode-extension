@@ -371,6 +371,8 @@ describe("MsmApi", () => {
         await expect(new MsmApi(old).setSchemaDiagramSettings(PROJECT, "x",
             edit)).rejects.toThrow("Paper and page settings need a MariaDB "
             + "Shell");
+        await expect(new MsmApi(old).checkDiagramSetup()).rejects.toThrow(
+            "Paper and page settings need a MariaDB Shell");
         expect(old.calls).toHaveLength(0);
 
         await new MsmApi(old).createEmptySchemaDiagram(PROJECT, "x", {});
@@ -383,6 +385,7 @@ describe("MsmApi", () => {
         await new MsmApi(current).createEmptySchemaDiagram(PROJECT, "x",
             setup);
         await new MsmApi(current).setSchemaDiagramSettings(PROJECT, "x", edit);
+        await new MsmApi(current).checkDiagramSetup();
         expect(current.calls.map((call) => {
             return call.args.setup ?? call.args.edits;
         })).toEqual([setup.setup, [edit]]);
