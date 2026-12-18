@@ -59,11 +59,35 @@ type (`FIGURE_COLORS`) where a figure has none.
 
 - **TableFigure** (the default type): header, Columns (primary key from
   the index of kind `primary`, not null from `nullable`), Indexes (an
-  unnamed one as `PRIMARY` or its columns) and Foreign Keys where
-  expanded.
+  unnamed one as `PRIMARY` or its columns), Foreign Keys and Triggers.
 - **ViewFigure**: the view icon (`schemaView.svg`, the MySQL Shell's msm
   set) and its declared columns, the only ones the outline has; Collapse /
   Expand and Auto-Size Height.
+- **A card's sections open and close** (the user's request, Workbench's
+  meaning of its flags): a table's Columns, Indexes, Foreign Keys and
+  Triggers and a view's Columns each carry a flag (`columnsExpanded`,
+  `indicesExpanded`, `foreignKeysExpanded`, `triggersExpanded`), which
+  `SECTIONS` in `tableCard.ts` maps to the heading and the default where
+  the figure has none (the columns and triggers open, the indexes and
+  foreign keys closed; `sectionOpen`); `closableSection` makes every such
+  section, its `fold` the flag and whether it is open. **Every section with at least one
+  entry shows its heading** (the user's rule), a triangle in the icon
+  column saying open (down) or closed (right); closed, it is the heading
+  alone, an empty one is left out. A click on the heading toggles it
+  (`IFigureSet.click`, which the canvas calls for a press released
+  unmoved without Shift on an unlocked diagram; `#toggleSection`), as do
+  the table menu's Expand Columns / Indexes / Foreign Keys / Triggers
+  checks (their command ids are the flags): one undoable change
+  (`#changeFlags`; `columnsExpanded` is in `FigureState` with the
+  others), saved with the diagram, so it opens as it was left. A closed section's rows take no width (`cardWidth`),
+  and in a diff view its heading carries their mark (`markOf`). msm
+  sizes cards by the same rule (`layout._card_height`, sections as
+  (members, open); mariadb-shell-plugins #223), and its `set_figure`
+  re-sizes a figure whose flag it changes; the viewer saves the height
+  it lays out with the flags, and draws from the flags, not a stored
+  height. An msm without #223 counts a closed section as nothing, so
+  its Auto Layout places tables with closed Indexes / Foreign Keys
+  headings a little too close; the cards themselves still draw right.
 - **RoutineGroupFigure**: ONE card for the group (its `name`), a row per
   routine the snapshot has, `name(param types): returns` (`routineLabel`,
   msm's `routine_label`), the routine icon (`schemaRoutine.svg`, the MySQL

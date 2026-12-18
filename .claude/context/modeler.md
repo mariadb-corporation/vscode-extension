@@ -251,7 +251,8 @@ figure sets, so the canvas knows nothing of tables or layers:
   (`mysql-shell-plugins/gui/frontend/src/modules/db-editor/DiagramDesigner`):
   header strip in the figure's colour with the table icon and name,
   columns with key / not-null / nullable icons and italic dimmed types,
-  Indexes and Foreign Keys where expanded; View (reset, grid, rulers =
+  Indexes, Foreign Keys and Triggers, each opened and closed from its
+  heading (see [`modeler-figures.md`](modeler-figures.md)); View (reset, grid, rulers =
   pages, lock, the Tools and Navigator switches) with the same icons. The
   tools (pointer, hand, zoom and Workbench's EER tools) are on a floating
   palette at the top left (see [`modeler-tools.md`](modeler-tools.md)).
@@ -343,8 +344,9 @@ shortcuts: see [modeler-view.md](modeler-view.md).
   Details' Z). Everything the canvas places (outline, handles, menu
   button, input, hit tests, drags) uses an item's own height.
 - **Menus.** A table's: Edit Table... (the table editor, see
-  [`table-editor.md`](table-editor.md); `onEditTable` → `editTable`), Collapse / Expand, Show Indexes, Show Foreign
-  Keys, Auto-Size Height, Rename Table. A layer's: Rename Layer, Select
+  [`table-editor.md`](table-editor.md); `onEditTable` → `editTable`), Collapse / Expand, Expand Columns / Indexes /
+  Foreign Keys / Triggers (a section heading's click does the same; see
+  [`modeler-figures.md`](modeler-figures.md)), Auto-Size Height, Rename Table. A layer's: Rename Layer, Select
   Tables on Layer, Fit to Tables (`fitAround`: 20 around, 26 above for the
   name). Opened by a right-click, or the hamburger an item shows while
   selected OR under the pointer (`menuBand`: the header for a table; for

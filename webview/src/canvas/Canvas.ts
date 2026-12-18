@@ -295,6 +295,8 @@ type PointerState =
         front?: boolean;
         session?: IMoveSession;
         before: unknown;
+        /** The item pressed: released unmoved, without Shift, a click. */
+        clicked?: string;
     }
     | {
         kind: "elevate";
@@ -2380,6 +2382,7 @@ export class Canvas {
                 elevation: this.#elevationOf(item),
                 front: this.#isFront() && item.frontSpan !== undefined,
                 before: set.snapshot(),
+                ...(event.shiftKey ? {} : { clicked: item.id }),
             };
         }
     };
@@ -2650,6 +2653,9 @@ export class Canvas {
                 if (pointer.session !== undefined) {
                     this.#recordSnapshot(pointer.session.finish(),
                         pointer.before);
+                } else if (pointer.clicked !== undefined) {
+                    this.#set?.click?.(pointer.clicked,
+                        this.#probe(this.#canvasPoint(event)));
                 }
                 break;
             }

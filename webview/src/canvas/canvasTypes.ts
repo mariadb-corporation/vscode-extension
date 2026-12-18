@@ -462,6 +462,16 @@ export interface IFigureSet {
      * @param probe Where.
      */
     doubleClick?(id: string, probe: IProbe): void;
+    /**
+     * An item was clicked with the pointer tool, pressed and released
+     * without moving or Shift, while the diagram is not locked: the set
+     * may act on the part of it clicked. Changes go through
+     * `ICanvasHost.change`, so they are undone as any other.
+     *
+     * @param id The item, selected by the press.
+     * @param probe Where.
+     */
+    click?(id: string, probe: IProbe): void;
     /** The view turned, or the figures rose: the lift changed. */
     viewChanged?(): void;
     /** The zoom settled: textures may be drawn again at the new scale. */

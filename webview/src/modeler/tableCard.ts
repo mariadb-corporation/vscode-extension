@@ -113,6 +113,8 @@ export interface ICardItem {
     ghost?: boolean;
     /** What a tooltip over it says. */
     tip?: string;
+    /** A closable section's heading: its flag, and whether it is open. */
+    fold?: ISectionFold;
 }
 
 /** A card's layout. */
@@ -127,13 +129,83 @@ export interface ICardLayout {
     diff?: ICardDiff;
 }
 
-/** A section of a card: a heading and its rows; an empty one is left out. */
+/**
+ * A figure's flag that opens and closes a section of its card, as
+ * Workbench keeps them: a click on the heading toggles it.
+ */
+export type SectionToggle = "columnsExpanded" | "indicesExpanded"
+    | "foreignKeysExpanded" | "triggersExpanded";
+
+/** A closable section's flag, and whether the figure has it open. */
+export interface ISectionFold {
+    toggle: SectionToggle;
+    open: boolean;
+}
+
+/**
+ * A section of a card: a heading and its rows; an empty one is left out.
+ * A closable one (`fold`, made by `closableSection`) that is closed shows
+ * its heading alone.
+ */
 export interface ICardSection {
     heading: string;
     /** What follows the heading: `reordered`. */
     note?: string;
     lines: Array<Omit<ICardItem, "rect">>;
+    fold?: ISectionFold;
 }
+
+/**
+ * The closable sections, in a table card's order: each one's heading, and
+ * whether it is open where the figure has no flag (Workbench's defaults,
+ * msm's `_table_sections`: the columns and triggers open, the indexes and
+ * foreign keys closed).
+ */
+export const SECTIONS: Readonly<Record<SectionToggle,
+    { heading: string; open: boolean }>> = {
+    columnsExpanded: { heading: "Columns", open: true },
+    indicesExpanded: { heading: "Indexes", open: false },
+    foreignKeysExpanded: { heading: "Foreign Keys", open: false },
+    triggersExpanded: { heading: "Triggers", open: true },
+};
+
+/**
+ * @param id A menu command's id.
+ *
+ * @returns Whether it opens or closes a section: its id is the flag.
+ */
+export const isSectionToggle = (id: string): id is SectionToggle => {
+    return Object.hasOwn(SECTIONS, id);
+};
+
+/**
+ * @param figure A table or view figure.
+ * @param toggle One of its sections' flags.
+ *
+ * @returns Whether the section is open.
+ */
+export const sectionOpen = (
+    figure: IModelFigure,
+    toggle: SectionToggle,
+): boolean => {
+    return figure[toggle] ?? SECTIONS[toggle].open;
+};
+
+/**
+ * @param figure The figure whose card it is.
+ * @param toggle The section's flag, which names it too.
+ * @param lines Its rows.
+ *
+ * @returns The section, open or closed as the figure has it.
+ */
+const closableSection = (figure: IModelFigure, toggle: SectionToggle,
+    lines: ICardSection["lines"]): ICardSection => {
+    return {
+        heading: SECTIONS[toggle].heading,
+        fold: { toggle, open: sectionOpen(figure, toggle) },
+        lines,
+    };
+};
 
 /** What a card shows, before it is laid out. */
 export interface ICardContent {
@@ -275,11 +347,12 @@ export const tableCardContent = (
     if (table === undefined) {
         return content;
     }
-    if (figure.columnsExpanded !== false) {
-        const primary = primaryKeyColumns(table);
-        content.sections.push({
-            heading: "Columns",
-            lines: table.columns.map((column) => {
+    // Every section is there, open or not: a closed one shows its
+    // heading, which opens it again; an empty one is left out.
+    const primary = primaryKeyColumns(table);
+    content.sections.push(
+        closableSection(figure, "columnsExpanded",
+            table.columns.map((column) => {
                 return {
                     kind: "column" as const,
                     text: column.name,
@@ -290,13 +363,9 @@ export const tableCardContent = (
                             : "nullable" as const,
                     editable,
                 };
-            }),
-        });
-    }
-    if (figure.indicesExpanded === true) {
-        content.sections.push({
-            heading: "Indexes",
-            lines: (table.indexes ?? []).map((index) => {
+            })),
+        closableSection(figure, "indicesExpanded",
+            (table.indexes ?? []).map((index) => {
                 return {
                     kind: "index" as const,
                     text: index.name ?? (index.kind === "primary"
@@ -304,28 +373,18 @@ export const tableCardContent = (
                     icon: "index" as const,
                     editable: false,
                 };
-            }),
-        });
-    }
-    if (figure.foreignKeysExpanded === true) {
-        content.sections.push({
-            heading: "Foreign Keys",
-            lines: (table.foreign_keys ?? []).map((foreignKey) => {
+            })),
+        closableSection(figure, "foreignKeysExpanded",
+            (table.foreign_keys ?? []).map((foreignKey) => {
                 return {
                     kind: "foreignKey" as const,
                     text: foreignKey.name,
                     icon: "foreignKey" as const,
                     editable: false,
                 };
-            }),
-        });
-    }
-    // Shown unless hidden, as the columns are: a table's triggers are
-    // what it does on its own.
-    if (figure.triggersExpanded !== false && triggers.length > 0) {
-        content.sections.push({
-            heading: "Triggers",
-            lines: triggers.map((trigger) => {
+            })),
+        closableSection(figure, "triggersExpanded",
+            triggers.map((trigger) => {
                 return {
                     kind: "trigger" as const,
                     text: trigger.name,
@@ -333,9 +392,8 @@ export const tableCardContent = (
                     icon: "trigger" as const,
                     editable: false,
                 };
-            }),
-        });
-    }
+            })),
+    );
 
     return content;
 };
@@ -429,18 +487,16 @@ export const viewCardContent = (
         titleEditable: false,
         sections: [],
     };
-    if (view !== undefined && figure.columnsExpanded !== false) {
-        content.sections.push({
-            heading: "Columns",
-            lines: (view.columns ?? []).map((column) => {
+    if (view !== undefined) {
+        content.sections.push(closableSection(figure, "columnsExpanded",
+            (view.columns ?? []).map((column) => {
                 return {
                     kind: "column" as const,
                     text: column,
                     icon: "nullable" as const,
                     editable: false,
                 };
-            }),
-        });
+            })));
     }
 
     return content;
@@ -593,7 +649,11 @@ export const cardWidth = (
 ): number => {
     let widest = TITLE_INSET + TITLE_ICON + CARD.gap
         + measure(content.title, "title") + TITLE_RESERVE;
+    // A closed section's rows are not shown, so take no width.
     for (const section of content.sections) {
+        if (section.fold?.open === false) {
+            continue;
+        }
         for (const line of section.lines) {
             const icon = line.icon === undefined ? 0 : CARD.iconSize + CARD.gap;
             const detail = line.detail === undefined
@@ -606,6 +666,26 @@ export const cardWidth = (
 
     return Math.min(MAX_AUTO_WIDTH,
         Math.max(MIN_AUTO_WIDTH, Math.ceil(widest / 10) * 10));
+};
+
+/**
+ * @param lines A closed section's rows.
+ *
+ * @returns The diff mark its heading carries: changed where its rows are
+ *          marked in more than one way, the rows' own mark where in one.
+ */
+const markOf = (lines: ICardSection["lines"]): { diff?: DiffMark } => {
+    let diff: DiffMark | undefined;
+    for (const line of lines) {
+        if (line.diff !== undefined && line.diff !== diff) {
+            if (diff !== undefined) {
+                return { diff: "changed" };
+            }
+            diff = line.diff;
+        }
+    }
+
+    return diff === undefined ? {} : { diff };
 };
 
 /**
@@ -645,15 +725,22 @@ export const layoutCard = (
         if (top > CARD.headerHeight + CARD.padding) {
             top += CARD.sectionGap;
         }
+        const open = section.fold?.open !== false;
         items.push({
             kind: "heading",
             rect: { left: CARD.padding, top, width: inner,
                 height: CARD.headingHeight },
             text: section.heading,
             ...(section.note === undefined ? {} : { detail: section.note }),
+            ...(section.fold === undefined ? {} : { fold: section.fold }),
+            // Closed, its heading shows that a row of it is marked.
+            ...(open ? {} : markOf(section.lines)),
             editable: false,
         });
         top += CARD.headingHeight;
+        if (!open) {
+            continue;
+        }
         for (const line of section.lines) {
             items.push({
                 ...line,
@@ -889,6 +976,32 @@ const drawBadge = (context: CanvasRenderingContext2D, diff: ICardDiff,
     return left;
 };
 
+/** The open / closed triangle's size, in diagram units. */
+const TOGGLE_SIZE = 7;
+
+/**
+ * Draws a section heading's triangle in the icon column, in the current
+ * fill: pointing down where the section is open, right where it is
+ * closed.
+ */
+const drawToggle = (context: CanvasRenderingContext2D, left: number,
+    middle: number, open: boolean): void => {
+    const half = TOGGLE_SIZE / 2;
+    const center = left + CARD.iconSize / 2;
+    context.beginPath();
+    if (open) {
+        context.moveTo(center - half, middle - half / 2);
+        context.lineTo(center + half, middle - half / 2);
+        context.lineTo(center, middle + half);
+    } else {
+        context.moveTo(center - half / 2, middle - half);
+        context.lineTo(center + half, middle);
+        context.lineTo(center - half / 2, middle + half);
+    }
+    context.closePath();
+    context.fill();
+};
+
 /**
  * Marks a row a diff view marks: its background tinted in its colour
  * with a bar at its left, a dashed outline where only the other side has
@@ -977,21 +1090,29 @@ export const drawTableCard = (
             }
 
             case "heading": {
+                // A closed section's heading carries its rows' diff mark.
+                drawRowMark(context, item, theme);
+                context.fillStyle = theme.foreground;
+                let left = rect.left;
+                if (item.fold !== undefined) {
+                    drawToggle(context, left, middle, item.fold.open);
+                    left += CARD.iconSize + CARD.gap;
+                }
+                const room = rect.left + rect.width - left;
                 context.font = `bold ${CARD.headingFontSize}px `
                     + theme.fontFamily;
-                context.fillStyle = theme.foreground;
                 const headingWidth = Math.min(
-                    context.measureText(item.text).width, rect.width);
-                drawClipped(context, item.text, rect.left, middle, rect.width);
+                    context.measureText(item.text).width, room);
+                drawClipped(context, item.text, left, middle, room);
                 // A diff view's note: the columns are reordered.
                 if (item.detail !== undefined
-                    && headingWidth + CARD.gap < rect.width) {
+                    && headingWidth + CARD.gap < room) {
                     context.font = `italic ${CARD.rowFontSize}px `
                         + theme.fontFamily;
                     context.fillStyle = theme.diffChanged;
                     drawClipped(context, item.detail,
-                        rect.left + headingWidth + CARD.gap, middle,
-                        rect.width - headingWidth - CARD.gap);
+                        left + headingWidth + CARD.gap, middle,
+                        room - headingWidth - CARD.gap);
                 }
                 break;
             }

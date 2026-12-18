@@ -92,8 +92,9 @@ and Enter moves on to a chain of column editors.
   The viewer matches each `schemaEdited` to its request by order, since
   the panel answers them one at a time.
 - **Triggers, events and sequences** (not Workbench's; the user's
-  choices): a trigger is a "Triggers" section of its table's card (shown
-  unless `triggersExpanded` is false; the table menu's Show Triggers).
+  choices): a trigger is a "Triggers" section of its table's card (open
+  unless `triggersExpanded` is false; its heading or the table menu's
+  Expand Triggers closes it).
   The Trigger tool is clicked on a table: `<table>_BEFORE_INSERT`, named
   in place in that section, then `add_trigger` (BEFORE INSERT, body
   `BEGIN\nEND`). Events are listed on an `EventGroupFigure` (`events`,
