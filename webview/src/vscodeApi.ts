@@ -35,6 +35,8 @@ import type { UtilWebviewMessage }
     from "../../src/util/utilProtocol.js";
 import type { SchemaEditorWebviewMessage }
     from "../../src/schemaEditor/schemaEditorProtocol.js";
+import type { DiagramSetupWebviewMessage }
+    from "../../src/modeler/diagramSetupProtocol.js";
 import type { TableEditorWebviewMessage }
     from "../../src/tableEditor/tableEditorProtocol.js";
 import type { WebviewMessage } from "../../src/webview/protocol.js";
@@ -82,7 +84,8 @@ export const post = <
     | MsmWebviewMessage | ExtensionWebviewMessage
     | DeploymentWebviewMessage | OverviewWebviewMessage
     | DetailsWebviewMessage | TableEditorWebviewMessage
-    | SchemaEditorWebviewMessage,
+    | SchemaEditorWebviewMessage
+    | DiagramSetupWebviewMessage,
 >(
     message: T,
 ): void => {

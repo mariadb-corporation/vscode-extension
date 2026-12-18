@@ -36,6 +36,7 @@ import {
     answerFileDialog,
     answerInput,
     answerModal,
+    clickButton,
     CONNECTION,
     contextMenu,
     DEPLOY_TIMEOUT,
@@ -47,6 +48,7 @@ import {
     FrontWebView,
     hasTreeItem,
     inDialog,
+    inEditorWebview,
     inputUp,
     inResults,
     isDialogOpen,
@@ -54,6 +56,7 @@ import {
     modalUp,
     openExplorerDialog,
     openSection,
+    pickOption,
     pickQuick,
     runCommand,
     SANDBOX_PORT,
@@ -65,6 +68,7 @@ import {
     sqlEditor,
     submitDialog,
     treeItem,
+    typeInto,
     viewAction,
     waitFor,
     waitForAction,
@@ -228,11 +232,18 @@ describe("MSM schema diagrams", () => {
             [...SCHEMA_ROW, "Tables", "customer"]));
     });
 
-    it("makes a diagram and opens it", async () => {
+    it("makes a diagram in the Diagram Setup editor and opens it", async () => {
         await menuAction(await view(), [PROJECT_ROW, "Diagrams"],
-            ["New Schema Diagram..."], inputUp,
-            "the new diagram's name asked");
-        await answerInput(DIAGRAM);
+            ["New Schema Diagram..."], async () => {
+                return await isDialogOpen("New Schema Diagram");
+            }, "the Diagram Setup editor");
+        await inEditorWebview("New Schema Diagram", "#diagram-name",
+            async (setup) => {
+                await typeInto(await setup.findWebElement(
+                    By.css("#diagram-name")), DIAGRAM);
+                await screenshot("11-diagram-setup-new");
+                await clickButton(setup, "Create");
+            });
         await waitFor(async () => {
             return (await new EditorView().getOpenEditorTitles())
                 .includes(`${DIAGRAM} (${SCHEMA})`);
@@ -317,6 +328,33 @@ describe("MSM schema diagrams", () => {
             }, "a second Auto Layout action", SERVER_TIMEOUT);
         });
         await screenshot("11-auto-layout-toolbar");
+    });
+
+    it("sets the open diagram up from the toolbar's gear", async () => {
+        await new EditorView().openEditor(`${DIAGRAM} (${SCHEMA})`);
+        const diagram = new FrontWebView();
+        await diagram.switchToFrame(SERVER_TIMEOUT);
+        try {
+            const gear = await waitFor(async () => {
+                return (await diagram.findWebElements(
+                    By.css("button[aria-label='Diagram Setup...']")))[0];
+            }, "the toolbar's gear");
+            await gear!.click();
+        } finally {
+            await diagram.switchBack();
+        }
+        await inEditorWebview(`Diagram Setup ${DIAGRAM}`, "#diagram-name",
+            async (setup) => {
+                await pickOption(setup, "paper-size", "A3");
+                await pickOption(setup, "pages-vertical", "2");
+                await screenshot("11-diagram-setup-edit");
+                await clickButton(setup, "Apply");
+            });
+        // The viewer takes it as a change, and saves it as any.
+        await waitFor(async () => {
+            return /"paper": "A3"/u.test(scriptText());
+        }, "the diagram saved on A3", SERVER_TIMEOUT);
+        await screenshot("11-diagram-setup-applied");
     });
 
     it("follows an agent changing the project while its diagram is open",

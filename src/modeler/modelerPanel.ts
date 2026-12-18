@@ -60,7 +60,7 @@ import type {
     ModelerTarget,
     ModelerWebviewMessage,
 } from "./modelerProtocol.js";
-import { DEFAULT_PAGE_SETTINGS } from "./pageSettings.js";
+import type { IDiagramSetup } from "./diagramSetup.js";
 import type { IExtensionItem } from "../msm/extensionWizard.js";
 
 /**
@@ -114,6 +114,8 @@ export interface IModelerHost {
         objects: ISchemaObjectRef[]): Promise<ISchemaObjectRef[] | undefined>;
     /** Opens a table of the shown schema in the table editor. */
     editTable?(target: ModelerTarget, table: string): void;
+    /** Opens the Diagram Setup editor of a project's diagram. */
+    diagramSetup?(target: ModelerTarget): void;
     /** The targets the installed MSM extensions have. */
     extensionTargets?(): readonly string[];
     /**
@@ -563,6 +565,11 @@ export class ModelerPanel {
                 break;
             }
 
+            case "diagramSetup": {
+                this.host.diagramSetup?.(this.source.target(message.diagram));
+                break;
+            }
+
             case "layoutDiagram": {
                 await layOutDiagram(this.source, message.diagram,
                     this.host.log);
@@ -672,7 +679,6 @@ export class ModelerPanel {
                 type: "load",
                 model,
                 source,
-                pageSettings: DEFAULT_PAGE_SETTINGS,
                 diagram: this.#diagram,
                 editable: this.source.editable,
                 target: this.source.target(this.#diagram),
@@ -1224,6 +1230,29 @@ export class ModelerPanel {
         if (panel !== undefined) {
             await panel.#load();
         }
+    }
+
+    /**
+     * Gives a diagram the settings of a Diagram Setup in the source's
+     * panel, where one is up: shown there, as one change the user can
+     * undo, which the panel saves as any.
+     *
+     * @param source Where the model comes from.
+     * @param diagram The diagram.
+     * @param setup The setup.
+     *
+     * @returns Whether a panel took it: where none is up, msm sets it.
+     */
+    public static applySetup(source: IModelSource, diagram: string,
+        setup: IDiagramSetup): boolean {
+        const panel = ModelerPanel.#open.get(source.key);
+        if (panel === undefined || !source.editable) {
+            return false;
+        }
+        panel.#post({ type: "applySetup", diagram, setup });
+        panel.#panel.reveal(panel.#panel.viewColumn, true);
+
+        return true;
     }
 
     /**

@@ -1,0 +1,131 @@
+/*
+ * Copyright (c) 2026, MariaDB plc.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License, version 2.0,
+ * as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See
+ * the GNU General Public License, version 2.0, for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software Foundation, Inc.,
+ * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
+ */
+
+/*
+ * The Diagram Setup editor's own, over the dialogs' stylesheets: the
+ * paper's fields in a row, the page counts and the sheets to pick them
+ * from.
+ */
+
+.diagram-setup .paper-row {
+    align-items: flex-start;
+    gap: 0.5rem 1.5rem;
+}
+
+.diagram-setup .paper-row select {
+    min-width: 14rem;
+}
+
+.diagram-setup .orientation {
+    gap: 1rem;
+    min-height: 26px;
+}
+
+/* A sheet in its orientation, beside its radio button. */
+.diagram-setup .sheet-icon {
+    display: inline-block;
+    border: 1px solid var(--vscode-foreground);
+    border-radius: 1px;
+    opacity: 0.8;
+}
+
+.diagram-setup .sheet-icon.portrait {
+    width: 10px;
+    height: 14px;
+}
+
+.diagram-setup .sheet-icon.landscape {
+    width: 14px;
+    height: 10px;
+}
+
+.diagram-setup .margin input {
+    width: 7rem;
+}
+
+.diagram-setup .table-figures {
+    gap: 0.5rem 1.5rem;
+}
+
+.diagram-setup .page-count select {
+    width: 5rem;
+}
+
+.diagram-setup .times {
+    align-self: flex-end;
+    padding-bottom: 0.3rem;
+    color: var(--vscode-descriptionForeground);
+}
+
+.page-picker {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+}
+
+.page-picker .sheets {
+    display: grid;
+    gap: 3px;
+    justify-content: start;
+    align-items: start;
+}
+
+.page-picker .sheet {
+    padding: 0;
+    border: 1px solid var(--vscode-editorWidget-border,
+            var(--vscode-panel-border));
+    border-radius: 1px;
+    background: var(--vscode-editor-background);
+    cursor: pointer;
+}
+
+.page-picker .sheet.marked {
+    border-color: var(--vscode-focusBorder);
+    background: var(--vscode-list-hoverBackground);
+}
+
+.page-picker .sheet.chosen {
+    border-color: var(--vscode-focusBorder);
+    background: var(--vscode-button-background);
+}
+
+/* Hovering after a choice: the choice stays, a shade lighter. */
+.page-picker .sheet.chosen:not(.marked) {
+    opacity: 0.55;
+}
+
+.page-picker .sheet.too-small {
+    cursor: not-allowed;
+    opacity: 0.35;
+    background: repeating-linear-gradient(135deg, transparent 0 3px,
+            var(--vscode-editorWidget-border, #8884) 3px 4px);
+}
+
+/* Dimmed only where too small, not as every disabled button is. */
+.page-picker .sheet:disabled {
+    cursor: not-allowed;
+    opacity: 1;
+}
+
+.page-picker .sheet.too-small:disabled {
+    opacity: 0.35;
+}
+
+.page-picker .sheet:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: 1px;
+}

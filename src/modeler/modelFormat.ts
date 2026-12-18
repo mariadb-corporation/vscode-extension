@@ -30,6 +30,7 @@
  */
 
 import type { ConnectionColor } from "../mcp/types.js";
+import type { IPageSettings } from "./pageSettings.js";
 
 /** A column of a table, as the outline writes it. */
 export interface IOutlineColumn {
@@ -369,6 +370,12 @@ export interface IModelDiagram {
     height: number;
     zoom?: number;
     /**
+     * The paper the diagram lies on (left out, or a member of it left out,
+     * the default's: `pageSettingsOf`). `width` and `height` are whole
+     * pages' printable areas of it.
+     */
+    pageSettings?: Partial<IPageSettings>;
+    /**
      * Whether table cards have an Indexes section (left out, none): the
      * viewer's own, kept by msm, which sizes cards by it.
      */
@@ -385,9 +392,62 @@ export interface IModelDiagram {
     connections: IModelConnection[];
 }
 
+/**
+ * How deep an upright card stands on the page where its `depth` says
+ * nothing: a card's thickness (msm's `UPRIGHT_DEPTH`).
+ */
+export const UPRIGHT_DEPTH = 20;
+
 /** A diagram's options for its cards' sections. */
 export type SectionOptions = Pick<IModelDiagram, "showIndexes"
     | "showForeignKeys" | "showSectionNames">;
+
+/** A diagram option over its cards' sections. */
+export type SectionOption = keyof Required<SectionOptions>;
+
+/**
+ * The diagram's options for its cards' sections, each with what it is
+ * where the diagram leaves it out, its caption in the diagram menu and
+ * the Diagram Setup, and what it does:
+ * the indexes and foreign keys hidden, the section names shown (as msm
+ * sizes the cards).
+ */
+export const SECTION_OPTIONS: Readonly<Record<SectionOption,
+    { on: boolean; caption: string; tooltip: string }>> = {
+    showIndexes: { on: false, caption: "Show Indexes",
+        tooltip: "Table figures have an Indexes section." },
+    showForeignKeys: { on: false, caption: "Show Foreign Keys",
+        tooltip: "Table figures have a Foreign Keys section." },
+    showSectionNames: { on: true, caption: "Show Section Names",
+        tooltip: "Sections are headed by their names; without, a line "
+            + "parts them and a closed section is left out." },
+};
+
+/** The section options, in the diagram menu's order. */
+export const SECTION_OPTION_NAMES = Object.keys(
+    SECTION_OPTIONS) as SectionOption[];
+
+/**
+ * @param options A diagram's options.
+ * @param option One of them.
+ *
+ * @returns Whether it is on.
+ */
+export const sectionOptionOn = (
+    options: SectionOptions,
+    option: SectionOption,
+): boolean => {
+    return options[option] ?? SECTION_OPTIONS[option].on;
+};
+
+/**
+ * @param id A menu command's id.
+ *
+ * @returns Whether it switches a diagram option: its id is the option.
+ */
+export const isSectionOption = (id: string): id is SectionOption => {
+    return Object.hasOwn(SECTION_OPTIONS, id);
+};
 
 /**
  * A schema model as the viewer shows it: the snapshot's objects and the

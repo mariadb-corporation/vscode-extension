@@ -91,6 +91,7 @@ body {
     --icon-view-grid: url("../../images/light/toolbar-view-grid.svg");
     --icon-view-reset: url("../../images/light/toolbar-view-reset.svg");
     --icon-view-lock: url("../../images/light/toolbar-view-lock.svg");
+    --icon-diagram-setup: url("../../images/light/toolbar-diagram-setup.svg");
     --icon-view-ruler: url("../../images/light/toolbar-view-ruler.svg");
     --icon-diagram-eraser: url("../../images/light/toolbar-diagram-eraser.svg");
     --icon-diagram-layer: url("../../images/light/toolbar-diagram-layer.svg");
@@ -167,6 +168,7 @@ button.toolbarText.toggled {
 .toolbarIcon.viewGrid::before { mask-image: var(--icon-view-grid); }
 .toolbarIcon.viewReset::before { mask-image: var(--icon-view-reset); }
 .toolbarIcon.viewLock::before { mask-image: var(--icon-view-lock); }
+.toolbarIcon.diagramSetup::before { mask-image: var(--icon-diagram-setup); }
 .toolbarIcon.viewRuler::before { mask-image: var(--icon-view-ruler); }
 .toolbarIcon.toolEraser::before { mask-image: var(--icon-diagram-eraser); }
 .toolbarIcon.toolLayer::before { mask-image: var(--icon-diagram-layer); }

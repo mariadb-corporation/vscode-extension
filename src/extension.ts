@@ -60,8 +60,7 @@ import {
     msmToolArgs,
 } from "./mcp/msmApi.js";
 import {
-    diagramNamed, diagramNameProblem, msmAction, msmCall, MsmCommands,
-    newDiagramName, projectContext, projectPathOf,
+    msmAction, msmCall, MsmCommands, projectContext, projectPathOf,
 } from "./msm/msmCommands.js";
 import {
     projectOfScriptFile,
@@ -340,6 +339,17 @@ import { withTable } from "./tableEditor/onlineAlter.js";
 import type { TableEditorTarget } from "./tableEditor/tableEditorProtocol.js";
 import { TableEditorPanel } from "./tableEditor/tableEditorPanel.js";
 import { SchemaEditorPanel } from "./schemaEditor/schemaEditorPanel.js";
+import { DiagramSetupPanel } from "./modeler/diagramSetupPanel.js";
+import {
+    contentExtent,
+    createArgs,
+    diagramNamed,
+    diagramNameProblem,
+    newDiagramName,
+    newDiagramSetup,
+    settingsDiffer,
+    setupOf,
+} from "./modeler/diagramSetup.js";
 import { readSchema } from "./schemaEditor/schemaReader.js";
 import { ObjectScriptCommands } from "./objectScripts/objectScriptCommands.js";
 import {
@@ -1790,6 +1800,95 @@ export const activate = (
             name, modelerHost);
     };
     /**
+     * Renames a project's diagram: through msm, then its kept view and an
+     * open viewer follow.
+     *
+     * @param projectPath The project folder.
+     * @param name The diagram's name.
+     * @param newName Its new name.
+     *
+     * @returns Once renamed.
+     */
+    const renameProjectDiagram = async (projectPath: string, name: string,
+        newName: string): Promise<void> => {
+        const source = projectDiagrams(projectPath);
+        await source.renameDiagram(name, newName);
+        await diagramViews.rename(source.key, name, newName);
+        msmProjects.refreshProject(projectPath);
+        await ModelerPanel.renamed(source, name, newName);
+    };
+    /**
+     * Opens the Diagram Setup editor: of a project's diagram, or for a new
+     * one, which it creates and opens.
+     *
+     * @param projectPath The project folder.
+     * @param diagram The diagram; left out for a new one.
+     *
+     * @returns Once the editor is open.
+     */
+    const openDiagramSetup = (
+        projectPath: string,
+        diagram?: string,
+    ): Promise<void> => {
+        const source = projectDiagrams(projectPath);
+
+        return DiagramSetupPanel.show({ projectPath, diagram }, {
+            extensionUri: context.extensionUri,
+            log,
+            read: async () => {
+                const project = path.basename(projectPath);
+                if (diagram === undefined) {
+                    const taken = await diagramNamesOf(projectPath);
+
+                    return { isNew: true, project, others: taken,
+                        setup: newDiagramSetup(newDiagramName(taken)) };
+                }
+                const [taken, document] = await Promise.all([
+                    diagramNamesOf(projectPath), source.readDiagram(diagram)]);
+                if (document === undefined) {
+                    throw new Error(`The project ${project} has no diagram `
+                        + `${diagram}.`);
+                }
+
+                return {
+                    isNew: false,
+                    project,
+                    others: taken.filter((name) => { return name !== diagram; }),
+                    setup: setupOf(document),
+                    extent: contentExtent(document),
+                };
+            },
+            apply: async (setup, data) => {
+                if (data.isNew) {
+                    await msmTool("msm.edit_schema_diagram",
+                        "Creating a schema diagram", async () => {
+                            await (await msmApi()).createEmptySchemaDiagram(
+                                projectPath, setup.name, createArgs(setup));
+                        });
+                    await diagramViews.forget(source.key, setup.name);
+                    msmProjects.refresh();
+                    openProjectDiagram(projectPath, setup.name);
+
+                    return;
+                }
+                if (setup.name !== data.setup.name) {
+                    await renameProjectDiagram(projectPath, data.setup.name,
+                        setup.name);
+                    // Renamed: an Apply tried again where the settings
+                    // fail sets up the diagram under its new name.
+                    data.setup = { ...data.setup, name: setup.name };
+                }
+                // Where the diagram's viewer is up, it takes the settings
+                // as a change the user can undo; else msm sets them.
+                if (settingsDiffer(setup, data.setup)
+                    && !ModelerPanel.applySetup(source, setup.name, setup)) {
+                    await source.setDiagramSettings(setup.name, setup);
+                    msmProjects.refreshProject(projectPath);
+                }
+            },
+        });
+    };
+    /**
      * Opens a diagram of a project: the one named, else one asked for where
      * the project has several.
      *
@@ -2396,6 +2495,14 @@ export const activate = (
             reportError(log, error, "open the REST Object dialog");
         });
     };
+    modelerHost.diagramSetup = (target) => {
+        if (target.kind === "project") {
+            openDiagramSetup(target.projectPath, target.diagram)
+                .catch((error: unknown) => {
+                    reportError(log, error, "open the Diagram Setup");
+                });
+        }
+    };
     modelerHost.editTable = (target, table) => {
         editTable(target.kind === "project"
             ? { kind: "project", projectPath: target.projectPath,
@@ -2455,33 +2562,22 @@ export const activate = (
                 try {
                     const projectPath = await projectPathOrPick(arg,
                         "New Schema Diagram in an MSM Project");
-                    if (projectPath === undefined) {
-                        return;
+                    if (projectPath !== undefined) {
+                        await openDiagramSetup(projectPath);
                     }
-                    const taken = await diagramNamesOf(projectPath);
-                    const name = (await vscode.window.showInputBox({
-                        title: "New Schema Diagram",
-                        prompt: `The new diagram's name in `
-                            + `${path.basename(projectPath)}`,
-                        value: newDiagramName(taken),
-                        validateInput: (value) => {
-                            return diagramNameProblem(taken, value);
-                        },
-                    }))?.trim();
-                    if (name === undefined) {
-                        return;
-                    }
-                    await msmTool("msm.edit_schema_diagram",
-                        "Creating a schema diagram", async () => {
-                            return (await msmApi()).createEmptySchemaDiagram(
-                                projectPath, name);
-                        });
-                    await diagramViews.forget(projectSourceKey(projectPath),
-                        name);
-                    msmProjects.refresh();
-                    openProjectDiagram(projectPath, name);
                 } catch (error) {
                     reportError(log, error, "create the schema diagram");
+                }
+            }),
+        vscode.commands.registerCommand(MSM_DIAGRAM_COMMANDS.setup,
+            async (node?: IMsmDiagramNode) => {
+                if (node?.kind !== "diagram") {
+                    return;
+                }
+                try {
+                    await openDiagramSetup(node.projectPath, node.name);
+                } catch (error) {
+                    reportError(log, error, "open the Diagram Setup");
                 }
             }),
         // Remove Referenced Schema...: what goes with it listed upfront,
@@ -2615,11 +2711,7 @@ export const activate = (
                     if (newName === undefined || newName === name) {
                         return;
                     }
-                    const source = projectDiagrams(projectPath);
-                    await source.renameDiagram(name, newName);
-                    await diagramViews.rename(source.key, name, newName);
-                    msmProjects.refreshProject(projectPath);
-                    await ModelerPanel.renamed(source, name, newName);
+                    await renameProjectDiagram(projectPath, name, newName);
                 } catch (error) {
                     reportError(log, error, "rename the schema diagram");
                 }
@@ -4210,6 +4302,7 @@ export const deactivate = async (): Promise<void> => {
     ConnectionEditorPanel.disposeCurrent();
     SandboxEditorPanel.disposeCurrent();
     SchemaEditorPanel.disposeAll();
+    DiagramSetupPanel.disposeAll();
     DeploymentWizardPanel.disposeCurrent();
     OverviewPanel.disposeCurrent();
     OverviewPagePanel.disposeAll();

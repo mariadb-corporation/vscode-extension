@@ -18,7 +18,10 @@
 import type { IDiagramView } from "../../../src/modeler/modelerProtocol.js";
 import type * as THREE from "three";
 
-import type { IRect } from "../../../src/modeler/pageSettings.js";
+import type {
+    IPageSettings,
+    IRect,
+} from "../../../src/modeler/pageSettings.js";
 import type { IIsoAngles, IPoint } from "./geometry.js";
 import type { IDiagramTheme } from "./theme.js";
 import type { IHistoryEntry, UndoStack } from "./undoStack.js";
@@ -391,6 +394,11 @@ export interface IFigureSet {
     unmount(): void;
     /** @returns The size of the content on the page: the paper fits it. */
     extent(): { width: number; height: number };
+    /**
+     * @returns The paper the content lies on. Asked again after every
+     *          change, undo and redo, as is `extent`.
+     */
+    pageSettings(): IPageSettings;
     /**
      * @param id An item's id.
      *

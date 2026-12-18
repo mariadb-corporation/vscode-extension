@@ -134,7 +134,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   there. A pick, and Edit, send `projectCommand`; the host runs it on the
   listed row only if the row offers it now. The diagram button sends
   `projectDiagram`: the project's first diagram as msm lists them, else
-  New Schema Diagram (its name asked for, as from the row). Edit and the
+  New Schema Diagram (the Diagram Setup editor, as from the row). Edit and the
   diagram are disabled on a missing project.
 - **Database Deployments**, a third section below the projects: the
   Deployments view's folders and sandboxes, walked the same way (its own

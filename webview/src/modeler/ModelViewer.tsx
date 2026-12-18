@@ -43,6 +43,7 @@ import type { DiagramItem } from "../../../src/details/objectDetails.js";
 import type { IMsmSchemaEdit } from "../../../src/mcp/msmApi.js";
 import {
     diagramDocument,
+    isSectionOption,
     type IDiagramDiff,
     type IModelDiagram,
     type ISchemaModel,
@@ -57,7 +58,7 @@ import {
     type ModelerTarget,
     type SaveState,
 } from "../../../src/modeler/modelerProtocol.js";
-import type { IPageSettings } from "../../../src/modeler/pageSettings.js";
+import type { IDiagramSetup } from "../../../src/modeler/diagramSetup.js";
 import { selectedObjectsOf } from "../../../src/msm/extensionWizard.js";
 import { otherProjectDrop } from "../../../src/msm/referenceDrop.js";
 import { Canvas, ZOOM_RANGE } from "../canvas/Canvas.js";
@@ -98,7 +99,7 @@ import { DiagramToolbar, ToolPanel } from "./DiagramToolbar.js";
 import { DiffBar } from "./DiffBar.js";
 import { EerFigureSet } from "./EerFigureSet.js";
 import { objectsOfFigures } from "./placeObjects.js";
-import { isSectionOption, svgImage, type CardIcons } from "./tableCard.js";
+import { svgImage, type CardIcons } from "./tableCard.js";
 
 /**
  * The schema model viewer: the canvas showing the model's EER diagrams as
@@ -177,7 +178,6 @@ interface ILoaded {
     model: ISchemaModel;
     set: EerFigureSet;
     source: string;
-    pageSettings: IPageSettings;
     /** Whether diagrams are saved and schema objects renamed (a project). */
     editable: boolean;
     /** Each diagram's document as last sent to be saved, by name. */
@@ -367,7 +367,12 @@ export const ModelViewer = (): JSX.Element => {
     const readyRef = useRef<string>();
     /** An item to show once its diagram is loaded (Show in Diagram). */
     const revealRef = useRef<{ diagram: string; id: string }>();
-    /** Shows the item waiting, where its diagram is loaded. */
+    /** A Diagram Setup to apply once its diagram is shown. */
+    const setupRef = useRef<{ diagram: string; setup: IDiagramSetup }>();
+    /**
+     * Shows the item waiting, and applies the Diagram Setup waiting, where
+     * its diagram is loaded.
+     */
     const revealWaiting = (): void => {
         const waiting = revealRef.current;
         // Once its diagram is loaded it is done with, shown or not (an
@@ -375,6 +380,12 @@ export const ModelViewer = (): JSX.Element => {
         if (waiting !== undefined && readyRef.current === waiting.diagram) {
             canvasRef.current?.reveal(waiting.id);
             revealRef.current = undefined;
+        }
+        const setup = setupRef.current;
+        if (setup !== undefined && readyRef.current === setup.diagram) {
+            setupRef.current = undefined;
+            // Only ever sent to a project's editable viewer.
+            loadedRef.current?.set.applySetup(setup.setup);
         }
     };
     /** Keeps the view once it settles. */
@@ -802,7 +813,6 @@ export const ModelViewer = (): JSX.Element => {
                         model: message.model,
                         set,
                         source: message.source,
-                        pageSettings: message.pageSettings,
                         editable: message.editable,
                         sent: documentsOf(message),
                         target: message.target,
@@ -855,6 +865,17 @@ export const ModelViewer = (): JSX.Element => {
                 case "revealItem": {
                     revealRef.current = { diagram: message.diagram,
                         id: message.id };
+                    if (shownRef.current !== message.diagram) {
+                        setDiagramName(message.diagram);
+                    }
+                    revealWaiting();
+                    break;
+                }
+
+                case "applySetup": {
+                    // On the diagram it is of: shown first where another is.
+                    setupRef.current = { diagram: message.diagram,
+                        setup: message.setup };
                     if (shownRef.current !== message.diagram) {
                         setDiagramName(message.diagram);
                     }
@@ -970,7 +991,7 @@ export const ModelViewer = (): JSX.Element => {
         loaded.set.show(diagram);
         // A reveal waits until the load has put the view where it goes.
         readyRef.current = undefined;
-        canvas.load(loaded.set, loaded.pageSettings, view)
+        canvas.load(loaded.set, view)
             .then(() => {
                 readyRef.current = diagram.name;
                 revealWaiting();
@@ -1250,6 +1271,17 @@ export const ModelViewer = (): JSX.Element => {
             navigatorVisible={navigatorVisible}
             onNavigatorVisible={showNavigator}
             menuOpen={sameOwner(menu?.owner, { kind: "toolbar" })}
+            // A project's diagram is set up in the Diagram Setup editor;
+            // a live schema's is not saved.
+            setup={editable && loaded?.target.kind === "project"
+                && loaded.model.diagrams[diagramIndex] !== undefined
+                ? {
+                    title: "Diagram Setup...",
+                    onOpen: () => {
+                        post({ type: "diagramSetup", diagram:
+                            loaded.model.diagrams[diagramIndex].name });
+                    },
+                } : undefined}
             onMenu={(button) => {
                 // The menu lives over the canvas host, under the toolbar.
                 const at = pointUnder(button, hostRef.current);

@@ -38,8 +38,6 @@ import {
     MSM_LIST_COMMANDS,
     MsmCommands,
     msmCall,
-    diagramNameProblem,
-    newDiagramName,
     projectContext,
 } from "../../msm/msmCommands.js";
 import { MSM_DIALOG_VIEW_TYPE } from "../../msm/msmDialogPanel.js";
@@ -217,6 +215,7 @@ const setUp = (options: ISetUp = {}): IRecorded => {
         getSchemaDiagramImage: answer("getSchemaDiagramImage", ""),
         setSchemaDiagram: answer("setSchemaDiagram", { files: [] }),
         createEmptySchemaDiagram: answer("createEmptySchemaDiagram", undefined),
+        setSchemaDiagramSettings: answer("setSchemaDiagramSettings", []),
         removeSchemaDiagram: answer("removeSchemaDiagram", []),
         renameSchemaDiagram: answer("renameSchemaDiagram", []),
         renameSchema: answer("renameSchema", { allowed: true,
@@ -386,28 +385,6 @@ const lastAction = (recorded: IRecorded): {
 const folder = (path: string): Uri => {
     return Uri.file(path);
 };
-
-describe("newDiagramName", () => {
-    it("numbers a new diagram past the names in use, in any case", () => {
-        expect(newDiagramName([])).toBe("Diagram 1");
-        expect(newDiagramName(["Main", "diagram 1", "Diagram 2"]))
-            .toBe("Diagram 3");
-    });
-
-    it("takes a name in use in another case for taken", () => {
-        expect(diagramNameProblem(["Main", "Diagram 1"], "diagram 1"))
-            .toBe("The project has a diagram diagram 1 already.");
-        expect(diagramNameProblem(["Main"], "Diagram 1")).toBeUndefined();
-        expect(diagramNameProblem(["Main"], "  ")).toBe("Enter a name.");
-        expect(diagramNameProblem(["Main"], "schema_definition"))
-            .toMatch(/schema snapshot/u);
-        expect(diagramNameProblem(["Main"], "Schema_Definition"))
-            .toMatch(/schema snapshot/u);
-        expect(diagramNameProblem(["Main"], " main ")).toBe(
-            "The project has a diagram main already.");
-        expect(diagramNameProblem(["Main"], "Overview")).toBeUndefined();
-    });
-});
 
 describe("msmCall", () => {
     it("shows a call's arguments, leaving out those not given", () => {

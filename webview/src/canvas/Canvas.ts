@@ -346,6 +346,8 @@ export class Canvas {
     readonly #frontPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1));
     readonly #frontHit = new THREE.Vector3();
     #pageSettings?: IPageSettings;
+    /** The paper and its size last drawn, as JSON: see `#setChanged`. */
+    #paperDrawn?: string;
     #pages: IRect = { left: 0, top: 0, width: 1, height: 1 };
 
     #tool: Tool = "pointer";
@@ -575,21 +577,19 @@ export class Canvas {
      * new history; the same one again (another of its diagrams, say) keeps
      * it.
      *
-     * @param set What to show.
-     * @param pageSettings The paper it lies on.
+     * @param set What to show, on the paper it answers.
      * @param view Where to look at it: as it was left. Without one, the
      *             pages are fitted into the view.
      *
      * @returns Once it is drawn.
      */
-    public async load(set: IFigureSet, pageSettings: IPageSettings,
-        view?: ICanvasView): Promise<void> {
+    public async load(set: IFigureSet, view?: ICanvasView): Promise<void> {
         if (set !== this.#set) {
             this.#history.clear();
         }
         this.#unmount();
         this.#set = set;
-        this.#pageSettings = pageSettings;
+        this.#pageSettings = set.pageSettings();
         this.#buildPaper();
         await set.mount(this.#host);
         this.#applyView();
@@ -1126,7 +1126,7 @@ export class Canvas {
                 const before = set.snapshot();
                 change();
                 this.#recordSnapshot(label, before);
-                this.#invalidate();
+                this.#setChanged();
             },
         };
     }
@@ -1148,8 +1148,8 @@ export class Canvas {
         }
         this.#history.record({
             label,
-            undo: () => { set.restore(before); this.#invalidate(); },
-            redo: () => { set.restore(after); this.#invalidate(); },
+            undo: () => { set.restore(before); this.#setChanged(); },
+            redo: () => { set.restore(after); this.#setChanged(); },
         });
     }
 
@@ -1183,9 +1183,30 @@ export class Canvas {
 
     // --- The paper ----------------------------------------------------------
 
+    /**
+     * Draws what the set changed (a change, undo or redo), the paper again
+     * where its paper or size changed: a Diagram Setup, or its undo.
+     */
+    #setChanged(): void {
+        const set = this.#set;
+        if (set !== undefined) {
+            this.#pageSettings = set.pageSettings();
+            if (this.#paperKey() !== this.#paperDrawn) {
+                this.#buildPaper();
+            }
+        }
+        this.#invalidate();
+    }
+
+    /** @returns The paper and the set's size, as JSON. */
+    #paperKey(): string {
+        return JSON.stringify([this.#pageSettings, this.#set?.extent()]);
+    }
+
     #buildPaper(): void {
         const set = this.#set;
         const settings = this.#pageSettings;
+        this.#paperDrawn = this.#paperKey();
         disposeGroup(this.#pageGroup);
         disposeGroup(this.#gridGroup);
         this.#gridSub = undefined;
