@@ -15,7 +15,6 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";
 
 import * as vscode from "vscode";
@@ -90,7 +89,7 @@ import {
 } from "../tableEditor/onlineAlter.js";
 import type { ITaskStarted, ITaskState } from "../mcp/taskApi.js";
 import type { IFollowOptions } from "../util/taskMonitor.js";
-import { pickFolder } from "../webview/dialogPanel.js";
+import { expandHome, pickFolder } from "../webview/dialogPanel.js";
 import type { IMsmOpenMessage } from "./msmProtocol.js";
 import {
     projectRelative,
@@ -1572,9 +1571,7 @@ export class MsmCommands {
         // As the plugin reads it: `~` is the home folder. A relative path
         // it resolves against its own folder, which is not known here, so
         // that is left to it.
-        const typed = values.targetPath.trim();
-        const target = /^~(?=$|[\\/])/u.test(typed)
-            ? homedir() + typed.slice(1) : typed;
+        const target = expandHome(values.targetPath.trim());
         if (!isAbsolute(target)) {
             return undefined;
         }

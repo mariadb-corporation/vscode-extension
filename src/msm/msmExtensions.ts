@@ -15,8 +15,7 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { homedir } from "node:os";
-import { isAbsolute, resolve } from "node:path";
+import { isAbsolute } from "node:path";
 
 import * as vscode from "vscode";
 
@@ -567,11 +566,8 @@ export class ExtensionWizardPanel
             case "browse": {
                 // Sent as typed or picked: msm resolves a relative one
                 // against the project folder, as the picker starts there.
-                const current = message.current.trim().replace(/^~(?=$|\/)/,
-                    homedir());
                 const path = await pickFolder("Select a Folder",
-                    current === "" || isAbsolute(current) ? current
-                        : resolve(this.host.projectPath, current));
+                    message.current, this.host.projectPath);
                 if (path !== undefined) {
                     this.post({ type: "browsed", name: message.name, path });
                 }

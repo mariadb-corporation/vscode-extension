@@ -15,8 +15,6 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { isAbsolute, resolve } from "node:path";
-
 import * as vscode from "vscode";
 
 import { errorText } from "../text.js";
@@ -126,12 +124,8 @@ export class MsmDialogPanel
             case "browse": {
                 // A linked project's folder is kept relative to the
                 // project: the picker starts where it points.
-                const base = this.spec.project?.projectPath;
-                const current = base === undefined
-                    || message.current.trim() === ""
-                    || isAbsolute(message.current) ? message.current
-                    : resolve(base, message.current);
-                const path = await pickFolder(this.spec.title, current);
+                const path = await pickFolder(this.spec.title,
+                    message.current, this.spec.project?.projectPath);
                 if (path !== undefined) {
                     this.post({ type: "browsed", field: message.field, path });
                 }

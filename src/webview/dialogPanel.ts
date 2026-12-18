@@ -15,6 +15,9 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+import { homedir } from "node:os";
+import { isAbsolute, resolve } from "node:path";
+
 import * as vscode from "vscode";
 
 import { showErrorWithLog } from "../errorMessages.js";
@@ -35,25 +38,41 @@ export interface IDialogFailure<H> {
 }
 
 /**
+ * @param path A path as typed.
+ *
+ * @returns It with a leading `~` (alone, or before a separator) as the
+ *          home folder, as the MSM plugin reads it.
+ */
+export const expandHome = (path: string): string => {
+    return /^~(?=$|[\\/])/u.test(path) ? homedir() + path.slice(1) : path;
+};
+
+/**
  * Asks for a folder with VS Code's own picker.
  *
  * @param title What the picker is for.
- * @param current Where it starts, if anywhere.
+ * @param current Where it starts, as typed, if anywhere: `~` the home
+ *                folder, a relative path the base's.
+ * @param base What a relative path is in; without one, it is not given
+ *             to the picker.
  *
  * @returns The folder picked, or undefined.
  */
 export const pickFolder = async (
     title: string,
     current = "",
+    base?: string,
 ): Promise<string | undefined> => {
+    const typed = expandHome(current.trim());
+    const start = typed === "" || isAbsolute(typed) ? typed
+        : base === undefined ? "" : resolve(base, typed);
     const picked = await vscode.window.showOpenDialog({
         title,
         canSelectFolders: true,
         canSelectFiles: false,
         canSelectMany: false,
         openLabel: "Select Folder",
-        ...(current.trim() === ""
-            ? {} : { defaultUri: vscode.Uri.file(current) }),
+        ...(start === "" ? {} : { defaultUri: vscode.Uri.file(start) }),
     });
 
     return picked?.[0]?.fsPath;
