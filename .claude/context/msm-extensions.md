@@ -162,7 +162,7 @@ shows and nobody is asked to update.
 ## Known gaps
 
 - What a run takes away (`removedBy`, `removalLine`) and the name
-  matching (`spelled`, lower-case) are worked out by the extension, not
+  matching (`spellings`, lower-case) are worked out by the extension, not
   msm: `msm.run_extension` has no `preview`. The warning is a guess for
   an extension whose output is not per object, and must follow msm's
   name rule (`_checked_objects`) if it changes. A `preview` on
