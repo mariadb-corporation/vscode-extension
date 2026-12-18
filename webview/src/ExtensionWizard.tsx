@@ -165,12 +165,12 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                     setResult(undefined);
                     setChosen((current) => {
                         // After a run the same extension stays chosen,
-                        // starting from the run just made.
+                        // starting from the run just made; on opening, the
+                        // list comes first, one extension in it too.
                         const keep = message.extensions.find((extension) => {
                             return extension.extension
                                 === current?.extension.extension;
-                        }) ?? (message.extensions.length === 1
-                            ? message.extensions[0] : undefined);
+                        });
 
                         return keep === undefined ? undefined
                             : chosenOf(keep, message);
@@ -492,23 +492,29 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                 <p class="note">
                     {`The MSM extensions offered for ${load.itemLabel}:`}
                 </p>
-                <ul>
+                <ul class="msm-extension-grid">
                     {load.extensions.map((extension) => {
                         return (
                             <li key={extension.extension}>
                                 <button
                                     type="button"
                                     class="msm-extension-entry"
+                                    data-tooltip={extension.description}
                                     disabled={busy}
                                     onClick={() => {
                                         choose(chosenOf(extension, load));
                                     }}
                                 >
-                                    <span class={`codicon codicon-${
-                                        extension.icon ?? "extensions"}`} />
-                                    <strong>{extension.caption}</strong>
-                                    <span class="field-hint">
-                                        {extension.description}
+                                    <span class={"msm-extension-picture "
+                                        + `codicon codicon-${
+                                            extension.icon ?? "extensions"}`} />
+                                    <span class="msm-extension-text">
+                                        <span class="msm-extension-caption">
+                                            {extension.caption}
+                                        </span>
+                                        <span class="msm-extension-about">
+                                            {extension.description}
+                                        </span>
                                     </span>
                                 </button>
                             </li>
@@ -638,7 +644,7 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                 <button type="button" disabled={busy} onClick={close}>
                     Close
                 </button>
-                {chosen !== undefined && load.extensions.length > 1 ? (
+                {chosen !== undefined ? (
                     <button
                         type="button"
                         disabled={busy}

@@ -91,6 +91,12 @@ const click = async (element: HTMLElement): Promise<void> => {
     });
 };
 
+/** @param index The offered extension to pick, in the list's order. */
+const pick = async (index = 0): Promise<void> => {
+    await click([...host.querySelectorAll<HTMLButtonElement>(
+        "button.msm-extension-entry")][index]!);
+};
+
 const box = (name: string): HTMLInputElement => {
     return host.querySelector<HTMLInputElement>(
         `input[name="objects.tables"][value="${name}"]`)!;
@@ -114,11 +120,19 @@ afterEach(() => {
 });
 
 describe("MSM Extension wizard", () => {
-    it("goes straight to the one extension offered, every table ticked on "
-        + "a first run, and runs on the whole selection", async () => {
+    it("lists the one extension offered first, every table ticked on a "
+        + "first run once picked, and runs on the whole selection, staying "
+        + "on it after", async () => {
         await open();
+        // The list first, one extension in it too: nothing to run yet.
+        expect(host.querySelector("h2")).toBeNull();
+        expect(() => { return button("Run"); }).toThrow();
+        expect(host.querySelector(".msm-extension-entry")?.textContent)
+            .toContain("Audit log triggers");
 
-        expect(host.textContent).toContain("Audit log triggers");
+        await pick();
+        expect(host.querySelector("h2")?.textContent)
+            .toContain("Audit log triggers");
         expect(host.textContent).toContain("Not run on shop yet.");
         expect(["orders", "customer", "staff"].map((name) => {
             return box(name).checked;
@@ -131,6 +145,13 @@ describe("MSM Extension wizard", () => {
             caption: AUDIT.caption,
             selection: { objects: { tables: ["orders", "customer", "staff"] } },
             options: { row_id_type: "UUID" } }]);
+
+        // Read again after the run: the same extension stays picked.
+        await send(LOAD);
+        expect(host.querySelector("h2")?.textContent)
+            .toContain("Audit log triggers");
+        await click(button("Back"));
+        expect(host.querySelector("h2")).toBeNull();
     });
 
     it("starts from the last run, adds the table it was opened on, and says "
@@ -141,6 +162,7 @@ describe("MSM Extension wizard", () => {
                 objects: { tables: ["orders", "customer", "gone"] },
                 object: null, diagram: null,
                 options: { row_id_type: "BIGINT" } } }] });
+        await pick();
 
         expect(host.textContent).toContain("shop changed since the last run");
         expect(["orders", "customer", "staff"].map((name) => {
@@ -174,8 +196,7 @@ describe("MSM Extension wizard", () => {
         expect(host.textContent).toContain(
             "1 MSM extension definition could not be offered");
 
-        await click([...host.querySelectorAll<HTMLButtonElement>(
-            "button.msm-extension-entry")][1]!);
+        await pick(1);
         expect(host.querySelector("h2")?.textContent).toContain("Other");
         await click(button("Back"));
         expect(host.querySelector("h2")).toBeNull();
@@ -184,6 +205,7 @@ describe("MSM Extension wizard", () => {
     it("refuses a required value left empty before anything is sent", async () => {
         await open({ extensions: [{ ...AUDIT, parameters: [{ name: "prefix",
             type: "string", required: true, caption: "Prefix" }] }] });
+        await pick();
 
         await click(button("Run"));
 
@@ -199,6 +221,7 @@ describe("MSM Extension wizard", () => {
         await open({ extensions: [onDiagram], item: { kind: "diagram",
             name: "Main", figures: ["f1"], objects: { tables: ["staff"] } },
         itemLabel: "the diagram Main (1 figure selected)" });
+        await pick();
 
         expect(["orders", "customer", "staff"].map((name) => {
             return box(name).checked;

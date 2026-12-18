@@ -142,8 +142,10 @@ shows and nobody is asked to update.
   (the last runs are per project), refuses with an information message
   where nothing is offered, and opens `ExtensionWizardPanel` (one at a
   time, `mariadb.msmExtension`, bundle `msmExtension`,
-  `vite.msmExtension.config.ts`). One extension offered: it opens on it;
-  several: a list to pick (Back returns to it). The run is an action of
+  `vite.msmExtension.config.ts`). It opens on the extensions
+  offered as large icons to pick (`.msm-extension-grid`, the Overview's
+  User Accounts look), one extension too; Back returns to the list, and
+  after a run the extension run stays picked. The run is an action of
   the General Actions (`msmAction`), then `written` (`snapshotUpdated`:
   the tree, Object Details and the viewers read the project again; not
   awaited, since the snapshot is dropped at once and the viewers' reload
