@@ -251,7 +251,8 @@ figure sets, so the canvas knows nothing of tables or layers:
   (`mysql-shell-plugins/gui/frontend/src/modules/db-editor/DiagramDesigner`):
   header strip in the figure's colour with the table icon and name,
   columns with key / not-null / nullable icons and italic dimmed types,
-  Indexes and Foreign Keys where expanded; View (reset, grid, rulers =
+  Indexes, Foreign Keys and Triggers, each opened and closed from its
+  heading (see [`modeler-figures.md`](modeler-figures.md)); View (reset, grid, rulers =
   pages, lock, the Tools and Navigator switches) with the same icons. The
   tools (pointer, hand, zoom and Workbench's EER tools) are on a floating
   palette at the top left (see [`modeler-tools.md`](modeler-tools.md)).

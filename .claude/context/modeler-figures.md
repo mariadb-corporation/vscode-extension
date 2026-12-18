@@ -82,11 +82,12 @@ type (`FIGURE_COLORS`) where a figure has none.
   others), saved with the diagram, so it opens as it was left. A closed section's rows take no width (`cardWidth`),
   and in a diff view its heading carries their mark (`markOf`). msm
   sizes cards by the same rule (`layout._card_height`, sections as
-  (members, open); agreed with the msm session 2026-12-18,
-  mariadb-shell-plugins #223), and its `set_figure` re-sizes a figure
-  whose flag it changes; the viewer saves
-  the height it lays out with the flags, and draws from the flags, not
-  a stored height.
+  (members, open); mariadb-shell-plugins #223), and its `set_figure`
+  re-sizes a figure whose flag it changes; the viewer saves the height
+  it lays out with the flags, and draws from the flags, not a stored
+  height. An msm without #223 counts a closed section as nothing, so
+  its Auto Layout places tables with closed Indexes / Foreign Keys
+  headings a little too close; the cards themselves still draw right.
 - **RoutineGroupFigure**: ONE card for the group (its `name`), a row per
   routine the snapshot has, `name(param types): returns` (`routineLabel`,
   msm's `routine_label`), the routine icon (`schemaRoutine.svg`, the MySQL
