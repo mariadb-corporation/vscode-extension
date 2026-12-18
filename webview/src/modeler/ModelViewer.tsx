@@ -98,7 +98,7 @@ import { DiagramToolbar, ToolPanel } from "./DiagramToolbar.js";
 import { DiffBar } from "./DiffBar.js";
 import { EerFigureSet } from "./EerFigureSet.js";
 import { objectsOfFigures } from "./placeObjects.js";
-import { svgImage, type CardIcons } from "./tableCard.js";
+import { isSectionOption, svgImage, type CardIcons } from "./tableCard.js";
 
 /**
  * The schema model viewer: the canvas showing the model's EER diagrams as
@@ -1260,22 +1260,28 @@ export const ModelViewer = (): JSX.Element => {
                 const extension = shown !== undefined
                     && loaded?.target.kind === "project"
                     && extensionTargetsRef.current.includes("diagram");
+                // The diagram's own options, saved with it.
+                const sections = loaded === undefined ? []
+                    : [loaded.set.sectionOptionsMenu(locked)];
                 setMenu({
                     owner: { kind: "toolbar" },
                     items: [{
                         id: "margins",
                         caption: "Show Printable Area",
                         checked: marginsVisible,
-                    }, ...(editable && shown !== undefined ? [{
+                    }, ...sections, ...(editable && shown !== undefined ? [{
                         id: "layout",
                         caption: "Auto Layout...",
-                    }] : []), ...(extension ? [{
+                    }] : []), ...(extension ? [{ id: "separatorExtension" }, {
                         id: "runExtension",
-                        caption: "Run MSM Extension...",
+                        caption: "Run MSM Diagram Extension...",
                     }] : [])],
                     x: at.x,
                     y: Math.max(0, at.y),
                     onCommand: (command) => {
+                        if (isSectionOption(command)) {
+                            loaded?.set.toggleSectionOption(command);
+                        }
                         if (command === "layout" && shown !== undefined) {
                             post({ type: "layoutDiagram", diagram: shown });
                         }

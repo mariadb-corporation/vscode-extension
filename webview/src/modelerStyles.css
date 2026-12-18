@@ -291,7 +291,8 @@ button.toolbarText.toggled {
 }
 
 .splitMenuItem:hover,
-.splitMenuItem:focus-visible {
+.splitMenuItem:focus-visible,
+.splitMenuItem.open {
     background: var(--vscode-menu-selectionBackground);
     color: var(--vscode-menu-selectionForeground);
     outline: none;
@@ -305,6 +306,13 @@ button.toolbarText.toggled {
 .splitMenuItem:disabled:hover {
     background: transparent;
     color: inherit;
+}
+
+/* An entry with a submenu: its chevron at the right. */
+.splitMenuItem.hasSubmenu::after {
+    content: "\203A";
+    margin-left: auto;
+    padding-left: 16px;
 }
 
 .splitMenuSeparator {

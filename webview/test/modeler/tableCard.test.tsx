@@ -22,6 +22,7 @@ import type {
     IOutlineSequence,
     IOutlineTable,
     ISchemaModel,
+    SectionOptions,
 } from "../../../src/modeler/modelFormat.js";
 import {
     catalogFromModel,
@@ -51,6 +52,8 @@ import {
     tableCardContent,
     TITLE_RESERVE,
     viewCardContent,
+    withSectionOptions,
+    type ICardLayout,
 } from "../../src/modeler/tableCard.js";
 
 /** A table as msm's snapshot has it: the outline's shape. */
@@ -106,11 +109,11 @@ describe("layoutTableCard", () => {
         expect(layout.items.filter((item) => {
             return item.kind === "heading";
         }).map((item) => {
-            return [item.text, item.fold?.toggle, item.fold?.open];
+            return [item.text, item.toggle];
         })).toEqual([
-            ["Columns", "columnsExpanded", true],
-            ["Indexes", "indicesExpanded", false],
-            ["Foreign Keys", "foreignKeysExpanded", false],
+            ["Columns", "columnsExpanded"],
+            ["Indexes", "indicesExpanded"],
+            ["Foreign Keys", "foreignKeysExpanded"],
         ]);
     });
 
@@ -352,7 +355,7 @@ describe("the other cards", () => {
         const items = layoutCard(tableCardContent(table, closed, false,
             triggers), closed).items;
         expect(items.find((item) => { return item.text === "Triggers"; }))
-            .toMatchObject({ kind: "heading", fold: { open: false } });
+            .toMatchObject({ kind: "heading", toggle: "triggersExpanded" });
         expect(items.some((item) => { return item.kind === "trigger"; }))
             .toBe(false);
         // None, no heading.
@@ -603,4 +606,70 @@ describe("extensionMemberOf", () => {
                 .toEqual(object);
             expect(extensionObjectOfCommand("toggleExpanded")).toBeUndefined();
         });
+});
+
+describe("a diagram's options for its cards' sections", () => {
+    // msm's examples: 3 columns, 2 indexes, 1 trigger, no figure flags.
+    const sized: IOutlineTable = {
+        name: "t",
+        columns: [
+            { name: "a", type: "INT", nullable: false },
+            { name: "b", type: "INT" },
+            { name: "c", type: "INT" },
+        ],
+        indexes: [{ name: "PRIMARY", kind: "primary", columns: ["a"] },
+            { name: "ix", kind: "index", columns: ["b"] }],
+        foreign_keys: [{ name: "fk", columns: ["c"],
+            references: { schema: null, table: "p", columns: ["id"] } }],
+    };
+    const triggers = [{ name: "t_bi", timing: "BEFORE", events: "INSERT",
+        table: "t" }];
+    const card = (options: SectionOptions, flags: Partial<IModelFigure> = {})
+        : ICardLayout => {
+        const shown = { ...figure, ...flags };
+
+        return layoutCard(withSectionOptions(tableCardContent(sized, shown,
+            false, triggers), options), shown);
+    };
+    const headings = (layout: ICardLayout): string[] => {
+        return layout.items.filter((item) => {
+            return item.kind === "heading";
+        }).map((item) => { return item.text; });
+    };
+
+    it("hides the indexes and foreign keys unless shown", () => {
+        const plain = card({});
+        expect(headings(plain)).toEqual(["Columns", "Triggers"]);
+        expect(plain.height).toBe(156);
+
+        const indexes = card({ showIndexes: true });
+        expect(headings(indexes)).toEqual(["Columns", "Indexes", "Triggers"]);
+        expect(indexes.height).toBe(178);
+        expect(headings(card({ showForeignKeys: true })))
+            .toEqual(["Columns", "Foreign Keys", "Triggers"]);
+    });
+
+    it("parts the sections by lines without names, closed ones left out",
+        () => {
+            const lines = card({ showSectionNames: false });
+            expect(headings(lines)).toEqual([]);
+            expect(lines.items.filter((item) => {
+                return item.kind === "separator";
+            })).toHaveLength(1);
+            expect(lines.height).toBe(126);
+
+            const closed = card({ showSectionNames: false },
+                { triggersExpanded: false });
+            expect(closed.items.some((item) => {
+                return item.kind === "separator" || item.kind === "trigger";
+            })).toBe(false);
+            expect(closed.height).toBe(30 + 8 + 3 * 18 + 8);
+        });
+
+    it("leaves the sections that do not close as they are", () => {
+        const routines = routineCardContent([], figure);
+
+        expect(withSectionOptions(routines, { showSectionNames: false }))
+            .toEqual(routines);
+    });
 });

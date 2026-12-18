@@ -12,10 +12,17 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   on a table or view figure (Columns, Indexes, Foreign Keys, Triggers)
   closes it to the heading, or opens it again; the table menu's Expand
   Columns / Indexes / Foreign Keys / Triggers do the same. Every section
-  with at least one entry now shows its heading, with a triangle saying
-  whether it is open, so a table's Indexes and Foreign Keys show as
-  closed headings until opened. What is open is saved with the diagram,
-  so it opens as it was left, and undone like any other change.
+  with at least one entry shows its heading. What is open is saved with
+  the diagram, so it opens as it was left, and undone like any other
+  change.
+
+- **A diagram's figure sections.** The diagram menu's Table Figure
+  Section submenu has Show Indexes and Show Foreign Keys, which add those
+  sections to its table figures; both are
+  off by default, so a diagram shows columns and triggers only. Show
+  Section Names, on by default, can be turned off: a line then parts
+  the sections, and a closed section is left out. All three are saved
+  with the diagram.
 
 - **Pick a folder for an MSM extension.** An MSM extension's folder
   field, such as the one the bundled schema overview export writes
@@ -26,8 +33,9 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   MariaDB Shell whose msm bundles them.
 
 - **MSM extensions on diagrams.** An MSM extension that works on a
-  diagram is offered by Run MSM Extension... in a project diagram's
-  toolbar menu and on its row in MSM Projects. From the diagram it runs
+  diagram is offered by Run MSM Diagram Extension... in a project
+  diagram's toolbar menu, and by Run MSM Extension... on its row in MSM
+  Projects. From the diagram it runs
   on the figures selected there, with their tables ticked in addition to
   those of its last run; the result names the diagrams it changed. Needs
   a MariaDB Shell whose MSM extensions can work on diagrams.

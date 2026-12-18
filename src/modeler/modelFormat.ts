@@ -368,10 +368,26 @@ export interface IModelDiagram {
     width: number;
     height: number;
     zoom?: number;
+    /**
+     * Whether table cards have an Indexes section (left out, none): the
+     * viewer's own, kept by msm, which sizes cards by it.
+     */
+    showIndexes?: boolean;
+    /** Whether table cards have a Foreign Keys section (left out, none). */
+    showForeignKeys?: boolean;
+    /**
+     * Whether a card's sections have headings (left out, they do). Without,
+     * a line parts them and a closed section is left out.
+     */
+    showSectionNames?: boolean;
     layers: IModelLayer[];
     figures: IModelFigure[];
     connections: IModelConnection[];
 }
+
+/** A diagram's options for its cards' sections. */
+export type SectionOptions = Pick<IModelDiagram, "showIndexes"
+    | "showForeignKeys" | "showSectionNames">;
 
 /**
  * A schema model as the viewer shows it: the snapshot's objects and the

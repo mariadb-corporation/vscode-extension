@@ -88,7 +88,12 @@ whole is [modeler.md](modeler.md).
 - **The printable areas' dashed lines are hidden by default**
   (`Canvas.marginsVisible`); the toolbar's hamburger at its right end
   (`CanvasToolbar` `onMenu`) offers "Show Printable Area", kept in the
-  webview state (`margins`).
+  webview state (`margins`), then the Table Figure Section submenu (see
+  [modeler-figures.md](modeler-figures.md)), Auto Layout... and, after a
+  separator, Run MSM Diagram Extension.... A menu entry with `items`
+  opens a submenu (`Submenu` in `CanvasMenu.tsx`, placed by the context
+  menu's `submenuPosition`, at the menu's left where the window has no
+  room at its right).
 - **Sheet edges:** the paper's outline in full, the sheets' edges where
   they overlap (inside the diagram) dotted (1.5 on, 4 off) at 30%
   (`INNER_EDGE_OPACITY`).

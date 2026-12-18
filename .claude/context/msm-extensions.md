@@ -98,7 +98,8 @@ shows and nobody is asked to update.
   only.
 - A diagram: its row in MSM Projects (`mariadbMsmDiagram`, no figures
   selected) and, on a project's diagram, the toolbar menu's Run MSM
-  Extension... where an extension targets `diagram`. The viewer posts
+  Diagram Extension... (after a separator) where an extension targets
+  `diagram`. The viewer posts
   `runExtension {kind: "diagram", name, figures, objects}`: the selected
   ids that are figures (not connections or layers), and the project's own
   objects they show by kind (`selectedObjectsOf(objectsOfFigures(...))`).
