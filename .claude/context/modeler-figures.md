@@ -70,7 +70,8 @@ type (`FIGURE_COLORS`) where a figure has none.
   `SECTIONS` in `tableCard.ts` maps to the heading and the default where
   the figure has none (the columns and triggers open, the indexes and
   foreign keys closed; `sectionOpen`); `closableSection` makes every such
-  section, its `fold` the flag and whether it is open. **Every section
+  section, its `fold` the flag and whether it is open; a heading item
+  carries the flag (`toggle`). **Every section
   with at least one entry shows its heading** (the user's rule), where
   it always stood, with no open / closed marker (the user removed the
   triangles); closed, it is the heading alone, an empty one is left
@@ -96,22 +97,25 @@ type (`FIGURE_COLORS`) where a figure has none.
   flags - by default a diagram shows columns and triggers only;
   `showSectionNames` (left out, true) false drops every closable
   section's heading: a line (`separator` item, `CARD.separatorHeight`
-  8, inset by the card's padding, in `figureBorder`) parts consecutive
-  sections, and a closed one is left out (it is opened from the table
-  menu then). `withSectionOptions` applies them to a card's content in
-  `#layoutOf`; a card without closable sections (routines, events,
-  sequences, REST objects) keeps its heading. The table menu offers
-  Expand Indexes / Foreign Keys only where the diagram shows them. Set
-  from the viewer's diagram menu, its Table Figure Section submenu (Show
-  Indexes, Show Foreign Keys, Show Section Names; not while locked) through `setSectionOptions`: one
-  undoable change laying every card out again (the snapshot keeps the
-  diagram's options). msm sizes cards by the same rule (names hidden:
-  the open non-empty sections' rows, 8 between them;
-  mariadb-shell-plugins #224) and keeps the
-  members through `set`, `edit` and reconcile; its `edit` gets a
-  `set_diagram` op for them. A diagram saved before keeps its stored
-  heights in msm until re-sized; the viewer draws from the options and
-  saves its own.
+  8, inset by the card's padding, in `figureBorder`) parts it from the
+  section above, and a closed one is left out (it is opened from the
+  table menu then). The defaults and captions are `SECTION_OPTIONS`
+  (`sectionOptionOn`), which option shows a section `SECTIONS`'
+  `shownBy` (`sectionShown`, used by the cards and the table menu's
+  Expand entries alike). `withSectionOptions` applies them to a card's
+  content in `#layoutOf`, marking each closable section it keeps
+  `unnamed` where names are hidden; sections that do not close
+  (routines, events, sequences, REST objects) keep their headings. The
+  figure set offers them as the diagram menu's Table Figure Section
+  submenu (`sectionOptionsMenu`, disabled while locked; the viewer only
+  puts it in the menu) and switches one with `toggleSectionOption`: one
+  undoable change laying the table and view cards out again (the
+  snapshot keeps the diagram's options). msm sizes cards by the same
+  rule (names hidden: the open non-empty sections' rows, 8 between
+  them; mariadb-shell-plugins #224) and keeps the members through
+  `set`, `edit` and reconcile; its `edit` gets a `set_diagram` op for
+  them. A diagram saved before keeps its stored heights in msm until
+  re-sized; the viewer draws from the options and saves its own.
 - **RoutineGroupFigure**: ONE card for the group (its `name`), a row per
   routine the snapshot has, `name(param types): returns` (`routineLabel`,
   msm's `routine_label`), the routine icon (`schemaRoutine.svg`, the MySQL

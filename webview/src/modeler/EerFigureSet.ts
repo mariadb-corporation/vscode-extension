@@ -171,8 +171,12 @@ import {
     routineCardContent,
     referencedCardContent,
     runExtensionCommand,
+    isSectionOption,
     isSectionToggle,
+    SECTION_OPTIONS,
+    sectionOptionOn,
     SECTIONS,
+    sectionShown,
     sectionOpen,
     sequenceCardContent,
     sequenceOf,
@@ -185,6 +189,7 @@ import {
     type ICardItem,
     type ICardLayout,
     type MeasureText,
+    type SectionOption,
     type SectionToggle,
     withSectionOptions,
 } from "./tableCard.js";
@@ -3409,7 +3414,8 @@ export class EerFigureSet implements IFigureSet {
         }
         for (const node of this.#figures.values()) {
             node.layer = this.#layerById(node.figure.layer);
-            if (options || changed.has(node.figure)) {
+            if (changed.has(node.figure) || (options
+                && (node.kind === "table" || node.kind === "view"))) {
                 this.#relayout(node);
             } else {
                 this.#placeFigure(node);
@@ -3419,24 +3425,57 @@ export class EerFigureSet implements IFigureSet {
     }
 
     /**
-     * Changes the diagram's options for its cards' sections, as one
-     * undoable change saved with it: every card laid out again.
+     * Switches one of the diagram's options for its cards' sections, as
+     * one undoable change saved with it.
      *
-     * @param options What changes.
+     * @param option The option.
      */
-    public setSectionOptions(options: SectionOptions): void {
+    public toggleSectionOption(option: SectionOption): void {
         const host = this.#host;
         if (host === undefined) {
             return;
         }
-        host.change("Change Figure Sections", () => {
-            Object.assign(this.#diagram, options);
-            const nodes = [...this.#figures.values()];
-            for (const node of nodes) {
+        const on = sectionOptionOn(this.#diagram, option);
+        host.change(`${on ? "Hide" : "Show"} `
+            + SECTION_OPTIONS[option].caption.replace(/^Show /, ""), () => {
+            this.#diagram[option] = !on;
+            this.#relayoutSectioned();
+        });
+    }
+
+    /**
+     * @param locked Whether the diagram is locked, which keeps them.
+     *
+     * @returns The diagram menu's Table Figure Section submenu: the
+     *          diagram's options, each run by `toggleSectionOption`.
+     */
+    public sectionOptionsMenu(locked: boolean): IMenuEntry {
+        return {
+            id: "tableFigureSection",
+            caption: "Table Figure Section",
+            items: Object.keys(SECTION_OPTIONS).filter(isSectionOption)
+                .map((option) => {
+                    return {
+                        id: option,
+                        caption: SECTION_OPTIONS[option].caption,
+                        checked: sectionOptionOn(this.#diagram, option),
+                        disabled: locked,
+                    };
+                }),
+        };
+    }
+
+    /**
+     * Lays the cards with closable sections (tables, views) out again for
+     * the diagram's options; the others do not change with them.
+     */
+    #relayoutSectioned(): void {
+        for (const node of this.#figures.values()) {
+            if (node.kind === "table" || node.kind === "view") {
                 this.#relayout(node);
             }
-            this.#routeOf(new Set(nodes));
-        });
+        }
+        this.#routeAll();
     }
 
     // --- IFigureSet: menus ------------------------------------------------
@@ -3557,12 +3596,7 @@ export class EerFigureSet implements IFigureSet {
         // A section's heading opens and closes it too.
         // The sections the diagram shows at all.
         const toggles = Object.keys(SECTIONS).filter(isSectionToggle)
-            .filter((toggle) => {
-                return (toggle !== "indicesExpanded"
-                    || this.#diagram.showIndexes === true)
-                    && (toggle !== "foreignKeysExpanded"
-                        || this.#diagram.showForeignKeys === true);
-            });
+            .filter((toggle) => { return sectionShown(this.#diagram, toggle); });
         const sections = toggles.map((toggle) => {
             return {
                 id: toggle,
@@ -3597,9 +3631,10 @@ export class EerFigureSet implements IFigureSet {
             return;
         }
         const hit = this.#figureHit(probe);
-        const fold = hit?.node.figure.id === id ? hit.item?.fold : undefined;
-        if (fold !== undefined) {
-            this.#toggleSection(host, hit!.node, fold.toggle);
+        const toggle = hit?.node.figure.id === id
+            ? hit.item?.toggle : undefined;
+        if (toggle !== undefined) {
+            this.#toggleSection(host, hit!.node, toggle);
         }
     }
 

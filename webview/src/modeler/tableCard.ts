@@ -116,8 +116,8 @@ export interface ICardItem {
     ghost?: boolean;
     /** What a tooltip over it says. */
     tip?: string;
-    /** A closable section's heading: its flag, and whether it is open. */
-    fold?: ISectionFold;
+    /** A closable section's heading: the flag a click on it toggles. */
+    toggle?: SectionToggle;
 }
 
 /** A card's layout. */
@@ -156,20 +156,81 @@ export interface ICardSection {
     note?: string;
     lines: Array<Omit<ICardItem, "rect">>;
     fold?: ISectionFold;
+    /**
+     * Drawn without its heading, a line parting it from the section
+     * above: the diagram hides section names (`withSectionOptions`).
+     */
+    unnamed?: boolean;
 }
 
+/** A diagram option over its cards' sections. */
+export type SectionOption = keyof Required<SectionOptions>;
+
 /**
- * The closable sections, in a table card's order: each one's heading, and
+ * The diagram's options for its cards' sections, each with what it is
+ * where the diagram leaves it out and its caption in the diagram menu:
+ * the indexes and foreign keys hidden, the section names shown (as msm
+ * sizes the cards).
+ */
+export const SECTION_OPTIONS: Readonly<Record<SectionOption,
+    { on: boolean; caption: string }>> = {
+    showIndexes: { on: false, caption: "Show Indexes" },
+    showForeignKeys: { on: false, caption: "Show Foreign Keys" },
+    showSectionNames: { on: true, caption: "Show Section Names" },
+};
+
+/**
+ * @param options A diagram's options.
+ * @param option One of them.
+ *
+ * @returns Whether it is on.
+ */
+export const sectionOptionOn = (
+    options: SectionOptions,
+    option: SectionOption,
+): boolean => {
+    return options[option] ?? SECTION_OPTIONS[option].on;
+};
+
+/**
+ * @param id A menu command's id.
+ *
+ * @returns Whether it switches a diagram option: its id is the option.
+ */
+export const isSectionOption = (id: string): id is SectionOption => {
+    return Object.hasOwn(SECTION_OPTIONS, id);
+};
+
+/**
+ * The closable sections, in a table card's order: each one's heading,
  * whether it is open where the figure has no flag (Workbench's defaults,
  * msm's `_table_sections`: the columns and triggers open, the indexes and
- * foreign keys closed).
+ * foreign keys closed), and the diagram option without which no card has
+ * it.
  */
 export const SECTIONS: Readonly<Record<SectionToggle,
-    { heading: string; open: boolean }>> = {
+    { heading: string; open: boolean; shownBy?: SectionOption }>> = {
     columnsExpanded: { heading: "Columns", open: true },
-    indicesExpanded: { heading: "Indexes", open: false },
-    foreignKeysExpanded: { heading: "Foreign Keys", open: false },
+    indicesExpanded: { heading: "Indexes", open: false,
+        shownBy: "showIndexes" },
+    foreignKeysExpanded: { heading: "Foreign Keys", open: false,
+        shownBy: "showForeignKeys" },
     triggersExpanded: { heading: "Triggers", open: true },
+};
+
+/**
+ * @param options A diagram's options.
+ * @param toggle A closable section's flag.
+ *
+ * @returns Whether the diagram's cards have the section at all.
+ */
+export const sectionShown = (
+    options: SectionOptions,
+    toggle: SectionToggle,
+): boolean => {
+    const option = SECTIONS[toggle].shownBy;
+
+    return option === undefined || sectionOptionOn(options, option);
 };
 
 /**
@@ -216,11 +277,6 @@ export interface ICardContent {
     icon: CardIcon;
     titleEditable: boolean;
     sections: ICardSection[];
-    /**
-     * Whether its sections are parted by lines rather than headed: the
-     * diagram hides section names (`withSectionOptions`).
-     */
-    separators?: boolean;
     /** How a diff view marks the card. */
     diff?: ICardDiff;
 }
@@ -229,38 +285,27 @@ export interface ICardContent {
  * @param content What a card shows.
  * @param options The diagram's options for its cards' sections.
  *
- * @returns What it shows on that diagram: without the Indexes and Foreign
- *          Keys sections unless the diagram shows them, and where it hides
- *          section names, without the closed sections, parted by lines.
- *          A card without closable sections is left as it is.
+ * @returns What it shows on that diagram: of its closable sections, those
+ *          the diagram shows, and where it hides section names, the open
+ *          ones only, each without its heading. Other sections stay as
+ *          they are.
  */
 export const withSectionOptions = (
     content: ICardContent,
     options: SectionOptions,
 ): ICardContent => {
-    if (!content.sections.some((section) => {
-        return section.fold !== undefined;
-    })) {
-        return content;
-    }
-    const names = options.showSectionNames !== false;
-    const sections = content.sections.filter((section) => {
-        switch (section.fold?.toggle) {
-            case "indicesExpanded": {
-                return options.showIndexes === true;
-            }
-
-            case "foreignKeysExpanded": {
-                return options.showForeignKeys === true;
-            }
-
-            default: {
-                return true;
-            }
+    const names = sectionOptionOn(options, "showSectionNames");
+    const sections: ICardSection[] = [];
+    for (const section of content.sections) {
+        const { fold } = section;
+        if (fold === undefined) {
+            sections.push(section);
+        } else if (sectionShown(options, fold.toggle) && (names || fold.open)) {
+            sections.push(names ? section : { ...section, unnamed: true });
         }
-    }).filter((section) => { return names || section.fold?.open !== false; });
+    }
 
-    return { ...content, sections, ...(names ? {} : { separators: true }) };
+    return { ...content, sections };
 };
 
 /** The narrowest a figure can be sized to. */
@@ -735,33 +780,6 @@ const markOf = (lines: ICardSection["lines"]): { diff?: DiffMark } => {
 };
 
 /**
- * Adds a section's heading to a card's items.
- *
- * @param items The items so far.
- * @param section The section.
- * @param top Where the heading goes.
- * @param width The card's inner width.
- *
- * @returns Where its rows start.
- */
-const headSection = (items: ICardItem[], section: ICardSection, top: number,
-    width: number): number => {
-    const open = section.fold?.open !== false;
-    items.push({
-        kind: "heading",
-        rect: { left: CARD.padding, top, width, height: CARD.headingHeight },
-        text: section.heading,
-        ...(section.note === undefined ? {} : { detail: section.note }),
-        ...(section.fold === undefined ? {} : { fold: section.fold }),
-        // Closed, its heading shows that a row of it is marked.
-        ...(open ? {} : markOf(section.lines)),
-        editable: false,
-    });
-
-    return top + CARD.headingHeight;
-};
-
-/**
  * Lays a card out at the figure's width (the content's, where the figure
  * has none).
  *
@@ -794,35 +812,40 @@ export const layoutCard = (
     const sections = figure.expanded === false ? [] : content.sections.filter(
         (section) => { return section.lines.length > 0; });
     const inner = width - 2 * CARD.padding;
-    for (const section of sections) {
-        if (content.separators === true) {
-            // A line between sections, none above the first; closed ones
-            // were left out.
-            if (top > CARD.headerHeight + CARD.padding) {
-                items.push({
-                    kind: "separator",
-                    rect: { left: CARD.padding, top, width: inner,
-                        height: CARD.separatorHeight },
-                    text: "",
-                    editable: false,
-                });
+    for (const [index, section] of sections.entries()) {
+        const rect = (height: number): IRect => {
+            return { left: CARD.padding, top, width: inner, height };
+        };
+        if (section.unnamed === true) {
+            // A line parts it from the section above.
+            if (index > 0) {
+                items.push({ kind: "separator", text: "", editable: false,
+                    rect: rect(CARD.separatorHeight) });
                 top += CARD.separatorHeight;
             }
         } else {
-            if (top > CARD.headerHeight + CARD.padding) {
+            if (index > 0) {
                 top += CARD.sectionGap;
             }
-            top = headSection(items, section, top, inner);
-            if (section.fold?.open === false) {
+            const open = section.fold?.open !== false;
+            items.push({
+                kind: "heading",
+                rect: rect(CARD.headingHeight),
+                text: section.heading,
+                ...(section.note === undefined ? {} : { detail: section.note }),
+                ...(section.fold === undefined
+                    ? {} : { toggle: section.fold.toggle }),
+                // Closed, its heading shows that a row of it is marked.
+                ...(open ? {} : markOf(section.lines)),
+                editable: false,
+            });
+            top += CARD.headingHeight;
+            if (!open) {
                 continue;
             }
         }
         for (const line of section.lines) {
-            items.push({
-                ...line,
-                rect: { left: CARD.padding, top, width: inner,
-                    height: CARD.rowHeight },
-            });
+            items.push({ ...line, rect: rect(CARD.rowHeight) });
             top += CARD.rowHeight;
         }
     }
@@ -886,7 +909,7 @@ const PRIMARY_KEY_ICON = 12;
 
 /**
  * Where an item's name is edited in place: the text alone, without the
- * icon in front of it or the title's collapse triangle after it.
+ * icon in front of it or the menu button's room after it.
  *
  * @param item The item.
  *

@@ -135,10 +135,10 @@ const Submenu = (props: ISubmenuProps): JSX.Element => {
 
     useLayoutEffect(() => {
         const button = owner.current;
-        const parent = button?.closest(".splitMenu");
         const element = submenu.current;
+        const parent = button?.closest(".splitMenu") ?? null;
         if (!props.open || button === null || element === null
-            || parent === null || parent === undefined) {
+            || parent === null) {
             return;
         }
         // In the window's pixels, then from the menu it opens from.

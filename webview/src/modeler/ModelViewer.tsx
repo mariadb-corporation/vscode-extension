@@ -98,7 +98,7 @@ import { DiagramToolbar, ToolPanel } from "./DiagramToolbar.js";
 import { DiffBar } from "./DiffBar.js";
 import { EerFigureSet } from "./EerFigureSet.js";
 import { objectsOfFigures } from "./placeObjects.js";
-import { svgImage, type CardIcons } from "./tableCard.js";
+import { isSectionOption, svgImage, type CardIcons } from "./tableCard.js";
 
 /**
  * The schema model viewer: the canvas showing the model's EER diagrams as
@@ -1260,25 +1260,9 @@ export const ModelViewer = (): JSX.Element => {
                 const extension = shown !== undefined
                     && loaded?.target.kind === "project"
                     && extensionTargetsRef.current.includes("diagram");
-                // The diagram's own options, saved with it; not while it
-                // is locked.
-                const diagram = loaded?.set.diagram;
-                const option = (id: "showIndexes" | "showForeignKeys"
-                    | "showSectionNames", caption: string, checked: boolean) => {
-                    return { id, caption, checked, disabled: locked };
-                };
-                const sections = diagram === undefined ? [] : [{
-                    id: "tableFigureSection",
-                    caption: "Table Figure Section",
-                    items: [
-                        option("showIndexes", "Show Indexes",
-                            diagram.showIndexes === true),
-                        option("showForeignKeys", "Show Foreign Keys",
-                            diagram.showForeignKeys === true),
-                        option("showSectionNames", "Show Section Names",
-                            diagram.showSectionNames !== false),
-                    ],
-                }];
+                // The diagram's own options, saved with it.
+                const sections = loaded === undefined ? []
+                    : [loaded.set.sectionOptionsMenu(locked)];
                 setMenu({
                     owner: { kind: "toolbar" },
                     items: [{
@@ -1295,14 +1279,8 @@ export const ModelViewer = (): JSX.Element => {
                     x: at.x,
                     y: Math.max(0, at.y),
                     onCommand: (command) => {
-                        if (diagram !== undefined && (command === "showIndexes"
-                            || command === "showForeignKeys"
-                            || command === "showSectionNames")) {
-                            loaded?.set.setSectionOptions({
-                                [command]: command === "showSectionNames"
-                                    ? diagram.showSectionNames === false
-                                    : diagram[command] !== true,
-                            });
+                        if (isSectionOption(command)) {
+                            loaded?.set.toggleSectionOption(command);
                         }
                         if (command === "layout" && shown !== undefined) {
                             post({ type: "layoutDiagram", diagram: shown });

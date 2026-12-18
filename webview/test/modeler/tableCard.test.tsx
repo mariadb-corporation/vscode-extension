@@ -109,11 +109,11 @@ describe("layoutTableCard", () => {
         expect(layout.items.filter((item) => {
             return item.kind === "heading";
         }).map((item) => {
-            return [item.text, item.fold?.toggle, item.fold?.open];
+            return [item.text, item.toggle];
         })).toEqual([
-            ["Columns", "columnsExpanded", true],
-            ["Indexes", "indicesExpanded", false],
-            ["Foreign Keys", "foreignKeysExpanded", false],
+            ["Columns", "columnsExpanded"],
+            ["Indexes", "indicesExpanded"],
+            ["Foreign Keys", "foreignKeysExpanded"],
         ]);
     });
 
@@ -355,7 +355,7 @@ describe("the other cards", () => {
         const items = layoutCard(tableCardContent(table, closed, false,
             triggers), closed).items;
         expect(items.find((item) => { return item.text === "Triggers"; }))
-            .toMatchObject({ kind: "heading", fold: { open: false } });
+            .toMatchObject({ kind: "heading", toggle: "triggersExpanded" });
         expect(items.some((item) => { return item.kind === "trigger"; }))
             .toBe(false);
         // None, no heading.
@@ -666,10 +666,10 @@ describe("a diagram's options for its cards' sections", () => {
             expect(closed.height).toBe(30 + 8 + 3 * 18 + 8);
         });
 
-    it("leaves a card without closable sections as it is", () => {
+    it("leaves the sections that do not close as they are", () => {
         const routines = routineCardContent([], figure);
 
         expect(withSectionOptions(routines, { showSectionNames: false }))
-            .toBe(routines);
+            .toEqual(routines);
     });
 });
