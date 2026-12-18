@@ -412,7 +412,9 @@ const parsed = (
         }
 
         default: {
-            return { value: text };
+            // A folder is sent as the picker read it: msm does not trim it.
+            return { value: parameter.input === "directory" ? text.trim()
+                : text };
         }
     }
 };
