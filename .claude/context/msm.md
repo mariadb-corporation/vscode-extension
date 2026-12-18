@@ -331,7 +331,9 @@ first four with input boxes one after another; Deploy is new.
   went**: a script that failed partway may have made the schema already,
   or a backup been loaded back.
 - The `~` of a typed target folder is the home folder, as the plugin reads
-  it; a relative one is the server's to resolve, so it is not checked.
+  it (`expandHome` in `src/webview/dialogPanel.ts`, which `pickFolder`
+  also applies where Browse starts); a relative one is the server's to
+  resolve, so it is not checked.
   Versions with leading zeros are refused: the plugin names a release's
   files by the version text. A
   failure ends the group failed, brings the panel up on it

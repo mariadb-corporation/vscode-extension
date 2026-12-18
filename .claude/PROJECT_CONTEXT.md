@@ -44,7 +44,7 @@ extension grows.
 | `tools/syncAiSkills.mts` | `sync:skills`, run by `build`: fetches the pinned ai-plugins release into `skills/` and matches `contributes.chatSkills` to it. |
 | `tools/grammar.mts` | `grammar:sync` reads the word lists out of the mariadb-server and mariadb-shell checkouts; `grammar:build` makes the grammar from the template. |
 | `language-configuration.json` | Comments, brackets and auto-closing pairs of the MariaDB SQL language. |
-| `src/webview/` | The result view host, its message protocol and the edit-collection logic; a maximized result set's editor tab (`maximizedResult.ts`); grid values as files - saved / loaded (`valueFiles.ts`) and opened in editors (`valueDocuments.ts`); what every webview shares - the HTML, CSP and options (`html.ts`), the hold-until-`ready` queue (`readyQueue.ts`), the dialogs' common messages (`dialogProtocol.ts`), and `DialogPanel` (`dialogPanel.ts`), the base of every dialog's panel - the webview, the guarded post, dispose, and `runBusy`: the progress bar, closing once done, a failure in the dialog or as a notification once it was closed - with `pickFolder`. |
+| `src/webview/` | The result view host, its message protocol and the edit-collection logic; a maximized result set's editor tab (`maximizedResult.ts`); grid values as files - saved / loaded (`valueFiles.ts`) and opened in editors (`valueDocuments.ts`); what every webview shares - the HTML, CSP and options (`html.ts`), the hold-until-`ready` queue (`readyQueue.ts`), the dialogs' common messages (`dialogProtocol.ts`), and `DialogPanel` (`dialogPanel.ts`), the base of every dialog's panel - the webview, the guarded post, dispose, and `runBusy`: the progress bar, closing once done, a failure in the dialog or as a notification once it was closed - with `pickFolder` (it starts where a typed value points: `~` the home folder via `expandHome`, a relative path in a given base). |
 | `webview/src/` | The Preact frontends: the result view, the connection editor, New Sandbox, the New Deployment wizard, the MariaDB Overview, the Dump and Load dialog, the MRS dialogs, the MSM dialogs, the table editor, the schema editor and the schema model viewer. |
 | `webview/src/canvas/` | The three.js canvas: 2D / 3D views, paper and grid, selection, moves, undo, the Navigator - generic, showing a figure set (see [`context/modeler.md`](context/modeler.md), [`context/modeler-view.md`](context/modeler-view.md)). |
 | `webview/src/modeler/` | The EER diagram as a figure set of the canvas (table, view, routine group, REST object, note and image figures, layers, connections), and the model viewer. |
@@ -158,7 +158,8 @@ change belongs to up to date, and this table with it.
 - MSM extensions need a shell with mariadb-shell #239 (`msm=` on
   `@plugin_function`) and mariadb-shell-plugins #216; an older one lists
   none, so no Run MSM Extension... shows. Running one on a diagram needs
-  mariadb-shell-plugins #221 too (see
+  mariadb-shell-plugins #221 too, and the `msmCoreExt` extensions with
+  their folder fields need msm's `msm_core_extensions_plugin` (see
   [`context/msm-extensions.md`](context/msm-extensions.md)).
 - The result grid edits every value as text; there is no type-aware editor
   (date picker, BLOB viewer) yet. Its cell menu has Save / Load Value and

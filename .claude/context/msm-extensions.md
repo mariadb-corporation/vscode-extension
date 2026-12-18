@@ -134,10 +134,12 @@ shows and nobody is asked to update.
   number inputs, `object` / `array` / `any` JSON text, else text; a
   parameter with `input: "directory"` (`listExtensions` reads any other
   value as null) is text with Browse...: the page posts `browse {name,
-  current}`, the panel opens `pickFolder` where the value points (`~`
-  expanded, a relative one in the project folder) and answers `browsed
-  {name, path}`. The value is sent as typed or picked; msm resolves a
-  relative one against the project folder and creates it if missing.
+  current}`, the panel calls `pickFolder(title, current, projectPath)`,
+  which starts where the value points (`expandHome`, a relative one in
+  the project folder), and answers `browsed {name, path}`. The value is
+  sent as typed or picked, trimmed (`parsed`: msm does not trim it); msm
+  resolves a relative one against the project folder and creates it if
+  missing.
   Fields are pre-filled from `last_run.options`, else `default`. `required` refuses
   an empty value; an optional left empty is left out (never null).
 - A required boolean starts as false (a checkbox always has a value). A
