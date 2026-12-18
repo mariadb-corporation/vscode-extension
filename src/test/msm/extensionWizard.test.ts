@@ -35,7 +35,7 @@ import {
 
 /** The bundled audit log, as msm.list_extensions describes it. */
 const AUDIT: IMsmExtension = {
-    extension: "msmAuditLog.generateTriggers",
+    extension: "msmCoreExt.generateAuditLogTriggers",
     caption: "Audit log triggers",
     description: "Writes triggers that log every change.",
     icon: "history",
@@ -162,6 +162,14 @@ describe("MSM Extension wizard", () => {
 
         expect(optionsOf(AUDIT, { row_id_type: "BIGINT", file_name: "" }))
             .toEqual({ options: { row_id_type: "BIGINT" } });
+
+        // A folder is sent trimmed, where the picker started; text as typed.
+        const folder: IMsmExtension = { ...AUDIT, parameters: [
+            { name: "directory", type: "string", required: false,
+                input: "directory" },
+            { name: "prefix", type: "string", required: false }] };
+        expect(optionsOf(folder, { directory: " docs ", prefix: " a " }))
+            .toEqual({ options: { directory: "docs", prefix: " a " } });
     });
 
     it("refuses a required value left empty and values of the wrong type", () => {

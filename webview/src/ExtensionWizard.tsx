@@ -155,6 +155,17 @@ export const ExtensionWizard = (): preact.JSX.Element => {
     const [problem, setProblem] = useState<IExtensionProblem>();
     const [result, setResult] = useState<IRunResult>();
 
+    /**
+     * @param name A parameter of the chosen extension.
+     * @param value Its value now.
+     */
+    const setValue = (name: string, value: string): void => {
+        setChosen((current) => {
+            return current === undefined ? undefined
+                : { ...current, values: { ...current.values, [name]: value } };
+        });
+    };
+
     useEffect(() => {
         const onMessage = (event: MessageEvent<ExtensionHostMessage>) => {
             const message = event.data;
@@ -190,6 +201,11 @@ export const ExtensionWizard = (): preact.JSX.Element => {
 
                 case "result": {
                     setResult(message);
+                    break;
+                }
+
+                case "browsed": {
+                    setValue(message.name, message.path);
                     break;
                 }
 
@@ -252,13 +268,6 @@ export const ExtensionWizard = (): preact.JSX.Element => {
             ...(removal === undefined ? {} : { removal }) });
     };
 
-    const setValue = (name: string, value: string): void => {
-        setChosen((current) => {
-            return current === undefined ? undefined
-                : { ...current, values: { ...current.values, [name]: value } };
-        });
-    };
-
     const select = (
         update: (selection: IChosen["selection"]) => IChosen["selection"],
     ): void => {
@@ -276,6 +285,21 @@ export const ExtensionWizard = (): preact.JSX.Element => {
         const caption = parameter.caption ?? parameter.name;
         const invalid = problem?.field === parameter.name;
         const choices = parameter.choices ?? [];
+        const text = (
+            <input
+                type={parameter.type === "integer"
+                    || parameter.type === "number" ? "number" : "text"}
+                name={parameter.name}
+                class={invalid ? "invalid" : undefined}
+                value={value}
+                spellcheck={false}
+                placeholder={isJson(parameter) ? "JSON" : undefined}
+                disabled={busy}
+                onInput={(event) => {
+                    setValue(parameter.name, event.currentTarget.value);
+                }}
+            />
+        );
         if (parameter.type === "boolean" && choices.length === 0) {
             return (
                 <label key={parameter.name} class="checkbox"
@@ -322,21 +346,23 @@ export const ExtensionWizard = (): preact.JSX.Element => {
                             );
                         })}
                     </select>
-                ) : (
-                    <input
-                        type={parameter.type === "integer"
-                            || parameter.type === "number" ? "number" : "text"}
-                        name={parameter.name}
-                        class={invalid ? "invalid" : undefined}
-                        value={value}
-                        spellcheck={false}
-                        placeholder={isJson(parameter) ? "JSON" : undefined}
-                        disabled={busy}
-                        onInput={(event) => {
-                            setValue(parameter.name, event.currentTarget.value);
-                        }}
-                    />
-                )}
+                ) : parameter.input === "directory" ? (
+                    // A folder: typed, or picked; a relative one is the
+                    // project folder's.
+                    <div class="row path-row">
+                        {text}
+                        <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                                post<ExtensionWebviewMessage>({ type: "browse",
+                                    name: parameter.name, current: value });
+                            }}
+                        >
+                            Browse...
+                        </button>
+                    </div>
+                ) : text}
             </Field>
         );
     };

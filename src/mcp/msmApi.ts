@@ -425,6 +425,12 @@ export interface IMsmExtensionParameter {
     caption?: string;
     /** The values to choose from, if any. */
     choices?: unknown[] | null;
+    /**
+     * How the value is entered: `directory`, a folder path, with a picker
+     * (a relative one is the project folder's); null, as its type says.
+     * A value this side does not know reads as null.
+     */
+    input?: "directory" | null;
 }
 
 /**
@@ -1729,7 +1735,10 @@ export class MsmApi implements IMsmApi {
                 objects: extension.objects ?? null,
                 object: extension.object ?? null,
                 diagram: extension.diagram ?? null,
-                parameters: extension.parameters ?? [],
+                parameters: (extension.parameters ?? []).map((parameter) => {
+                    return { ...parameter, input: parameter.input
+                        === "directory" ? "directory" : null };
+                }),
                 last_run: extension.last_run === undefined
                     || extension.last_run === null ? null
                     : { ...extension.last_run,

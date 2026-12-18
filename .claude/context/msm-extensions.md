@@ -6,9 +6,12 @@ view is [`msm.md`](msm.md), the diagram viewer [`modeler.md`](modeler.md).
 ## What it is
 
 An MSM extension is a MariaDB Shell plugin function declared with `msm=`
-on `@plugin_function`, which works on a schema project (the bundled one:
-`msmAuditLog.generateTriggers`, audit log triggers for a selection of
-tables). The contract is mariadb-shell-plugins
+on `@plugin_function`, which works on a schema project. msm bundles
+`msm_core_extensions_plugin` (class `msmCoreExt`):
+`msmCoreExt.generateAuditLogTriggers` (audit log triggers for a selection
+of tables), `msmCoreExt.exportSchemaOverview` (a Markdown or HTML overview
+written into a folder outside the project, listed in the run's `files`)
+and `msmCoreExt.colorFigures` (colors a diagram's selected figures). The contract is mariadb-shell-plugins
 `msm_plugin/docs/extensions.md` and `msm_plugin/docs/plans/extensions.md`
 § "Contract for the wizard". Needs a shell with mariadb-shell #239 and
 mariadb-shell-plugins #216; an older shell lists nothing, so no button
@@ -128,8 +131,16 @@ shows and nobody is asked to update.
   what the last run generated for them.") and, where there is any, asked
   again in a modal before the run. An empty list is valid.
 - Fields: `choices` a dropdown, `boolean` a checkbox, `integer` / `number`
-  number inputs, `object` / `array` / `any` JSON text, else text;
-  pre-filled from `last_run.options`, else `default`. `required` refuses
+  number inputs, `object` / `array` / `any` JSON text, else text; a
+  parameter with `input: "directory"` (`listExtensions` reads any other
+  value as null) is text with Browse...: the page posts `browse {name,
+  current}`, the panel calls `pickFolder(title, current, projectPath)`,
+  which starts where the value points (`expandHome`, a relative one in
+  the project folder), and answers `browsed {name, path}`. The value is
+  sent as typed or picked, trimmed (`parsed`: msm does not trim it); msm
+  resolves a relative one against the project folder and creates it if
+  missing.
+  Fields are pre-filled from `last_run.options`, else `default`. `required` refuses
   an empty value; an optional left empty is left out (never null).
 - A required boolean starts as false (a checkbox always has a value). A
   required dropdown with no value shows an empty choice, not its first

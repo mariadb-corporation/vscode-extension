@@ -29,7 +29,7 @@ import {
     schemaDefinitionOf,
 } from "../modeler/modelFormat.js";
 import type { ActionPutter } from "../restd/actionGroup.js";
-import { DialogPanel } from "../webview/dialogPanel.js";
+import { DialogPanel, pickFolder } from "../webview/dialogPanel.js";
 import { buildWebviewHtml } from "../webview/html.js";
 import type {
     ExtensionHostMessage,
@@ -343,6 +343,7 @@ export class MsmExtensions implements vscode.Disposable {
                 return this.#run(target.projectPath, schema, message);
             },
             log: this.host.log,
+            projectPath: target.projectPath,
         });
     }
 
@@ -498,6 +499,8 @@ interface IExtensionWizardHost {
         Promise<{ run: IMsmExtensionRun; files: IExtensionFile[] }
             | undefined>;
     log(message: string): void;
+    /** The project folder: a relative folder path is its. */
+    projectPath: string;
 }
 
 export const MSM_EXTENSION_VIEW_TYPE = "mariadb.msmExtension";
@@ -557,6 +560,17 @@ export class ExtensionWizardPanel
 
             case "run": {
                 await this.#run(message);
+                break;
+            }
+
+            case "browse": {
+                // Sent as typed or picked: msm resolves a relative one
+                // against the project folder, as the picker starts there.
+                const path = await pickFolder("Select a Folder",
+                    message.current, this.host.projectPath);
+                if (path !== undefined) {
+                    this.post({ type: "browsed", name: message.name, path });
+                }
                 break;
             }
 

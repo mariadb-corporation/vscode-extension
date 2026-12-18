@@ -8,6 +8,14 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **Pick a folder for an MSM extension.** An MSM extension's folder
+  field, such as the one the bundled schema overview export writes
+  into, has a Browse... button that opens a folder picker; a relative
+  path is the project folder's. The bundled extensions are now MSM's
+  core extensions: the audit log triggers, a schema overview export to
+  Markdown or HTML, and coloring a diagram's selected figures. Needs a
+  MariaDB Shell whose msm bundles them.
+
 - **MSM extensions on diagrams.** An MSM extension that works on a
   diagram is offered by Run MSM Extension... in a project diagram's
   toolbar menu and on its row in MSM Projects. From the diagram it runs

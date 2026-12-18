@@ -24,9 +24,11 @@ import { MsmApi, type IMsmExtension } from "../../mcp/msmApi.js";
 import type { IMcpConnection } from "../../mcp/session.js";
 import {
     diagramOf,
+    initialOptions,
     initialSelection,
     namesOf,
     offeredFor,
+    optionsOf,
     removalLine,
     removedBy,
     selectedObjectsOf,
@@ -54,13 +56,15 @@ import { addToSection140, makeShellHome } from "./shellHome.js";
  * a mariadb-shell-plugins checkout (MARIADB_SHELL_PLUGINS, else the one
  * next to this repository); an inherited MARIADB_SHELL_PLUGINS_PATH is
  * searched after them. The diagram test adds a plugin of its own there,
- * and needs a mariadb-shell-plugins with the `diagram` target.
+ * and needs a mariadb-shell-plugins with the `diagram` target; the schema
+ * overview, one with msm's core extensions (mariadb-shell-plugins #222).
  */
 
 const shell = process.env.MARIADB_SHELL_E2E;
 const lspBinary = process.env.MARIADB_LSP;
 
-const AUDIT = "msmAuditLog.generateTriggers";
+const AUDIT = "msmCoreExt.generateAuditLogTriggers";
+const OVERVIEW = "msmCoreExt.exportSchemaOverview";
 
 const TABLES = `
 CREATE TABLE IF NOT EXISTS \`orders\` (\`order_id\` INT PRIMARY KEY,
@@ -160,6 +164,59 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
             const text = readFileSync(generated!, "utf8");
             expect(text).toContain("orders");
             expect(text).not.toMatch(/ON `?customer`?/u);
+        }, 180_000);
+
+        it("exports the schema overview into a folder typed relative to the "
+            + "project, or picked outside it, and keeps the folder as typed",
+        async () => {
+            const { extensions } = await msm.listExtensions(shop);
+            const overview = extensions.find((entry) => {
+                return entry.extension === OVERVIEW;
+            })!;
+            expect(overview).toBeDefined();
+            expect(offeredFor([overview], "schema")).toHaveLength(1);
+            const directory = overview.parameters.find((parameter) => {
+                return parameter.name === "directory";
+            });
+            expect(directory).toMatchObject({ required: true,
+                input: "directory" });
+
+            const names = namesOf({ tables: [{ name: "orders" },
+                { name: "customer" }] } as never);
+            const start = initialSelection(overview, names, { kind: "schema" });
+            const selection = selectionOf(overview, start.selection,
+                undefined) as { objects: Record<string, string[]> };
+            expect(selection.objects.tables).toEqual(["orders", "customer"]);
+
+            // Typed relative, with a blank around it: sent trimmed, and
+            // msm takes it from the project folder.
+            const typed = optionsOf(overview, { ...initialOptions(overview),
+                directory: " docs/overview " });
+            expect(typed).toEqual({ options: expect.objectContaining(
+                { directory: "docs/overview" }) as unknown });
+            const run = await msm.runExtension(OVERVIEW, shop, selection,
+                (typed as { options: Record<string, unknown> }).options);
+            const written = join(shop, "docs", "overview", "shop_overview.md");
+            expect(run.files).toContain(written);
+            expect(readFileSync(written, "utf8")).toContain("customer");
+
+            // The wizard starts from the folder as it was typed.
+            const { extensions: after } = await msm.listExtensions(shop);
+            const ran = after.find((entry) => {
+                return entry.extension === OVERVIEW;
+            })!;
+            expect(initialOptions(ran).directory).toBe("docs/overview");
+
+            // Picked outside the project, as HTML.
+            const outside = join(home, "exported");
+            const html = await msm.runExtension(OVERVIEW, shop, selection,
+                { directory: outside, format: "html" });
+            expect(html.files).toContain(join(outside, "shop_overview.html"));
+
+            // A blank folder is the wizard's to refuse before any run.
+            expect(optionsOf(overview, { ...initialOptions(overview),
+                directory: "  " })).toEqual({ problem: { field: "directory",
+                message: "Directory needs a value." } });
         }, 180_000);
     });
 
