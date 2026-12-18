@@ -100,10 +100,11 @@ shows and nobody is asked to update.
   ids that are figures (not connections or layers), and the project's own
   objects they show by kind (`selectedObjectsOf(objectsOfFigures(...))`).
   The whole project's panel reloads after a run anyway, so the answer's
-  `diagrams` is only listed in the result. After a run that names the
-  wizard's diagram, `MsmExtensions.open` reads that diagram again and
-  keeps only the figures it still has (`#figuresLeft`), so Run again
-  sends no deleted figure.
+  `diagrams` is only listed in the result. Every wizard load (`#load`,
+  through `#current`) reads a diagram item's diagram, which brings the
+  snapshot along, and keeps only the selected figures it still has
+  (`diagramDocumentOf`), so Run again after a run that deleted some
+  sends none of them.
 
 ## The wizard
 

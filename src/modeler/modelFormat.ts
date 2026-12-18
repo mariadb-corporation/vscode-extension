@@ -964,6 +964,26 @@ export const schemaDefinitionOf = (
 };
 
 /**
+ * @param rows The rows of a `msm_schema_diagrams` view.
+ * @param name A diagram's name.
+ *
+ * @returns The diagram's document (`msm-diagram/1`), where the rows have
+ *          it: never the snapshot's row, which may share the name.
+ * @throws If its document is not a JSON object.
+ */
+export const diagramDocumentOf = (
+    rows: readonly IDiagramRow[],
+    name: string,
+): IDiagramDocument | undefined => {
+    const row = rows.find((entry) => {
+        return entry.format === DIAGRAM_FORMAT && entry.name === name;
+    });
+
+    return row === undefined ? undefined
+        : { ...documentOf(row) as unknown as IDiagramDocument, name };
+};
+
+/**
  * Puts a schema model together out of the rows of its `msm_schema_diagrams`
  * view: its schema's objects - the snapshot (`msm-schema/1`) of an msm
  * project, or the catalog (`msm-catalog/1`) of a deployed server, the

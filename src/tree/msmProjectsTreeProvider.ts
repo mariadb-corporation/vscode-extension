@@ -47,8 +47,7 @@ import {
     type IObjectRowPlace,
 } from "../msm/projectDiffs.js";
 import {
-    DIAGRAM_FORMAT,
-    documentOf,
+    diagramDocumentOf,
     referencedSchemaOf,
     schemaDefinitionOf,
     type IDiagramDocument,
@@ -1038,14 +1037,7 @@ export class MsmProjectsTreeProvider
                     this.#snapshots.set(projectPath,
                         Promise.resolve(schemaDefinitionOf(rows)));
                 }
-                const row = rows.find((entry) => {
-                    return entry.format === DIAGRAM_FORMAT
-                        && entry.name === name;
-                });
-
-                return row === undefined ? undefined : {
-                    ...documentOf(row) as unknown as IDiagramDocument,
-                    name };
+                return diagramDocumentOf(rows, name);
             });
     }
 

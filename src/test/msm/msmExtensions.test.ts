@@ -267,8 +267,8 @@ describe("MSM extensions", () => {
 
     it("opens the wizard on a diagram, with its selected figures and their "
         + "objects", async () => {
-        const { extensions } = setUp({ list: { extensions: [{ ...AUDIT,
-            targets: ["diagram"], diagram: {} }], problems: [] } });
+        const { extensions } = setUp({ figures: ["f1"], list: { extensions: [
+            { ...AUDIT, targets: ["diagram"], diagram: {} }], problems: [] } });
 
         await extensions.run({ projectPath: PROJECT, item: { kind: "diagram",
             name: "Main", figures: ["f1"], objects: { tables: ["staff"] } } });
@@ -280,7 +280,8 @@ describe("MSM extensions", () => {
         expect(load.extensions).toHaveLength(1);
     });
 
-    it("drops the figures a run took off the wizard's diagram", async () => {
+    it("keeps only the selected figures the diagram still has, after a "
+        + "run too", async () => {
         const { extensions, recorded } = setUp({ figures: ["f2", "f3"],
             list: { extensions: [{ ...AUDIT, targets: ["diagram"],
                 objects: null, diagram: {} }], problems: [] } });
