@@ -68,7 +68,7 @@ export const CARD = {
     headingHeight: 16,
     sectionGap: 6,
     /** The band a line parts sections in, where they have no headings. */
-    separatorHeight: 12,
+    separatorHeight: 8,
     iconSize: 10,
     gap: 5,
     radius: 8,

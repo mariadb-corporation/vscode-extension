@@ -96,17 +96,18 @@ type (`FIGURE_COLORS`) where a figure has none.
   flags - by default a diagram shows columns and triggers only;
   `showSectionNames` (left out, true) false drops every closable
   section's heading: a line (`separator` item, `CARD.separatorHeight`
-  12, inset by the card's padding, in `figureBorder`) parts consecutive
+  8, inset by the card's padding, in `figureBorder`) parts consecutive
   sections, and a closed one is left out (it is opened from the table
   menu then). `withSectionOptions` applies them to a card's content in
   `#layoutOf`; a card without closable sections (routines, events,
   sequences, REST objects) keeps its heading. The table menu offers
   Expand Indexes / Foreign Keys only where the diagram shows them. Set
-  from the viewer's diagram menu (Show Indexes, Show Foreign Keys, Show
-  Section Names; not while locked) through `setSectionOptions`: one
+  from the viewer's diagram menu, its Table Figure Section submenu (Show
+  Indexes, Show Foreign Keys, Show Section Names; not while locked) through `setSectionOptions`: one
   undoable change laying every card out again (the snapshot keeps the
   diagram's options). msm sizes cards by the same rule (names hidden:
-  the open non-empty sections' rows, 12 between them) and keeps the
+  the open non-empty sections' rows, 8 between them;
+  mariadb-shell-plugins #224) and keeps the
   members through `set`, `edit` and reconcile; its `edit` gets a
   `set_diagram` op for them. A diagram saved before keeps its stored
   heights in msm until re-sized; the viewer draws from the options and

@@ -17,6 +17,7 @@
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
+import { submenuPosition } from "../contextMenu.js";
 import { dismissOnOutside } from "../dismiss.js";
 import { clampToViewport } from "../position.js";
 import type { ICanvasOverlay, IMenuEntry } from "./canvasTypes.js";
@@ -77,11 +78,20 @@ export interface IMenuItemsProps {
  * @returns The entries.
  */
 export const MenuItems = (props: IMenuItemsProps): JSX.Element => {
+    // The entry whose submenu is open: one at a time, as VS Code's.
+    const [open, setOpen] = useState<string>();
+
     return <>
         {props.items.map((item, index) => {
             if (item.caption === undefined) {
                 return <div key={`separator${index}`}
                     className="splitMenuSeparator" role="separator" />;
+            }
+            if (item.items !== undefined) {
+                return <Submenu key={item.id} entry={item}
+                    open={open === item.id}
+                    onOpen={() => { setOpen(item.id); }}
+                    onPick={props.onPick} onClose={props.onClose} />;
             }
             const checkable = item.checked !== undefined;
 
@@ -94,6 +104,7 @@ export const MenuItems = (props: IMenuItemsProps): JSX.Element => {
                 className={"splitMenuItem"
                     + (item.checked === true ? " checked" : "")}
                 disabled={item.disabled}
+                onMouseEnter={() => { setOpen(undefined); }}
                 onClick={() => {
                     props.onClose();
                     props.onPick(item.id);
@@ -102,6 +113,69 @@ export const MenuItems = (props: IMenuItemsProps): JSX.Element => {
                 {item.caption}
             </button>;
         })}
+    </>;
+};
+
+interface ISubmenuProps {
+    entry: IMenuEntry;
+    open: boolean;
+    onOpen: () => void;
+    onPick: (id: string) => void;
+    onClose: () => void;
+}
+
+/**
+ * An entry with a submenu, opened by pointing at it or clicking it: at the
+ * right of its menu, or at its left where the window has no room.
+ */
+const Submenu = (props: ISubmenuProps): JSX.Element => {
+    const owner = useRef<HTMLButtonElement>(null);
+    const submenu = useRef<HTMLDivElement>(null);
+    const [place, setPlace] = useState<{ left: number; top: number }>();
+
+    useLayoutEffect(() => {
+        const button = owner.current;
+        const parent = button?.closest(".splitMenu");
+        const element = submenu.current;
+        if (!props.open || button === null || element === null
+            || parent === null || parent === undefined) {
+            return;
+        }
+        // In the window's pixels, then from the menu it opens from.
+        const menu = parent.getBoundingClientRect();
+        const at = submenuPosition(
+            { left: menu.left, right: menu.right,
+                top: button.getBoundingClientRect().top },
+            { width: element.offsetWidth, height: element.offsetHeight },
+            { width: window.innerWidth, height: window.innerHeight });
+        setPlace({ left: at.left - menu.left, top: at.top - menu.top });
+    }, [props.open]);
+
+    return <>
+        <button
+            ref={owner}
+            type="button"
+            role="menuitem"
+            aria-haspopup="menu"
+            aria-expanded={props.open}
+            className={"splitMenuItem hasSubmenu"
+                + (props.open ? " open" : "")}
+            disabled={props.entry.disabled}
+            onMouseEnter={props.onOpen}
+            onClick={props.onOpen}
+        >
+            {props.entry.caption}
+        </button>
+        {props.open && <div
+            ref={submenu}
+            className="splitMenu splitSubmenu"
+            role="menu"
+            style={place === undefined ? { visibility: "hidden" }
+                : { left: `${place.left}px`, top: `${place.top}px` }}
+        >
+            <MenuItems items={props.entry.items ?? []} onPick={props.onPick}
+                onClose={props.onClose} />
+        </div>}
     </>;
 };
 

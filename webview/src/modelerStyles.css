@@ -307,6 +307,18 @@ button.toolbarText.toggled {
     color: inherit;
 }
 
+/* An entry with a submenu: its chevron at the right. */
+.splitMenuItem.hasSubmenu::after {
+    content: "\203A";
+    margin-left: auto;
+    padding-left: 16px;
+}
+
+.splitMenuItem.hasSubmenu.open {
+    background: var(--vscode-menu-selectionBackground);
+    color: var(--vscode-menu-selectionForeground);
+}
+
 .splitMenuSeparator {
     height: 1px;
     margin: 4px 0;

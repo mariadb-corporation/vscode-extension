@@ -656,7 +656,7 @@ describe("a diagram's options for its cards' sections", () => {
             expect(lines.items.filter((item) => {
                 return item.kind === "separator";
             })).toHaveLength(1);
-            expect(lines.height).toBe(130);
+            expect(lines.height).toBe(126);
 
             const closed = card({ showSectionNames: false },
                 { triggersExpanded: false });

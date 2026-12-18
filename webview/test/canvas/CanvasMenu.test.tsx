@@ -85,6 +85,42 @@ describe("CanvasMenu", () => {
     });
 });
 
+describe("a CanvasMenu entry with a submenu", () => {
+    it("opens the submenu and runs its entry's command", () => {
+        const host = document.createElement("div");
+        document.body.appendChild(host);
+        const commands: string[] = [];
+        act(() => {
+            render(<CanvasMenu
+                items={[
+                    { id: "margins", caption: "Show Printable Area" },
+                    { id: "sections", caption: "Table Figure Section",
+                        items: [{ id: "showIndexes", caption: "Show Indexes",
+                            checked: false }] },
+                ]}
+                x={0}
+                y={0}
+                onCommand={(command) => { commands.push(command); }}
+                onClose={() => { /* closed with the menu */ }}
+            />, host);
+        });
+        const owner = host.querySelector<HTMLButtonElement>(".hasSubmenu")!;
+        expect(owner.getAttribute("aria-haspopup")).toBe("menu");
+        expect(host.querySelector(".splitSubmenu")).toBeNull();
+
+        act(() => { owner.click(); });
+        const entry = host.querySelector<HTMLButtonElement>(
+            ".splitSubmenu .splitMenuItem")!;
+        expect(owner.getAttribute("aria-expanded")).toBe("true");
+        expect(entry.textContent).toBe("Show Indexes");
+
+        act(() => { entry.click(); });
+        expect(commands).toEqual(["showIndexes"]);
+        render(null, host);
+        host.remove();
+    });
+});
+
 describe("menuBars", () => {
     it("keeps the bars' proportions at a small size on a Retina screen", () => {
         // 12 CSS px at 2x: 24 device pixels.

@@ -16,8 +16,9 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   the diagram, so it opens as it was left, and undone like any other
   change.
 
-- **A diagram's figure sections.** The diagram menu's Show Indexes and
-  Show Foreign Keys add those sections to its table figures; both are
+- **A diagram's figure sections.** The diagram menu's Table Figure
+  Section submenu has Show Indexes and Show Foreign Keys, which add those
+  sections to its table figures; both are
   off by default, so a diagram shows columns and triggers only. Show
   Section Names, on by default, can be turned off: a line then parts
   the sections, and a closed section is left out. All three are saved
@@ -32,8 +33,9 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   MariaDB Shell whose msm bundles them.
 
 - **MSM extensions on diagrams.** An MSM extension that works on a
-  diagram is offered by Run MSM Extension... in a project diagram's
-  toolbar menu and on its row in MSM Projects. From the diagram it runs
+  diagram is offered by Run MSM Diagram Extension... in a project
+  diagram's toolbar menu, and by Run MSM Extension... on its row in MSM
+  Projects. From the diagram it runs
   on the figures selected there, with their tables ticked in addition to
   those of its last run; the result names the diagrams it changed. Needs
   a MariaDB Shell whose MSM extensions can work on diagrams.

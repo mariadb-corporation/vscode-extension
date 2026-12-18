@@ -243,6 +243,8 @@ export interface IMenuEntry {
     /** For an entry that is switched on or off. */
     checked?: boolean;
     disabled?: boolean;
+    /** A submenu's entries: the entry opens it, and runs nothing itself. */
+    items?: IMenuEntry[];
 }
 
 /** How an edit in place was ended with its text. */

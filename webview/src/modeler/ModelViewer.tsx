@@ -1263,18 +1263,22 @@ export const ModelViewer = (): JSX.Element => {
                 // The diagram's own options, saved with it; not while it
                 // is locked.
                 const diagram = loaded?.set.diagram;
-                const sections = diagram === undefined ? [] : [
-                    { id: "separatorSections" },
-                    { id: "showIndexes", caption: "Show Indexes",
-                        checked: diagram.showIndexes === true,
-                        disabled: locked },
-                    { id: "showForeignKeys", caption: "Show Foreign Keys",
-                        checked: diagram.showForeignKeys === true,
-                        disabled: locked },
-                    { id: "showSectionNames", caption: "Show Section Names",
-                        checked: diagram.showSectionNames !== false,
-                        disabled: locked },
-                ];
+                const option = (id: "showIndexes" | "showForeignKeys"
+                    | "showSectionNames", caption: string, checked: boolean) => {
+                    return { id, caption, checked, disabled: locked };
+                };
+                const sections = diagram === undefined ? [] : [{
+                    id: "tableFigureSection",
+                    caption: "Table Figure Section",
+                    items: [
+                        option("showIndexes", "Show Indexes",
+                            diagram.showIndexes === true),
+                        option("showForeignKeys", "Show Foreign Keys",
+                            diagram.showForeignKeys === true),
+                        option("showSectionNames", "Show Section Names",
+                            diagram.showSectionNames !== false),
+                    ],
+                }];
                 setMenu({
                     owner: { kind: "toolbar" },
                     items: [{
@@ -1284,9 +1288,9 @@ export const ModelViewer = (): JSX.Element => {
                     }, ...sections, ...(editable && shown !== undefined ? [{
                         id: "layout",
                         caption: "Auto Layout...",
-                    }] : []), ...(extension ? [{
+                    }] : []), ...(extension ? [{ id: "separatorExtension" }, {
                         id: "runExtension",
-                        caption: "Run MSM Extension...",
+                        caption: "Run MSM Diagram Extension...",
                     }] : [])],
                     x: at.x,
                     y: Math.max(0, at.y),
