@@ -94,11 +94,12 @@ read-only Object Details view left editing to this editor.
   shows (`columnMoveTarget`); `moveColumnBy` sets the draft functionally
   and keeps the focus on the field. A kept column passes another kept
   one (a hidden one included) only where `canMoveColumns` (the page data; `LspEdit.movesColumns`:
-  `edit --ops` says `column_moves`, read from the one kept `--ops` answer
+  `edit --ops` says `column_moves`, lsp-server #83, read from the one kept `--ops` answer
   `mergesAlters` reads too); new columns move either way. A project's
   table (a stored reference's too) also needs msm's binary to say so,
   since Save runs that one: `movesColumns` in the source's deps,
-  `msm.get_project_information`'s `lspEditOps.column_moves` (an msm
+  `msm.get_project_information`'s `lspEditOps.column_moves`
+  (mariadb-shell-plugins #226; an msm
   without `lspEditOps`, or a failed call: no kept moves). A moved
   row's number shows in the warning colour (`grid-moved`).
 - **`comboInput`** (the Type): focused, its text is selected and its own
