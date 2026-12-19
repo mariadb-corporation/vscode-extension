@@ -75,10 +75,19 @@ read-only Object Details view left editing to this editor.
   `focus` prop, honoured once `replaceData` built the row (Add Column
   focuses the new name so); `addColumn` sets the draft functionally, as
   the commit of the input just left lands first.
+- **Row menus**: every grid (Columns, Indexes, Foreign Keys, Triggers)
+  ends in a hamburger column frozen at the right (`rowMenuColumn`;
+  `IGridColumn.frozen`, Tabulator's `FrozenColumnsModule`), so it stays
+  in view however the grid is scrolled sideways. Columns: Move Up, Move
+  Down (a disabled line says when only a newer mariadb-lsp would allow a
+  move), Copy Column, then Drop / Remove / Restore (`columnMenu`); the
+  other grids: Drop / Remove / Restore (`dropItem`). A frozen cell is opaque, the row's
+  `--row-tint` (hover, selection, dropped) over the editor background,
+  and its edge the theme's widget border, not Tabulator's light line.
 - **Column moves**: Alt+Up/Down in any control of a Columns row (the
   grid's `onMoveRow`, from its own capture listener `onMoveKey`; the
-  input commits first) and the Move Up / Move
-  Down buttons in Actions move the column past the next row the search
+  input commits first) and Move Up / Move
+  Down in the row's menu move the column past the next row the search
   shows (`columnMoveTarget`); `moveColumnBy` sets the draft functionally
   and keeps the focus on the field. A kept column passes another kept
   one (a hidden one included) only where `canMoveColumns` (the page data; `LspEdit.movesColumns`:
@@ -108,7 +117,7 @@ read-only Object Details view left editing to this editor.
 - **Row bars are index membership**, DBX's colours: primary amber, unique
   red, index green, fulltext purple, spatial cyan; not "changed". A
   dropped row stays, struck out, with Restore; a new row removed goes.
-- **Columns**: #, Actions (Copy Column, Drop / Restore), Column, Type (the
+- **Columns**: #, Column, Type (the
   type without its parentheses, `smallint unsigned`), Length/Values (what
   is in them), Nullable, Primary Key (ticking it clears Nullable; the primary
   key comes from these boxes, not the Indexes tab), Default (presets),
@@ -261,7 +270,7 @@ table, agreed with the msm session:
   collation, an ENUM values popover, a multi-select column picker for
   indexes, the DDL tab being editable.
 - Dragging a column's row (Tabulator's `movableRows`); moves are the
-  row buttons and Alt+Up/Down only.
+  row menu and Alt+Up/Down only.
 - Apply asks nothing first (DBX asks for production connections only).
 - A live Apply is not on the Actions tab; it is logged.
 - An AUTO_INCREMENT column that only becomes a key in the same Save fails

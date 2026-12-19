@@ -39,14 +39,15 @@
 import { useEffect, useRef } from "preact/hooks";
 import {
     FormatModule,
+    FrozenColumnsModule,
     InteractionModule,
     ResizeColumnsModule,
     Tabulator,
     type ColumnDefinition,
 } from "tabulator-tables";
 
-Tabulator.registerModule([FormatModule, InteractionModule,
-    ResizeColumnsModule]);
+Tabulator.registerModule([FormatModule, FrozenColumnsModule,
+    InteractionModule, ResizeColumnsModule]);
 
 /** A row of a control grid: its key tells it from the others. */
 export interface IGridRow {
@@ -68,6 +69,11 @@ export interface IGridColumn<T extends IGridRow> {
     /** Takes the space left over. */
     grow?: boolean;
     hozAlign?: "left" | "center" | "right";
+    /**
+     * Stays in view when the grid scrolls sideways: at the left for the
+     * first columns, at the right for the last.
+     */
+    frozen?: boolean;
     /** Builds the cell's content. */
     render(row: T, position: number): HTMLElement;
 }
@@ -254,6 +260,7 @@ export const ControlGrid = <T extends IGridRow>(props: {
                 ...(column.minWidth === undefined
                     ? {} : { minWidth: column.minWidth }),
                 ...(column.grow === true ? { widthGrow: 1 } : {}),
+                ...(column.frozen === true ? { frozen: true } : {}),
                 // The page's columns of this render, not of the first: their
                 // callbacks see the draft as it is now.
                 formatter: (cell) => {

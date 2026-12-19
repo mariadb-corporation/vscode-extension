@@ -8,9 +8,15 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
-- **Column order in the table editor.** The Columns tab's Move Up and
-  Move Down buttons, and Alt+Up / Alt+Down in a column's row, move a
-  column. Save sends a move only for the columns read that changed
+- **Row menus in the table editor.** The Columns tab's Actions column
+  and the drop buttons at the left of the Indexes, Foreign Keys and
+  Triggers rows are gone: each row ends in a hamburger menu (Move Up,
+  Move Down, Copy Column, Drop / Restore on Columns; Drop / Restore on
+  the others), its column frozen at the right so it stays in view
+  however far the grid scrolls sideways.
+
+- **Column order in the table editor.** Move Up and Move Down in a
+  column's row menu, and Alt+Up / Alt+Down in the row, move a column. Save sends a move only for the columns read that changed
   place, as few as give the new order (`MODIFY COLUMN ... AFTER` or
   `FIRST`); their row number shows in the warning colour. New columns
   move with any SQL language server; columns the table already has need
