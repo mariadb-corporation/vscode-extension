@@ -568,6 +568,123 @@ export const renameColumn = (draft: ITableDraft, key: string,
 };
 
 // ---------------------------------------------------------------------------
+// Column order.
+
+/**
+ * @param column A column of the draft.
+ *
+ * @returns Whether it is one read from the table, not marked to go.
+ */
+const isKept = (column: IDraftColumn): boolean => {
+    return column.dropped !== true && column.origin !== undefined;
+};
+
+/**
+ * @param draft The draft.
+ *
+ * @returns The keys of the columns kept from the table read that are not
+ *          where they were among the others kept: as few as moving them
+ *          alone gives the draft's order (all but a longest run of kept
+ *          columns still in the order read). Rows marked to go and new
+ *          columns do not count.
+ */
+export const movedColumns = (draft: ITableDraft): Set<string> => {
+    const kept = draft.columns.filter(isKept);
+    const origins = kept.map((column) => { return column.origin as number; });
+    // A longest increasing run of origins (patience sorting): `tails[k]` is
+    // the index in `kept` of the least last origin of a run of k + 1.
+    const tails: number[] = [];
+    const before: number[] = [];
+    for (const [at, origin] of origins.entries()) {
+        let low = 0;
+        let high = tails.length;
+        while (low < high) {
+            const middle = (low + high) >> 1;
+            if (origins[tails[middle]] < origin) {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+        before[at] = low > 0 ? tails[low - 1] : -1;
+        tails[low] = at;
+    }
+    const staying = new Set<string>();
+    for (let at = tails.length > 0 ? tails[tails.length - 1] : -1; at >= 0;
+        at = before[at]) {
+        staying.add(kept[at].key);
+    }
+
+    return new Set(kept.filter((column) => {
+        return !staying.has(column.key);
+    }).map((column) => { return column.key; }));
+};
+
+/**
+ * @param draft The draft.
+ * @param key The column to move.
+ * @param to The column whose place it takes: the one it is moved past.
+ *
+ * @returns The draft with the column moved; as it is where either is
+ *          missing.
+ */
+export const moveColumn = (draft: ITableDraft, key: string,
+    to: string): ITableDraft => {
+    const from = draft.columns.findIndex((column) => {
+        return column.key === key;
+    });
+    const at = draft.columns.findIndex((column) => {
+        return column.key === to;
+    });
+    if (from < 0 || at < 0 || from === at) {
+        return draft;
+    }
+    const columns = [...draft.columns];
+    const [moved] = columns.splice(from, 1);
+    columns.splice(at, 0, moved);
+
+    return { ...draft, columns };
+};
+
+/**
+ * @param columns The draft's columns.
+ * @param shown Those the grid shows (a search may hide some), in the same
+ *        order.
+ * @param key A column.
+ * @param step -1 up, 1 down.
+ * @param canMoveKept Whether the language server writes a kept column's
+ *        move; without it, a kept column may not pass another (so the
+ *        columns read never leave their order).
+ *
+ * @returns The shown column it would move past; undefined where it is at
+ *          that end, or the move is not allowed.
+ */
+export const columnMoveTarget = (columns: IDraftColumn[],
+    shown: IDraftColumn[], key: string, step: -1 | 1,
+    canMoveKept: boolean): string | undefined => {
+    const at = shown.findIndex((column) => { return column.key === key; });
+    const past = at < 0 ? undefined : shown[at + step];
+    if (past === undefined) {
+        return undefined;
+    }
+    // Rows marked to go count as read: one may be kept again later.
+    if (!canMoveKept && shown[at].origin !== undefined) {
+        // Every column it passes: hidden ones too.
+        const from = columns.indexOf(shown[at]);
+        const to = columns.indexOf(past);
+        const passed = columns.slice(Math.min(from, to),
+            Math.max(from, to) + 1);
+        if (passed.some((column) => {
+            return column !== shown[at] && column.origin !== undefined;
+        })) {
+            return undefined;
+        }
+    }
+
+    return past.key;
+};
+
+// ---------------------------------------------------------------------------
 // The edits.
 
 /** A column's members as an edit sends them, with the outline's defaults. */
@@ -859,6 +976,12 @@ export const tableEdits = (
         edits.push({ op: "drop_column", table: name,
             column: table.columns[origin].name });
     }
+    // Kept columns that move are modified with their place: each after the
+    // kept column before it in the draft, taken in the draft's order, so
+    // that one has its place (and its name) by then. New columns are added
+    // after that, each after the column before it.
+    const moved = movedColumns(draft);
+    let previousKept: IDraftColumn | undefined;
     for (const column of draft.columns) {
         const read = column.origin === undefined
             ? undefined : table.columns[column.origin];
@@ -866,10 +989,15 @@ export const tableEdits = (
             const members = columnMembers(column, read);
             const before = columnMembers({ ...read, key: column.key,
                 primary: column.primary }, read);
-            if (canonical(members) !== canonical(before)) {
+            const place = !moved.has(column.key) ? undefined
+                : previousKept === undefined ? { first: true }
+                    : { after: previousKept.name.trim() };
+            if (place !== undefined
+                || canonical(members) !== canonical(before)) {
                 edits.push({ op: "modify_column", table: name,
-                    column: read.name, new_column: members });
+                    column: read.name, new_column: members, ...place });
             }
+            previousKept = column;
         }
     }
     for (const [position, column] of draft.columns.entries()) {

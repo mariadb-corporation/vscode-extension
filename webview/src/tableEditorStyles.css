@@ -475,11 +475,34 @@ button.bare:hover:not(:disabled) {
 }
 
 .control-grid.tabulator .tabulator-row:hover {
+    --row-tint: var(--vscode-list-hoverBackground);
     background: var(--vscode-list-hoverBackground);
 }
 
 .control-grid.tabulator .tabulator-row.grid-selected {
+    --row-tint: var(--vscode-list-inactiveSelectionBackground);
     background: var(--vscode-list-inactiveSelectionBackground);
+}
+
+/* A frozen cell is opaque, the cells scrolled under it hidden, with the
+   row's tint over the editor's background. */
+.control-grid.tabulator .tabulator-row .tabulator-cell.tabulator-frozen,
+.control-grid.tabulator .tabulator-header .tabulator-col.tabulator-frozen {
+    background:
+        linear-gradient(var(--row-tint, transparent),
+            var(--row-tint, transparent)),
+        var(--vscode-editor-background);
+}
+
+.control-grid.tabulator .tabulator-header .tabulator-col.tabulator-frozen {
+    background: var(--vscode-editorWidget-background,
+        var(--vscode-sideBar-background));
+}
+
+/* Tabulator's own edge of a frozen column is a light 2px line. */
+.control-grid.tabulator .tabulator-frozen.tabulator-frozen-right {
+    border-left: 1px solid var(--vscode-widget-border,
+        var(--vscode-panel-border));
 }
 
 .control-grid.tabulator .tabulator-placeholder-contents {
@@ -502,6 +525,8 @@ button.bare:hover:not(:disabled) {
 .key-spatial { color: #0e7490; }
 
 .tabulator-row.grid-dropped {
+    --row-tint: color-mix(in srgb, var(--vscode-errorForeground) 6%,
+        transparent);
     opacity: 0.55;
     background: color-mix(in srgb, var(--vscode-errorForeground) 6%,
         transparent) !important;
@@ -509,6 +534,11 @@ button.bare:hover:not(:disabled) {
 
 .tabulator-row.grid-dropped .cell-input.name {
     text-decoration: line-through;
+}
+
+/* A column read from the table that Save moves. */
+.tabulator-row.grid-moved .cell-row.position {
+    color: var(--vscode-editorWarning-foreground);
 }
 
 .cell-row {

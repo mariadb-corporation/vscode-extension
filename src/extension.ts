@@ -2219,6 +2219,16 @@ export const activate = (
         return definition === undefined
             ? undefined : referencedSchemaOf(definition, schema);
     };
+    /**
+     * @param projectPath An MSM project.
+     *
+     * @returns Whether the binary msm edits it with moves kept columns.
+     */
+    const msmMovesColumns = async (projectPath: string): Promise<boolean> => {
+        const info = await (await msmApi()).projectInformation(projectPath);
+
+        return info.lspEditOps?.column_moves === true;
+    };
     const tableSource = (target: TableEditorTarget): ITableSource => {
         if (target.kind === "project" && target.reference === true) {
             const { projectPath, schema } = target;
@@ -2236,6 +2246,7 @@ export const activate = (
                         ? undefined : referenceFile(projectPath, entry);
                 },
                 lsp: lspEdit,
+                movesColumns: () => { return msmMovesColumns(projectPath); },
                 reference: true,
             });
         }
@@ -2254,6 +2265,7 @@ export const activate = (
                 },
                 scriptFile: () => { return developmentScript(projectPath); },
                 lsp: lspEdit,
+                movesColumns: () => { return msmMovesColumns(projectPath); },
                 onlineAlter: {
                     get: async (table) => {
                         return await (await msmApi()).getOnlineAlterSettings(

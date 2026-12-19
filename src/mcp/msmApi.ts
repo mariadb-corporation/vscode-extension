@@ -82,6 +82,12 @@ export interface IMsmProjectInfo {
     missingDeploymentScripts: string[];
     /** Deployment scripts of no release, which deploys refuse. */
     unreleasedDeploymentScripts: string[];
+    /**
+     * What `mariadb-lsp edit --ops` answers for the binary msm edits the
+     * project with; left out by an msm that does not say, null where it
+     * has no binary.
+     */
+    lspEditOps?: Record<string, unknown> | null;
 }
 
 /** What `msm.create_project` is asked to make. */

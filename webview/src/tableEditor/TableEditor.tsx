@@ -31,6 +31,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { COLUMN_TYPES } from "../../../src/sql/columnTypes.js";
 import {
+    columnMoveTarget,
     draftOf,
     firstColumn,
     newTableEdits,
@@ -38,6 +39,8 @@ import {
     INDEX_KINDS,
     joinType,
     keyPartsText,
+    moveColumn,
+    movedColumns,
     nameListText,
     newRowKey,
     parseKeyParts,
@@ -65,7 +68,7 @@ import type {
     TableEditorHostMessage,
     TableEditorWebviewMessage,
 } from "../../../src/tableEditor/tableEditorProtocol.js";
-import { openMenuBelow } from "../contextMenu.js";
+import { openMenuBelow, type IContextMenuItem } from "../contextMenu.js";
 import { loadState, post, saveState } from "../vscodeApi.js";
 import {
     cellRow,
@@ -76,6 +79,7 @@ import {
     selectInput,
     textInput,
     type IGridColumn,
+    type IGridRow,
     type IGridFocus,
 } from "./ControlGrid.js";
 import { OnlineAlterTab } from "./OnlineAlterTab.js";
@@ -269,6 +273,9 @@ export const TableEditor = (): preact.JSX.Element => {
     const alterChanged = alter !== undefined
         && data?.onlineAlter !== undefined && (alter.problems.length > 0
             || entryKey(alter.entry) !== entryKey(data.onlineAlter.table));
+    const moved = useMemo(() => {
+        return draft === undefined ? new Set<string>() : movedColumns(draft);
+    }, [draft]);
     const draftProblemsOnly = useMemo(() => {
         return draft === undefined ? [] : draftProblems(draft);
     }, [draft]);
@@ -322,6 +329,20 @@ export const TableEditor = (): preact.JSX.Element => {
     const change = (next: Partial<ITableDraft>): void => {
         setOutcome(undefined);
         setDraft({ ...draft, ...next });
+    };
+    /**
+     * A change worked out on the draft as it is when it runs, not as it was
+     * rendered: for a row menu's items, picked a while after it opened,
+     * after the commit of the input its click left.
+     *
+     * @param next What to change, from the draft by then.
+     */
+    const changeNow = (next: (now: ITableDraft) => Partial<ITableDraft>,
+    ): void => {
+        setOutcome(undefined);
+        setDraft((now) => {
+            return now === undefined ? now : { ...now, ...next(now) };
+        });
     };
     const changeColumn = (key: string, patch: Partial<IDraftColumn>): void => {
         change({ columns: patched(draft.columns, key, patch) });
@@ -422,7 +443,147 @@ export const TableEditor = (): preact.JSX.Element => {
         setColumnFocus({ key: column.key, field: "name" });
     };
 
+    /**
+     * @param noun What a row is: "Column", "Index", ...
+     * @param row The row.
+     * @param toggle Marks it to go, or back.
+     *
+     * @returns The row menu's item that drops it, removes a new one, or
+     *          restores one marked to go.
+     */
+    const dropItem = (noun: string,
+        row: { origin?: number; dropped?: boolean },
+        toggle: () => void): IContextMenuItem => {
+        return { label: row.dropped === true ? `Restore ${noun}`
+            : row.origin === undefined ? `Remove ${noun}` : `Drop ${noun}`,
+        onClick: toggle };
+    };
+
+    /**
+     * @param title The button's title.
+     * @param items What a row's menu offers.
+     *
+     * @returns A grid's last column, frozen: a menu button in each row
+     *          that stays at the right however the grid is scrolled, as a
+     *          result grid keeps its key at the left.
+     */
+    const rowMenuColumn = <T extends IGridRow>(title: string,
+        items: (row: T) => IContextMenuItem[]): IGridColumn<T> => {
+        return {
+            field: "menu", title: "", width: 36, hozAlign: "center",
+            frozen: true,
+            render: (row) => {
+                const button = iconButton("menu", title, () => {
+                    openMenuBelow(button, items(row));
+                });
+                button.setAttribute("aria-haspopup", "menu");
+
+                return button;
+            },
+        };
+    };
+
     // -- Columns ------------------------------------------------------------
+    /**
+     * @param columns Columns of the draft.
+     *
+     * @returns Those the search shows.
+     */
+    const filteredColumns = (columns: IDraftColumn[]): IDraftColumn[] => {
+        const typed = search.trim().toLowerCase();
+
+        return typed === "" ? columns : columns.filter((column) => {
+            return column.name.toLowerCase().includes(typed);
+        });
+    };
+
+    /**
+     * @param of The draft as it is.
+     * @param key A column.
+     * @param step -1 up, 1 down.
+     *
+     * @returns The shown column it would move past, where it may.
+     */
+    const moveTarget = (of: ITableDraft, key: string,
+        step: -1 | 1): string | undefined => {
+        return columnMoveTarget(of.columns, filteredColumns(of.columns), key,
+            step, data.canMoveColumns === true);
+    };
+
+    /**
+     * Moves a column one visible row up or down, on the draft as it is by
+     * then (a commit of the input just left may come first).
+     *
+     * @param key The column.
+     * @param step -1 up, 1 down.
+     */
+    const moveColumnBy = (key: string, step: -1 | 1): void => {
+        setOutcome(undefined);
+        setDraft((now) => {
+            if (now === undefined) {
+                return now;
+            }
+            const past = moveTarget(now, key, step);
+
+            return past === undefined ? now : moveColumn(now, key, past);
+        });
+        // The grid's redraw keeps the focus, caret and a combo's list as
+        // they were: no focus is asked for, which would select the text
+        // and open a combo's list.
+    };
+
+    /**
+     * @param column A column's row.
+     *
+     * @returns What its row menu offers.
+     */
+    const columnMenu = (column: IDraftColumn): IContextMenuItem[] => {
+        // A move the server's moves would allow: say why it is not.
+        const blocked = data.canMoveColumns !== true
+            && ([-1, 1] as const).some((step) => {
+                return moveTarget(draft, column.key, step) === undefined
+                    && columnMoveTarget(draft.columns,
+                        filteredColumns(draft.columns), column.key, step,
+                        true) !== undefined;
+            });
+
+        return [
+            ...([[-1, "Move Up"], [1, "Move Down"]] as const).map(
+                ([step, label]) => {
+                    return { label, disabled: moveTarget(draft, column.key,
+                        step) === undefined, onClick: () => {
+                        moveColumnBy(column.key, step);
+                    } };
+                }),
+            ...(blocked ? [{ label: "Moving Columns Read Needs a Newer "
+                + "mariadb-lsp", disabled: true }] : []),
+            {},
+            { label: "Copy Column", onClick: () => {
+                changeNow((now) => {
+                    const at = now.columns.findIndex((candidate) => {
+                        return candidate.key === column.key;
+                    });
+                    if (at < 0) {
+                        return {};
+                    }
+                    const copy: IDraftColumn = { ...now.columns[at],
+                        key: newRowKey("c"), origin: undefined,
+                        dropped: undefined, primary: false,
+                        auto_increment: false,
+                        name: `${now.columns[at].name}_copy` };
+
+                    return { columns: [...now.columns.slice(0, at + 1), copy,
+                        ...now.columns.slice(at + 1)] };
+                });
+            } },
+            dropItem("Column", column, () => {
+                changeNow((now) => {
+                    return { columns: dropped(now.columns, column.key) };
+                });
+            }),
+        ];
+    };
+
     const columnGrid: Array<IGridColumn<IDraftColumn>> = [
         {
             field: "position", title: "#", width: 52, hozAlign: "right",
@@ -443,36 +604,6 @@ export const TableEditor = (): preact.JSX.Element => {
                 // right, with a key or without.
                 return cellRow([...icons.slice(0, 1), String(at)],
                     "cell-row position");
-            },
-        },
-        {
-            field: "actions", title: "Actions", width: 76,
-            render: (column) => {
-                return cellRow([
-                    iconButton("copy", "Copy Column", () => {
-                        const at = draft.columns.findIndex((candidate) => {
-                            return candidate.key === column.key;
-                        });
-                        const copy: IDraftColumn = { ...column,
-                            key: newRowKey("c"), origin: undefined,
-                            dropped: undefined, primary: false,
-                            auto_increment: false,
-                            name: `${column.name}_copy` };
-                        change({ columns: [...draft.columns.slice(0, at + 1),
-                            copy, ...draft.columns.slice(at + 1)] });
-                    }),
-                    column.dropped === true
-                        ? iconButton("discard", "Restore Column", () => {
-                            change({ columns: dropped(draft.columns,
-                                column.key) });
-                        })
-                        : iconButton(column.origin === undefined ? "close"
-                            : "trash", column.origin === undefined
-                            ? "Remove Column" : "Drop Column", () => {
-                            change({ columns: dropped(draft.columns,
-                                column.key) });
-                        }),
-                ]);
             },
         },
         {
@@ -647,27 +778,13 @@ export const TableEditor = (): preact.JSX.Element => {
                 return cellRow(parts, "cell-row extended");
             },
         },
+        rowMenuColumn("Column Actions", columnMenu),
     ];
 
-    const visibleColumns = search.trim() === "" ? draft.columns
-        : draft.columns.filter((column) => {
-            return column.name.toLowerCase().includes(
-                search.trim().toLowerCase());
-        });
+    const visibleColumns = filteredColumns(draft.columns);
 
     // -- Indexes ------------------------------------------------------------
     const indexGrid: Array<IGridColumn<IDraftIndex>> = [
-        {
-            field: "actions", title: "", width: 44,
-            render: (index) => {
-                return iconButton(index.dropped === true ? "discard"
-                    : index.origin === undefined ? "close" : "trash",
-                index.dropped === true ? "Restore Index" : index.origin
-                    === undefined ? "Remove Index" : "Drop Index", () => {
-                    change({ indexes: dropped(draft.indexes, index.key) });
-                });
-            },
-        },
         {
             field: "name", title: "Index", minWidth: 140, grow: true,
             render: (index) => {
@@ -724,6 +841,13 @@ export const TableEditor = (): preact.JSX.Element => {
                     }, { disabled: index.dropped === true });
             },
         },
+        rowMenuColumn("Index Actions", (index) => {
+            return [dropItem("Index", index, () => {
+                changeNow((now) => {
+                    return { indexes: dropped(now.indexes, index.key) };
+                });
+            })];
+        }),
     ];
 
     // -- Foreign keys ---------------------------------------------------------
@@ -733,19 +857,6 @@ export const TableEditor = (): preact.JSX.Element => {
             return { value: action, label: action };
         })];
     const keyGrid: Array<IGridColumn<IDraftForeignKey>> = [
-        {
-            field: "actions", title: "", width: 44,
-            render: (key) => {
-                return iconButton(key.dropped === true ? "discard"
-                    : key.origin === undefined ? "close" : "trash",
-                key.dropped === true ? "Restore Foreign Key"
-                    : key.origin === undefined ? "Remove Foreign Key"
-                        : "Drop Foreign Key", () => {
-                    change({ foreignKeys: dropped(draft.foreignKeys,
-                        key.key) });
-                });
-            },
-        },
         {
             field: "name", title: "Name", minWidth: 140, grow: true,
             render: (key) => {
@@ -811,23 +922,17 @@ export const TableEditor = (): preact.JSX.Element => {
                     }, { disabled: key.dropped === true });
             },
         },
+        rowMenuColumn("Foreign Key Actions", (key) => {
+            return [dropItem("Foreign Key", key, () => {
+                changeNow((now) => {
+                    return { foreignKeys: dropped(now.foreignKeys, key.key) };
+                });
+            })];
+        }),
     ];
 
     // -- Triggers -------------------------------------------------------------
     const triggerGrid: Array<IGridColumn<IDraftTrigger>> = [
-        {
-            field: "actions", title: "", width: 44,
-            render: (trigger) => {
-                return iconButton(trigger.dropped === true ? "discard"
-                    : trigger.origin === undefined ? "close" : "trash",
-                trigger.dropped === true ? "Restore Trigger"
-                    : trigger.origin === undefined ? "Remove Trigger"
-                        : "Drop Trigger", () => {
-                    change({ triggers: dropped(draft.triggers,
-                        trigger.key) });
-                });
-            },
-        },
         {
             field: "name", title: "Trigger", minWidth: 160, grow: true,
             render: (trigger) => {
@@ -858,6 +963,13 @@ export const TableEditor = (): preact.JSX.Element => {
                     { disabled: trigger.dropped === true });
             },
         },
+        rowMenuColumn("Trigger Actions", (trigger) => {
+            return [dropItem("Trigger", trigger, () => {
+                changeNow((now) => {
+                    return { triggers: dropped(now.triggers, trigger.key) };
+                });
+            })];
+        }),
     ];
     const shownTrigger = draft.triggers.find((trigger) => {
         return trigger.key === selectedTrigger;
@@ -1008,6 +1120,9 @@ export const TableEditor = (): preact.JSX.Element => {
                         density={density} placeholder="The table has no columns."
                         focus={columnFocus}
                         onFocused={() => { setColumnFocus(undefined); }}
+                        onMoveRow={(from, step) => {
+                            moveColumnBy(from.key, step);
+                        }}
                         onAddRow={(from) => {
                             // Not from a new column with no name yet: it is
                             // the new one.
@@ -1024,7 +1139,8 @@ export const TableEditor = (): preact.JSX.Element => {
                         rowClass={(column) => {
                             return [...(marks.get(column.key) ?? []).slice(0, 1),
                                 ...(column.dropped === true ? ["dropped"] : []),
-                                ...(column.origin === undefined ? ["new"] : [])];
+                                ...(column.origin === undefined ? ["new"] : []),
+                                ...(moved.has(column.key) ? ["moved"] : [])];
                         }} />
                 )}
                 {tab === "Indexes" && (

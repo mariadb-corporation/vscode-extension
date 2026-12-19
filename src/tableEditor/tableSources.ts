@@ -313,6 +313,8 @@ export class LiveTableSource implements ITableSource {
     }
 
     public async read(): Promise<ITableEditorData> {
+        // Independent of the reads below: its binary runs meanwhile.
+        const canMoveColumns = this.deps.lsp.movesColumns();
         const schema = quoteString(this.schema);
         const table = quoteString(this.#table);
         const ddl = await this.#showCreate(this.#table);
@@ -384,6 +386,7 @@ export class LiveTableSource implements ITableSource {
             ddl,
             tables,
             collations,
+            canMoveColumns: await canMoveColumns,
             ...await this.#onlineAlterData(),
         };
     }
@@ -565,6 +568,12 @@ export interface IProjectTableDeps {
      */
     reference?: boolean;
     lsp: LspEdit;
+    /**
+     * Whether the binary msm edits the project with moves a kept column
+     * (`column_moves`): Save goes through msm, not `lsp`. Left out, or
+     * false, kept columns do not move.
+     */
+    movesColumns?(): Promise<boolean>;
     readText?(file: string): Promise<string>;
     /** The project's online ALTER TABLE setting, through msm. */
     onlineAlter?: {
@@ -683,6 +692,13 @@ export class ProjectTableSource implements ITableSource {
     }
 
     public async read(): Promise<ITableEditorData> {
+        // Independent of the reads below: it runs meanwhile. Both binaries
+        // must move columns: the preview runs `lsp`, Save msm's.
+        const canMoveColumns = Promise.all([this.deps.lsp.movesColumns(),
+            this.deps.movesColumns?.().catch(() => { return false; })
+                ?? false]).then((answers) => {
+            return answers.every(Boolean);
+        });
         const definition = this.#objects(await this.#definition());
         if (this.#table === "") {
             return {
@@ -715,6 +731,7 @@ export class ProjectTableSource implements ITableSource {
             }),
             tables: tableColumns(definition),
             collations: [...COMMON_COLLATIONS],
+            canMoveColumns: await canMoveColumns,
             ...this.deps.reference === true
                 ? {} : await this.#onlineAlterData(table.name),
         };

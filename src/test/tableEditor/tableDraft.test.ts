@@ -22,11 +22,14 @@ import type {
     IOutlineTrigger,
 } from "../../modeler/modelFormat.js";
 import {
+    columnMoveTarget,
     draftOf,
     draftProblems,
     firstColumn,
     joinType,
     keyPartsText,
+    moveColumn,
+    movedColumns,
     newTableEdits,
     newRowKey,
     parseKeyParts,
@@ -118,6 +121,122 @@ describe("tableEdits", () => {
                 column: expect.objectContaining({ name: "email" }) }),
         ]);
     });
+
+    it("moves a kept column with modify_column, after the column before it",
+        () => {
+            const edits = editsAfter((draft) => {
+                const [last] = draft.columns.splice(2, 1);
+                draft.columns.unshift(last);
+            });
+            expect(edits).toEqual([{ op: "modify_column", table: "actor",
+                column: "last_name", first: true,
+                new_column: expect.objectContaining({ name: "last_name",
+                    type: "varchar(45)" }) }]);
+        });
+
+    it("moves as few columns as give the draft's order", () => {
+        const edits = editsAfter((draft) => {
+            const [id] = draft.columns.splice(0, 1);
+            draft.columns.push(id);
+        });
+        expect(edits).toEqual([expect.objectContaining({
+            op: "modify_column", column: "actor_id",
+            after: "last_update" })]);
+    });
+
+    it("moves a renamed column once, after the new name before it", () => {
+        const edits = editsAfter((draft) => {
+            draft.columns[0].name = "id";
+            draft.columns[3].comment = "changed";
+            const [first] = draft.columns.splice(1, 1);
+            draft.columns.push(first);
+        });
+        expect(edits).toEqual([
+            expect.objectContaining({ op: "modify_column",
+                column: "actor_id",
+                new_column: expect.objectContaining({ name: "id" }) }),
+            expect.objectContaining({ op: "modify_column",
+                column: "last_update" }),
+            expect.objectContaining({ op: "modify_column",
+                column: "first_name", after: "last_update" }),
+        ]);
+        expect(edits[0]).not.toHaveProperty("after");
+        expect(edits[1]).not.toHaveProperty("after");
+    });
+
+    it("gives the draft's order for any reordering, with adds and drops",
+        () => {
+            const placed = (edit: Record<string, unknown>): boolean => {
+                return edit.first === true || edit.after !== undefined;
+            };
+            // Runs the column edits on the names, as MariaDB would.
+            const run = (edits: Array<Record<string, unknown>>): string[] => {
+                const names = actor().columns.map((column) => {
+                    return column.name;
+                });
+                const place = (name: string, edit: Record<string, unknown>,
+                ): void => {
+                    const at = edit.first === true ? 0
+                        : names.indexOf(edit.after as string) + 1;
+                    expect(at).toBeGreaterThanOrEqual(0);
+                    names.splice(at, 0, name);
+                };
+                for (const edit of edits) {
+                    if (edit.op === "drop_column") {
+                        names.splice(names.indexOf(edit.column as string), 1);
+                    } else if (edit.op === "modify_column") {
+                        const at = names.indexOf(edit.column as string);
+                        const now = (edit.new_column as { name: string }).name;
+                        if (placed(edit)) {
+                            names.splice(at, 1);
+                            place(now, edit);
+                        } else {
+                            names[at] = now;
+                        }
+                    } else if (edit.op === "add_column") {
+                        place((edit.column as { name: string }).name, edit);
+                    }
+                }
+
+                return names;
+            };
+            let seed = 7;
+            const random = (below: number): number => {
+                seed = (seed * 1103515245 + 12345) % 2147483648;
+
+                return seed % below;
+            };
+            for (let round = 0; round < 200; round++) {
+                const draft = draftOf(actor(), triggers);
+                for (let k = draft.columns.length - 1; k > 0; k--) {
+                    const j = random(k + 1);
+                    [draft.columns[k], draft.columns[j]]
+                        = [draft.columns[j], draft.columns[k]];
+                }
+                if (random(2) === 0) {
+                    draft.columns.splice(random(draft.columns.length + 1), 0,
+                        { key: newRowKey("c"), name: "added",
+                            type: "INT", primary: false });
+                }
+                if (random(3) === 0) {
+                    draft.columns[random(draft.columns.length)].name += "_x";
+                }
+                const dropped = draft.columns.find((column) => {
+                    return column.origin === 2;
+                });
+                if (dropped !== undefined && random(3) === 0) {
+                    dropped.dropped = true;
+                }
+                const edits = tableEdits(actor(), triggers, draft) as Array<
+                    Record<string, unknown>>;
+                expect(run(edits)).toEqual(draft.columns.filter((column) => {
+                    return column.dropped !== true;
+                }).map((column) => { return column.name; }));
+                expect(edits.filter((edit) => {
+                    return edit.op === "modify_column" && placed(edit);
+                }).length).toBe(movedColumns(draft).size);
+            }
+        });
 
     it("drops columns marked to go, and nothing for a new one removed", () => {
         expect(editsAfter((draft) => {
@@ -300,4 +419,82 @@ describe("a new table", () => {
         expect(newTableEdits({ ...empty, columns: [firstColumn()] }))
             .toEqual([]);
     });
+});
+
+describe("column order", () => {
+    it("moves a column to another's place", () => {
+        const draft = draftOf(actor(), triggers);
+        const [id, first, last, update] = draft.columns.map((column) => {
+            return column.key;
+        });
+        expect(moveColumn(draft, update, first).columns.map((column) => {
+            return column.key;
+        })).toEqual([id, update, first, last]);
+        expect(moveColumn(draft, id, first).columns.map((column) => {
+            return column.key;
+        })).toEqual([first, id, last, update]);
+        expect(moveColumn(draft, id, "none")).toBe(draft);
+    });
+
+    it("counts kept columns out of the order read, not new or dropped ones",
+        () => {
+            const draft = draftOf(actor(), triggers);
+            expect(movedColumns(draft).size).toBe(0);
+            draft.columns.unshift({ key: newRowKey("c"), name: "n",
+                type: "INT", primary: false });
+            draft.columns[2].dropped = true;
+            expect(movedColumns(draft).size).toBe(0);
+            const moved = moveColumn(draft, draft.columns[4].key,
+                draft.columns[1].key);
+            expect([...movedColumns(moved)]).toEqual([draft.columns[4].key]);
+        });
+
+    it("moves past the next shown column, kept ones only where allowed",
+        () => {
+            const draft = draftOf(actor(), triggers);
+            const added = { key: newRowKey("c"), name: "n", type: "INT",
+                primary: false };
+            draft.columns.splice(1, 0, added);
+            const [id, , first, last] = draft.columns.map((column) => {
+                return column.key;
+            });
+            const all = draft.columns;
+            expect(columnMoveTarget(all, all, id, -1, true)).toBeUndefined();
+            expect(columnMoveTarget(all, all, id, 1, true)).toBe(added.key);
+            expect(columnMoveTarget(all, all, first, 1, true)).toBe(last);
+            // Without the server's moves: a new column passes a kept one,
+            // two kept ones do not pass each other.
+            expect(columnMoveTarget(all, all, added.key, 1, false))
+                .toBe(first);
+            expect(columnMoveTarget(all, all, id, 1, false)).toBe(added.key);
+            expect(columnMoveTarget(all, all, first, 1, false))
+                .toBeUndefined();
+            // A search: the next shown column, past hidden ones.
+            const shown = all.filter((column) => {
+                return column.key !== first;
+            });
+            expect(columnMoveTarget(all, shown, added.key, 1, true))
+                .toBe(last);
+            // Nor past a kept one the search hides.
+            const hidingFirst = all.filter((column) => {
+                return column.key !== first;
+            });
+            expect(columnMoveTarget(all, hidingFirst, id, 1, false))
+                .toBe(added.key);
+            const withoutAdded = all.filter((column) => {
+                return column.key !== added.key && column.key !== first;
+            });
+            expect(columnMoveTarget(all, withoutAdded, id, 1, false))
+                .toBeUndefined();
+            // A row marked to go may be kept again: it neither passes nor
+            // is passed by a kept one.
+            const marked = all.map((column) => {
+                return column.key === first
+                    ? { ...column, dropped: true } : column;
+            });
+            expect(columnMoveTarget(marked, marked, first, 1, false))
+                .toBeUndefined();
+            expect(columnMoveTarget(marked, marked, last, -1, false))
+                .toBeUndefined();
+        });
 });

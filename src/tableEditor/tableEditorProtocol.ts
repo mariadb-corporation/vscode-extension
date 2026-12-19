@@ -66,6 +66,11 @@ export interface ITableEditorData {
     onlineAlter?: IOnlineAlterData;
     /** Why the tab has none: msm cannot give them. */
     onlineAlterProblem?: string;
+    /**
+     * Whether kept columns can be moved: the language server takes a
+     * place on `modify_column`. New columns move either way.
+     */
+    canMoveColumns?: boolean;
 }
 
 /** What the panel sends the page. */
