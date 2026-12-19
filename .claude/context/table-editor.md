@@ -130,6 +130,9 @@ read-only Object Details view left editing to this editor.
   kept column before them in the draft, or `first`, taken in the draft's
   order before the adds, so each names a column already placed and
   renamed; a moved column that also changed is one `modify_column`.
+  On InnoDB (MariaDB 12.3) a move runs INSTANT; a table that refuses
+  that (ROW_FORMAT=COMPRESSED) takes online ALTER's next steps, as msm's
+  sandbox tests pin down.
 - **The preview** posts the edits 250 ms after the draft settles; the
   extension answers with the migration statements.
 - **A live table** is read as its `SHOW CREATE TABLE`, the tables a

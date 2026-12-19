@@ -16,8 +16,6 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   move with any SQL language server; columns the table already has need
   a mariadb-lsp that writes moves (`edit --ops` says `column_moves`);
   for a project's table, the one MariaDB Shell's msm uses too.
-  A move rebuilds the table on most servers: online ALTER TABLE does not
-  run it INSTANT.
 
 - **Diagram Setup.** A project diagram's name, description, paper
   (A3, A4, A5, Letter, Legal, Tabloid; portrait or landscape; margins),
