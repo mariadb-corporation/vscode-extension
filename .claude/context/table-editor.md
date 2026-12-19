@@ -324,9 +324,9 @@ table, agreed with the msm session:
   on a moved or renamed column kept (it is kept only because a kept
   column's `type` goes back as the outline wrote it). Renames go through
   `renameColumn`, so indexes follow.
-  The row keys and menus need the built grid: rendered headless (see
-  [`testing-and-debugging.md`](testing-and-debugging.md)), not tried in
-  VS Code.
+  The row keys and menus need the built grid: no unit test; rendered
+  headless (see [`testing-and-debugging.md`](testing-and-debugging.md))
+  and tried in VS Code.
 - A stored reference's table: `tableSources.test.ts` (the entry read,
   the hash, the refusals), `modelSources.test.ts` (the queue), the
   `schema` argument in `msmApi.test.ts`.
