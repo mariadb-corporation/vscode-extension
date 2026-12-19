@@ -34,10 +34,12 @@ import {
     CONNECTION,
     extensionLog,
     FILES,
+    inEditorWebview,
     inlineAction,
     openSection,
     runCommand,
     screenshot,
+    selectTab,
     SERVER_TIMEOUT,
     treeItem,
     updateUserSettings,
@@ -50,8 +52,35 @@ import {
  * completion from the tables of the file's connection, which the server
  * reads from the sandbox itself with the password the extension stored,
  * and from a catalog file named in the settings while the server runs; an
- * MSM script's SOURCE directives in the Outline and in completion.
+ * MSM script's SOURCE directives in the Outline and in completion; the
+ * table editor's DDL coloured by the server's tokens (`mariadb/highlight`,
+ * mariadb-lsp 26.12.1) and the colour theme.
  */
+
+/** A span of a `SqlCode` control: its classes, text and colour. */
+interface ISqlSpan {
+    cls: string;
+    text: string;
+    color: string;
+}
+
+/**
+ * The spans of the page's first `.sql-code.ddl`, once the theme's colours
+ * are in (`data-sql-themed`) and the server's tokens are; else null.
+ */
+const COLOURED_DDL = `
+    const code = document.querySelector(".sql-code.ddl");
+    if (code === null || !("sqlThemed" in document.documentElement.dataset)
+        || code.querySelector(".sql-keyword") === null) {
+        return null;
+    }
+    return {
+        plain: getComputedStyle(code).color,
+        spans: [...code.querySelectorAll("span")].map((span) => {
+            return { cls: span.className, text: span.textContent,
+                color: getComputedStyle(span).color };
+        }),
+    };`;
 
 let connections: CustomTreeSection;
 
@@ -429,4 +458,46 @@ describe("SQL language server", () => {
                 updateUserSettings({ "mariadb.lsp.catalogFiles": undefined });
             }
         });
+
+    it("colours the table editor's DDL with the server's tokens", async () => {
+        await inlineAction(await treeItem(connections,
+            [...CONNECTION, "uitest", "Tables", "city"]), "Edit Table...");
+        await inEditorWebview("city (uitest)", "[role='tab']", async (view) => {
+            await selectTab(view, "DDL");
+            const shown = await waitFor(async () => {
+                return await view.getDriver().executeScript(COLOURED_DDL) as
+                    { plain: string; spans: ISqlSpan[] } | null ?? undefined;
+            }, `the DDL coloured\n${extensionLog()}`, SERVER_TIMEOUT);
+            const classOf = (text: string): string[] => {
+                return shown.spans.filter((span) => {
+                    return span.text === text;
+                }).map((span) => { return span.cls; });
+            };
+            const all = shown.spans.map((span) => {
+                return `${span.text}=${span.cls}`;
+            }).join(" ");
+            assert.ok(classOf("CREATE").includes("sql-keyword"), all);
+            assert.ok(classOf("`city`").includes("sql-quotedIdentifier"), all);
+            // A type before `(`, which the server calls a function, is
+            // a keyword as the grammar has it.
+            assert.ok(classOf("int").includes("sql-keyword"), all);
+            assert.ok(classOf("NULL").includes("sql-constant"), all);
+            // The theme colours keywords apart from plain text.
+            const keyword = shown.spans.find((span) => {
+                return span.cls === "sql-keyword";
+            })!;
+            assert.notEqual(keyword.color, shown.plain, all);
+            // Brackets by depth: the table's ( and int's ( differ.
+            const depth = (level: number): string | undefined => {
+                return shown.spans.find((span) => {
+                    return span.text === "("
+                        && span.cls.split(" ").includes(`sql-b-${level}`);
+                })?.color;
+            };
+            assert.ok(depth(0) !== undefined && depth(1) !== undefined, all);
+            assert.notEqual(depth(0), depth(1), all);
+            await screenshot("08-table-editor-ddl");
+        });
+        await new EditorView().closeEditor("city (uitest)");
+    });
 });

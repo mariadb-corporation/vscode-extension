@@ -111,10 +111,11 @@ Out of scope: SQL the user types into a field (textareas).
 
 The REST dialogs' other blocks are JSON and error text, not SQL.
 
-## Open
+## Checked with mariadb-lsp 26.12.1
 
-- A UI test on the table editor's SQL Preview, once the MariaDB Shell
-  ships mariadb-lsp 26.12.1.
-- A name spelled as a non-reserved keyword (`id`, unquoted) is coloured
-  as a keyword: the lexer reads it as one. lsp-server's to settle, with
-  the classification of identifiers.
+- `08-lsp` (UI test, `lsp` suite) opens the table editor's DDL tab on the
+  sandbox's `uitest.city` and finds it coloured: keywords, backticked
+  names, `NULL` as a constant, a type before `(` as a keyword, the theme's
+  keyword colour apart from plain text, brackets by depth.
+- A name spelled as a non-reserved keyword (`id`, unquoted) is now an
+  identifier: the server finds it from a parse.

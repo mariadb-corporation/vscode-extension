@@ -343,8 +343,10 @@ colour theme colours those scopes.
   (on the rules of "Dark 2026" that decide SQL), the stylesheet, the host
   helper, the controller and the control; a dialog staying open on a
   request (`schemaEditorPanel.test.ts`), Object Details keeping its item
-  on an answer. No UI test yet: the MariaDB Shell's mariadb-lsp has the
-  request only from 26.12.1.
+  on an answer. The UI test (`08-lsp`, "colours the table editor's DDL")
+  opens the table editor on `uitest.city` and checks the DDL tab's classes,
+  the theme's keyword colour and the brackets' depths; it needs mariadb-lsp
+  26.12.1 or later.
 
 ## Semantic tokens are switched off on the client
 
