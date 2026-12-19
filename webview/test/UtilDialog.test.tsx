@@ -34,10 +34,8 @@ import {
     utilOperationSpec,
     type UtilOperation,
 } from "../../src/util/utilFields.js";
-import type {
-    IUtilTarget,
-    UtilHostMessage,
-} from "../../src/util/utilProtocol.js";
+import type { UtilHostMessage } from "../../src/util/utilProtocol.js";
+import type { IConnectionChoice } from "../../src/connections/connectionChoices.js";
 
 let host: HTMLDivElement;
 
@@ -100,7 +98,7 @@ const toggleBox = async (key: string): Promise<void> => {
 };
 
 const open = async (operation: UtilOperation, path = "/home/me/dump",
-    targets: IUtilTarget[] = []): Promise<void> => {
+    targets: IConnectionChoice[] = []): Promise<void> => {
     await act(async () => {
         render(<UtilDialog />, host);
         await Promise.resolve();
@@ -223,22 +221,33 @@ describe("UtilDialog", () => {
 
     it("offers the targets of a copy", async () => {
         await open("copySchemas", "", [
-            { uri: "mariadb://root@a:3306", label: "root@a:3306" },
-            { uri: "mariadb://root@b:3306", label: "root@b:3306" },
+            { uri: "mariadb://root@a:3306", label: "root@a:3306",
+                scheme: "mariadb", mcp: false },
+            { uri: "mariadb+ssh://root@b:3306",
+                label: "root@b:3306", scheme: "mariadb+ssh", caption: "Tunnel",
+                mcp: true },
         ]);
-        const options = [...host.querySelectorAll("[name='target'] option")]
-            .map((option) => { return option.textContent; });
-        expect(options).toEqual(["Choose a connection", "root@a:3306",
-            "root@b:3306"]);
+        expect(input("target").value).toBe("");
 
         await click("Copy");
         expect(host.textContent).toContain("Choose the connection to copy to.");
 
-        // shown by address, sent back by URI
-        await change("target", "mariadb://root@b:3306");
+        // typed to filter by its scheme tag, shown by address with its
+        // tags and caption, sent back by URI
+        await change("target", "ssh");
+        expect([...host.querySelectorAll(".connection-picker-list li")]
+            .map((entry) => { return entry.textContent; }))
+            .toEqual(["root@b:3306mariadb+sshMCPTunnel"]);
+        await act(async () => {
+            input("target").dispatchEvent(new KeyboardEvent("keydown",
+                { key: "Enter", bubbles: true, cancelable: true }));
+            await Promise.resolve();
+        });
+        expect(input("target").value).toBe("root@b:3306");
+
         await click("Copy");
         expect(posted.at(-1)).toMatchObject({ type: "start",
-            values: { target: "mariadb://root@b:3306" } });
+            values: { target: "mariadb+ssh://root@b:3306" } });
     });
 
     it("shows a progress bar and disables the buttons while it starts",

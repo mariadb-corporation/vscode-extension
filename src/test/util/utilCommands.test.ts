@@ -181,8 +181,13 @@ const setUp = (failStart?: string, dump: IDumpInfo = dumpInfo(),
 
             return Promise.resolve(`id-of-${uri}`);
         },
-        connectionUris: () => {
-            return Promise.resolve([URI, "root@other:3306"]);
+        storedConnections: () => {
+            return Promise.resolve([
+                { uri: URI, kind: "gui" as const },
+                { uri: "root@other:3306", kind: "gui" as const,
+                    caption: "Other" },
+                { uri: "root@other:3306", kind: "mcp" as const },
+            ]);
         },
         utilApi: () => { return Promise.resolve(api); },
         monitor,
@@ -469,9 +474,11 @@ describe("the dump and load commands", () => {
         await run("mariadb.copyTables", table("orders"),
             [table("orders"), table("items"), table("x", "other")]);
         const load = await loaded();
-        // the source is not offered as the target
+        // the source is not offered as the target, and a server in both
+        // lists is offered once, marked MCP, tagged with its scheme
         expect(load.targets).toEqual([
-            { uri: "root@other:3306", label: "root@other:3306" },
+            { uri: "root@other:3306", label: "root@other:3306",
+                scheme: "mariadb", caption: "Other", mcp: true },
         ]);
 
         await receive({ type: "start", values: { ...load.values,

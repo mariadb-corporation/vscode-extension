@@ -15,13 +15,14 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { GENERAL_ACTIONS } from "../../connections/connectionActivity.js";
+import type { IListedConnection } from "../../connections/connectionChoices.js";
 import type {
     IMsmApi,
     IMsmImportResult,
@@ -128,6 +129,10 @@ interface ISetUp {
     /** The paths that exist, for the create checks. */
     existing?: string[];
     connections?: string[];
+    /** The files msm.prepare_release says it wrote. */
+    released?: string[];
+    /** Both lists' connections, in place of `connections`. */
+    stored?: IListedConnection[];
     defaultConnection?: string;
     /** What msm.list_projects answers. */
     listed?: IMsmListedProject[];
@@ -198,7 +203,7 @@ const setUp = (options: ISetUp = {}): IRecorded => {
         runExtension: answer("runExtension",
             { extension: "", message: "", files: [], warnings: [],
                 diagrams: [] }),
-        prepareRelease: answer("prepareRelease", [
+        prepareRelease: answer("prepareRelease", options.released ?? [
             `${PROJECT}/releases/versions/sakila_1.0.1.sql`,
             `${PROJECT}/releases/updates/sakila_1.0.0_to_1.0.1.sql`,
         ]),
@@ -281,8 +286,11 @@ const setUp = (options: ISetUp = {}): IRecorded => {
 
             return Promise.resolve();
         },
-        connectionUris: () => {
-            return Promise.resolve(options.connections ?? [SERVER]);
+        storedConnections: () => {
+            return Promise.resolve(options.stored
+                ?? (options.connections ?? [SERVER]).map((uri) => {
+                    return { uri, kind: "gui" as const };
+                }));
         },
         defaultConnection: () => { return options.defaultConnection; },
         defaultFolder: () => { return "/home/me"; },
@@ -715,7 +723,7 @@ describe("New MSM Project", () => {
             },
             connect: () => { return Promise.resolve(""); },
             disconnect: () => { return Promise.resolve(); },
-            connectionUris: () => { return Promise.resolve([]); },
+            storedConnections: () => { return Promise.resolve([]); },
             defaultConnection: () => { return undefined; },
             defaultFolder: () => { return work; },
             put: () => { /* nothing */ },
@@ -958,6 +966,26 @@ describe("Prepare Release", () => {
             + "2 files written\nsakila_1.0.1.sql\nsakila_1.0.0_to_1.0.1.sql");
     });
 
+    it("does not open the pending update script it emptied", async () => {
+        const work = mkdtempSync(join(tmpdir(), "msm-release-"));
+        const project = join(work, "sakila.msm.project");
+        mkdirSync(join(project, "development"), { recursive: true });
+        writeFileSync(join(project, "msm.project.json"),
+            JSON.stringify({ schemaFileName: "sakila" }));
+        const update = join(project,
+            "releases/updates/sakila_1.0.0_to_1.0.1.sql");
+        setUp({ released: [update,
+            join(project, "development/sakila_update_next.sql")] });
+        await run(MSM_COMMANDS.release, folder(project));
+        const load = await loaded();
+
+        await receive({ type: "submit", values: load.values });
+        await settle();
+
+        expect(shownDocuments.map((shown) => { return shown.uri.fsPath; }))
+            .toEqual([update]);
+    });
+
     it("refuses a release the plugin would refuse, before calling it",
         async () => {
             const recorded = setUp();
@@ -1056,12 +1084,34 @@ describe("Deploy Schema", () => {
 
         const load = await loaded();
         expect(load.connections).toEqual([
-            { uri: SERVER, label: "root@127.0.0.1:3310" },
-            { uri: "mariadb://root@other:3306", label: "root@other:3306" },
+            { uri: SERVER, label: "root@127.0.0.1:3310",
+                scheme: "mariadb", mcp: false },
+            { uri: "mariadb://root@other:3306", label: "root@other:3306",
+                scheme: "mariadb",
+                mcp: false },
         ]);
         expect((load.values as IMsmDeployValues).connection)
             .toBe("mariadb://root@other:3306");
     });
+
+    it("offers a server in both lists once, marked MCP, with its caption",
+        async () => {
+            setUp({ stored: [
+                { uri: SERVER, kind: "gui", caption: " Local " },
+                { uri: "mariadb+ssh://dba@prod:3306", kind: "mcp" },
+                { uri: SERVER, kind: "mcp", caption: "Shared" },
+            ] });
+            await run(MSM_COMMANDS.deploy, folder(PROJECT));
+
+            expect((await loaded()).connections).toEqual([
+                { uri: SERVER, label: "root@127.0.0.1:3310",
+                scheme: "mariadb", caption: "Local",
+                    mcp: true },
+                { uri: "mariadb+ssh://dba@prod:3306",
+                    label: "dba@prod:3306", scheme: "mariadb+ssh",
+                    mcp: true },
+            ]);
+        });
 
     it("deploys onto the connection, as an action of that connection's",
         async () => {
@@ -1088,6 +1138,14 @@ describe("Deploy Schema", () => {
                 }],
             });
             expect(recorded.refreshed).toEqual([SERVER]);
+            // Open on the result until Close.
+            expect(panel().disposed).toBe(false);
+            expect(posted()).toContainEqual({
+                type: "done",
+                message: "Deployed sakila 0.9.0 onto root@127.0.0.1:3310.",
+                detail: "Schema sakila deployed in version 1.0.0.",
+            });
+            await receive({ type: "cancel" });
             expect(panel().disposed).toBe(true);
             const { connection, row } = lastAction(recorded);
             expect(connection).toBe(SERVER);
@@ -1159,6 +1217,10 @@ describe("Deploy Schema", () => {
         await receive({ type: "submit", values: load.values });
 
         expect(errorsPosted()).toEqual(["Access denied for user 'root'"]);
+        // The dialog stays open on the error, with nothing done to show.
+        expect(panel().disposed).toBe(false);
+        expect(posted().some((message) => { return message.type === "done"; }))
+            .toBe(false);
         // Closed however the deploy went.
         expect(recorded.disconnected).toEqual(recorded.sessions);
         expect(recorded.shownActions).toEqual([SERVER]);

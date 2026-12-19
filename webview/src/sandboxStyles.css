@@ -31,42 +31,6 @@ textarea {
     resize: vertical;
 }
 
-/* --- the combo box (ComboBox.tsx) ------------------------------------ */
-
-.combo {
-    position: relative;
-}
-
-.combo-list {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    z-index: 10;
-    max-height: 14rem;
-    overflow-y: auto;
-    margin: 2px 0 0;
-    padding: 2px 0;
-    list-style: none;
-    border: 1px solid var(--vscode-dropdown-border, var(--vscode-focusBorder));
-    background: var(--vscode-dropdown-background, var(--vscode-input-background));
-    color: var(--vscode-dropdown-foreground, var(--vscode-input-foreground));
-}
-
-.combo-choice {
-    padding: 0.25rem 0.5rem;
-    cursor: pointer;
-}
-
-.combo-choice.highlighted {
-    background: var(--vscode-list-activeSelectionBackground);
-    color: var(--vscode-list-activeSelectionForeground);
-}
-
-.combo-choice[aria-selected="true"] {
-    font-weight: 600;
-}
-
 /* --- the header and the connection line ------------------------------ */
 
 /* What the dialog makes, said once under the title and a little larger

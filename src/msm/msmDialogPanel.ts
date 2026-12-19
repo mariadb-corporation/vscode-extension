@@ -30,6 +30,7 @@ import {
 import type {
     IMsmLoadMessage,
     IMsmOpenMessage,
+    IMsmResult,
     MsmHostMessage,
     MsmWebviewMessage,
 } from "./msmProtocol.js";
@@ -45,10 +46,11 @@ export interface IMsmDialogSpec<K extends MsmDialogKind = MsmDialogKind>
 export interface IMsmDialogHost<K extends MsmDialogKind = MsmDialogKind> {
     /**
      * Does what the dialog is for. Resolves once done, after which the
-     * dialog closes; a rejection is shown in the dialog. The project
-     * information has nothing to do.
+     * dialog closes - or, where it resolves to a result, stays open on
+     * that result until Close; a rejection is shown in the dialog. The
+     * project information has nothing to do.
      */
-    submit?(values: IMsmValuesOf[K]): Promise<void>;
+    submit?(values: IMsmValuesOf[K]): Promise<IMsmResult | void>;
     /**
      * Checks what only the extension can tell - whether a folder exists -
      * before anything is done, so the dialog stays open and says why.
@@ -70,7 +72,8 @@ export const MSM_DIALOG_VIEW_TYPE = "mariadb.msmDialog";
  * The MariaDB Schema Management dialogs: New MSM Project, the project's
  * information, Prepare Release, Generate Deployment Script and Deploy
  * Schema. One at a time, as the other dialogs are; it closes once the work
- * is done, and the Actions tab has what it did.
+ * is done, and the Actions tab has what it did - but for Deploy Schema,
+ * which stays open on its result until Close.
  */
 export class MsmDialogPanel
     extends DialogPanel<MsmHostMessage, MsmWebviewMessage> {
@@ -175,7 +178,13 @@ export class MsmDialogPanel
 
                 return false;
             }
-            await this.host.submit?.(values);
+            const result = await this.host.submit?.(values);
+            if (result) {
+                // Stays open on it: the dialog's only button is now Close.
+                this.post({ type: "done", ...result });
+
+                return false;
+            }
 
             return true;
         }, {

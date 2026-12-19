@@ -157,8 +157,9 @@ export abstract class DialogPanel<H extends { type: string }, W> {
      * Does the dialog's work with its progress bar showing, and closes it
      * once done.
      *
-     * @param work The work. It resolves to false where it found a reason
-     *             to stop and said so in the dialog, which then stays open.
+     * @param work The work. It resolves to false where the dialog is to
+     *             stay open, having said why it stopped or shown what it
+     *             did.
      * @param failure What to do with a failure.
      */
     protected async runBusy(

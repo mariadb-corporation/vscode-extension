@@ -52,6 +52,7 @@ import {
     type ImportedKind,
 } from "../../src/mcp/msmApi.js";
 import type {
+    IMsmDoneMessage,
     IMsmLoadMessage,
     IMsmOpenMessage,
     MsmHostMessage,
@@ -69,6 +70,7 @@ import {
 } from "../../src/tableEditor/onlineAlter.js";
 import { newestFirst } from "../../src/versionOrder.js";
 import { ProjectInformation } from "./msm/ProjectInformation.js";
+import { ConnectionPicker } from "./ConnectionPicker.js";
 import {
     ColorSwatches,
     Field,
@@ -255,6 +257,8 @@ export const MsmDialog = (): preact.JSX.Element => {
     // A problem the host found: shown until something is changed.
     const [hostProblem, setHostProblem] = useState<IMsmProblem | undefined>();
     const [busy, setBusy] = useState(false);
+    // What the work did, where the dialog stays open on it until Close.
+    const [done, setDone] = useState<IMsmDoneMessage>();
     // The page shown, of a dialog that has pages.
     const [page, setPage] = useState(0);
 
@@ -264,6 +268,7 @@ export const MsmDialog = (): preact.JSX.Element => {
             switch (message.type) {
                 case "load": {
                     setLoad(message);
+                    setDone(undefined);
                     setValues(message.values);
                     setTouched(new Set());
                     setSubmitted(false);
@@ -286,6 +291,12 @@ export const MsmDialog = (): preact.JSX.Element => {
 
                 case "error": {
                     setHostProblem(message);
+                    break;
+                }
+
+                case "done": {
+                    setHostProblem(undefined);
+                    setDone(message);
                     break;
                 }
 
@@ -1164,9 +1175,14 @@ export const MsmDialog = (): preact.JSX.Element => {
                                 ? "There is no connection. Add one in the "
                                 + "Connections view first."
                                 : "The server to deploy onto.")}>
-                            {select("connection", connections.map((choice) => {
-                                return [choice.uri, choice.label];
-                            }), "Choose a connection")}
+                            <ConnectionPicker
+                                name="connection"
+                                value={deploy.connection}
+                                choices={connections}
+                                invalid={invalid("connection")}
+                                disabled={busy}
+                                onPick={(uri) => { update("connection", uri); }}
+                            />
                         </Field>
                         <Field caption="Version" hint={hint("version",
                             "The version to deploy, from its deployment "
@@ -1221,49 +1237,61 @@ export const MsmDialog = (): preact.JSX.Element => {
                 <p class="editor-description">{DESCRIPTIONS[kind]}</p>
             </header>
 
-            {pages === undefined ? body() : (
-                <>
-                    {isWizard ? (
-                        <ol class="wizard-steps">
-                            {pages.map((name, index) => {
-                                return (
-                                    <li
-                                        key={name}
-                                        class={index === page ? "current"
-                                            : index < page ? "done" : ""}
-                                        aria-current={index === page
-                                            ? "step" : undefined}
-                                    >
-                                        {/* Back to a page done, never on
-                                            past Next's checks. */}
-                                        {index < page ? (
-                                            <button
-                                                type="button"
-                                                class="wizard-step"
-                                                disabled={busy}
-                                                onClick={() => {
-                                                    setPage(index);
-                                                }}
-                                            >
-                                                {name}
-                                            </button>
-                                        ) : name}
-                                    </li>
-                                );
-                            })}
-                        </ol>
-                    ) : (
-                        <TabStrip
-                            tabs={pages}
-                            current={pages[page]}
-                            tooltips={PAGE_TOOLTIPS}
-                            onSelect={(name) => {
-                                setPage(pages.indexOf(name));
-                            }}
-                        />
+            {/* Read only once done: what it shows is what was done. */}
+            <fieldset class="msm-fields" disabled={done !== undefined}>
+                {pages === undefined ? body() : (
+                    <>
+                        {isWizard ? (
+                            <ol class="wizard-steps">
+                                {pages.map((name, index) => {
+                                    return (
+                                        <li
+                                            key={name}
+                                            class={index === page ? "current"
+                                                : index < page ? "done" : ""}
+                                            aria-current={index === page
+                                                ? "step" : undefined}
+                                        >
+                                            {/* Back to a page done, never on
+                                                past Next's checks. */}
+                                            {index < page ? (
+                                                <button
+                                                    type="button"
+                                                    class="wizard-step"
+                                                    disabled={busy}
+                                                    onClick={() => {
+                                                        setPage(index);
+                                                    }}
+                                                >
+                                                    {name}
+                                                </button>
+                                            ) : name}
+                                        </li>
+                                    );
+                                })}
+                            </ol>
+                        ) : (
+                            <TabStrip
+                                tabs={pages}
+                                current={pages[page]}
+                                tooltips={PAGE_TOOLTIPS}
+                                onSelect={(name) => {
+                                    setPage(pages.indexOf(name));
+                                }}
+                            />
+                        )}
+                        <TabBody>{body()}</TabBody>
+                    </>
+                )}
+            </fieldset>
+
+            {done === undefined ? null : (
+                <section class="msm-result" role="status">
+                    <p class="message ok">{done.message}</p>
+                    {done.detail === "" ? null : (
+                        <pre class="msm-result-detail">{done.detail}</pre>
                     )}
-                    <TabBody>{body()}</TabBody>
-                </>
+                </section>
             )}
 
             {busy && kind !== "info"
@@ -1274,7 +1302,7 @@ export const MsmDialog = (): preact.JSX.Element => {
 
             <footer class="editor-footer">
                 <span class="spacer" />
-                {kind === "info" ? (
+                {kind === "info" || done !== undefined ? (
                     <button type="button" class="primary" onClick={cancel}>
                         Close
                     </button>

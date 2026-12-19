@@ -8,6 +8,31 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **Connections are typed to find them.** Deploy Schema's Connection
+  and the Copy dialogs' Target Connection are boxes that filter the
+  list under them as you type, so a long list of connections stays
+  usable. Each entry shows its address, its caption small under it, and
+  tags beside it: its scheme, so `mariadb+ssh` is told from `mariadb`,
+  and MCP where it is in the shared MCP list. Each word typed has to be
+  in the address, the caption or a tag: `ssh localhost 3310` finds the
+  tunnelled connection to `localhost:3310`. A server in both lists is
+  offered once.
+
+- **An MSM project's menu reads in steps.** Edit MSM Project and
+  Rename Schema follow the release and deploy commands, then Open and New
+  Schema Diagram come after a separator of their own, then Compare With.
+  The overview's project tile offers the same order.
+
+- **Prepare Release opens no empty file.** The pending update script
+  (`development/<schema>_update_next.sql`), which the release empties
+  once its statements are in the update script, is no longer opened
+  with the release's files.
+
+- **Deploy Schema stays open on its result.** Once the deployment is
+  done the dialog shows what was deployed and msm's output, its fields
+  read only, until Close is pressed; a failed deployment shows its
+  error there, as before, to be tried again.
+
 - **Row menus in the table editor.** The Columns tab's Actions column
   and the drop buttons at the left of the Indexes, Foreign Keys and
   Triggers rows are gone: each row ends in a hamburger menu (Move Up,

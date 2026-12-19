@@ -149,7 +149,11 @@ connections without changing the diagram.
   changed, `diff-removed` D / `diff-added` A only on the side shown,
   `question` ? uncertain, by `objectDiffMark`), what differs in the
   tooltip (`badgeOf`, after the object's comment). The kinds' SVG icons
-  cannot be tinted.
+  cannot be tinted. So an object row's name and letter stay uncoloured
+  while its schema's and folder's are: only a `resourceUri`'s decoration
+  colours a label (`TreeItemLabel` has highlights, not colours). Asked
+  again and kept so on 2026-12-19: dragging onto a diagram wins over the
+  colour.
 - A project diagram's compare is put there too (`IDiffHost.shown`), so
   the tree shows what the diagram's Diff bar shows; and the other way
   round: `ProjectDiffs.onDidChange` calls `ModelerPanel.diffsChanged

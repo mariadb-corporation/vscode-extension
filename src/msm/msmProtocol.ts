@@ -20,9 +20,9 @@ import type {
     ICancelMessage,
     IReadyMessage,
 } from "../webview/dialogProtocol.js";
+import type { IConnectionChoice } from "../connections/connectionChoices.js";
 import type { IMsmLiveSchema } from "../mcp/msmApi.js";
 import type {
-    IMsmConnectionChoice,
     IMsmOnlineAlterContext,
     IMsmProjectContext,
     MsmDialogKind,
@@ -40,7 +40,7 @@ export interface IMsmLoadMessage {
     /** The license templates New and Edit MSM Project offer, besides Custom. */
     licenses?: readonly string[];
     /** The connections Deploy Schema offers. */
-    connections?: IMsmConnectionChoice[];
+    connections?: IConnectionChoice[];
     /**
      * The folders of the MSM Projects list, offered by New and Edit MSM
      * Project's Folder field.
@@ -71,10 +71,27 @@ export interface IMsmErrorMessage {
     field?: string;
 }
 
+/**
+ * The work is done and the dialog stays open on what it did, until Close:
+ * Deploy Schema, whose result is worth reading where it was asked for.
+ */
+export interface IMsmDoneMessage extends IMsmResult {
+    type: "done";
+}
+
+/** What a dialog that stays open once done shows. */
+export interface IMsmResult {
+    /** What was done: `Deployed sakila 1.0.0 onto root@localhost:3306.` */
+    message: string;
+    /** What msm said of it; empty for nothing. */
+    detail: string;
+}
+
 export type MsmHostMessage =
     | IMsmLoadMessage
     | IMsmBrowsedMessage
     | IMsmErrorMessage
+    | IMsmDoneMessage
     | IBusyMessage;
 
 /** Browse was pressed: the extension opens a folder picker. */

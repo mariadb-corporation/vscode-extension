@@ -62,14 +62,6 @@ export type MsmDialogKind =
     | "deploymentScript"
     | "deploy";
 
-/** A connection a schema can be deployed onto. */
-export interface IMsmConnectionChoice {
-    /** Its URI, which is what is sent back. */
-    uri: string;
-    /** The address, without the scheme. */
-    label: string;
-}
-
 /**
  * A copyright of a project, as msm.project.json has it: who holds it,
  * and the years its notice names (`2024, 2026`).
@@ -1217,7 +1209,7 @@ export const deploymentScriptProblem = (
  */
 export const deployDefaults = (
     project: IMsmProjectContext,
-    connections: readonly IMsmConnectionChoice[],
+    connections: ReadonlyArray<{ uri: string }>,
     preferred?: string,
 ): IMsmDeployValues => {
     const listed = connections.some((choice) => {

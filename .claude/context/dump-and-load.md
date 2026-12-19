@@ -40,8 +40,10 @@ Notes:
 - Start checks where a dump goes first (`dumpPathProblem`): a folder that
   is not empty, a file in its place, or a zip that exists keeps the dialog
   open with the reason, rather than letting the dump start and fail after
-  the dialog closed. Copy targets are shown
-  by address (`IUtilTarget`), sent by URI.
+  the dialog closed. Copy targets are picked with
+  `webview/src/ConnectionPicker.tsx`, as Deploy Schema's connection is
+  (see msm.md): shown by address, its scheme and MCP as tags (`IConnectionChoice`, `src/connections/connectionChoices.ts`), sent
+  by URI.
 - Dump folders default to `<first workspace folder or home>/<name>-<YYYY-MM-DD-HHMM>`,
   an export to `<schema>.<table>.tsv` there. `exportTable` quotes names that
   need it (`filterName`).
