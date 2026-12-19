@@ -35,6 +35,7 @@ import { EXTENSION_TARGETS } from "../../msm/extensionWizard.js";
 import { extensionRowsOf } from "../../msm/msmExtensions.js";
 import type { IServerStatus } from "../../mcp/serverStarter.js";
 import {
+    FILE_ROW_QUERY,
     MSM_ROW_CLICK_COMMAND,
     MSM_EXPANDED_ROWS_KEY,
     MSM_PROJECTS_DRAG_MIME,
@@ -127,6 +128,7 @@ const setUp = (
     Promise<IMsmRestDefinition | undefined>,
     diffed?: (projectPath: string, reference?: string) => boolean,
     objectMark?: IMsmProjectsHost["objectMark"],
+    diffSummary?: IMsmProjectsHost["diffSummary"],
 ): IFake => {
     const updates: Array<[string, IMsmProjectDetails]> = [];
     const api = {
@@ -201,6 +203,7 @@ const setUp = (
         ...(restDefinition === undefined ? {} : { restDefinition }),
         ...(diffed === undefined ? {} : { diffed }),
         ...(objectMark === undefined ? {} : { objectMark }),
+        ...(diffSummary === undefined ? {} : { diffSummary }),
     });
 
     return { tree, updates, projects };
@@ -319,6 +322,28 @@ describe("the MSM Projects view", () => {
         const { schemaName: _left, ...unread } = listed("/p/x.msm.project");
         expect(projectLabel(unread)).toBe("x");
     });
+
+    it("says on a project's row that a diff is on, which it then clears",
+        async () => {
+            const fake = setUp([listed("/p/a.msm.project"),
+                listed("/p/b.msm.project")], undefined, undefined, undefined,
+            undefined, (projectPath) => {
+                return projectPath === "/p/a.msm.project" ? {
+                    description: "diff with release 1.0.0",
+                    tooltip: "Schema compared with release 1.0.0" }
+                    : undefined;
+            });
+            const [diffed, plain] = (await fake.tree.getChildren())
+                .map((node) => { return fake.tree.getTreeItem(node); });
+
+            expect(diffed.contextValue).toBe("mariadbMsmProject.diffed");
+            expect(String(diffed.description))
+                .toMatch(/diff with release 1\.0\.0$/u);
+            expect(String(diffed.tooltip))
+                .toContain("\n\nSchema compared with release 1.0.0");
+            expect(plain.contextValue).toBe("mariadbMsmProject");
+            expect(String(plain.description)).not.toContain("diff");
+        });
 
     it("draws a project's color with the connections' decoration",
         async () => {
@@ -451,9 +476,13 @@ describe("the MSM Projects view", () => {
             expect(folder.command).toBeUndefined();
 
             const file = fake.tree.getTreeItem(files[1]);
+            // The file's icon by its name, without git's marks: those go
+            // by the file's own uri, which opens on the click.
             expect(file.resourceUri?.fsPath)
                 .toBe(join(project, "msm.project.json"));
+            expect(file.resourceUri?.query).toBe(FILE_ROW_QUERY);
             expect(file.command).toMatchObject({ command: "vscode.open" });
+            expect((file.command?.arguments?.[0] as Uri).query).toBe("");
 
             expect(labels(fake, await fake.tree.getChildren(files[0])))
                 .toEqual(["shop_next.sql"]);

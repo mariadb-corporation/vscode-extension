@@ -41,11 +41,31 @@ import {
 } from "../modeler/schemaDiff.js";
 import { counted } from "../text.js";
 import type { IFolderMemento } from "../tree/customFolders.js";
-import type { IMsmSchemaNode } from "../tree/msmProjectsTreeProvider.js";
+import { projectSchemaName, type IMsmProjectNode,
+    type IMsmSchemaNode } from "../tree/msmProjectsTreeProvider.js";
 import { MSM_REFERENCE_COMMANDS } from "./referenceImport.js";
 import { differ, referenceOf, type ProjectDiffs } from "./projectDiffs.js";
 
-/** The commands, on the MSM Projects view's schema rows. */
+/**
+ * @param row A row of the MSM Projects view.
+ *
+ * @returns The schema it is; a project's own, named as its schema row
+ *          names it, for its project's row.
+ */
+const schemaRowOf = (row: unknown): IMsmSchemaNode | undefined => {
+    const node = row as IMsmSchemaNode | IMsmProjectNode | undefined;
+    if (node?.kind === "schema") {
+        return node;
+    }
+    if (node?.kind !== "project") {
+        return undefined;
+    }
+
+    return { kind: "schema", projectPath: node.project.projectPath,
+        schema: projectSchemaName(node.project), snapshot: true };
+};
+
+/** The commands, on the MSM Projects view's project and schema rows. */
 export const MSM_COMPARE_COMMANDS = {
     compare: "mariadb.msm.compareSchema",
     clear: "mariadb.msm.clearSchemaDiff",
@@ -119,8 +139,8 @@ export class SchemaCompare {
         return [
             vscode.commands.registerCommand(MSM_COMPARE_COMMANDS.compare,
                 async (row?: unknown) => {
-                    const node = row as IMsmSchemaNode | undefined;
-                    if (node?.kind !== "schema") {
+                    const node = schemaRowOf(row);
+                    if (node === undefined) {
                         return;
                     }
                     try {
@@ -132,7 +152,28 @@ export class SchemaCompare {
                 }),
             vscode.commands.registerCommand(MSM_COMPARE_COMMANDS.clear,
                 (row?: unknown) => {
-                    const node = row as IMsmSchemaNode | undefined;
+                    const node = row as IMsmSchemaNode | IMsmProjectNode
+                        | undefined;
+                    // A project's row: all its schemas' diffs, and no
+                    // comparison under way puts one back.
+                    if (node?.kind === "project") {
+                        const { projectPath } = node.project;
+                        // Those under way of a schema not yet diffed too.
+                        const running = [...this.#runs.keys()].flatMap(
+                            (key) => {
+                                const [path, reference] = JSON.parse(key) as
+                                    [string, string | null];
+
+                                return path === projectPath
+                                    ? [reference ?? undefined] : [];
+                            });
+                        for (const reference of [...this.host.diffs
+                            .clearProject(projectPath), ...running]) {
+                            this.#nextRun(projectPath, reference);
+                        }
+
+                        return;
+                    }
                     if (node?.kind === "schema") {
                         // A comparison under way puts no diff back.
                         this.#nextRun(node.projectPath, referenceOf(node));

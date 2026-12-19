@@ -117,6 +117,20 @@ connections without changing the diagram.
   differs it offers **Refresh Stored Reference...**. **Clear Diff** (on a
   row compared) drops it. A compare's answer is dropped where the schema
   was compared again or cleared while it ran (`#nextRun`).
+- **The project's row** says a diff is on: `ProjectDiffs.summaryOf`
+  appends `diff with <against>` (or `diff`, only references compared;
+  `(old)` once stale) to its description, each schema's result to its
+  tooltip, and makes its context value `mariadbMsmProject.diffed`. It
+  offers Compare With... (its own schema; inline until a diff is on) and
+  Clear Diff (inline and menu, `ProjectDiffs.clearProject`: all its
+  schemas', and every comparison of them under way is dropped, a schema
+  not yet diffed too). Every `viewItem == mariadbMsmProject` clause in package.json
+  takes `(\.diffed)?`, and `extensionRowsOf` lists both values.
+- **Files carry no git marks**: a file row's `resourceUri` is the file's
+  with the query `mariadb-msm-file` (`FILE_ROW_QUERY`), so the theme's
+  icon still goes by its name but git's and the problems' decorations,
+  keyed by the file's own URI, miss it (user decision 2026-12-19: the
+  view marks only a schema's diff). The click opens the plain file URI.
 - `ProjectDiffs` keeps one diff per project and schema (own under `""`,
   a referenced one under its lower-cased name) as an `IDiagramDiff`, and
   is a `FileDecorationProvider` of the `mariadb-msm-diff` scheme: schema

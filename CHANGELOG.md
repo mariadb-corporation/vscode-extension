@@ -160,7 +160,12 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   compare from the rows shows on the project's open diagram, where a
   referenced schema's grey cards are marked with that schema's diff.
   Clear Diff removes the marks; a stored reference that differs offers
-  Refresh Stored Reference....
+  Refresh Stored Reference.... The project's row says when a diff is
+  on ("diff with release 1.0.0", its tooltip each schema's result) and
+  offers Compare With... and Clear Diff too, inline and in its menu;
+  Clear Diff there clears all its schemas' diffs. The project's files
+  no longer carry git's marks in the view: it marks only a schema's
+  diff.
 
 ## [26.12.2] - 2026-12-15
 

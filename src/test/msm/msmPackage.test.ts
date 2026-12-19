@@ -311,12 +311,21 @@ describe("the MSM Projects view's menus", () => {
     it("offers the Explorer's operations on a project, as icons too", () => {
         const operations = [MSM_COMMANDS.info, MSM_COMMANDS.release,
             MSM_COMMANDS.deploymentScript, MSM_COMMANDS.deploy];
-        expect(onRow("mariadbMsmProject", true)).toEqual(operations);
-        expect(onRow("mariadbMsmProject", false)).toEqual([...operations,
+        // Compare With... as an icon until a diff is on, then Clear Diff.
+        expect(onRow("mariadbMsmProject", true)).toEqual([...operations,
+            MSM_COMPARE_COMMANDS.compare]);
+        expect(onRow("mariadbMsmProject.diffed", true)).toEqual([...operations,
+            MSM_COMPARE_COMMANDS.clear]);
+        const menu = [...operations,
             MSM_DIAGRAM_COMMANDS.open, MSM_DIAGRAM_COMMANDS.create,
-            MSM_COMMANDS.edit, MSM_SCHEMA_COMMANDS.rename,
-            MSM_LIST_COMMANDS.removeFromProjects]);
-        for (const id of operations) {
+            MSM_COMPARE_COMMANDS.compare, MSM_COMMANDS.edit,
+            MSM_SCHEMA_COMMANDS.rename, MSM_LIST_COMMANDS.removeFromProjects];
+        expect(onRow("mariadbMsmProject", false)).toEqual(menu);
+        expect(onRow("mariadbMsmProject.diffed", false)).toEqual([
+            ...menu.slice(0, 7), MSM_COMPARE_COMMANDS.clear,
+            ...menu.slice(7)]);
+        for (const id of [...operations, ...Object.values(
+            MSM_COMPARE_COMMANDS)]) {
             expect(commands.find((entry) => {
                 return entry.command === id;
             })?.icon, id).toMatch(/^\$\(.+\)$/u);
