@@ -45,14 +45,16 @@ const DEFAULTS = { maxRebuildBytes: 10 * 1024 ** 3,
  *
  * @returns An LspEdit whose binary answers so, and the requests it got.
  */
-const fakeLsp = (migration: ILspMigrationStatement[], merges = true) => {
+const fakeLsp = (migration: ILspMigrationStatement[], merges = true,
+    moves = false) => {
     const requests: string[][] = [];
     const run = (_binary: string, args: string[]): Promise<ILspRun> => {
         requests.push(args);
         if (args.includes("--ops")) {
             return Promise.resolve({ code: 0, stderr: "", stdout:
                 JSON.stringify({ format: 1, ops: [],
-                    ...(merges ? { merge_alters: true } : {}) }) });
+                    ...(merges ? { merge_alters: true } : {}),
+                    ...(moves ? { column_moves: true } : {}) }) });
         }
 
         return Promise.resolve({ code: 0, stderr: "", stdout: JSON.stringify(
@@ -141,6 +143,29 @@ describe("LspEdit", () => {
             // Asked once.
             await older.lsp.mergesAlters();
             expect(older.requests).toHaveLength(1);
+        });
+
+    it("moves kept columns only where the binary says so, from one --ops run",
+        async () => {
+            const requests: string[][] = [];
+            const binaryOf = (ops: Record<string, unknown>) => {
+                return new LspEdit(() => { return Promise.resolve("lsp"); },
+                    (_binary, args) => {
+                        requests.push(args);
+
+                        return Promise.resolve({ code: 0, stderr: "",
+                            stdout: JSON.stringify({ format: 1, ops: [],
+                                ...ops }) });
+                    });
+            };
+            const moving = binaryOf({ column_moves: true });
+            expect(await moving.mergesAlters()).toBe(false);
+            expect(await moving.movesColumns()).toBe(true);
+            expect(requests).toEqual([["edit", "--ops"]]);
+
+            const merging = binaryOf({ merge_alters: true });
+            expect(await merging.mergesAlters()).toBe(true);
+            expect(await merging.movesColumns()).toBe(false);
         });
 
     it("reads the outline's features once, and a file's outline", async () => {
@@ -382,6 +407,39 @@ describe("ProjectTableSource, online ALTER TABLE", () => {
             .catch((error: unknown) => { return error; });
         expect(alone).not.toBeInstanceOf(PartlyAppliedError);
     });
+});
+
+describe("ProjectTableSource, column moves", () => {
+    const canMove = async (lspMoves: boolean,
+        msmMoves?: () => Promise<boolean>): Promise<boolean | undefined> => {
+        const definition = { schema: "shop", source_hash: "sha256:x",
+            tables: [{ name: "orders", columns: [] }] } as unknown as
+            ISchemaDefinition;
+        const source = new ProjectTableSource("shop", "orders", {
+            snapshot: () => { return Promise.resolve(definition); },
+            edit: () => { return Promise.resolve([]); },
+            scriptFile: () => { return Promise.resolve(undefined); },
+            lsp: fakeLsp([], true, lspMoves).lsp,
+            ...(msmMoves === undefined ? {} : { movesColumns: msmMoves }),
+        });
+
+        return (await source.read()).canMoveColumns;
+    };
+
+    it("moves kept columns only where msm's binary and the preview's do",
+        async () => {
+            const yes = () => { return Promise.resolve(true); };
+            expect(await canMove(true, yes)).toBe(true);
+            expect(await canMove(false, yes)).toBe(false);
+            expect(await canMove(true, () => {
+                return Promise.resolve(false);
+            })).toBe(false);
+            // An msm that cannot be asked, or fails: no moves.
+            expect(await canMove(true)).toBe(false);
+            expect(await canMove(true, () => {
+                return Promise.reject(new Error("no msm"));
+            })).toBe(false);
+        });
 });
 
 describe("ProjectTableSource, a new table", () => {

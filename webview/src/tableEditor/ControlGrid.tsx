@@ -96,6 +96,14 @@ export const ControlGrid = <T extends IGridRow>(props: {
      * @param from The control left: its row, field and value.
      */
     onAddRow?(from: IGridFocus & { value: string }): void;
+    /**
+     * Alt+Up or Alt+Down in a row's control: the page moves the row, and
+     * asks for the focus again where it wants it kept.
+     *
+     * @param from The control: its row and field.
+     * @param step -1 up, 1 down.
+     */
+    onMoveRow?(from: IGridFocus, step: -1 | 1): void;
 }): preact.JSX.Element => {
     const host = useRef<HTMLDivElement>(null);
     const table = useRef<Tabulator | undefined>(undefined);
@@ -194,6 +202,33 @@ export const ControlGrid = <T extends IGridRow>(props: {
         });
     };
 
+    /**
+     * Alt+Up or Alt+Down in any control of a row: `onMoveRow`, the control
+     * left committing first.
+     *
+     * @param event The key.
+     */
+    const onMoveKey = (event: KeyboardEvent): void => {
+        const control = event.target;
+        const move = latest.current.onMoveRow;
+        if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+            || (event.key !== "ArrowUp" && event.key !== "ArrowDown")
+            || move === undefined || !(control instanceof HTMLElement)) {
+            return;
+        }
+        const { key, field } = control.dataset;
+        if (key === undefined || field === undefined) {
+            return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        // Taken first: the move works on the draft with it.
+        if (control instanceof HTMLInputElement && control.type === "text") {
+            control.dispatchEvent(new Event("change"));
+        }
+        move({ key, field }, event.key === "ArrowUp" ? -1 : 1);
+    };
+
     useEffect(() => {
         if (host.current === null) {
             return;
@@ -268,9 +303,11 @@ export const ControlGrid = <T extends IGridRow>(props: {
         // Before the input's own keys, which keep Tabulator's out.
         const element = host.current;
         element.addEventListener("keydown", onArrow, true);
+        element.addEventListener("keydown", onMoveKey, true);
 
         return () => {
             element.removeEventListener("keydown", onArrow, true);
+            element.removeEventListener("keydown", onMoveKey, true);
             built.current = false;
             instance.destroy();
             table.current = undefined;

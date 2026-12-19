@@ -8,6 +8,17 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **Column order in the table editor.** The Columns tab's Move Up and
+  Move Down buttons, and Alt+Up / Alt+Down in a column's row, move a
+  column. Save sends a move only for the columns read that changed
+  place, as few as give the new order (`MODIFY COLUMN ... AFTER` or
+  `FIRST`); their row number shows in the warning colour. New columns
+  move with any SQL language server; columns the table already has need
+  a mariadb-lsp that writes moves (`edit --ops` says `column_moves`);
+  for a project's table, the one MariaDB Shell's msm uses too.
+  A move rebuilds the table on most servers: online ALTER TABLE does not
+  run it INSTANT.
+
 - **Diagram Setup.** A project diagram's name, description, paper
   (A3, A4, A5, Letter, Legal, Tabloid; portrait or landscape; margins),
   its pages across and down - picked from two lists or from a grid of

@@ -31,6 +31,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { COLUMN_TYPES } from "../../../src/sql/columnTypes.js";
 import {
+    columnMoveTarget,
     draftOf,
     firstColumn,
     newTableEdits,
@@ -38,6 +39,8 @@ import {
     INDEX_KINDS,
     joinType,
     keyPartsText,
+    moveColumn,
+    movedColumns,
     nameListText,
     newRowKey,
     parseKeyParts,
@@ -269,6 +272,9 @@ export const TableEditor = (): preact.JSX.Element => {
     const alterChanged = alter !== undefined
         && data?.onlineAlter !== undefined && (alter.problems.length > 0
             || entryKey(alter.entry) !== entryKey(data.onlineAlter.table));
+    const moved = useMemo(() => {
+        return draft === undefined ? new Set<string>() : movedColumns(draft);
+    }, [draft]);
     const draftProblemsOnly = useMemo(() => {
         return draft === undefined ? [] : draftProblems(draft);
     }, [draft]);
@@ -423,6 +429,54 @@ export const TableEditor = (): preact.JSX.Element => {
     };
 
     // -- Columns ------------------------------------------------------------
+    /**
+     * @param columns Columns of the draft.
+     *
+     * @returns Those the search shows.
+     */
+    const filteredColumns = (columns: IDraftColumn[]): IDraftColumn[] => {
+        const typed = search.trim().toLowerCase();
+
+        return typed === "" ? columns : columns.filter((column) => {
+            return column.name.toLowerCase().includes(typed);
+        });
+    };
+
+    /**
+     * @param of The draft as it is.
+     * @param key A column.
+     * @param step -1 up, 1 down.
+     *
+     * @returns The shown column it would move past, where it may.
+     */
+    const moveTarget = (of: ITableDraft, key: string,
+        step: -1 | 1): string | undefined => {
+        return columnMoveTarget(of.columns, filteredColumns(of.columns), key,
+            step, data.canMoveColumns === true);
+    };
+
+    /**
+     * Moves a column one visible row up or down, on the draft as it is by
+     * then (a commit of the input just left may come first).
+     *
+     * @param key The column.
+     * @param step -1 up, 1 down.
+     */
+    const moveColumnBy = (key: string, step: -1 | 1): void => {
+        setOutcome(undefined);
+        setDraft((now) => {
+            if (now === undefined) {
+                return now;
+            }
+            const past = moveTarget(now, key, step);
+
+            return past === undefined ? now : moveColumn(now, key, past);
+        });
+        // The grid's redraw keeps the focus, caret and a combo's list as
+        // they were: no focus is asked for, which would select the text
+        // and open a combo's list.
+    };
+
     const columnGrid: Array<IGridColumn<IDraftColumn>> = [
         {
             field: "position", title: "#", width: 52, hozAlign: "right",
@@ -446,9 +500,22 @@ export const TableEditor = (): preact.JSX.Element => {
             },
         },
         {
-            field: "actions", title: "Actions", width: 76,
+            field: "actions", title: "Actions", width: 124,
             render: (column) => {
+                const keptOnly = data.canMoveColumns !== true
+                    && column.origin !== undefined
+                    ? " (the SQL language server here moves new columns "
+                        + "only)" : "";
+
                 return cellRow([
+                    ...([[-1, "arrow-up", "Move Up"],
+                        [1, "arrow-down", "Move Down"]] as const).map(
+                        ([step, icon, label]) => {
+                            return iconButton(icon, `${label}${keptOnly}`,
+                                () => { moveColumnBy(column.key, step); },
+                                { disabled: moveTarget(draft, column.key, step)
+                                    === undefined });
+                        }),
                     iconButton("copy", "Copy Column", () => {
                         const at = draft.columns.findIndex((candidate) => {
                             return candidate.key === column.key;
@@ -649,11 +716,7 @@ export const TableEditor = (): preact.JSX.Element => {
         },
     ];
 
-    const visibleColumns = search.trim() === "" ? draft.columns
-        : draft.columns.filter((column) => {
-            return column.name.toLowerCase().includes(
-                search.trim().toLowerCase());
-        });
+    const visibleColumns = filteredColumns(draft.columns);
 
     // -- Indexes ------------------------------------------------------------
     const indexGrid: Array<IGridColumn<IDraftIndex>> = [
@@ -1008,6 +1071,9 @@ export const TableEditor = (): preact.JSX.Element => {
                         density={density} placeholder="The table has no columns."
                         focus={columnFocus}
                         onFocused={() => { setColumnFocus(undefined); }}
+                        onMoveRow={(from, step) => {
+                            moveColumnBy(from.key, step);
+                        }}
                         onAddRow={(from) => {
                             // Not from a new column with no name yet: it is
                             // the new one.
@@ -1024,7 +1090,8 @@ export const TableEditor = (): preact.JSX.Element => {
                         rowClass={(column) => {
                             return [...(marks.get(column.key) ?? []).slice(0, 1),
                                 ...(column.dropped === true ? ["dropped"] : []),
-                                ...(column.origin === undefined ? ["new"] : [])];
+                                ...(column.origin === undefined ? ["new"] : []),
+                                ...(moved.has(column.key) ? ["moved"] : [])];
                         }} />
                 )}
                 {tab === "Indexes" && (

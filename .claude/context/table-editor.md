@@ -19,8 +19,8 @@ read-only Object Details view left editing to this editor.
 
 | File | Role |
 | --- | --- |
-| `src/tableEditor/tableDraft.ts` | Pure, shared with the page: the draft (`draftOf`; each row's `origin`, its place in the table as read, so a rename is not a drop and an add, and an unnamed index can still be dropped; `dropped` rows), `tableEdits` (draft → ops), `draftProblems`, the type and key-part text helpers |
-| `src/tableEditor/lspEdit.ts` | `LspEdit`: `mariadb-lsp edit` on a script's text (stdin) or a file, the request in a temp file; no edits reads the outline. `mergesAlters` asks `edit --ops` once whether the binary merges a table's ALTERs (`merge_alters`, lsp-server #33), then each ALTER TABLE has `table` and `spec` |
+| `src/tableEditor/tableDraft.ts` | Pure, shared with the page: the draft (`draftOf`; each row's `origin`, its place in the table as read, so a rename is not a drop and an add, and an unnamed index can still be dropped; `dropped` rows), `tableEdits` (draft → ops), `draftProblems`, the column order (`movedColumns`, `moveColumn`, `columnMoveTarget`), the type and key-part text helpers |
+| `src/tableEditor/lspEdit.ts` | `LspEdit`: `mariadb-lsp edit` on a script's text (stdin) or a file, the request in a temp file; no edits reads the outline. `mergesAlters` asks `edit --ops` once whether the binary merges a table's ALTERs (`merge_alters`, lsp-server #33), then each ALTER TABLE has `table` and `spec`; `movesColumns` reads `column_moves` from the same kept answer |
 | `src/tableEditor/onlineAlter.ts`, `onlineAlterStore.ts` | The Online Alter Table tab's model, pure, shared with the page (msm's camelCase option keys, sizes as `10 GiB` / `unlimited`, `textsOf` / `readTexts` with problems keyed by field and a lock wait from 1 s, `entryKey`, the shared `ONLINE_ALTER_HINTS`, `withGeneral` / `withTable` for the whole setting); `OnlineAlterStore`, a live table's entry in workspace state (`mariadb.onlineAlterTables`, by connection, schema and table; a rename moves it) |
 | `src/tableEditor/tableSources.ts` | `LiveTableSource`, `ProjectTableSource` (read, preview, apply), `COMMON_COLLATIONS` |
 | `src/tableEditor/tableEditorPanel.ts`, `tableEditorProtocol.ts` | The panel (one per table, `tableEditorKey`) and its messages |
@@ -75,6 +75,20 @@ read-only Object Details view left editing to this editor.
   `focus` prop, honoured once `replaceData` built the row (Add Column
   focuses the new name so); `addColumn` sets the draft functionally, as
   the commit of the input just left lands first.
+- **Column moves**: Alt+Up/Down in any control of a Columns row (the
+  grid's `onMoveRow`, from its own capture listener `onMoveKey`; the
+  input commits first) and the Move Up / Move
+  Down buttons in Actions move the column past the next row the search
+  shows (`columnMoveTarget`); `moveColumnBy` sets the draft functionally
+  and keeps the focus on the field. A kept column passes another kept
+  one (a hidden one included) only where `canMoveColumns` (the page data; `LspEdit.movesColumns`:
+  `edit --ops` says `column_moves`, read from the one kept `--ops` answer
+  `mergesAlters` reads too); new columns move either way. A project's
+  table (a stored reference's too) also needs msm's binary to say so,
+  since Save runs that one: `movesColumns` in the source's deps,
+  `msm.get_project_information`'s `lspEditOps.column_moves` (an msm
+  without `lspEditOps`, or a failed call: no kept moves). A moved
+  row's number shows in the warning colour (`grid-moved`).
 - **`comboInput`** (the Type): focused, its text is selected and its own
   list opens (on the body, `position: fixed`: a cell cuts off overflow;
   one open at a time); typing narrows it to choices starting so, Up/Down
@@ -111,8 +125,11 @@ read-only Object Details view left editing to this editor.
   outline's default), add new columns after the one before them (or
   `first`), then the primary key, indexes, foreign keys, the comment,
   trigger renames and (re)creates. A changed trigger is dropped and
-  created. Existing columns cannot be reordered: mariadb-lsp's
-  `modify_column` takes no `first` / `after` (only `add_column` does).
+  created. Kept columns that change place (`movedColumns`: all but a
+  longest run still in the order read) are modified with `after` the
+  kept column before them in the draft, or `first`, taken in the draft's
+  order before the adds, so each names a column already placed and
+  renamed; a moved column that also changed is one `modify_column`.
 - **The preview** posts the edits 250 ms after the draft settles; the
   extension answers with the migration statements.
 - **A live table** is read as its `SHOW CREATE TABLE`, the tables a
@@ -240,11 +257,8 @@ table, agreed with the msm session:
   Fields, the column settings gear, the table's engine / charset /
   collation, an ENUM values popover, a multi-select column picker for
   indexes, the DDL tab being editable.
-- Column reordering: first mariadb-lsp's `modify_column` taking `first`
-  / `after` (asked of the lsp-server session), then the draft sending a
-  position only for the columns that moved, then Alt+Up/Down, row
-  buttons or drag in the grid. A move cannot run INSTANT on most
-  servers: online ALTER rebuilds the table for it.
+- Dragging a column's row (Tabulator's `movableRows`); moves are the
+  row buttons and Alt+Up/Down only.
 - Apply asks nothing first (DBX asks for production connections only).
 - A live Apply is not on the Actions tab; it is logged.
 - An AUTO_INCREMENT column that only becomes a key in the same Save fails

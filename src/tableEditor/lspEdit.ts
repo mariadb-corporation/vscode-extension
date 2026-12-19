@@ -207,10 +207,25 @@ export class LspEdit {
      *          table into one, giving each its `table` and `spec`
      *          (`edit --ops` says `merge_alters`); an older one does not.
      */
-    public mergesAlters(): Promise<boolean> {
+    public async mergesAlters(): Promise<boolean> {
+        return (await this.#editOps()).merge_alters === true;
+    }
+
+    /**
+     * @returns Whether the binary moves a kept column: `modify_column` with
+     *          `after` or `first` (`edit --ops` says `column_moves`); an
+     *          older one refuses them as unknown members.
+     */
+    public async movesColumns(): Promise<boolean> {
+        return (await this.#editOps()).column_moves === true;
+    }
+
+    /** @returns What `edit --ops` answers; empty where it fails. */
+    #editOps(): Promise<Record<string, unknown>> {
         return this.#kept(["edit", "--ops"], (answer) => {
-            return (answer as { merge_alters?: unknown }).merge_alters === true;
-        }, false, false);
+            return typeof answer === "object" && answer !== null
+                ? answer as Record<string, unknown> : {};
+        }, {}, {});
     }
 
     /**

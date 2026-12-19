@@ -511,6 +511,11 @@ button.bare:hover:not(:disabled) {
     text-decoration: line-through;
 }
 
+/* A column read from the table that Save moves. */
+.tabulator-row.grid-moved .cell-row.position {
+    color: var(--vscode-editorWarning-foreground);
+}
+
 .cell-row {
     display: inline-flex;
     align-items: center;
