@@ -79,6 +79,7 @@ import {
     type IGridFocus,
 } from "./ControlGrid.js";
 import { OnlineAlterTab } from "./OnlineAlterTab.js";
+import { SqlCode } from "../SqlCode.js";
 
 const TABS = ["DDL", "Columns", "Indexes", "Foreign Keys", "Triggers",
     "Online Alter Table"] as const;
@@ -1001,7 +1002,7 @@ export const TableEditor = (): preact.JSX.Element => {
                 </button>
             </div>
             <main class="tab-content">
-                {tab === "DDL" && <pre class="ddl">{data.ddl}</pre>}
+                {tab === "DDL" && <SqlCode class="ddl" sql={data.ddl} />}
                 {tab === "Columns" && (
                     <ControlGrid rows={visibleColumns} columns={columnGrid}
                         density={density} placeholder="The table has no columns."
@@ -1154,7 +1155,7 @@ export const TableEditor = (): preact.JSX.Element => {
                             <div class={outcome.ok ? "outcome done"
                                 : "outcome failed"}>{outcome.text}</div>
                         )}
-                        {sql !== "" ? <pre class="sql">{sql}</pre> : !dirty
+                        {sql !== "" ? <SqlCode class="sql" sql={sql} /> : !dirty
                             && <div class="muted">No changes.</div>}
                     </div>
                 )}

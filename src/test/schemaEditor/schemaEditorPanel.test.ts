@@ -124,6 +124,22 @@ describe("SchemaEditorPanel", () => {
             expect(posted()).toEqual([{ type: "load", data: dataOf() }]);
         });
 
+    it("stays open while its SQL is coloured", async () => {
+        const { host } = createHost();
+        await SchemaEditorPanel.show({ connection: URI }, host);
+        await receive({ type: "ready" });
+
+        // The SQL preview's request: answered for the dialog, never taken
+        // by it for a cancel.
+        currentPanel().webview.receive(
+            { type: "highlightSql", id: 1, sql: "CREATE SCHEMA `s`;" });
+        await new Promise((resolve) => { setTimeout(resolve, 0); });
+
+        expect(currentPanel().disposed).toBe(false);
+        expect(posted()).toContainEqual(
+            { type: "sqlTokens", id: 1, tokens: [] });
+    });
+
     it("shows the editor open rather than a second one", async () => {
         const { host } = createHost({ original: WORLD });
 

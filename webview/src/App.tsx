@@ -45,6 +45,7 @@ import {
     type ResultAction,
     type ResultViewStyle,
 } from "./ResultStatusBar.js";
+import { hostHighlight, SqlHighlightContext } from "./SqlCode.js";
 import { SqlPreview } from "./SqlPreview.js";
 import {
     initialDraft,
@@ -1240,11 +1241,17 @@ export const App = (
                         <>
                             {editState.previewActive
                                 ? (
-                                    <SqlPreview
-                                        statements={statements}
-                                        errors={editState.errors}
-                                        onStatementClick={goToRow}
-                                    />
+                                    // Under a notebook cell the page is not
+                                    // ours to post from: the SQL stays plain.
+                                    <SqlHighlightContext.Provider value={
+                                        transport === windowTransport
+                                            ? hostHighlight : null}>
+                                        <SqlPreview
+                                            statements={statements}
+                                            errors={editState.errors}
+                                            onStatementClick={goToRow}
+                                        />
+                                    </SqlHighlightContext.Provider>
                                 )
                                 : (
                                     <ResultGrid

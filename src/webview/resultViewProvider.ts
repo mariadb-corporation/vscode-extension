@@ -36,6 +36,7 @@ import { loadValueFromFile, saveValueToFile } from "./valueFiles.js";
 import { ValueDocuments } from "./valueDocuments.js";
 import { buildWebviewHtml, webviewOptions } from "./html.js";
 import { ReadyQueue } from "./readyQueue.js";
+import { serveSqlHighlight } from "./sqlHighlight.js";
 import { showErrorWithLog } from "../errorMessages.js";
 import { counted, errorText } from "../text.js";
 
@@ -413,8 +414,10 @@ export class ResultViewProvider
         view.webview.onDidReceiveMessage((message: WebviewMessage) => {
             void this.#onMessage(message);
         });
+        const highlight = serveSqlHighlight(view.webview);
 
         view.onDidDispose(() => {
+            highlight.dispose();
             this.#view = undefined;
             this.#queue.reset();
         });

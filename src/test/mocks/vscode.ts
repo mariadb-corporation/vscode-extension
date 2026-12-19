@@ -513,7 +513,8 @@ export class MockWebview {
     public html = "";
     public readonly posted: unknown[] = [];
     public readonly cspSource = "vscode-webview://mock";
-    #handler?: (message: unknown) => void;
+    /** Every listener, as a real webview takes several. */
+    readonly #handlers = new Set<(message: unknown) => void>();
 
     public asWebviewUri(uri: Uri): Uri {
         return uri;
@@ -528,14 +529,16 @@ export class MockWebview {
     public onDidReceiveMessage(
         handler: (message: unknown) => void,
     ): Disposable {
-        this.#handler = handler;
+        this.#handlers.add(handler);
 
-        return { dispose: () => { this.#handler = undefined; } };
+        return { dispose: () => { this.#handlers.delete(handler); } };
     }
 
     /** Drives a message in, as the frontend would. */
     public receive(message: unknown): void {
-        this.#handler?.(message);
+        for (const handler of this.#handlers) {
+            handler(message);
+        }
     }
 }
 
@@ -841,6 +844,29 @@ const openDocumentListeners = new Set<(document: unknown) => void>();
 export const textDocuments: MockTextDocument[] = [];
 const configurationListeners = new Set<(event: unknown) => void>();
 
+/** The kinds of colour theme. */
+export enum ColorThemeKind {
+    Light = 1,
+    Dark = 2,
+    HighContrast = 3,
+    HighContrastLight = 4,
+}
+
+/** `window.activeColorTheme`; tests may change its kind. */
+export const activeColorTheme = { kind: ColorThemeKind.Dark };
+
+/** `window.onDidChangeActiveColorTheme`'s emitter. */
+const colorThemeChanges = new EventEmitter<typeof activeColorTheme>();
+
+/**
+ * Fires the active colour theme change event.
+ *
+ * @returns Nothing.
+ */
+export const fireColorThemeChange = (): void => {
+    colorThemeChanges.fire(activeColorTheme);
+};
+
 /** A registered semantic tokens provider, and what it was registered for. */
 export interface SemanticTokensRegistration {
     selector: unknown;
@@ -1021,6 +1047,8 @@ export class TabInputText {
 
 export const window = {
     tabGroups: tabGroupsState,
+    activeColorTheme,
+    onDidChangeActiveColorTheme: colorThemeChanges.event,
     showSaveDialog: (options: unknown): Promise<Uri | undefined> => {
         fileDialogs.saveCalls.push(options);
 
@@ -2075,6 +2103,9 @@ export const extensions = {
     getExtension: (id: string): unknown => {
         return mockExtensions.get(id);
     },
+    get all(): unknown[] {
+        return [...mockExtensions.values()];
+    },
 };
 
 export const resetVscodeMock = (): void => {
@@ -2136,6 +2167,8 @@ export const resetVscodeMock = (): void => {
     openDocumentListeners.clear();
     textDocuments.length = 0;
     configurationListeners.clear();
+    colorThemeChanges.dispose();
+    activeColorTheme.kind = ColorThemeKind.Dark;
     setActiveTextEditor(undefined);
     setWorkspaceFolders(undefined);
     env.clipboard.text = "";

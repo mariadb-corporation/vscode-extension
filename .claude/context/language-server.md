@@ -228,6 +228,124 @@ report "Checking SQL" through VS Code's own progress, twice in the status
 bar. The checks of a few megabytes are over in milliseconds, too quick for
 a UI test to catch; the unit tests cover it.
 
+## The colours of the SQL the dialogs show
+
+SQL shown read only in a webview (the table editor's SQL Preview and DDL
+tab, the schema editor's SQL Preview, the result view's Preview SQL, the
+New <Object> form's statement, the data mapping view's SQL preview, Object
+Details' code) is coloured as an editor colours it: the server's tokens,
+through `mariadb/highlight` (lsp-server #81; first in mariadb-lsp 26.12.1;
+a text's semantic tokens with no document open, so nothing is published
+for it), classed as our TextMate grammar scopes them and coloured as the
+colour theme colours those scopes.
+
+- **Classes** (`src/webview/sqlTokens.ts`): `SQL_TOKEN_SCOPES` names each
+  class with the grammar scope it stands for, and `decodeSemanticTokens`
+  classes each server token as the grammar would: `NULL`/`TRUE`/`FALSE`/
+  `UNKNOWN` constants, `@INSERT` annotations, backticked names apart from
+  plain ones, `'` and `"` strings, block and line comments, `@@` and `@`
+  variables. A name before `(` (the server's `function`) is a function
+  only if the grammar's function list has it, else a keyword if the
+  grammar's reserved or unreserved words have it (`VARCHAR(`), else a name
+  (`my_func(`, `orders(`); the word lists come from `syntaxes/words.json`,
+  passed in by `languageServer.ts` to keep them out of the webview
+  bundles. A REST path, `/` and a name any number of times after a blank
+  or at the start, is one `restPath` token, as the grammar has it (`a/b`
+  stays a division); the server sends the `/` as an operator and the name
+  as an identifier.
+- **Theme** (`src/webview/themeColors.ts`): webviews get a theme's
+  workbench colours as CSS variables, but not its token colours, so the
+  host reads the theme's file. The theme in use is `workbench.colorTheme`
+  (its default where unset), or a preferred one under
+  `window.autoDetectColorScheme`, or the preferred high contrast one where
+  the system switched to high contrast (`window.autoDetectHighContrast`)
+  and the setting names no `hc-*` theme; its file is found by id or label in
+  `vscode.extensions.all` (the built-in themes are there too), read as
+  JSONC (`jsonc-parser`), its `include`s first, then
+  `editor.tokenColorCustomizations`
+  (the shorthands with VS Code's scopes, `textMateRules`, the `[theme]`
+  part). `styleOf` resolves a scope as TextMate themes do: the most
+  specific selector wins (more segments in its last scope, then more
+  ancestors), then the later rule; colour and font style each from the
+  best rule that sets one; a selector naming an ancestor other than the
+  grammar's root misses; ` - ` exclusions apply. A `.tmTheme` file gives no
+  styles, and the stand-ins stay.
+- **Host** (`src/webview/sqlHighlight.ts`): `serveSqlHighlight(webview)`
+  is a listener of its own on a webview. It answers `highlightSql
+  {id, sql, colors?}` with `sqlTokens {id, tokens, colors?}`: a page asks
+  for the colours (`colors: true`) until it has them, so a page reloaded
+  in the same webview, or one that missed a `sqlColors` because it had
+  shown no SQL yet, asks again; the host keeps no record of who has them.
+  `watchSqlColors` (started at activation with `readSqlColors` and
+  `SQL_COLOR_SETTINGS`) reads them once, and again on a change of theme
+  (its own event, whether by setting or by the system's) or of
+  `editor.tokenColorCustomizations` / `editor.bracketPairColorization`,
+  then sends `sqlColors` to every served webview. A served
+  webview is dropped when its host disposes the listener (every host does,
+  with its view) or a post to it fails. `DialogPanel` attaches it to every
+  dialog; the table editor, the result view, its maximized tab and Object
+  Details attach it themselves.
+- **Webview** (`webview/src/SqlCode.tsx`, `sqlTheme.ts`): the one control.
+  It shows the text at once in the editor's foreground, as a `<pre>` (a
+  `<code>` with `inline`: the result view's preview is a button). Once the
+  text has stayed the same for `HIGHLIGHT_DELAY_MS`, it asks for its
+  tokens. Each control keeps the tokens it got, so a text dropped from the
+  shared cache stays coloured where it is shown; an answer for a text no
+  longer shown is not used. The last 50 texts' tokens are kept, as
+  promises, so a text asked for twice is asked once and a preview shown
+  again is coloured at once; an empty answer is not kept, so a text shown
+  before the server was there is asked for again. A text over `HIGHLIGHT_MAX_LENGTH` (100,000
+  UTF-16 units) stays plain. `applySqlColors` makes the colours one
+  `<style>` and marks the root `data-sql-themed`, which turns off the
+  stand-ins of `sqlCode.css`; colours with no styles (a theme that could
+  not be read) leave the stand-ins on.
+- **Brackets** are coloured by depth, as the editor's bracket pair
+  colourisation does: those between tokens and those the server calls
+  operators (`{` `}`). Each carries its depth in both pools (`sql-b-N`
+  across kinds, `sql-bi-N` per kind), and the stylesheet styles the one
+  `editor.bracketPairColorization.independentColorPoolPerBracketType`
+  asks for, with the `--vscode-editorBracketHighlight-foreground1..6`
+  colours the theme leaves visible, in turn; a closing bracket with no
+  partner gets the unexpected-bracket colour. Off where
+  `editor.bracketPairColorization.enabled` is.
+- **`SqlHighlightContext`** says where tokens come from: the host
+  (`hostHighlight`) by default, null under a notebook cell, where `App`
+  runs on the renderer's transport and may not post itself, so there the
+  preview stays plain.
+- **Controller:** `LanguageServer.highlight(sql)` starts the server, as
+  `format` does, so a dialog opened with no SQL file open is coloured too.
+  It sends `{text}` only: generated SQL quotes names with backticks, so
+  the connection's `sql_mode` would change nothing. It decodes against the
+  legend of the initialize result (`ILanguageClientHandle.tokenTypes`), so
+  a type a server lacks (`identifier` before 26.12.1's) is simply not
+  coloured. If there is no server, the server is older than the request
+  (-32601) or anything fails, nothing is coloured and nothing is said.
+- **What the server sends:** keywords, strings, numbers, comments,
+  variables, operators, functions, parameters, and names (`identifier`,
+  backticks included; a keyword used as a name, `id`, found from a parse;
+  the names of REST paths); REST annotations (`@INSERT`, `id@NOCHECK`) as
+  keywords in `CREATE [OR REPLACE] REST` and `ALTER REST` of a data
+  mapping view, procedure or function only. `(` `)` get no token.
+- **The messages share the webview's channel**, so each side must leave
+  the other's alone. `DialogPanel` keeps `highlightSql` from the dialogs'
+  `onMessage`: the schema editor's and the MRS dialogs' `default:` branch
+  takes an unknown message for a cancel and closes. Object Details' page
+  reads only `show` and `item`: it took any message as a new diagram
+  item, and a `sqlTokens` answer emptied it. A host or page with a
+  catch-all branch that gets `SqlCode` must do the same. The test mock's
+  webview (`src/test/mocks/vscode.ts`) keeps every listener, as VS Code's
+  does, so tests see both; it also has `window.activeColorTheme`,
+  `fireColorThemeChange` and `extensions.all`.
+- **Tests:** `src/test/grammar/sqlTokenScopes.test.ts` runs a sample of
+  each class through the real grammar and checks `SQL_TOKEN_SCOPES` and
+  the constant words against it, so a grammar edit that renames a scope
+  fails there. Unit tests of the decoder and its classes, the theme reader
+  (on the rules of "Dark 2026" that decide SQL), the stylesheet, the host
+  helper, the controller and the control; a dialog staying open on a
+  request (`schemaEditorPanel.test.ts`), Object Details keeping its item
+  on an answer. No UI test yet: the MariaDB Shell's mariadb-lsp has the
+  request only from 26.12.1.
+
 ## Semantic tokens are switched off on the client
 
 VS Code takes the answer of one semantic token provider, newest

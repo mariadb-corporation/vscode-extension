@@ -28,6 +28,7 @@ import type { IOnlineAlterEntry } from "./onlineAlter.js";
 import { errorText } from "../text.js";
 import { buildWebviewHtml, webviewOptions } from "../webview/html.js";
 import { columnBelowActive } from "../webview/columnBelowActive.js";
+import { serveSqlHighlight } from "../webview/sqlHighlight.js";
 import {
     tableEditorKey,
     type TableEditorHostMessage,
@@ -84,6 +85,7 @@ export class TableEditorPanel {
         panel.webview.onDidReceiveMessage((message: TableEditorWebviewMessage) => {
             void this.#onMessage(message);
         }, undefined, this.#disposables);
+        this.#disposables.push(serveSqlHighlight(panel.webview));
         panel.onDidDispose(() => { this.#dispose(); }, undefined,
             this.#disposables);
     }

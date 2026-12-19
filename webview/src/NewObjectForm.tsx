@@ -27,6 +27,7 @@ import {
     type INewObjectValues,
 } from "../../src/objectScripts/objectScriptFields.js";
 import { Field } from "./dialogParts.js";
+import { SqlCode } from "./SqlCode.js";
 
 /** What the form was filled in with, kept while its tab is not on show. */
 export interface INewObjectDraft extends INewObjectValues {
@@ -286,7 +287,7 @@ export const NewObjectForm = (props: {
                 {form.query !== undefined && (
                     <div class="field wideField">
                         <span class="field-caption">Statement</span>
-                        <pre class="queryPreview">{form.query}</pre>
+                        <SqlCode class="queryPreview" sql={form.query} />
                         <span class="field-hint">
                             The SELECT the view is made of.
                         </span>

@@ -359,6 +359,8 @@ import {
     ObjectTemplatesTreeProvider,
 } from "./objectScripts/objectTemplatesView.js";
 import { ScriptTemplateStore } from "./objectScripts/scriptTemplates.js";
+import { setSqlHighlighter, watchSqlColors } from "./webview/sqlHighlight.js";
+import { readSqlColors, SQL_COLOR_SETTINGS } from "./webview/themeColors.js";
 import {
     LiveTableSource,
     onlineAlterOutcome,
@@ -1014,6 +1016,9 @@ export const activate = (
         },
     });
     context.subscriptions.push(languageServer);
+    setSqlHighlighter((sql) => { return languageServer.highlight(sql); });
+    context.subscriptions.push({ dispose: () => { setSqlHighlighter(undefined); } },
+        watchSqlColors(readSqlColors, SQL_COLOR_SETTINGS));
     state.languageServer = languageServer;
     shellInstalled = () => {
         void languageServer.shellInstalled();
