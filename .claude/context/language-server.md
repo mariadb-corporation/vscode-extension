@@ -347,6 +347,10 @@ colour theme colours those scopes.
   opens the table editor on `uitest.city` and checks the DDL tab's classes,
   the theme's keyword colour and the brackets' depths; it needs mariadb-lsp
   26.12.1 or later.
+- **Asking the server by hand:** `mariadb-lsp lsp --stdio` (a bare
+  `mariadb-lsp` prints its usage and exits), then `initialize` with
+  `textDocument.semanticTokens` among the capabilities, and
+  `mariadb/highlight {text}`; the legend is in the answer to `initialize`.
 
 ## Semantic tokens are switched off on the client
 
