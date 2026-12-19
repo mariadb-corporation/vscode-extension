@@ -37,15 +37,34 @@ import {
 
 const lspBinary = process.env.MARIADB_LSP;
 
-const SCRIPT = "CREATE TABLE `t` (\n"
+/** The table a foreign key of `t` references. */
+const PARENT = "CREATE TABLE `p` (\n"
+    + "  `code` VARCHAR(20) NOT NULL,\n"
+    + "  PRIMARY KEY (`code`)\n"
+    + ") ENGINE=InnoDB;\n\n";
+
+const SCRIPT = PARENT + "CREATE TABLE `t` (\n"
     + "  `a` INT NOT NULL,\n"
     + "  `b` VARCHAR(20) DEFAULT NULL COMMENT 'bee',\n"
     + "  `c` DATETIME DEFAULT NULL,\n"
     + "  `d` DECIMAL(10,2) NOT NULL DEFAULT 0.00,\n"
     + "  `e` TEXT,\n"
     + "  PRIMARY KEY (`a`),\n"
-    + "  KEY `ix_c` (`c`)\n"
+    + "  KEY `ix_c` (`c`),\n"
+    + "  CONSTRAINT `fk_b` FOREIGN KEY (`b`) REFERENCES `p` (`code`)\n"
     + ") ENGINE=InnoDB;\n";
+
+/** The same table, some of its columns added by later statements. */
+const ALTERED = PARENT + "CREATE TABLE `t` (\n"
+    + "  `a` INT NOT NULL,\n"
+    + "  `b` VARCHAR(20) DEFAULT NULL COMMENT 'bee',\n"
+    + "  PRIMARY KEY (`a`),\n"
+    + "  CONSTRAINT `fk_b` FOREIGN KEY (`b`) REFERENCES `p` (`code`)\n"
+    + ") ENGINE=InnoDB;\n\n"
+    + "ALTER TABLE `t` ADD COLUMN `c` DATETIME DEFAULT NULL,\n"
+    + "  ADD KEY `ix_c` (`c`);\n\n"
+    + "ALTER TABLE `t` ADD COLUMN (`d` DECIMAL(10,2) NOT NULL DEFAULT 0.00,\n"
+    + "  `e` TEXT);\n";
 
 describe.runIf(lspBinary !== undefined)("column moves against a real "
     + "mariadb-lsp", () => {
@@ -55,9 +74,11 @@ describe.runIf(lspBinary !== undefined)("column moves against a real "
         expect(await lsp.movesColumns()).toBe(true);
     });
 
-    it("gives the draft's order for reorderings with adds, renames and "
-        + "drops", async () => {
-        const read = tableOfOutline((await lsp.edit({ text: SCRIPT }, null))
+    it.each([["one CREATE TABLE", SCRIPT],
+        ["columns added by later ALTER TABLEs", ALTERED]])("gives the "
+        + "draft's order for reorderings with adds, renames and drops, the "
+        + "foreign key kept: %s", async (_name, script) => {
+        const read = tableOfOutline((await lsp.edit({ text: script }, null))
             .outline, null, "t");
         expect(read).toBeDefined();
         const table = read!.table;
@@ -91,7 +112,7 @@ describe.runIf(lspBinary !== undefined)("column moves against a real "
                 dropped.dropped = true;
             }
             const edits = tableEdits(table, [], draft);
-            const result = await lsp.edit({ text: SCRIPT }, null, edits, true);
+            const result = await lsp.edit({ text: script }, null, edits, true);
             const after = tableOfOutline(result.outline, null, "t");
             const wanted = draft.columns.filter((column) => {
                 return column.dropped !== true;
@@ -107,6 +128,12 @@ describe.runIf(lspBinary !== undefined)("column moves against a real "
                 return edit.op === "add_column";
             }).length;
             expect(places.length - adds).toBe(movedColumns(draft).size);
+            // The foreign key on `b` goes along, renamed or moved.
+            expect(after?.table.foreign_keys?.map((key) => {
+                return key.columns;
+            })).toEqual([[draft.columns.find((column) => {
+                return column.origin === 1;
+            })!.name]]);
         }
     });
 });

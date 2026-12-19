@@ -77,6 +77,16 @@ Without VS Code or ExTester, to see a viewer or Object Details change:
   `overview.css` so its icons resolve, the script inlined; a stand-in
   `getState` returning `{ page }` opens a sub-page, and `openPage` is
   answered with its `page` messages.
+- **The table editor** renders the same way from
+  `dist/webview/tableEditor.{js,css}` (`vite.tableEditor.config.ts`): a
+  page in `dist/webview` with a `<div id="root">`, the stand-in answering
+  `ready` with a `load` of `ITableEditorData`. A narrow window
+  (`--window-size=560,420`) makes the grids scroll sideways; set the
+  `.tabulator-tableholder`'s `scrollLeft` to see frozen columns. A popup
+  menu does not show in `--screenshot`: read it with `--dump-dom` (the
+  page writing `.copyMenu`'s text into `document.title`). Write the page
+  from a Python file, not an unquoted shell heredoc, which eats the
+  backslashes of the script's regexes.
 
 ## Debugging in VS Code
 

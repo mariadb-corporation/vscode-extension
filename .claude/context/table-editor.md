@@ -313,6 +313,19 @@ table, agreed with the msm session:
   on the PATH, the plugins from `MARIADB_SHELL_PLUGINS` or the checkout
   next to this repository. The project side (settings tools,
   msm.edit_schema moving an entry) has no end-to-end test.
+- Column moves: `tableDraft.test.ts` replays `tableEdits`' column edits
+  on the names for random reorderings (adds, renames, drops) and checks
+  the draft's order with as few moves as `movedColumns`; opt-in against
+  a real binary, `MARIADB_LSP=<mariadb-lsp with column_moves> npx vitest
+  run columnMoves.e2e`, on a table made by one CREATE TABLE and on one
+  whose columns later ALTER TABLEs add (`ADD COLUMN (d, e)` too): the
+  outline's order, one placed MODIFY per moved column, the foreign key
+  on a moved or renamed column kept (it is kept only because a kept
+  column's `type` goes back as the outline wrote it). Renames go through
+  `renameColumn`, so indexes follow.
+  The row keys and menus need the built grid: rendered headless (see
+  [`testing-and-debugging.md`](testing-and-debugging.md)), not tried in
+  VS Code.
 - A stored reference's table: `tableSources.test.ts` (the entry read,
   the hash, the refusals), `modelSources.test.ts` (the queue), the
   `schema` argument in `msmApi.test.ts`.
