@@ -32,10 +32,11 @@ import {
 } from "../../src/util/utilFields.js";
 import type {
     IDumpRead,
-    IUtilTarget,
     UtilHostMessage,
     UtilWebviewMessage,
 } from "../../src/util/utilProtocol.js";
+import type { IConnectionChoice } from "../../src/connections/connectionChoices.js";
+import { ConnectionPicker } from "./ConnectionPicker.js";
 import { Field, TabBody, TabStrip } from "./dialogParts.js";
 import { DumpObjects } from "./DumpObjects.js";
 import { post } from "./vscodeApi.js";
@@ -56,7 +57,7 @@ type Tab = (typeof LOAD_TABS)[number];
 export const UtilDialog = (): preact.JSX.Element => {
     const [spec, setSpec] = useState<IUtilOperationSpec | undefined>();
     const [values, setValues] = useState<UtilValues>({});
-    const [targets, setTargets] = useState<IUtilTarget[]>([]);
+    const [targets, setTargets] = useState<IConnectionChoice[]>([]);
     const [tab, setTab] = useState<Tab>("Basic");
     const [problem, setProblem] = useState<IUtilProblem | undefined>();
     const [startError, setStartError] = useState<string | undefined>();
@@ -397,25 +398,14 @@ export const UtilDialog = (): preact.JSX.Element => {
                             + "Add one in the Connections view first."
                             : "The server to copy to.")}
                     >
-                        <select
+                        <ConnectionPicker
                             name="target"
-                            class={problem?.field === "target" ? "invalid" : undefined}
                             value={String(values.target ?? "")}
+                            choices={targets}
+                            invalid={problem?.field === "target"}
                             disabled={busy}
-                            onChange={(event) => {
-                                update("target",
-                                    (event.target as HTMLSelectElement).value);
-                            }}
-                        >
-                            <option value="">Choose a connection</option>
-                            {targets.map((target) => {
-                                return (
-                                    <option key={target.uri} value={target.uri}>
-                                        {target.label}
-                                    </option>
-                                );
-                            })}
-                        </select>
+                            onPick={(uri) => { update("target", uri); }}
+                        />
                     </Field>
                 )}
             </section>

@@ -15,44 +15,67 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
+
+/** What `useComboList` gives a box with a list of choices under it. */
+export interface IComboList {
+    open: boolean;
+    /** The choice the arrow keys are on, or -1 for none. */
+    highlight: number;
+    setHighlight(at: number): void;
+    /** The list, kept so the highlighted choice stays in sight. */
+    listRef: preact.RefObject<HTMLUListElement>;
+    /** Opens the list on the selected choice. */
+    show(): void;
+    close(): void;
+    onKeyDown(event: KeyboardEvent): void;
+    /** For the box's container: closes the list once focus leaves it. */
+    onFocusOut(event: FocusEvent): void;
+}
 
 /**
- * A text box with a list of choices under a button beside it.
+ * The list of a box with choices under it, as ComboBox and the connection
+ * picker share it: opened by ArrowDown, moved through with the arrows, a
+ * choice taken with Enter, closed with Escape - the dialog staying open -
+ * or once focus leaves the box and its button.
  *
- * Not an `<input list>`: a browser only offers the datalist entries that
- * match what the box holds already, so a box that starts on `12` would
- * never offer `Server on the PATH` until it was emptied by hand. This list
- * always shows every choice; typing is still the box's own.
+ * @param count How many choices the list shows.
+ * @param selected The index of the choice the box holds; -1 for none.
+ *                 The list opens on it.
+ * @param pick Takes the choice at an index; the list then closes.
+ * @param onClose Called whenever the list closes.
+ * @param pickSole Whether Enter takes the only choice there is without
+ *                 arrowing onto it: not for a box whose typing is its
+ *                 own value, which Enter would replace.
  *
- * Its styles are in `sandboxStyles.css`, the one dialog that uses it.
+ * @returns The list's state and handlers.
  */
-export const ComboBox = (props: {
-    value: string;
-    choices: readonly string[];
-    onInput(value: string): void;
-    invalid?: boolean;
-    disabled?: boolean;
-    placeholder?: string;
-    /** What the button that opens the list is called. */
-    listLabel: string;
-}): preact.JSX.Element => {
+export const useComboList = (count: number, selected: number,
+    pick: (at: number) => void, onClose?: () => void,
+    pickSole = false): IComboList => {
     const [open, setOpen] = useState(false);
-    // The choice the arrow keys are on, or -1 for none.
     const [highlight, setHighlight] = useState(-1);
+    const listRef = useRef<HTMLUListElement>(null);
+
+    // The choice the arrow keys moved to stays in sight in a long list.
+    useEffect(() => {
+        const entry = listRef.current?.children[highlight] as
+            HTMLElement | undefined;
+        entry?.scrollIntoView?.({ block: "nearest" });
+    }, [highlight, open]);
 
     const show = (): void => {
-        setHighlight(props.choices.indexOf(props.value));
+        setHighlight(selected);
         setOpen(true);
     };
 
-    const pick = (choice: string): void => {
-        props.onInput(choice);
+    const close = (): void => {
         setOpen(false);
+        onClose?.();
     };
 
     const onKeyDown = (event: KeyboardEvent): void => {
-        const last = props.choices.length - 1;
+        const last = count - 1;
         switch (event.key) {
             case "ArrowDown": {
                 event.preventDefault();
@@ -73,9 +96,12 @@ export const ComboBox = (props: {
             }
 
             case "Enter": {
-                if (open && highlight >= 0) {
+                const at = highlight >= 0 ? highlight
+                    : pickSole && count === 1 ? 0 : -1;
+                if (open && at >= 0 && at <= last) {
                     event.preventDefault();
-                    pick(props.choices[highlight]!);
+                    pick(at);
+                    close();
                 }
                 break;
             }
@@ -85,7 +111,7 @@ export const ComboBox = (props: {
                     // The list closes; the dialog does not.
                     event.preventDefault();
                     event.stopPropagation();
-                    setOpen(false);
+                    close();
                 }
                 break;
             }
@@ -94,26 +120,55 @@ export const ComboBox = (props: {
         }
     };
 
+    const onFocusOut = (event: FocusEvent): void => {
+        // Closed once focus leaves the box and its button, not when it
+        // moves between the two.
+        const next = event.relatedTarget as Node | null;
+        if (next === null
+            || !(event.currentTarget as HTMLElement).contains(next)) {
+            close();
+        }
+    };
+
+    return { open, highlight, setHighlight, listRef, show, close, onKeyDown,
+        onFocusOut };
+};
+
+/**
+ * A text box with a list of choices under a button beside it.
+ *
+ * Not an `<input list>`: a browser only offers the datalist entries that
+ * match what the box holds already, so a box that starts on `12` would
+ * never offer `Server on the PATH` until it was emptied by hand. This list
+ * always shows every choice; typing is still the box's own.
+ *
+ * Its styles are in `dialogStyles.css`, which it shares with the
+ * connection picker.
+ */
+export const ComboBox = (props: {
+    value: string;
+    choices: readonly string[];
+    onInput(value: string): void;
+    invalid?: boolean;
+    disabled?: boolean;
+    placeholder?: string;
+    /** What the button that opens the list is called. */
+    listLabel: string;
+}): preact.JSX.Element => {
+    const list = useComboList(props.choices.length,
+        props.choices.indexOf(props.value), (at) => {
+            props.onInput(props.choices[at]!);
+        });
+
     return (
-        <div
-            class="combo"
-            onFocusOut={(event) => {
-                // Closed once focus leaves the box and its button, not when
-                // it moves between the two.
-                const next = event.relatedTarget as Node | null;
-                if (next === null
-                    || !(event.currentTarget as HTMLElement).contains(next)) {
-                    setOpen(false);
-                }
-            }}
-        >
+        <div class="combo" onFocusOut={list.onFocusOut}>
             <div class="row">
                 <input
                     type="text"
                     class={props.invalid ? "invalid" : undefined}
                     aria-invalid={props.invalid}
                     role="combobox"
-                    aria-expanded={open}
+                    aria-expanded={list.open}
                     aria-autocomplete="list"
                     value={props.value}
                     placeholder={props.placeholder}
@@ -122,7 +177,7 @@ export const ComboBox = (props: {
                     onInput={(event) => {
                         props.onInput((event.target as HTMLInputElement).value);
                     }}
-                    onKeyDown={onKeyDown}
+                    onKeyDown={list.onKeyDown}
                 />
                 <button
                     type="button"
@@ -131,34 +186,35 @@ export const ComboBox = (props: {
                     title={props.listLabel}
                     disabled={props.disabled}
                     onClick={() => {
-                        if (open) {
-                            setOpen(false);
+                        if (list.open) {
+                            list.close();
                         } else {
-                            show();
+                            list.show();
                         }
                     }}
                 >
                     <span class="codicon codicon-chevron-down" aria-hidden="true" />
                 </button>
             </div>
-            {open ? (
-                <ul class="combo-list" role="listbox">
+            {list.open ? (
+                <ul class="combo-list" role="listbox" ref={list.listRef}>
                     {props.choices.map((choice, at) => {
                         return (
                             <li
                                 key={choice}
                                 role="option"
                                 aria-selected={choice === props.value}
-                                class={at === highlight
+                                class={at === list.highlight
                                     ? "combo-choice highlighted"
                                     : "combo-choice"}
                                 // Before the box loses focus, which would
                                 // close the list under the pointer.
                                 onMouseDown={(event) => {
                                     event.preventDefault();
-                                    pick(choice);
+                                    props.onInput(choice);
+                                    list.close();
                                 }}
-                                onMouseEnter={() => { setHighlight(at); }}
+                                onMouseEnter={() => { list.setHighlight(at); }}
                             >
                                 {choice}
                             </li>

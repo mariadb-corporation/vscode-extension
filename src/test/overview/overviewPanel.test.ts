@@ -188,10 +188,10 @@ describe("overviewProjects", () => {
         expect(menus[0]).toEqual([["Remove from MSM Projects"]]);
         expect(menus[2]).toEqual([
             ["Show MSM Project Information...", "Prepare MSM Release...",
-                "Generate MSM Deployment Script...", "Deploy MSM Schema...",
-                "Open Schema Diagram...", "New Schema Diagram..."],
-            ["Compare With..."],
+                "Generate MSM Deployment Script...", "Deploy MSM Schema..."],
             ["Edit MSM Project...", "Rename Schema..."],
+            ["Open Schema Diagram...", "New Schema Diagram..."],
+            ["Compare With..."],
             ["Remove from MSM Projects"],
         ]);
     });

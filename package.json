@@ -2336,12 +2336,12 @@
         {
           "command": "mariadb.msm.openSchemaDiagram",
           "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.diffed)?$/",
-          "group": "0_msm@4"
+          "group": "0_msm2_diagram@0"
         },
         {
           "command": "mariadb.msm.newSchemaDiagram",
           "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.diffed)?$/",
-          "group": "0_msm@5"
+          "group": "0_msm2_diagram@1"
         },
         {
           "command": "mariadb.msm.newSchemaDiagram",
@@ -2611,12 +2611,12 @@
         {
           "command": "mariadb.msm.editProject",
           "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.diffed)?$/",
-          "group": "1_edit@0"
+          "group": "0_msm1_edit@0"
         },
         {
           "command": "mariadb.msm.renameSchema",
           "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.diffed)?$/",
-          "group": "1_edit@1"
+          "group": "0_msm1_edit@1"
         },
         {
           "command": "mariadb.msm.renameSchema",

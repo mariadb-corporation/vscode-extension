@@ -20,6 +20,10 @@ import * as path from "node:path";
 
 import * as vscode from "vscode";
 
+import {
+    connectionChoices,
+    type IListedConnection,
+} from "../connections/connectionChoices.js";
 import { connectionLabel } from "../connections/connectionUri.js";
 import type {
     ConnectionsNode,
@@ -57,7 +61,7 @@ export interface IUtilCommandsHost {
     /** Opens the tree's session on a connection; returns its id. */
     connect(uri: string): Promise<string>;
     /** The configured connections, which a copy can go to. */
-    connectionUris(): Promise<string[]>;
+    storedConnections(): Promise<readonly IListedConnection[]>;
     utilApi(): Promise<IUtilApi>;
     monitor: TaskMonitor;
     /**
@@ -458,9 +462,8 @@ export class UtilCommands {
 
         void (async () => {
             const targets = needsTarget
-                ? (await this.host.connectionUris()).filter((uri) => {
-                    return uri !== start.uri;
-                })
+                ? connectionChoices(await this.host.storedConnections(),
+                    start.uri)
                 : [];
 
             UtilDialogPanel.show(this.host.extensionUri, spec, {

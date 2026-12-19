@@ -30,12 +30,14 @@ import { scriptSections } from "./scriptFormat.js";
 
 /**
  * @param projectPath A project folder.
+ * @param suffix What follows the schema's file name: `_next.sql`.
  *
- * @returns Its development script, `development/<schema>_next.sql` as msm
- *          names it, or undefined where `msm.project.json` cannot say.
+ * @returns The file of the development folder msm names so, or undefined
+ *          where `msm.project.json` cannot say.
  */
-export const developmentScript = async (
+const developmentFile = async (
     projectPath: string,
+    suffix: string,
 ): Promise<string | undefined> => {
     try {
         const settings = JSON.parse(await readFile(
@@ -44,10 +46,36 @@ export const developmentScript = async (
 
         return settings.schemaFileName === undefined ? undefined
             : join(projectPath, "development",
-                `${settings.schemaFileName}_next.sql`);
+                `${settings.schemaFileName}${suffix}`);
     } catch {
         return undefined;
     }
+};
+
+/**
+ * @param projectPath A project folder.
+ *
+ * @returns Its development script, `development/<schema>_next.sql` as msm
+ *          names it, or undefined where `msm.project.json` cannot say.
+ */
+export const developmentScript = (
+    projectPath: string,
+): Promise<string | undefined> => {
+    return developmentFile(projectPath, "_next.sql");
+};
+
+/**
+ * @param projectPath A project folder.
+ *
+ * @returns Its pending update script, `development/<schema>_update_next.sql`:
+ *          the statements msm.edit_schema keeps for the next release, which
+ *          msm.prepare_release moves into the release's update script and
+ *          empties. Undefined where `msm.project.json` cannot say.
+ */
+export const pendingUpdateScript = (
+    projectPath: string,
+): Promise<string | undefined> => {
+    return developmentFile(projectPath, "_update_next.sql");
 };
 
 /**

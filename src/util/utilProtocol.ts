@@ -20,6 +20,7 @@ import type {
     ICancelMessage,
     IReadyMessage,
 } from "../webview/dialogProtocol.js";
+import type { IConnectionChoice } from "../connections/connectionChoices.js";
 import type { IDumpInfo } from "../mcp/utilApi.js";
 import type { IUtilOperationSpec, UtilValues } from "./utilFields.js";
 
@@ -29,15 +30,7 @@ export interface IUtilLoadMessage {
     spec: IUtilOperationSpec;
     values: UtilValues;
     /** The connections a copy can go to. */
-    targets: IUtilTarget[];
-}
-
-/** A connection a copy can go to. */
-export interface IUtilTarget {
-    /** Its URI, which is what is sent back. */
-    uri: string;
-    /** What it is shown as: the address, without the scheme. */
-    label: string;
+    targets: IConnectionChoice[];
 }
 
 /** A path picked with Browse. */

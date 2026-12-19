@@ -15,7 +15,7 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { basename, dirname, isAbsolute, join } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
 import * as vscode from "vscode";
 
@@ -23,6 +23,10 @@ import {
     callArguments,
     GENERAL_ACTIONS,
 } from "../connections/connectionActivity.js";
+import {
+    connectionChoices,
+    type IListedConnection,
+} from "../connections/connectionChoices.js";
 import { normalizeCaption } from "../connections/connectionDetails.js";
 import { connectionLabel } from "../connections/connectionUri.js";
 import {
@@ -90,7 +94,8 @@ import {
 import type { ITaskStarted, ITaskState } from "../mcp/taskApi.js";
 import type { IFollowOptions } from "../util/taskMonitor.js";
 import { expandHome, pickFolder } from "../webview/dialogPanel.js";
-import type { IMsmOpenMessage } from "./msmProtocol.js";
+import type { IMsmOpenMessage, IMsmResult } from "./msmProtocol.js";
+import { pendingUpdateScript } from "./developmentScript.js";
 import {
     projectRelative,
     referencesQuestion,
@@ -121,7 +126,7 @@ export interface IMsmCommandsHost {
     /** Closes a session `connect` opened. */
     disconnect(uri: string, session: string): Promise<void>;
     /** The configured connections, which a schema can be deployed onto. */
-    connectionUris(): Promise<string[]>;
+    storedConnections(): Promise<readonly IListedConnection[]>;
     /** The default connection, which Deploy Schema starts on. */
     defaultConnection(): string | undefined;
     /** Where a folder is created from the palette: the workspace's. */
@@ -1332,7 +1337,7 @@ export class MsmCommands {
 
         // Deploy Schema's connections are read side by side with it.
         const connections = kind === "deploy"
-            ? this.host.connectionUris() : undefined;
+            ? this.host.storedConnections() : undefined;
         // Handled where it is awaited; not left unhandled should the
         // project's reading fail first.
         connections?.catch(() => { /* awaited in #show */ });
@@ -1362,13 +1367,13 @@ export class MsmCommands {
      *
      * @param kind The dialog.
      * @param project The project.
-     * @param connectionUris The connections Deploy Schema offers, where
-     *                       they are being read already.
+     * @param storedConnections The connections Deploy Schema offers, where
+     *                          they are being read already.
      */
     async #show(
         kind: ProjectDialogKind,
         project: IMsmProjectContext,
-        connectionUris?: Promise<string[]>,
+        storedConnections?: Promise<readonly IListedConnection[]>,
     ): Promise<void> {
         const title = `${MSM_TITLES[kind]} - ${project.schemaName}`;
         const show = <K extends ProjectDialogKind>(
@@ -1411,11 +1416,8 @@ export class MsmCommands {
             }
 
             default: {
-                const uris = await (connectionUris
-                    ?? this.host.connectionUris());
-                const connections = uris.map((uri) => {
-                    return { uri, label: connectionLabel(uri) };
-                });
+                const connections = connectionChoices(await (storedConnections
+                    ?? this.host.storedConnections()));
                 show({
                     kind, connections,
                     values: deployDefaults(project, connections,
@@ -1617,7 +1619,8 @@ export class MsmCommands {
     }
 
     /**
-     * Prepares the release, then opens the files it wrote.
+     * Prepares the release, then opens the files it wrote but the emptied
+     * pending update script.
      *
      * @param project The project.
      * @param values What Prepare Release says.
@@ -1651,9 +1654,16 @@ export class MsmCommands {
             });
         }, () => { return `Development goes on with ${nextVersion}`; });
 
-        // Opened side by side; shown in order, so the tabs keep it.
+        // Opened side by side; shown in order, so the tabs keep it. Not the
+        // pending update script msm lists as written: it only emptied it,
+        // having moved its statements into the update script opened.
         this.#afterwards(async () => {
-            const documents = await Promise.all(files.map((file) => {
+            const pending = await pendingUpdateScript(project.projectPath);
+            const shown = files.filter((file) => {
+                return pending === undefined
+                    || resolve(file) !== resolve(pending);
+            });
+            const documents = await Promise.all(shown.map((file) => {
                 return vscode.workspace.openTextDocument(vscode.Uri.file(file));
             }));
             for (const document of documents) {
@@ -1706,7 +1716,7 @@ export class MsmCommands {
     async #deploy(
         project: IMsmProjectContext,
         values: IMsmDeployValues,
-    ): Promise<void> {
+    ): Promise<IMsmResult> {
         const { version } = values;
         const backupDirectory = values.backup
             && values.backupDirectory.trim() !== ""
@@ -1718,7 +1728,7 @@ export class MsmCommands {
             done: `Deployed ${what}`,
         });
         try {
-            await group.run(() => {
+            const output = await group.run(() => {
                 return this.#inSession(group, values.connection,
                     MSM_DEPLOY_SESSION, (connectionId) => {
                         const options: IMsmDeployOptions = {
@@ -1747,6 +1757,9 @@ export class MsmCommands {
                         }, { detail: (said) => { return said; } });
                     });
             }, (said) => { return said; });
+
+            // Shown in the dialog, which stays open on it until Close.
+            return { message: `Deployed ${what}.`, detail: output.trim() };
         } finally {
             // However it went: a script that failed partway may have made
             // or changed the schema already, or a backup been loaded back.

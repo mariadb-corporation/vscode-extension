@@ -238,3 +238,30 @@
 .msm-extension-warnings {
     margin: 4px 0;
 }
+
+/* The dialog's fields, made read only at once once the work is done: the
+   fieldset only carries `disabled`, and takes no room of its own. */
+.msm-fields {
+    display: contents;
+}
+
+/* What a dialog that stays open once done shows: Deploy Schema's result,
+   msm's own words under it. */
+.msm-result {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.msm-result-detail {
+    margin: 0;
+    max-height: 16rem;
+    overflow: auto;
+    padding: 0.5rem 0.75rem;
+    background: var(--vscode-textCodeBlock-background,
+            var(--vscode-textBlockQuote-background));
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: var(--vscode-editor-font-size, 0.9em);
+    white-space: pre-wrap;
+    word-break: break-word;
+}

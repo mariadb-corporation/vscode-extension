@@ -17,7 +17,7 @@
 
 import * as vscode from "vscode";
 
-import { connectionLabel } from "../connections/connectionUri.js";
+import type { IConnectionChoice } from "../connections/connectionChoices.js";
 import { DialogPanel, pickFolder } from "../webview/dialogPanel.js";
 import { buildWebviewHtml } from "../webview/html.js";
 import type { UtilOptions } from "../mcp/utilApi.js";
@@ -40,7 +40,7 @@ export interface IUtilDialogHost {
     /** The path the dialog starts with. */
     initialPath?: string;
     /** The connections a copy can go to. */
-    targets?: string[];
+    targets?: IConnectionChoice[];
     /**
      * Starts the work. Resolves once it runs, after which the dialog
      * closes; a rejection is shown in the dialog.
@@ -122,9 +122,7 @@ export class UtilDialogPanel
                     spec: this.spec,
                     values: initialUtilValues(this.spec,
                         this.host.initialPath ?? ""),
-                    targets: (this.host.targets ?? []).map((uri) => {
-                        return { uri, label: connectionLabel(uri) };
-                    }),
+                    targets: this.host.targets ?? [],
                 });
                 if ((this.host.initialPath ?? "") !== "") {
                     await this.#inspect(this.host.initialPath!);

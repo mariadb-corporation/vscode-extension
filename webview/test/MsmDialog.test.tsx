@@ -31,9 +31,9 @@ import {
     importDefaults,
     LIST_DEFAULTS,
     releaseDefaults,
-    type IMsmConnectionChoice,
     type IMsmProjectContext,
 } from "../../src/msm/msmFields.js";
+import type { IConnectionChoice } from "../../src/connections/connectionChoices.js";
 import type { IMsmLiveSchema } from "../../src/mcp/msmApi.js";
 import { textsOf } from "../../src/tableEditor/onlineAlter.js";
 import type {
@@ -66,9 +66,11 @@ const PROJECT: IMsmProjectContext = {
     dependencies: [],
 };
 
-const CONNECTIONS: IMsmConnectionChoice[] = [
-    { uri: "mariadb://root@a:3306", label: "root@a:3306" },
-    { uri: "mariadb://root@b:3306", label: "root@b:3306" },
+const CONNECTIONS: IConnectionChoice[] = [
+    { uri: "mariadb://root@a:3306", label: "root@a:3306", scheme: "mariadb",
+        mcp: false },
+    { uri: "mariadb+ssh://root@b:3306", label: "root@b:3306",
+        scheme: "mariadb+ssh", caption: "Staging", mcp: true },
 ];
 
 const send = async (message: MsmHostMessage): Promise<void> => {
@@ -517,26 +519,90 @@ describe("Deploy Schema", () => {
         });
     };
 
+    /** The connection picker's entries: address, badge and caption. */
+    const entries = (): string[] => {
+        return [...host.querySelectorAll(".connection-picker-list li")]
+            .map((entry) => {
+                if (entry.classList.contains("connection-picker-none")) {
+                    return entry.textContent!.trim();
+                }
+
+                return [...entry.querySelectorAll(".connection-picker-label, "
+                    + ".connection-picker-tag, .connection-picker-caption")]
+                    .map((part) => { return part.textContent!.trim(); })
+                    .join(" | ");
+            });
+    };
+
+    const key = async (name: string): Promise<void> => {
+        await act(async () => {
+            input("connection").dispatchEvent(new KeyboardEvent("keydown",
+                { key: name, bubbles: true, cancelable: true }));
+            await Promise.resolve();
+        });
+    };
+
     it("asks for the connection by address, and sends it by URI", async () => {
         await openDeploy();
-        expect(optionsOf("connection")).toEqual(
-            ["Choose a connection", "root@a:3306", "root@b:3306"]);
+        expect(input("connection").value).toBe("");
+        await key("ArrowDown");
+        expect(entries()).toEqual(
+            ["root@a:3306 | mariadb",
+                "root@b:3306 | mariadb+ssh | MCP | Staging"]);
 
         await click("Deploy");
         expect(submitted()).toEqual([]);
         expect(host.textContent)
             .toContain("Choose the connection to deploy onto.");
 
-        await change("connection", "mariadb://root@b:3306");
+        await key("ArrowDown");
+        await key("ArrowDown");
+        await key("Enter");
+        expect(input("connection").value).toBe("root@b:3306");
+        expect([...host.querySelectorAll(".connection-picker > .row "
+            + ".connection-picker-tag")].map((tag) => {
+            return tag.textContent?.trim();
+        })).toEqual(["mariadb+ssh", "MCP"]);
+
         await click("Deploy");
         expect(submitted()).toEqual([{
             type: "submit",
             values: {
-                connection: "mariadb://root@b:3306", version: "0.9.0",
+                connection: "mariadb+ssh://root@b:3306", version: "0.9.0",
                 backup: true, backupDirectory: "",
                 checkReferences: false,
             },
         }]);
+    });
+
+    it("filters the connections by address, caption and tags as it is "
+        + "typed", async () => {
+        await openDeploy();
+
+        await change("connection", "stag");
+        expect(entries())
+            .toEqual(["root@b:3306 | mariadb+ssh | MCP | Staging"]);
+        await key("Enter");
+        expect(input("connection").value).toBe("root@b:3306");
+
+        // Words parted by spaces, each in the address or a tag.
+        await change("connection", "ssh root 3306");
+        expect(entries())
+            .toEqual(["root@b:3306 | mariadb+ssh | MCP | Staging"]);
+        await change("connection", "mcp");
+        expect(entries())
+            .toEqual(["root@b:3306 | mariadb+ssh | MCP | Staging"]);
+        await change("connection", "root a:33");
+        expect(entries()).toEqual(["root@a:3306 | mariadb"]);
+
+        await change("connection", "nowhere");
+        expect(entries())
+            .toEqual(["No connection matches \u201cnowhere\u201d."]);
+
+        // Escape closes the list and shows the chosen connection again.
+        await key("Escape");
+        expect(entries()).toEqual([]);
+        expect(input("connection").value).toBe("root@b:3306");
     });
 
     it("asks for a backup folder only while backing up", async () => {
@@ -556,6 +622,37 @@ describe("Deploy Schema", () => {
             type: "browse", field: "backupDirectory", current: "",
         });
     });
+
+    it("stays open on the result, read only, until Close", async () => {
+        await openDeploy();
+        await send({ type: "done",
+            message: "Deployed sakila 0.9.0 onto root@a:3306.",
+            detail: "Schema sakila deployed in version 0.9.0." });
+
+        expect(host.querySelector(".msm-result .message")?.textContent)
+            .toBe("Deployed sakila 0.9.0 onto root@a:3306.");
+        expect(host.querySelector(".msm-result-detail")?.textContent)
+            .toBe("Schema sakila deployed in version 0.9.0.");
+        expect(host.querySelector<HTMLFieldSetElement>(".msm-fields")
+            ?.disabled).toBe(true);
+        expect([...host.querySelectorAll(".editor-footer button")]
+            .map((found) => { return found.textContent?.trim(); }))
+            .toEqual(["Close"]);
+
+        await click("Close");
+        expect(posted.at(-1)).toEqual({ type: "cancel" });
+    });
+
+    it("shows a failed deploy's error and lets it be tried again",
+        async () => {
+            await openDeploy();
+            await send({ type: "error", message: "Access denied" });
+
+            expect(host.querySelector(".message.error")?.textContent)
+                .toBe("Access denied");
+            expect(host.querySelector(".msm-result")).toBeNull();
+            expect(button("Deploy").disabled).toBe(false);
+        });
 
     it("says where there is no connection to deploy onto", async () => {
         await openDeploy([]);

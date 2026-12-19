@@ -147,7 +147,9 @@ MCP plugin's own `context/sandbox.md`.
   connections come from the Connections view's cached list, so opening
   the dialog lists nothing. A connection's port is only NOT SUGGESTED - its
   server may be long gone - while a sandbox's is refused. **Server
-  Version is a typed box with a list** (`webview/src/ComboBox.tsx`), NOT
+  Version is a typed box with a list** (`webview/src/ComboBox.tsx`; its
+  keyboard and focus handling is `useComboList`, which the connection
+  picker shares), NOT
   an `<input list>`: a datalist only offers entries matching what the box
   holds, so a box starting on `12` would never offer the PATH. The list is
   `serverVersionChoices`: every listed version newest first (`newestFirst`

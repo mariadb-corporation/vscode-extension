@@ -1494,9 +1494,8 @@ export const activate = (
         connect: async (uri) => {
             return await connections.connect(uri, UI_BACKEND_SESSION);
         },
-        connectionUris: async () => {
-            return (await connections.listStoredConnections())
-                .map((stored) => { return stored.uri; });
+        storedConnections: () => {
+            return connections.listStoredConnections();
         },
         utilApi,
         monitor: taskMonitor,
@@ -2843,9 +2842,8 @@ export const activate = (
         disconnect: (uri, session) => {
             return connections.disconnect(uri, session);
         },
-        connectionUris: async () => {
-            return (await connections.listStoredConnections())
-                .map((stored) => { return stored.uri; });
+        storedConnections: () => {
+            return connections.listStoredConnections();
         },
         defaultConnection: () => { return connections.defaultConnection; },
         defaultFolder: workspaceFolder,
