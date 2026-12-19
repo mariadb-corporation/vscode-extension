@@ -64,6 +64,7 @@ import foreignKey11Icon from "../assets/mrs/schemaTableForeignKey11.svg";
 import foreignKey1NIcon from "../assets/mrs/schemaTableForeignKey1N.svg";
 import viewIcon from "../assets/mrs/schemaView.svg";
 import unnestIcon from "../assets/mrs/unnest.svg";
+import { SqlCode } from "../SqlCode.js";
 import { post } from "../vscodeApi.js";
 import type { IFieldContext } from "./fields.js";
 
@@ -1164,7 +1165,7 @@ export const DataMappingEditor = (props: {
                 : <p class="message error">{props.ctx.problem("className")}</p>}
             {loadError === undefined ? null : <p class="message error">{loadError}</p>}
             {preview ? (
-                <pre class="mrs-code mrs-readonly mrs-preview">{sql}</pre>
+                <SqlCode class="mrs-code mrs-readonly mrs-preview" sql={sql} />
             ) : (
                 <div class="mrsObjectTreeGrid" role="tree">
                     {rows.map((row) => {

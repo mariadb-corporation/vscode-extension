@@ -42,6 +42,7 @@ import {
     type ISchemaEditorData,
     type ISchemaFields,
 } from "../../../src/schemaEditor/schemaFields.js";
+import { SqlCode } from "../SqlCode.js";
 import { post } from "../vscodeApi.js";
 
 /** Why a schema's name field is disabled. */
@@ -311,7 +312,7 @@ export const SchemaEditor = (): preact.JSX.Element => {
                         {failure !== undefined && (
                             <div class="outcome failed">{failure}</div>
                         )}
-                        {sql !== "" ? <pre class="sql">{sql}</pre> : (
+                        {sql !== "" ? <SqlCode class="sql" sql={sql} /> : (
                             <div class="muted">
                                 {isNew ? "Name the schema to see its "
                                     + "CREATE SCHEMA." : "No changes."}

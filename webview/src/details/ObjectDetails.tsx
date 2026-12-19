@@ -79,6 +79,7 @@ import sequenceLight from "../../../images/light/schemaSequence.svg?raw";
 import sequenceDark from "../../../images/dark/schemaSequence.svg?raw";
 import { primaryKeyColumns } from "../modeler/catalog.js";
 import { useDelayedFlag } from "../useDelayedFlag.js";
+import { SqlCode } from "../SqlCode.js";
 import { post } from "../vscodeApi.js";
 import {
     DetailsHeader,
@@ -383,7 +384,7 @@ const Code = ({ title, text }: { title: string; text?: string }):
     JSX.Element | null => {
     return text === undefined ? null : <details className="detailsFold">
         <summary>{title}</summary>
-        <pre className="detailsCode">{text}</pre>
+        <SqlCode class="detailsCode" sql={text} />
     </details>;
 };
 
@@ -578,6 +579,10 @@ export const ObjectDetails = (): JSX.Element => {
     useEffect(() => {
         const onMessage = (event: MessageEvent<DetailsHostMessage>): void => {
             const message = event.data;
+            // SqlCode's `sqlTokens` answers arrive on the same window.
+            if (message.type !== "show" && message.type !== "item") {
+                return;
+            }
             if (message.type === "show") {
                 setShown(message);
             }

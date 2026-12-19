@@ -24,6 +24,7 @@ import { showErrorWithLog } from "../errorMessages.js";
 import { errorText } from "../text.js";
 import type { IBusyMessage } from "./dialogProtocol.js";
 import { webviewOptions } from "./html.js";
+import { serveSqlHighlight } from "./sqlHighlight.js";
 
 /** What `DialogPanel.runBusy` does with a failure. */
 export interface IDialogFailure<H> {
@@ -116,8 +117,15 @@ export abstract class DialogPanel<H extends { type: string }, W> {
         this.panel.onDidDispose(() => { this.dispose(); }, undefined,
             this.#disposables);
         this.panel.webview.onDidReceiveMessage((message: W) => {
+            // serveSqlHighlight answers these: a dialog's own switch would
+            // take one for a cancel and close.
+            if ((message as { type?: unknown } | undefined)?.type
+                === "highlightSql") {
+                return;
+            }
             void this.onMessage(message);
         }, undefined, this.#disposables);
+        this.#disposables.push(serveSqlHighlight(this.panel.webview));
     }
 
     /** One message from the webview. */

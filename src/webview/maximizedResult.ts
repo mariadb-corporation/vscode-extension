@@ -20,6 +20,7 @@ import * as vscode from "vscode";
 import { captionFor } from "../sql/executionService.js";
 import { webviewOptions } from "./html.js";
 import { ReadyQueue } from "./readyQueue.js";
+import { serveSqlHighlight } from "./sqlHighlight.js";
 import type {
     HostMessage,
     IActionRow,
@@ -121,8 +122,10 @@ export class MaximizedResult implements vscode.Disposable {
             }
             onMessage(message);
         });
+        const highlight = serveSqlHighlight(this.#panel.webview);
 
         this.#panel.onDidDispose(() => {
+            highlight.dispose();
             if (!this.#disposed) {
                 this.#disposed = true;
                 onClosed();

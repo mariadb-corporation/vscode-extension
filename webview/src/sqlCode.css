@@ -1,0 +1,43 @@
+/*
+ * SqlCode's text, in the editor's colour. The colours of its tokens and
+ * brackets come from the colour theme, read by the extension
+ * (`sqlTheme.ts`); until they arrive (or where they cannot be read) these
+ * stand in, from the theme colours every webview gets.
+ */
+
+.sql-code {
+    color: var(--vscode-editor-foreground);
+}
+
+:root:not([data-sql-themed]) .sql-code {
+    .sql-keyword,
+    .sql-annotation {
+        color: var(--vscode-debugTokenExpression-name);
+    }
+
+    .sql-string,
+    .sql-doubleString {
+        color: var(--vscode-debugTokenExpression-string);
+    }
+
+    .sql-number,
+    .sql-constant {
+        color: var(--vscode-debugTokenExpression-number);
+    }
+
+    .sql-lineComment,
+    .sql-blockComment {
+        color: var(--vscode-descriptionForeground);
+        font-style: italic;
+    }
+
+    .sql-function {
+        color: var(--vscode-symbolIcon-functionForeground);
+    }
+
+    .sql-userVariable,
+    .sql-systemVariable,
+    .sql-parameter {
+        color: var(--vscode-symbolIcon-variableForeground);
+    }
+}

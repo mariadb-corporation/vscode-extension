@@ -190,5 +190,9 @@ export const createNodeLanguageClient: LanguageClientFactory = (options) => {
         sendRequest: async (method, params) => {
             return await client.sendRequest(method, params);
         },
+        tokenTypes: () => {
+            return client.initializeResult?.capabilities
+                .semanticTokensProvider?.legend.tokenTypes ?? [];
+        },
     };
 };

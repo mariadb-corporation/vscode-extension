@@ -28,6 +28,15 @@ import { isSqlDocument } from "../editor/sqlLanguage.js";
 import type { ISessionState } from "../connections/sqlModes.js";
 import type { ShellEnvironment } from "../shell/locator.js";
 import { errorText } from "../text.js";
+import {
+    functions,
+    reserved,
+    unreserved,
+} from "../../syntaxes/words.json";
+import {
+    decodeSemanticTokens,
+    type ISqlToken,
+} from "../webview/sqlTokens.js";
 import type { IDbCallParams } from "./dbCall.js";
 import {
     describeLspLocation,
@@ -55,6 +64,27 @@ export const REFRESH_CATALOG_REQUEST = "mariadb/refreshCatalog";
  * Agreed with lsp-server (2026-12-05; its own chunk size for splitting).
  */
 export const REFRESH_SQL_MAX_BYTES = 256 * 1024;
+
+/**
+ * The request that answers a text's semantic tokens with no document open
+ * (lsp-server, 2026-12-19, first in mariadb-lsp 26.12.1): the colours of
+ * the SQL the dialogs show. An older server answers "method not found".
+ */
+export const HIGHLIGHT_REQUEST = "mariadb/highlight";
+
+/**
+ * The names the grammar colours as functions before `(`: the server calls
+ * any name before `(` one, `VARCHAR(` too, which the editor shows as a
+ * keyword.
+ */
+const GRAMMAR_FUNCTIONS: ReadonlySet<string> = new Set(functions);
+
+/**
+ * The words the grammar colours as keywords: a name before `(` that is
+ * neither (`my_func(`) is an identifier there.
+ */
+const GRAMMAR_KEYWORDS: ReadonlySet<string> =
+    new Set([...reserved, ...unreserved]);
 
 /** The notification that hands the server changed settings. */
 export const DID_CHANGE_CONFIGURATION_NOTIFICATION =
@@ -109,6 +139,11 @@ export interface ILanguageClientHandle {
      * @returns Its result.
      */
     sendRequest(method: string, params: unknown): Promise<unknown>;
+    /**
+     * @returns The token types of the server's semantic token legend, by
+     *          index, from its initialize result; empty before it started.
+     */
+    tokenTypes(): readonly string[];
 }
 
 /** What a language client is built from. */
@@ -356,6 +391,37 @@ export class LanguageServer implements vscode.Disposable {
             : "editor.action.formatSelection");
 
         return document.version === version ? "unchanged" : "formatted";
+    }
+
+    /**
+     * The colours of SQL that is in no document: the dialogs' previews.
+     * The server is started first, as for formatting.
+     *
+     * @param sql The SQL, statements ending in `;`.
+     *
+     * @returns Its tokens; none where the server is not there, is older
+     *          than `HIGHLIGHT_REQUEST`, or failed. The SQL then stays
+     *          plain, with nothing said about it.
+     */
+    public async highlight(sql: string): Promise<ISqlToken[]> {
+        if (sql === "") {
+            return [];
+        }
+        await this.start();
+        if (this.#state.kind !== "running") {
+            return [];
+        }
+        const { client } = this.#state;
+        try {
+            const result = await client.sendRequest(HIGHLIGHT_REQUEST,
+                { text: sql }) as { data?: number[] } | null;
+
+            return result?.data === undefined ? []
+                : decodeSemanticTokens(sql, result.data, client.tokenTypes(),
+                    GRAMMAR_FUNCTIONS, GRAMMAR_KEYWORDS);
+        } catch {
+            return [];
+        }
     }
 
     /**

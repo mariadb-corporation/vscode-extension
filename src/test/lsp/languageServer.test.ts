@@ -23,6 +23,7 @@ import type { IDbCallParams } from "../../lsp/dbCall.js";
 import {
     DID_CHANGE_CONFIGURATION_NOTIFICATION,
     DOCUMENT_CONTEXT_NOTIFICATION,
+    HIGHLIGHT_REQUEST,
     LanguageServer,
     REFRESH_CATALOG_REQUEST,
     REFRESH_SQL_MAX_BYTES,
@@ -93,6 +94,8 @@ const build = (options: {
     failStart?: boolean;
     /** Holds the client's start until it settles. */
     startGate?: Promise<void>;
+    /** What the server answers a request with; null where not given. */
+    answer?: (method: string, params: unknown) => Promise<unknown>;
 } = {}): Fixture => {
     const clients: FakeClient[] = [];
     const lines: string[] = [];
@@ -145,7 +148,11 @@ const build = (options: {
                 sendRequest: (method, params) => {
                     client.requests.push({ method, params });
 
-                    return Promise.resolve(null);
+                    return options.answer?.(method, params)
+                        ?? Promise.resolve(null);
+                },
+                tokenTypes: () => {
+                    return ["keyword", "string"];
                 },
             };
         },
@@ -501,6 +508,41 @@ describe("LanguageServer", () => {
             method: REFRESH_CATALOG_REQUEST,
             params: { textDocument: { uri: document.uri.toString() } },
         }]);
+    });
+
+    it("colours SQL that is in no document", async () => {
+        const { clients, server } = build({
+            answer: (method) => {
+                // SELECT (keyword) and 'a' (string), the second on line 2.
+                return Promise.resolve(method === HIGHLIGHT_REQUEST
+                    ? { data: [0, 0, 6, 0, 0, 1, 2, 3, 1, 0] } : null);
+            },
+        });
+
+        // Started for it, with no SQL document open.
+        expect(await server.highlight("SELECT\n  'a';")).toEqual([
+            { start: 0, length: 6, type: "keyword" },
+            { start: 9, length: 3, type: "string" },
+        ]);
+        expect(clients[0].requests).toEqual([{
+            method: HIGHLIGHT_REQUEST, params: { text: "SELECT\n  'a';" },
+        }]);
+    });
+
+    it("leaves SQL plain where the server cannot colour it", async () => {
+        const { clients, server } = build({
+            answer: () => {
+                // An older server: method not found.
+                return Promise.reject(new Error("Unhandled method"));
+            },
+        });
+
+        expect(await server.highlight("SELECT 1;")).toEqual([]);
+        expect(await server.highlight("")).toEqual([]);
+        expect(clients[0].requests).toHaveLength(1);
+
+        const missing = build({ versions: {} });
+        expect(await missing.server.highlight("SELECT 1;")).toEqual([]);
     });
 
     it("has catalogs read again when asked", async () => {

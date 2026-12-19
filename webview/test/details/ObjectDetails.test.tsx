@@ -188,6 +188,16 @@ describe("the Object Details page", () => {
         expect(screen.getByLabelText("Auto-Height")).toBeTruthy();
     });
 
+    it("keeps the diagram item when its code's colours arrive", () => {
+        render(<ObjectDetails />);
+        send({ type: "show", details: { schema: "shop", where: "project shop",
+            object: { type: "table", table: { name: "orders", columns: [],
+                indexes: [], foreign_keys: [] } } }, item: FIGURE });
+        send({ type: "sqlTokens", id: 1, tokens: [] });
+
+        expect(screen.getByLabelText("Auto-Height")).toBeTruthy();
+    });
+
     it("heads a relationship line with its kind's toolbar icon", () => {
         const { container } = render(<ObjectDetails />);
         send({ type: "show", item: { kind: "connection", id: "c1",

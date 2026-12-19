@@ -40,6 +40,7 @@ import type { DiagramSetupWebviewMessage }
 import type { TableEditorWebviewMessage }
     from "../../src/tableEditor/tableEditorProtocol.js";
 import type { WebviewMessage } from "../../src/webview/protocol.js";
+import type { IHighlightSqlMessage } from "../../src/webview/sqlTokens.js";
 
 /** The bridge VS Code injects into every webview. */
 interface IVsCodeApi {
@@ -85,7 +86,7 @@ export const post = <
     | DeploymentWebviewMessage | OverviewWebviewMessage
     | DetailsWebviewMessage | TableEditorWebviewMessage
     | SchemaEditorWebviewMessage
-    | DiagramSetupWebviewMessage,
+    | DiagramSetupWebviewMessage | IHighlightSqlMessage,
 >(
     message: T,
 ): void => {

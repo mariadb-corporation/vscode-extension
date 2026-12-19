@@ -18,6 +18,7 @@
 import type { JSX } from "preact";
 
 import type { IGeneratedStatement } from "../../src/webview/protocol.js";
+import { SqlCode } from "./SqlCode.js";
 
 interface ISqlPreviewProperties {
     /** The statements the pending changes would run. */
@@ -74,7 +75,7 @@ export const SqlPreview = (props: ISqlPreviewProperties): JSX.Element => {
                             <span class="previewRow">
                                 {statement.rowIndex + 1}
                             </span>
-                            <code>{`${statement.sql};`}</code>
+                            <SqlCode inline sql={`${statement.sql};`} />
                         </button>
                         {error !== undefined
                             && <p class="previewError">{error}</p>}

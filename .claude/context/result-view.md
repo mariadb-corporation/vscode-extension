@@ -372,6 +372,11 @@ A failed apply puts the error under the offending statement and opens the
 preview, so the user lands on the statement that failed rather than on a
 message about it.
 
+Each statement is a `SqlCode` (inline), coloured by the language server;
+under a notebook cell it stays plain (see
+[language-server.md](language-server.md), "The colours of the SQL the
+dialogs show").
+
 ## Shared code
 
 `src/webview/protocol.ts` holds the message types and is imported by both

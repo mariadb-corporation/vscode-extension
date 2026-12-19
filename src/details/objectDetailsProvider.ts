@@ -39,6 +39,7 @@ import {
     type ISchemaDefinition,
 } from "../modeler/modelFormat.js";
 import type { DiagramItemEditor } from "../modeler/modelerPanel.js";
+import { serveSqlHighlight } from "../webview/sqlHighlight.js";
 import {
     detailsActionsOf,
     liveDetails,
@@ -159,7 +160,11 @@ export class ObjectDetailsProvider
         view.webview.html = buildWebviewHtml(view.webview,
             this.host.extensionUri, "details", "Object Details");
         this.#views.add(view);
-        view.onDidDispose(() => { this.#views.delete(view); });
+        const highlight = serveSqlHighlight(view.webview);
+        view.onDidDispose(() => {
+            this.#views.delete(view);
+            highlight.dispose();
+        });
         view.onDidChangeVisibility(() => {
             if (view.visible && state.stale) {
                 void this.#read(side);
