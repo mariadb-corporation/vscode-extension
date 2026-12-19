@@ -330,6 +330,20 @@ export const TableEditor = (): preact.JSX.Element => {
         setOutcome(undefined);
         setDraft({ ...draft, ...next });
     };
+    /**
+     * A change worked out on the draft as it is when it runs, not as it was
+     * rendered: for a row menu's items, picked a while after it opened,
+     * after the commit of the input its click left.
+     *
+     * @param next What to change, from the draft by then.
+     */
+    const changeNow = (next: (now: ITableDraft) => Partial<ITableDraft>,
+    ): void => {
+        setOutcome(undefined);
+        setDraft((now) => {
+            return now === undefined ? now : { ...now, ...next(now) };
+        });
+    };
     const changeColumn = (key: string, patch: Partial<IDraftColumn>): void => {
         change({ columns: patched(draft.columns, key, patch) });
     };
@@ -545,18 +559,27 @@ export const TableEditor = (): preact.JSX.Element => {
                 + "mariadb-lsp", disabled: true }] : []),
             {},
             { label: "Copy Column", onClick: () => {
-                const at = draft.columns.findIndex((candidate) => {
-                    return candidate.key === column.key;
+                changeNow((now) => {
+                    const at = now.columns.findIndex((candidate) => {
+                        return candidate.key === column.key;
+                    });
+                    if (at < 0) {
+                        return {};
+                    }
+                    const copy: IDraftColumn = { ...now.columns[at],
+                        key: newRowKey("c"), origin: undefined,
+                        dropped: undefined, primary: false,
+                        auto_increment: false,
+                        name: `${now.columns[at].name}_copy` };
+
+                    return { columns: [...now.columns.slice(0, at + 1), copy,
+                        ...now.columns.slice(at + 1)] };
                 });
-                const copy: IDraftColumn = { ...column,
-                    key: newRowKey("c"), origin: undefined,
-                    dropped: undefined, primary: false,
-                    auto_increment: false, name: `${column.name}_copy` };
-                change({ columns: [...draft.columns.slice(0, at + 1), copy,
-                    ...draft.columns.slice(at + 1)] });
             } },
             dropItem("Column", column, () => {
-                change({ columns: dropped(draft.columns, column.key) });
+                changeNow((now) => {
+                    return { columns: dropped(now.columns, column.key) };
+                });
             }),
         ];
     };
@@ -820,7 +843,9 @@ export const TableEditor = (): preact.JSX.Element => {
         },
         rowMenuColumn("Index Actions", (index) => {
             return [dropItem("Index", index, () => {
-                change({ indexes: dropped(draft.indexes, index.key) });
+                changeNow((now) => {
+                    return { indexes: dropped(now.indexes, index.key) };
+                });
             })];
         }),
     ];
@@ -899,7 +924,9 @@ export const TableEditor = (): preact.JSX.Element => {
         },
         rowMenuColumn("Foreign Key Actions", (key) => {
             return [dropItem("Foreign Key", key, () => {
-                change({ foreignKeys: dropped(draft.foreignKeys, key.key) });
+                changeNow((now) => {
+                    return { foreignKeys: dropped(now.foreignKeys, key.key) };
+                });
             })];
         }),
     ];
@@ -938,7 +965,9 @@ export const TableEditor = (): preact.JSX.Element => {
         },
         rowMenuColumn("Trigger Actions", (trigger) => {
             return [dropItem("Trigger", trigger, () => {
-                change({ triggers: dropped(draft.triggers, trigger.key) });
+                changeNow((now) => {
+                    return { triggers: dropped(now.triggers, trigger.key) };
+                });
             })];
         }),
     ];

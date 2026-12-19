@@ -81,7 +81,10 @@ read-only Object Details view left editing to this editor.
   in view however the grid is scrolled sideways. Columns: Move Up, Move
   Down (a disabled line says when only a newer mariadb-lsp would allow a
   move), Copy Column, then Drop / Remove / Restore (`columnMenu`); the
-  other grids: Drop / Remove / Restore (`dropItem`). A frozen cell is opaque, the row's
+  other grids: Drop / Remove / Restore (`dropItem`). Their actions work
+  on the draft as it is when picked (`changeNow`, a functional
+  `setDraft`), not as the menu was built: the click on the hamburger
+  blurs an input whose commit lands after the menu opened. A frozen cell is opaque, the row's
   `--row-tint` (hover, selection, dropped) over the editor background,
   and its edge the theme's widget border, not Tabulator's light line.
 - **Column moves**: Alt+Up/Down in any control of a Columns row (the
