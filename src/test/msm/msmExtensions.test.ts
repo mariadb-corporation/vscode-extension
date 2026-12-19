@@ -196,7 +196,8 @@ describe("MSM extensions", () => {
             expect(extensions.targets).toEqual(["project", "schema", "table",
                 "view"]);
             expect(recorded.context.get(MSM_EXTENSION_ROWS_KEY))
-                .toEqual(["mariadbMsmProject", "mariadbMsmSchema",
+                .toEqual(["mariadbMsmProject", "mariadbMsmProject.diffed",
+                    "mariadbMsmSchema",
                     "mariadbMsmSchema.diffed", "mariadbMsmObject.table",
                     "mariadbMsmObject.view"]);
             expect(recorded.calls).toEqual([

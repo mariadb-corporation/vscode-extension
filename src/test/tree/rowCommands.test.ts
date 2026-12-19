@@ -200,10 +200,11 @@ describe("an MSM project's commands", () => {
     // Run MSM Extension... is there only where an extension targets
     // projects (the context key), which the row's menu says too.
     it.each([
-        ["mariadbMsmProject", true],
-        ["mariadbMsmProject.missing", false],
-    ])("are its row's menu, by group: %s", (viewItem, exists) => {
-        expect(msmProjectCommandGroups({ exists }))
+        ["mariadbMsmProject", true, false],
+        ["mariadbMsmProject.diffed", true, true],
+        ["mariadbMsmProject.missing", false, false],
+    ])("are its row's menu, by group: %s", (viewItem, exists, diffed) => {
+        expect(msmProjectCommandGroups({ exists, diffed }))
             .toEqual(menuGroupsOf(viewItem, /^mariadb\./u));
     });
 

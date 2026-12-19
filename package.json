@@ -1423,12 +1423,14 @@
       {
         "command": "mariadb.msm.compareSchema",
         "title": "Compare With...",
-        "category": "MariaDB"
+        "category": "MariaDB",
+        "icon": "$(git-compare)"
       },
       {
         "command": "mariadb.msm.clearSchemaDiff",
         "title": "Clear Diff",
-        "category": "MariaDB"
+        "category": "MariaDB",
+        "icon": "$(clear-all)"
       },
       {
         "command": "mariadb.msm.prepareRelease",
@@ -2283,52 +2285,62 @@
         },
         {
           "command": "mariadb.msm.showProjectInformation",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmProject",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.diffed)?$/",
           "group": "inline@0"
         },
         {
           "command": "mariadb.msm.prepareRelease",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmProject",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.diffed)?$/",
           "group": "inline@1"
         },
         {
           "command": "mariadb.msm.generateDeploymentScript",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmProject",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.diffed)?$/",
           "group": "inline@2"
         },
         {
           "command": "mariadb.msm.deploySchema",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmProject",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.diffed)?$/",
           "group": "inline@3"
         },
         {
-          "command": "mariadb.msm.showProjectInformation",
+          "command": "mariadb.msm.compareSchema",
           "when": "view == mariadb.msmProjects && viewItem == mariadbMsmProject",
+          "group": "inline@4"
+        },
+        {
+          "command": "mariadb.msm.clearSchemaDiff",
+          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmProject.diffed",
+          "group": "inline@4"
+        },
+        {
+          "command": "mariadb.msm.showProjectInformation",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.diffed)?$/",
           "group": "0_msm@0"
         },
         {
           "command": "mariadb.msm.prepareRelease",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmProject",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.diffed)?$/",
           "group": "0_msm@1"
         },
         {
           "command": "mariadb.msm.generateDeploymentScript",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmProject",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.diffed)?$/",
           "group": "0_msm@2"
         },
         {
           "command": "mariadb.msm.deploySchema",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmProject",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.diffed)?$/",
           "group": "0_msm@3"
         },
         {
           "command": "mariadb.msm.openSchemaDiagram",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmProject",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.diffed)?$/",
           "group": "0_msm@4"
         },
         {
           "command": "mariadb.msm.newSchemaDiagram",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmProject",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.diffed)?$/",
           "group": "0_msm@5"
         },
         {
@@ -2587,13 +2599,23 @@
           "group": "0_msm@1"
         },
         {
+          "command": "mariadb.msm.compareSchema",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.diffed)?$/",
+          "group": "1_diff@0"
+        },
+        {
+          "command": "mariadb.msm.clearSchemaDiff",
+          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmProject.diffed",
+          "group": "1_diff@1"
+        },
+        {
           "command": "mariadb.msm.editProject",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmProject",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.diffed)?$/",
           "group": "1_edit@0"
         },
         {
           "command": "mariadb.msm.renameSchema",
-          "when": "view == mariadb.msmProjects && viewItem == mariadbMsmProject",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.diffed)?$/",
           "group": "1_edit@1"
         },
         {
@@ -2638,7 +2660,7 @@
         },
         {
           "command": "mariadb.msm.removeFromProjects",
-          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.missing)?$/",
+          "when": "view == mariadb.msmProjects && viewItem =~ /^mariadbMsmProject(\\.missing|\\.diffed)?$/",
           "group": "2_list@0"
         },
         {

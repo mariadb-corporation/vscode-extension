@@ -102,6 +102,30 @@ describe("ProjectDiffs", () => {
             objectType: "table", name: "orders" })).toBeUndefined();
     });
 
+    it("says on the project's row that a diff is on, and clears all its "
+        + "schemas' at once", () => {
+        const reference: DiffComparison = { ...SERVER, schema: "sakila",
+            reference: "Sakila" };
+        diffs.set(PROJECT, "Sakila", { comparison: reference,
+            diff: diagramDiffOf(reference, { ...REPORT, equal: true,
+                diff: {}, uncertain: [] }) });
+        const summary = diffs.summaryOf(PROJECT);
+        expect(summary?.description).toBe("diff with Staging");
+        expect(summary?.tooltip.split("\n").slice(0, 2)).toEqual([
+            "Schema: 3 objects differ from Staging",
+            "Referenced schema sakila: No differences with Staging"]);
+        expect(diffs.summaryOf("/elsewhere")).toBeUndefined();
+
+        changed = [];
+        diffs.clearProject(PROJECT);
+        expect(changed).toEqual([PROJECT]);
+        expect(diffs.summaryOf(PROJECT)).toBeUndefined();
+        expect(diffs.get(PROJECT, "sakila")).toBeUndefined();
+        // Nothing left: nothing changes.
+        diffs.clearProject(PROJECT);
+        expect(changed).toEqual([PROJECT]);
+    });
+
     it("counts a folder's objects that differ, naming those it has no row "
         + "of, and the schema's", () => {
         const tables = decoration({ projectPath: PROJECT,

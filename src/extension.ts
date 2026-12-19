@@ -1120,6 +1120,9 @@ export const activate = (
             return projectDiffs.get(projectPath, reference) !== undefined;
         },
         objectMark: (place) => { return projectDiffs.objectMark(place); },
+        diffSummary: (projectPath) => {
+            return projectDiffs.summaryOf(projectPath);
+        },
         listed: (projectPaths) => {
             // Called once the list is read, long after activation.
             projectWatchers.set([...projectPaths, ...projectSources.keys()]);

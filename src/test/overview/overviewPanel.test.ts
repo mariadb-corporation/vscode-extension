@@ -109,6 +109,7 @@ const TITLES: Record<string, string> = {
     "mariadb.msm.deploySchema": "Deploy MSM Schema...",
     "mariadb.msm.openSchemaDiagram": "Open Schema Diagram...",
     "mariadb.msm.newSchemaDiagram": "New Schema Diagram...",
+    "mariadb.msm.compareSchema": "Compare With...",
     "mariadb.msm.editProject": "Edit MSM Project...",
     "mariadb.msm.renameSchema": "Rename Schema...",
     "mariadb.msm.removeFromProjects": "Remove from MSM Projects",
@@ -189,6 +190,7 @@ describe("overviewProjects", () => {
             ["Show MSM Project Information...", "Prepare MSM Release...",
                 "Generate MSM Deployment Script...", "Deploy MSM Schema...",
                 "Open Schema Diagram...", "New Schema Diagram..."],
+            ["Compare With..."],
             ["Edit MSM Project...", "Rename Schema..."],
             ["Remove from MSM Projects"],
         ]);

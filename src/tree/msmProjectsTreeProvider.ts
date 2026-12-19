@@ -45,6 +45,7 @@ import {
     referenceOf,
     type IObjectRowMark,
     type IObjectRowPlace,
+    type IProjectDiffSummary,
 } from "../msm/projectDiffs.js";
 import {
     diagramDocumentOf,
@@ -350,7 +351,7 @@ export const MSM_SCHEMA_COMMANDS = {
  * @returns The command ids, a group apiece.
  */
 export const msmProjectCommandGroups = (
-    project: { exists: boolean },
+    project: { exists: boolean; diffed?: boolean },
     extensions = false,
 ): string[][] => {
     const list = ["mariadb.msm.removeFromProjects"];
@@ -367,6 +368,8 @@ export const msmProjectCommandGroups = (
             MSM_DIAGRAM_COMMANDS.open,
             MSM_DIAGRAM_COMMANDS.create,
         ],
+        ["mariadb.msm.compareSchema",
+            ...project.diffed === true ? ["mariadb.msm.clearSchemaDiff"] : []],
         ["mariadb.msm.editProject", MSM_SCHEMA_COMMANDS.rename],
         list,
         ...extensions ? [[MSM_RUN_EXTENSION_COMMAND]] : [],
@@ -376,7 +379,10 @@ export const msmProjectCommandGroups = (
 /** An existing project's row's context value. */
 export const MSM_PROJECT_CONTEXT = "mariadbMsmProject";
 
-/** What a schema row's context value ends in once it was compared. */
+/**
+ * What a project's or schema's row's context value ends in once it was
+ * compared.
+ */
 export const DIFFED = ".diffed";
 
 /** What the view needs from the extension. */
@@ -415,8 +421,26 @@ export interface IMsmProjectsHost {
      * @returns What the row shows of its schema's diff, where it differs.
      */
     objectMark?(place: IObjectRowPlace): IObjectRowMark | undefined;
+    /**
+     * @param projectPath A project folder.
+     *
+     * @returns What its row shows of its schemas' diffs; none where it has
+     *          none: its row then offers no Clear Diff.
+     */
+    diffSummary?(projectPath: string): IProjectDiffSummary | undefined;
     log(message: string): void;
 }
+
+/**
+ * @param project A listed project.
+ *
+ * @returns Its schema's name: msm's, else its folder's name without the
+ *          suffix.
+ */
+export const projectSchemaName = (project: IMsmListedProject): string => {
+    return project.schemaName
+        ?? schemaNameOfFolder(basename(project.projectPath));
+};
 
 /**
  * @param project A listed project.
@@ -428,11 +452,8 @@ export const projectLabel = (project: IMsmListedProject): string => {
     if (project.caption !== "") {
         return project.caption;
     }
-    if (project.schemaName !== undefined) {
-        return project.schemaName;
-    }
 
-    return schemaNameOfFolder(basename(project.projectPath));
+    return projectSchemaName(project);
 };
 
 /**
@@ -816,7 +837,21 @@ export class MsmProjectsTreeProvider
             }
 
             case "project": {
-                return projectItem(node, this.host.resolveIcon);
+                const item = projectItem(node, this.host.resolveIcon);
+                const summary = node.project.exists
+                    ? this.host.diffSummary?.(node.project.projectPath)
+                    : undefined;
+                // A diff is on: the marks below are read as one, and the
+                // row turns it off.
+                if (summary !== undefined) {
+                    item.description = [item.description, summary.description]
+                        .filter(Boolean).join(" · ");
+                    item.tooltip = `${String(item.tooltip)}\n\n`
+                        + summary.tooltip;
+                    item.contextValue = `${item.contextValue}${DIFFED}`;
+                }
+
+                return item;
             }
 
             case "schema": {
@@ -1169,8 +1204,7 @@ export class MsmProjectsTreeProvider
         return {
             kind: "schema",
             projectPath: project.projectPath,
-            schema: project.schemaName
-                ?? schemaNameOfFolder(basename(project.projectPath)),
+            schema: projectSchemaName(project),
             snapshot: listing?.schemaDefinition !== undefined,
             snapshotCurrent: listing?.schemaDefinition?.current,
         };
@@ -1988,6 +2022,9 @@ const restItem = (
     return item;
 };
 
+/** What a file row's `resourceUri` carries: see fileItem. */
+export const FILE_ROW_QUERY = "mariadb-msm-file";
+
 /** A project's REST SQL, and what it creates. */
 interface IRestRead {
     definition: IMsmRestDefinition;
@@ -2006,7 +2043,11 @@ const fileItem = (node: IMsmFileNode): vscode.TreeItem => {
         ? vscode.TreeItemCollapsibleState.Collapsed
         : vscode.TreeItemCollapsibleState.None);
     item.id = rowIdOf(node);
-    item.resourceUri = uri;
+    // The theme's file icon goes by the name; the query keeps git's marks
+    // (and the problems') off: they go by the file's own URI, and this
+    // view marks only a diff of the schema.
+    item.resourceUri = vscode.Uri.from({ scheme: uri.scheme,
+        path: uri.path, query: FILE_ROW_QUERY });
     item.iconPath = node.directory ? vscode.ThemeIcon.Folder
         : vscode.ThemeIcon.File;
     item.tooltip = node.path;

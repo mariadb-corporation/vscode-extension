@@ -116,6 +116,14 @@ export interface IObjectRowMark {
     tooltip: string;
 }
 
+/** What a project's row shows of its schemas' diffs. */
+export interface IProjectDiffSummary {
+    /** For the row's description: that a diff is on, and against what. */
+    description: string;
+    /** For the row's tooltip: each schema's diff. */
+    tooltip: string;
+}
+
 /** The most a count badge shows: a badge has two characters. */
 const MAX_BADGE = 99;
 
@@ -302,6 +310,58 @@ export class ProjectDiffs implements vscode.FileDecorationProvider,
                 this.#bases.set(diff, basis);
             }
         }, () => { /* Never marked stale. */ });
+    }
+
+    /**
+     * @param projectPath A project.
+     *
+     * @returns What its row shows of its schemas' diffs: that a diff is
+     *          on, so the marks below it are read as one; none where it
+     *          has none.
+     */
+    public summaryOf(projectPath: string): IProjectDiffSummary | undefined {
+        const project = this.#diffs.get(projectPath);
+        if (project === undefined || project.size === 0) {
+            return undefined;
+        }
+        const own = project.get("")?.diff;
+        const stale = [...project.values()].some((entry) => {
+            return entry.diff.stale === true;
+        });
+        // Each as its schema's row says it.
+        const lines = [...project].map(([key, { diff }]) => {
+            return `${key === "" ? "Schema" : `Referenced schema ${key}`}: `
+                + String(schemaDecoration(diff).tooltip);
+        });
+
+        return {
+            description: `${own === undefined ? "diff"
+                : `diff with ${own.against}`}${stale ? " (old)" : ""}`,
+            tooltip: [...lines, "Clear Diff on the project's row turns the "
+                + "marks off."].join("\n"),
+        };
+    }
+
+    /**
+     * Drops all of a project's diffs: its rows are drawn without marks.
+     *
+     * @param projectPath A project.
+     *
+     * @returns The schemas whose diffs it dropped: undefined for its own,
+     *          a referenced one by its lower-cased name.
+     */
+    public clearProject(projectPath: string): Array<string | undefined> {
+        const project = this.#diffs.get(projectPath);
+        if (project === undefined || project.size === 0) {
+            return [];
+        }
+        const dropped = [...project.keys()].map((key) => {
+            return key === "" ? undefined : key;
+        });
+        project.clear();
+        this.#changed(projectPath);
+
+        return dropped;
     }
 
     /**
