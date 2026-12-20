@@ -22,8 +22,6 @@ import {
     decodeScalar,
     decodeVoid,
     McpToolError,
-    parseMaybeJson,
-    textContents,
 } from "./protocol.js";
 import {
     DIFF_KINDS,
@@ -358,10 +356,6 @@ export interface IMsmDeployVerification {
     version: string;
     /** For `differs`: the objects that differ. */
     objects?: Array<{ kind: DiffKind; name: string }>;
-    /** For `verified`: the texts it could not tell are the same. */
-    uncertain?: number;
-    /** For `failed`: why. */
-    reason?: string;
 }
 
 /** What `msm.deploy_schema` answers with. */
@@ -382,8 +376,7 @@ const VERIFICATION_STATUSES: ReadonlySet<string> = new Set(["verified",
  * @param value What `msm.deploy_schema`'s structured answer has as its
  *              `verification`.
  *
- * @returns It, where it is one; what it has of the optional fields that
- *          are of their types.
+ * @returns It, where it is one, with the objects of the kinds known.
  */
 export const deployVerificationOf = (
     value: unknown,
@@ -407,8 +400,6 @@ export const deployVerificationOf = (
                 && typeof entry.kind === "string"
                 && (DIFF_KINDS as readonly string[]).includes(entry.kind)
                 && typeof entry.name === "string";
-        }).map((object) => {
-            return { kind: object.kind, name: object.name };
         })
         : undefined;
 
@@ -416,9 +407,6 @@ export const deployVerificationOf = (
         status: given.status as IMsmDeployVerification["status"],
         version: given.version,
         ...objects === undefined ? {} : { objects },
-        ...typeof given.uncertain === "number"
-            ? { uncertain: given.uncertain } : {},
-        ...typeof given.reason === "string" ? { reason: given.reason } : {},
     };
 };
 
@@ -1110,6 +1098,20 @@ const given = (pairs: Record<string, unknown>): Record<string, unknown> => {
     }));
 };
 
+/**
+ * @param pairs A tool's arguments, a flag among them whose off is not the
+ *              tool's default.
+ *
+ * @returns Them without those left undefined: off is sent.
+ */
+const defined = (
+    pairs: Record<string, unknown>,
+): Record<string, unknown> => {
+    return Object.fromEntries(Object.entries(pairs).filter(([, value]) => {
+        return value !== undefined;
+    }));
+};
+
 /** A project as the server lists it, by its own names. */
 interface IListedOnTheWire {
     project_path: string;
@@ -1166,18 +1168,14 @@ const projectDetailArgs = (
     projectPath: string,
     details: IMsmProjectDetails = {},
 ): Record<string, unknown> => {
-    const args = {
+    return defined({
         schema_project_path: projectPath,
         folder: details.folder,
         caption: details.caption,
         color: details.color,
         // Not `given`: an access of false has to be sent.
         mcp_access: details.mcpAccess,
-    };
-
-    return Object.fromEntries(Object.entries(args).filter(([, value]) => {
-        return value !== undefined;
-    }));
+    });
 };
 
 /**
@@ -1464,9 +1462,8 @@ export const msmToolArgs = {
             }),
             // Off is not msm's default for these: the project's setting
             // decides the check, and msm verifies unless told not to.
-            ...options.checkReferences === undefined ? {}
-                : { check_references: options.checkReferences },
-            ...options.verify === undefined ? {} : { verify: options.verify },
+            ...defined({ check_references: options.checkReferences,
+                verify: options.verify }),
         };
     },
 };
@@ -1649,24 +1646,21 @@ export class MsmApi implements IMsmApi {
                 + "deploy without Check Referenced Schemas First.");
         }
 
-        const result = await this.caller.callTool(name,
-            msmToolArgs.deploySchema(options), MSM_DEPLOY_TIMEOUT_MS);
-        // A shell that verifies answers {result, verification}; its text
-        // item is that object's JSON, so the message is read from the
-        // structured answer, or from that JSON where the text is one.
-        const texts = textContents(name, result);
-        const parsed = texts.length === 1 ? parseMaybeJson(texts[0])
-            : undefined;
-        const structured = result.structuredContent
-            ?? (typeof parsed === "object" && parsed !== null
-                && !Array.isArray(parsed)
-                ? parsed as Record<string, unknown> : undefined);
-        const verification = deployVerificationOf(structured?.verification);
-        const message = typeof structured?.result === "string"
-            ? structured.result : decodeScalar(name, result);
+        // A shell that verifies answers {result, verification}, as JSON
+        // text; one before it, the message alone.
+        const answer = decodeObject<{ result?: unknown;
+            verification?: unknown; } | string>(name, await this.caller
+            .callTool(name, msmToolArgs.deploySchema(options),
+                MSM_DEPLOY_TIMEOUT_MS));
+        if (typeof answer !== "object" || answer === null) {
+            return { message: String(answer) };
+        }
 
-        return verification === undefined ? { message }
-            : { message, verification };
+        return {
+            message: typeof answer.result === "string" ? answer.result
+                : JSON.stringify(answer),
+            verification: deployVerificationOf(answer.verification),
+        };
     }
 
     /**

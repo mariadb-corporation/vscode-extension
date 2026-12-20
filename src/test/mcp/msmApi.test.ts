@@ -305,48 +305,46 @@ describe("MsmApi", () => {
         }]);
     });
 
-    it("reads what verifying a deployment found from the structured "
-        + "answer, or from its JSON text", async () => {
+    it("reads what verifying a deployment found from the answer's JSON "
+        + "text", async () => {
+        /** A typed dict's answer: its JSON is the text item. */
+        const typed = (answer: unknown): IToolResult => {
+            return { content: [{ type: "text",
+                text: JSON.stringify(answer) }] };
+        };
         const message = "Schema sakila 1.0.0 deployed. Verification: the "
             + "schema on the server differs from release 1.0.0 in 1 "
             + "object(s): table `actor`.";
-        const answer = { result: message, verification: {
-            status: "differs", version: "1.0.0",
-            objects: [{ kind: "tables", name: "actor" },
-                { kind: "columns", name: "dropped: not a kind" }],
-        } };
-        const expected = { message, verification: { status: "differs",
-            version: "1.0.0", objects: [{ kind: "tables", name: "actor" }] } };
         const options = { projectPath: PROJECT, connectionId: "c1",
             verify: false };
 
-        const structured = createCaller({ "msm.deploy_schema": {
-            content: [{ type: "text", text: JSON.stringify(answer) }],
-            structuredContent: answer } });
-        expect(await new MsmApi(structured).deploySchema(options))
-            .toEqual(expected);
-        expect(structured.calls[0].args).toEqual({ connection_id: "c1",
+        const differs = createCaller({ "msm.deploy_schema": typed({
+            result: message, verification: { status: "differs",
+                version: "1.0.0", objects: [
+                    { kind: "tables", name: "actor" },
+                    { kind: "columns", name: "dropped: not a kind" }] } }) });
+        expect(await new MsmApi(differs).deploySchema(options)).toEqual({
+            message, verification: { status: "differs", version: "1.0.0",
+                objects: [{ kind: "tables", name: "actor" }] } });
+        expect(differs.calls[0].args).toEqual({ connection_id: "c1",
             schema_project_path: PROJECT, verify: false });
 
-        const textOnly = createCaller({ "msm.deploy_schema": {
-            content: [{ type: "text", text: JSON.stringify(answer) }] } });
-        expect(await new MsmApi(textOnly).deploySchema(options))
-            .toEqual(expected);
-
         // A no-op deploy: no verification.
-        const noOp = createCaller({ "msm.deploy_schema": {
-            content: [{ type: "text", text: JSON.stringify({
-                result: "Already on 1.0.0." }) }],
-            structuredContent: { result: "Already on 1.0.0." } } });
+        const noOp = createCaller({ "msm.deploy_schema": typed({
+            result: "Already on 1.0.0." }) });
         expect(await new MsmApi(noOp).deploySchema(options))
             .toEqual({ message: "Already on 1.0.0." });
 
-        const failed = createCaller({ "msm.deploy_schema": {
-            content: [],
-            structuredContent: { result: "Deployed.", verification: {
-                status: "failed", version: "1.0.0", reason: "No lsp." } } } });
+        const failed = createCaller({ "msm.deploy_schema": typed({
+            result: "Deployed.", verification: { status: "failed",
+                version: "1.0.0", reason: "No lsp." } }) });
         expect((await new MsmApi(failed).deploySchema(options)).verification)
-            .toEqual({ status: "failed", version: "1.0.0", reason: "No lsp." });
+            .toEqual({ status: "failed", version: "1.0.0" });
+
+        // A shell before it: the message alone.
+        const old = createCaller({ "msm.deploy_schema": scalar("Deployed.") });
+        expect(await new MsmApi(old).deploySchema(options))
+            .toEqual({ message: "Deployed." });
     });
 
     it("says whether the shell's deploy takes verify", async () => {

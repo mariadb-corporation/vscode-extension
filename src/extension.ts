@@ -2866,10 +2866,9 @@ export const activate = (
 
                 return;
             }
-            const source = connectionDiagrams(uri, schema);
-            ModelerPanel.show(context.extensionUri, source, names[0],
-                modelerHost);
-            ModelerPanel.compareDeployment(source);
+            openSchemaDiagram({ kind: "diagram", uri, schema,
+                name: names[0] });
+            ModelerPanel.compareDeployment(connectionDiagrams(uri, schema));
         },
         projectsChanged: () => { msmProjects.refresh(); },
         projectRemoved: (projectPath) => {

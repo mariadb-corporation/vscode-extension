@@ -142,7 +142,7 @@ export interface IMsmCommandsHost {
      * Opens a schema's diagram on a server with the diff of its deployment
      * against the server's objects now.
      */
-    openDrift?(connection: string, schema: string): Promise<void>;
+    openDrift(connection: string, schema: string): Promise<void>;
     /** Whether a path exists; the disk's, unless a test says otherwise. */
     exists?(path: string): Promise<boolean>;
     /** The MSM Projects list changed: the view reads it again. */
@@ -1342,13 +1342,16 @@ export class MsmCommands {
                 + `project folder: its name has to end in .msm.project.`);
         }
 
-        // Deploy Schema's connections are read side by side with it.
+        // Deploy Schema's connections, and whether the shell verifies, are
+        // read side by side with it.
         const connections = kind === "deploy"
             ? this.host.storedConnections() : undefined;
         // Handled where it is awaited; not left unhandled should the
         // project's reading fail first.
         connections?.catch(() => { /* awaited in #show */ });
-        await this.#show(kind, await this.#read(projectPath), connections);
+        const verifies = kind === "deploy" ? this.#verifies() : undefined;
+        await this.#show(kind, await this.#read(projectPath), connections,
+            verifies);
     }
 
     /**
@@ -1376,11 +1379,14 @@ export class MsmCommands {
      * @param project The project.
      * @param storedConnections The connections Deploy Schema offers, where
      *                          they are being read already.
+     * @param verifies Whether the shell verifies a deployment, where that
+     *                 is being asked already.
      */
     async #show(
         kind: ProjectDialogKind,
         project: IMsmProjectContext,
         storedConnections?: Promise<readonly IListedConnection[]>,
+        verifies?: Promise<boolean>,
     ): Promise<void> {
         const title = `${MSM_TITLES[kind]} - ${project.schemaName}`;
         const show = <K extends ProjectDialogKind>(
@@ -1423,17 +1429,13 @@ export class MsmCommands {
             }
 
             default: {
-                const [stored, verifies] = await Promise.all([
+                const [stored, canVerify] = await Promise.all([
                     storedConnections ?? this.host.storedConnections(),
-                    // Offered where it cannot be told: unticked, an older
-                    // shell drops the argument and does as asked.
-                    this.host.msmApi().then((api) => {
-                        return api.canVerifyDeployment();
-                    }).catch(() => { return true; }),
+                    verifies ?? this.#verifies(),
                 ]);
                 const connections = connectionChoices(stored);
                 show({
-                    kind, connections, verifies,
+                    kind, connections, verifies: canVerify,
                     values: deployDefaults(project, connections,
                         this.host.defaultConnection()),
                 }, {
@@ -1446,6 +1448,19 @@ export class MsmCommands {
                     },
                 });
             }
+        }
+    }
+
+    /**
+     * @returns Whether the shell's msm.deploy_schema verifies; offered
+     *          where it cannot be told: unticked, an older shell drops the
+     *          argument and deploys as asked.
+     */
+    async #verifies(): Promise<boolean> {
+        try {
+            return await (await this.host.msmApi()).canVerifyDeployment();
+        } catch {
+            return true;
         }
     }
 
@@ -1818,9 +1833,9 @@ export class MsmCommands {
             `${project.schemaName} on ${server} differs from release `
             + `${verification.version} in ${counted(objects.length,
                 "object")}${which}. The deployment stands.`,
-            ...this.host.openDrift === undefined ? [] : [open]);
+            open);
         if (answer === open) {
-            await this.host.openDrift?.(connection, project.schemaName);
+            await this.host.openDrift(connection, project.schemaName);
         }
     }
 

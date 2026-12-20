@@ -39,8 +39,7 @@
 /** The slice of an MCP `CallToolResult` this module reads. */
 export interface IToolResult {
     content?: Array<{ type: string; text?: string }>;
-    /** `result`, and the other keys of a tool answering a typed dict. */
-    structuredContent?: { result?: unknown; [key: string]: unknown };
+    structuredContent?: { result?: unknown };
     isError?: boolean;
 }
 

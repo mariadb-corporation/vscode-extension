@@ -16,7 +16,6 @@
  */
 
 import { rmSync } from "node:fs";
-import { createServer } from "node:net";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -30,6 +29,7 @@ import { compareOptions } from "../../modeler/schemaDiff.js";
 import { MCP_SERVER_ARGS } from "../../shell/constants.js";
 
 import { addToSection140, makeShellHome } from "./shellHome.js";
+import { freePort } from "../helpers.js";
 
 /**
  * Deploy Schema's verification against a real MariaDB Shell: msm checks
@@ -48,18 +48,6 @@ import { addToSection140, makeShellHome } from "./shellHome.js";
 const shell = process.env.MARIADB_SHELL_E2E;
 const lspBinary = process.env.MARIADB_LSP;
 const PASSWORD = "Verify_e2e_root_1";
-
-const freePort = async (): Promise<number> => {
-    return await new Promise((done) => {
-        const server = createServer();
-        server.listen(0, () => {
-            const address = server.address();
-            const port = typeof address === "object" && address !== null
-                ? address.port : 0;
-            server.close(() => { done(port); });
-        });
-    });
-};
 
 describe.runIf(shell !== undefined && lspBinary !== undefined)(
     "a deployment verified against a real shell", () => {

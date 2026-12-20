@@ -15,6 +15,8 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+import { createServer } from "node:net";
+
 import type { IConnectionSettings } from "../connections/connectionManager.js";
 import { SQL_MODE_QUERY } from "../connections/sqlModes.js";
 import { ObjectNotFoundError, type IToolCaller } from "../mcp/mariaDbApi.js";
@@ -1020,4 +1022,19 @@ export const mrsDaemon = (
         developer: null,
         ...overrides,
     };
+};
+
+/**
+ * @returns A TCP port free now, for a sandbox an e2e test deploys.
+ */
+export const freePort = async (): Promise<number> => {
+    return await new Promise((done) => {
+        const server = createServer();
+        server.listen(0, () => {
+            const address = server.address();
+            const port = typeof address === "object" && address !== null
+                ? address.port : 0;
+            server.close(() => { done(port); });
+        });
+    });
 };

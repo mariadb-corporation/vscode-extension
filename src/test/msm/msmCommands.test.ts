@@ -745,6 +745,7 @@ describe("New MSM Project", () => {
             put: () => { /* nothing */ },
             showActions: () => { /* nothing */ },
             refresh: () => { /* nothing */ },
+            openDrift: () => { return Promise.resolve(); },
             followTask: () => { return Promise.reject(new Error("no task")); },
             startFailed: () => { /* nothing */ },
             log: () => { /* nothing */ },
