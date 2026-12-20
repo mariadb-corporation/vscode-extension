@@ -1152,10 +1152,11 @@ export class ModelerPanel {
         if (panel === undefined) {
             return false;
         }
+        panel.#toCompare = true;
         if (panel.#loaded) {
-            void panel.#compare({ kind: "deployment" });
-        } else {
-            panel.#toCompare = true;
+            // Up since before the deploy, it shows the diagrams the deploy
+            // replaced: read again, then compared.
+            void panel.#load();
         }
 
         return true;

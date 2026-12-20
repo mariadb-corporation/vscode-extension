@@ -902,9 +902,15 @@ describe("ModelerPanel diff", () => {
             expect(posted(panel).at(-1)).toEqual(expect.objectContaining({
                 type: "diff" }));
 
-            // Loaded already: compared at once.
+            // Loaded already, before the deploy: its diagrams read again,
+            // then compared.
+            const reads = from.reads;
             expect(ModelerPanel.compareDeployment(from)).toBe(true);
             await flush();
+            expect(from.reads).toBe(reads + 1);
+            expect(posted(panel).filter((message) => {
+                return message.type === "load";
+            })).toHaveLength(2);
             expect(calls).toHaveLength(2);
             panel.dispose();
             expect(ModelerPanel.compareDeployment(from)).toBe(false);
