@@ -25,6 +25,7 @@ import { GENERAL_ACTIONS } from "../../connections/connectionActivity.js";
 import type { IListedConnection } from "../../connections/connectionChoices.js";
 import type {
     IMsmApi,
+    IMsmDeployResult,
     IMsmImportResult,
     IMsmListedProject,
     IMsmLiveSchema,
@@ -121,6 +122,8 @@ interface IRecorded {
     followed: string[];
     /** The tasks that did not start: `<connection> <title>: <error>`. */
     startFailed: string[];
+    /** The drift views opened: `<connection> <schema>`. */
+    drifts: string[];
 }
 
 interface ISetUp {
@@ -146,6 +149,10 @@ interface ISetUp {
     preview?: IMsmSettingsPreview;
     /** Whether the shell has the preview; not recorded as a call. */
     canPreview?: boolean;
+    /** What msm.deploy_schema answers, changed. */
+    deployed?: Partial<IMsmDeployResult>;
+    /** Whether msm.deploy_schema takes `verify`; not recorded as a call. */
+    canVerify?: boolean;
 }
 
 /** A schema on a server, as msm.list_live_schema_objects lists it. */
@@ -183,7 +190,7 @@ const setUp = (options: ISetUp = {}): IRecorded => {
         calls: [], rows: [], connected: [], sessions: [], disconnected: [],
         shownActions: [], refreshed: [],
         logs: [], revealed: [], projectsChanged: 0, revealedProjects: [],
-        removedProjects: [], followed: [], startFailed: [],
+        removedProjects: [], followed: [], startFailed: [], drifts: [],
     };
     const answer = <T>(name: keyof IMsmApi, value: T) => {
         return (...args: unknown[]): Promise<T> => {
@@ -209,8 +216,12 @@ const setUp = (options: ISetUp = {}): IRecorded => {
         ]),
         generateDeploymentScript: answer("generateDeploymentScript",
             `${PROJECT}/releases/deployment/sakila_deployment_1.0.0.sql`),
-        deploySchema: answer("deploySchema",
-            "Schema sakila deployed in version 1.0.0."),
+        deploySchema: answer("deploySchema", {
+            message: "Schema sakila deployed in version 1.0.0.",
+            ...options.deployed }),
+        canVerifyDeployment: () => {
+            return Promise.resolve(options.canVerify ?? true);
+        },
         listProjects: answer("listProjects", options.listed ?? [LISTED]),
         addProject: answer("addProject", LISTED),
         updateProject: answer("updateProject", LISTED),
@@ -297,6 +308,11 @@ const setUp = (options: ISetUp = {}): IRecorded => {
         put: (connection, row) => { recorded.rows.push({ connection, row }); },
         showActions: (connection) => { recorded.shownActions.push(connection); },
         refresh: (uri) => { recorded.refreshed.push(uri); },
+        openDrift: (uri, schema) => {
+            recorded.drifts.push(`${uri} ${schema}`);
+
+            return Promise.resolve();
+        },
         exists: (path) => {
             return Promise.resolve((options.existing ?? ["/work"])
                 .includes(path));
@@ -729,6 +745,7 @@ describe("New MSM Project", () => {
             put: () => { /* nothing */ },
             showActions: () => { /* nothing */ },
             refresh: () => { /* nothing */ },
+            openDrift: () => { return Promise.resolve(); },
             followTask: () => { return Promise.reject(new Error("no task")); },
             startFailed: () => { /* nothing */ },
             log: () => { /* nothing */ },
@@ -1205,6 +1222,88 @@ describe("Deploy Schema", () => {
             .toEqual({ ...base, checkReferences: true });
         expect(await deployed(true, false))
             .toEqual({ ...base, checkReferences: false });
+    });
+
+    it("offers Verify After Deployment ticked where the shell verifies, and "
+        + "sends verify only where it is unticked", async () => {
+        const deployed = async (canVerify: boolean, ticked: boolean):
+        Promise<unknown> => {
+            const recorded = setUp({ canVerify });
+            await run(MSM_COMMANDS.deploy, folder(PROJECT));
+            const load = await loaded();
+            expect(load.verifies).toBe(canVerify);
+            expect((load.values as IMsmDeployValues).verify).toBe(true);
+            await receive({ type: "submit", values: {
+                ...(load.values as IMsmDeployValues), verify: ticked,
+            } });
+
+            return recorded.calls.at(-1)?.args[0];
+        };
+        const base = { projectPath: PROJECT, connectionId: `id-of-${SERVER}`,
+            version: "0.9.0", backup: true };
+
+        // msm verifies unless told not to.
+        expect(await deployed(true, true)).toEqual(base);
+        expect(await deployed(true, false))
+            .toEqual({ ...base, verify: false });
+        // A shell before the option: not offered, and deployed as it was.
+        expect(await deployed(false, true)).toEqual(base);
+    });
+
+    it("warns where the schema on the server differs from the version "
+        + "deployed, and opens the drift view where asked", async () => {
+        const recorded = setUp({ deployed: {
+            message: "Schema sakila deployed in version 1.0.0. Verification: "
+                + "the schema on the server differs from release 1.0.0 in "
+                + "7 object(s).",
+            verification: { status: "differs", version: "1.0.0",
+                objects: [
+                    { kind: "tables", name: "actor" },
+                    { kind: "views", name: "actor_info" },
+                    { kind: "procedures", name: "rewards" },
+                    { kind: "tables", name: "film" },
+                    { kind: "triggers", name: "actor_bi" },
+                    { kind: "events", name: "nightly" },
+                    { kind: "sequences", name: "ids" },
+                ] },
+        } });
+        await run(MSM_COMMANDS.deploy, folder(PROJECT));
+        const load = await loaded();
+        setWarningMessageAnswer("Open Drift View");
+
+        await receive({ type: "submit",
+            values: load.values as IMsmDeployValues });
+        await settle();
+
+        expect(warningMessageCalls.at(-1)).toEqual({
+            message: "sakila on root@127.0.0.1:3310 differs from release "
+                + "1.0.0 in 7 objects: table actor, view actor_info, "
+                + "procedure rewards, table film, trigger actor_bi and 2 "
+                + "more. The deployment stands.",
+            items: ["Open Drift View"],
+        });
+        expect(recorded.drifts).toEqual([`${SERVER} sakila`]);
+        // The dialog shows the whole message.
+        expect(posted()).toContainEqual(expect.objectContaining({
+            type: "done",
+            detail: expect.stringContaining("Verification: the schema "
+                + "on the server differs") as unknown as string,
+        }));
+    });
+
+    it("warns of nothing where the deployment is verified", async () => {
+        const recorded = setUp({ deployed: {
+            verification: { status: "verified", version: "1.0.0" } } });
+        await run(MSM_COMMANDS.deploy, folder(PROJECT));
+        const load = await loaded();
+        const before = warningMessages.length;
+
+        await receive({ type: "submit",
+            values: load.values as IMsmDeployValues });
+        await settle();
+
+        expect(warningMessages).toHaveLength(before);
+        expect(recorded.drifts).toEqual([]);
     });
 
     it("brings up the connection's actions where a deploy fails", async () => {

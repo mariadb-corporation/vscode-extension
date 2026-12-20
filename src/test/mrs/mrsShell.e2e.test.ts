@@ -23,7 +23,6 @@ import {
     symlinkSync,
     writeFileSync,
 } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -59,6 +58,7 @@ import {
 import { MRS_VENDOR_ID } from "../../mrs/mrsTypes.js";
 import { MCP_SERVER_ARGS } from "../../shell/constants.js";
 import { MrsModel, type MrsNode } from "../../tree/mrsModel.js";
+import { freePort } from "../helpers.js";
 
 /**
  * The extension's REST SQL against a real MariaDB Shell: what the dialogs
@@ -76,18 +76,6 @@ import { MrsModel, type MrsNode } from "../../tree/mrsModel.js";
 
 const shell = process.env.MARIADB_SHELL_E2E;
 const PASSWORD = "Mrs_e2e_root_1";
-
-const freePort = async (): Promise<number> => {
-    return await new Promise((done) => {
-        const server = createServer();
-        server.listen(0, () => {
-            const address = server.address();
-            const port = typeof address === "object" && address !== null
-                ? address.port : 0;
-            server.close(() => { done(port); });
-        });
-    });
-};
 
 describe.runIf(shell !== undefined)("REST SQL against a real shell", () => {
     let home: string;

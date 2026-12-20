@@ -16,7 +16,6 @@
  */
 
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -41,6 +40,7 @@ import {
     onlineAlterOutcome,
     PartlyAppliedError,
 } from "../../tableEditor/tableSources.js";
+import { freePort } from "../helpers.js";
 
 /**
  * The table editor's online ALTER TABLE against a real MariaDB Shell and
@@ -57,18 +57,6 @@ import {
 const shell = process.env.MARIADB_SHELL_E2E;
 const lspBinary = process.env.MARIADB_LSP;
 const PASSWORD = "Oat_e2e_root_1";
-
-const freePort = async (): Promise<number> => {
-    return await new Promise((done) => {
-        const server = createServer();
-        server.listen(0, () => {
-            const address = server.address();
-            const port = typeof address === "object" && address !== null
-                ? address.port : 0;
-            server.close(() => { done(port); });
-        });
-    });
-};
 
 const column = (name: string, type: string): Record<string, unknown> => {
     return { name, type, nullable: true, default: null,

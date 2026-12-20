@@ -570,7 +570,7 @@ describe("Deploy Schema", () => {
             values: {
                 connection: "mariadb+ssh://root@b:3306", version: "0.9.0",
                 backup: true, backupDirectory: "",
-                checkReferences: false,
+                checkReferences: false, verify: true,
             },
         }]);
     });
@@ -658,6 +658,27 @@ describe("Deploy Schema", () => {
         await openDeploy([]);
 
         expect(host.textContent).toContain("There is no connection.");
+    });
+
+    it("offers Verify After Deployment, ticked, only where the shell "
+        + "verifies", async () => {
+        await openDeploy();
+        expect(input("verify")).toBeNull();
+
+        await open({
+            kind: "deploy", title: "Deploy Schema - sakila", project: PROJECT,
+            values: deployDefaults(PROJECT, CONNECTIONS),
+            connections: CONNECTIONS, verifies: true,
+        });
+        expect(input("verify").checked).toBe(true);
+        expect(host.textContent).toContain("Verify After Deployment");
+        await change("verify", false);
+        await change("connection", "root a:33");
+        await key("Enter");
+        await click("Deploy");
+        expect(submitted().at(-1)).toEqual(expect.objectContaining({
+            values: expect.objectContaining({ verify: false }) as unknown,
+        }));
     });
 });
 

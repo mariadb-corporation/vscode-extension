@@ -389,7 +389,7 @@ describe("Deploy Schema", () => {
                 .toEqual({
                     connection: "mariadb://root@b:3306", version: "0.9.0",
                     backup: true, backupDirectory: "",
-                    checkReferences: false,
+                    checkReferences: false, verify: true,
                 });
             // The project's setting, to start with.
             expect(deployDefaults({ ...PROJECT, checkReferences: true },

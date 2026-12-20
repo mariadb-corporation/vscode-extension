@@ -42,6 +42,11 @@ export interface IMsmLoadMessage {
     /** The connections Deploy Schema offers. */
     connections?: IConnectionChoice[];
     /**
+     * Whether Deploy Schema offers Verify After Deployment: the shell's
+     * msm.deploy_schema takes `verify`.
+     */
+    verifies?: boolean;
+    /**
      * The folders of the MSM Projects list, offered by New and Edit MSM
      * Project's Folder field.
      */

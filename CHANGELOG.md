@@ -8,6 +8,16 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **Deploy Schema verifies the deployment.** Once a version is
+  deployed, the schema on the server is compared with it, and the
+  dialog's result says whether they match. Where they differ, a warning
+  names the objects and offers **Open Drift View**: the schema's diagram
+  on the server, showing its deployment's diff against the server's
+  objects now. The deployment stands either way. Untick **Verify After
+  Deployment** to skip it. Needs a MariaDB Shell whose
+  `msm.deploy_schema` verifies; with an older one the box is not
+  offered, and deploys are as before.
+
 - **Git's marks on an MSM project's files, as a setting.** The files
   below a project in the MSM Projects view carry git's color and letter
   again, as in the Explorer, but only where the file is in a git
@@ -155,7 +165,8 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   server lacks a schema, table, view or column of another schema that
   the version's foreign keys or views name, which the deployment script
   would otherwise not notice, as it turns foreign key checks off. It
-  starts as the project's `checkReferences` setting. A MariaDB Shell
+  starts as the project's `checkReferences` setting, and unticking it
+  skips the check even where the setting is on. A MariaDB Shell
   too old to check is asked to be updated rather than deploying
   unchecked.
 

@@ -42,6 +42,7 @@ import {
     type IMsmApi,
     type IMsmCreateOptions,
     type IMsmDeployOptions,
+    type IMsmDeployVerification,
     type IMsmDeploymentScriptOptions,
     type IMsmImportOptions,
     type IMsmImportResult,
@@ -103,6 +104,7 @@ import {
     removalQuestion,
     SAVE_REFERENCES,
 } from "./referenceRemoval.js";
+import { DIFF_KIND_SINGULAR } from "../modeler/modelFormat.js";
 import { sameName } from "../modeler/objectDiffMarks.js";
 import {
     msmFolderOf,
@@ -136,6 +138,11 @@ export interface IMsmCommandsHost {
     showActions(connection: string): void;
     /** A deploy changed a server: the tree and completion read it again. */
     refresh(uri: string): void;
+    /**
+     * Opens a schema's diagram on a server with the diff of its deployment
+     * against the server's objects now.
+     */
+    openDrift(connection: string, schema: string): Promise<void>;
     /** Whether a path exists; the disk's, unless a test says otherwise. */
     exists?(path: string): Promise<boolean>;
     /** The MSM Projects list changed: the view reads it again. */
@@ -1335,13 +1342,16 @@ export class MsmCommands {
                 + `project folder: its name has to end in .msm.project.`);
         }
 
-        // Deploy Schema's connections are read side by side with it.
+        // Deploy Schema's connections, and whether the shell verifies, are
+        // read side by side with it.
         const connections = kind === "deploy"
             ? this.host.storedConnections() : undefined;
         // Handled where it is awaited; not left unhandled should the
         // project's reading fail first.
         connections?.catch(() => { /* awaited in #show */ });
-        await this.#show(kind, await this.#read(projectPath), connections);
+        const verifies = kind === "deploy" ? this.#verifies() : undefined;
+        await this.#show(kind, await this.#read(projectPath), connections,
+            verifies);
     }
 
     /**
@@ -1369,11 +1379,14 @@ export class MsmCommands {
      * @param project The project.
      * @param storedConnections The connections Deploy Schema offers, where
      *                          they are being read already.
+     * @param verifies Whether the shell verifies a deployment, where that
+     *                 is being asked already.
      */
     async #show(
         kind: ProjectDialogKind,
         project: IMsmProjectContext,
         storedConnections?: Promise<readonly IListedConnection[]>,
+        verifies?: Promise<boolean>,
     ): Promise<void> {
         const title = `${MSM_TITLES[kind]} - ${project.schemaName}`;
         const show = <K extends ProjectDialogKind>(
@@ -1416,10 +1429,13 @@ export class MsmCommands {
             }
 
             default: {
-                const connections = connectionChoices(await (storedConnections
-                    ?? this.host.storedConnections()));
+                const [stored, canVerify] = await Promise.all([
+                    storedConnections ?? this.host.storedConnections(),
+                    verifies ?? this.#verifies(),
+                ]);
+                const connections = connectionChoices(stored);
                 show({
-                    kind, connections,
+                    kind, connections, verifies: canVerify,
                     values: deployDefaults(project, connections,
                         this.host.defaultConnection()),
                 }, {
@@ -1432,6 +1448,19 @@ export class MsmCommands {
                     },
                 });
             }
+        }
+    }
+
+    /**
+     * @returns Whether the shell's msm.deploy_schema verifies; offered
+     *          where it cannot be told: unticked, an older shell drops the
+     *          argument and deploys as asked.
+     */
+    async #verifies(): Promise<boolean> {
+        try {
+            return await (await this.host.msmApi()).canVerifyDeployment();
+        } catch {
+            return true;
         }
     }
 
@@ -1745,6 +1774,10 @@ export class MsmCommands {
                                 || project.checkReferences
                                 ? { checkReferences: values.checkReferences }
                                 : {}),
+                            // Unticked only: msm verifies unless told not
+                            // to, and a shell before the option neither
+                            // verifies nor knows the argument.
+                            ...(values.verify ? {} : { verify: false }),
                         };
 
                         return group.step({
@@ -1754,16 +1787,55 @@ export class MsmCommands {
                             msmToolArgs.deploySchema(options)), async () => {
                             return (await this.host.msmApi())
                                 .deploySchema(options);
-                        }, { detail: (said) => { return said; } });
+                        }, { detail: (said) => { return said.message; } });
                     });
-            }, (said) => { return said; });
+            }, (said) => { return said.message; });
+
+            const { verification } = output;
+            if (verification?.status === "differs") {
+                this.#afterwards(() => {
+                    return this.#warnDrift(project, values.connection, server,
+                        verification);
+                });
+            }
 
             // Shown in the dialog, which stays open on it until Close.
-            return { message: `Deployed ${what}.`, detail: output.trim() };
+            return { message: `Deployed ${what}.`,
+                detail: output.message.trim() };
         } finally {
             // However it went: a script that failed partway may have made
             // or changed the schema already, or a backup been loaded back.
             this.host.refresh(values.connection);
+        }
+    }
+
+    /**
+     * Says that the schema on the server differs from the version just
+     * deployed, and offers its live diagram's diff of the deployment.
+     *
+     * @param project The project deployed.
+     * @param connection The connection deployed onto.
+     * @param server The connection, as the user knows it.
+     * @param verification What msm found verifying the deployment.
+     */
+    async #warnDrift(project: IMsmProjectContext, connection: string,
+        server: string, verification: IMsmDeployVerification): Promise<void> {
+        const objects = verification.objects ?? [];
+        const named = objects.slice(0, 5).map((object) => {
+            return `${DIFF_KIND_SINGULAR[object.kind]} ${object.name}`;
+        });
+        const more = objects.length > named.length
+            ? ` and ${String(objects.length - named.length)} more` : "";
+        const which = named.length === 0 ? ""
+            : `: ${named.join(", ")}${more}`;
+        const open = "Open Drift View";
+        const answer = await vscode.window.showWarningMessage(
+            `${project.schemaName} on ${server} differs from release `
+            + `${verification.version} in ${counted(objects.length,
+                "object")}${which}. The deployment stands.`,
+            open);
+        if (answer === open) {
+            await this.host.openDrift(connection, project.schemaName);
         }
     }
 

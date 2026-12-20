@@ -226,6 +226,11 @@ export interface IMsmDeployValues {
      * in other schemas; the project's setting to start with.
      */
     checkReferences: boolean;
+    /**
+     * Whether the schema on the server is compared with the version once
+     * it is deployed; ticked to start with.
+     */
+    verify: boolean;
 }
 
 /** The values of each dialog, by its kind. */
@@ -1223,6 +1228,7 @@ export const deployDefaults = (
         backup: true,
         backupDirectory: "",
         checkReferences: project.checkReferences,
+        verify: true,
     };
 };
 

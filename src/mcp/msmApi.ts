@@ -23,13 +23,14 @@ import {
     decodeVoid,
     McpToolError,
 } from "./protocol.js";
-import type {
-    DiffKind,
-    DiffObjects,
-    IDiagramDocument,
-    IDiagramRow,
-    IDiffReport,
-    IReferencedSchema,
+import {
+    DIFF_KINDS,
+    type DiffKind,
+    type DiffObjects,
+    type IDiagramDocument,
+    type IDiagramRow,
+    type IDiffReport,
+    type IReferencedSchema,
 } from "../modeler/modelFormat.js";
 import type {
     IOnlineAlterOptions,
@@ -335,7 +336,79 @@ export interface IMsmDeployOptions {
      * `checkReferences` setting decides.
      */
     checkReferences?: boolean;
+    /**
+     * Compare the schema on the server with the deployed version after
+     * the deployment; left out, msm does (a shell before the option
+     * does not).
+     */
+    verify?: boolean;
 }
+
+/**
+ * What `msm.deploy_schema` found comparing the schema on the server with
+ * the version it deployed: a report only, the deployment stands either
+ * way.
+ */
+export interface IMsmDeployVerification {
+    /** The same, different, or the comparison failed. */
+    status: "verified" | "differs" | "failed";
+    /** The version deployed, compared with. */
+    version: string;
+    /** For `differs`: the objects that differ. */
+    objects?: Array<{ kind: DiffKind; name: string }>;
+}
+
+/** What `msm.deploy_schema` answers with. */
+export interface IMsmDeployResult {
+    /** What the server says was done, the verification's sentence too. */
+    message: string;
+    /**
+     * Left out where the version was deployed already, where it was not
+     * asked for, and by a shell before it.
+     */
+    verification?: IMsmDeployVerification;
+}
+
+const VERIFICATION_STATUSES: ReadonlySet<string> = new Set(["verified",
+    "differs", "failed"]);
+
+/**
+ * @param value What `msm.deploy_schema`'s structured answer has as its
+ *              `verification`.
+ *
+ * @returns It, where it is one, with the objects of the kinds known.
+ */
+export const deployVerificationOf = (
+    value: unknown,
+): IMsmDeployVerification | undefined => {
+    if (typeof value !== "object" || value === null) {
+        return undefined;
+    }
+    const given = value as Record<string, unknown>;
+    if (typeof given.status !== "string"
+        || !VERIFICATION_STATUSES.has(given.status)
+        || typeof given.version !== "string") {
+        return undefined;
+    }
+    const objects = Array.isArray(given.objects)
+        ? given.objects.filter((object): object is {
+            kind: DiffKind; name: string;
+        } => {
+            const entry = object as Record<string, unknown> | null;
+
+            return typeof entry === "object" && entry !== null
+                && typeof entry.kind === "string"
+                && (DIFF_KINDS as readonly string[]).includes(entry.kind)
+                && typeof entry.name === "string";
+        })
+        : undefined;
+
+    return {
+        status: given.status as IMsmDeployVerification["status"],
+        version: given.version,
+        ...objects === undefined ? {} : { objects },
+    };
+};
 
 /**
  * The licenses a project can be created with: the templates
@@ -918,7 +991,9 @@ export interface IMsmApi {
     prepareRelease(options: IMsmReleaseOptions): Promise<string[]>;
     generateDeploymentScript(
         options: IMsmDeploymentScriptOptions): Promise<string>;
-    deploySchema(options: IMsmDeployOptions): Promise<string>;
+    deploySchema(options: IMsmDeployOptions): Promise<IMsmDeployResult>;
+    /** Whether msm.deploy_schema takes `verify`. */
+    canVerifyDeployment(): Promise<boolean>;
     listSchemaDiagrams(projectPath: string): Promise<IMsmDiagramListing>;
     getSchemaDiagrams(projectPath: string,
         diagram?: string): Promise<IDiagramRow[]>;
@@ -1023,6 +1098,20 @@ const given = (pairs: Record<string, unknown>): Record<string, unknown> => {
     }));
 };
 
+/**
+ * @param pairs A tool's arguments, a flag among them whose off is not the
+ *              tool's default.
+ *
+ * @returns Them without those left undefined: off is sent.
+ */
+const defined = (
+    pairs: Record<string, unknown>,
+): Record<string, unknown> => {
+    return Object.fromEntries(Object.entries(pairs).filter(([, value]) => {
+        return value !== undefined;
+    }));
+};
+
 /** A project as the server lists it, by its own names. */
 interface IListedOnTheWire {
     project_path: string;
@@ -1079,18 +1168,14 @@ const projectDetailArgs = (
     projectPath: string,
     details: IMsmProjectDetails = {},
 ): Record<string, unknown> => {
-    const args = {
+    return defined({
         schema_project_path: projectPath,
         folder: details.folder,
         caption: details.caption,
         color: details.color,
         // Not `given`: an access of false has to be sent.
         mcp_access: details.mcpAccess,
-    };
-
-    return Object.fromEntries(Object.entries(args).filter(([, value]) => {
-        return value !== undefined;
-    }));
+    });
 };
 
 /**
@@ -1367,14 +1452,19 @@ export const msmToolArgs = {
         });
     },
     deploySchema: (options: IMsmDeployOptions): Record<string, unknown> => {
-        return given({
-            connection_id: options.connectionId,
-            schema_project_path: options.projectPath,
-            version: options.version,
-            backup: options.backup,
-            backup_directory: options.backupDirectory,
-            check_references: options.checkReferences,
-        });
+        return {
+            ...given({
+                connection_id: options.connectionId,
+                schema_project_path: options.projectPath,
+                version: options.version,
+                backup: options.backup,
+                backup_directory: options.backupDirectory,
+            }),
+            // Off is not msm's default for these: the project's setting
+            // decides the check, and msm verifies unless told not to.
+            ...defined({ check_references: options.checkReferences,
+                verify: options.verify }),
+        };
     },
 };
 
@@ -1541,9 +1631,11 @@ export class MsmApi implements IMsmApi {
      *
      * @param options What to deploy, and where.
      *
-     * @returns What the server says was done.
+     * @returns What the server says was done, and what verifying it found.
      */
-    public async deploySchema(options: IMsmDeployOptions): Promise<string> {
+    public async deploySchema(
+        options: IMsmDeployOptions,
+    ): Promise<IMsmDeployResult> {
         const name = "msm.deploy_schema";
         // A shell before the option drops the argument it does not know and
         // deploys unchecked: the check asked for is refused instead.
@@ -1554,8 +1646,30 @@ export class MsmApi implements IMsmApi {
                 + "deploy without Check Referenced Schemas First.");
         }
 
-        return decodeScalar(name, await this.caller.callTool(name,
-            msmToolArgs.deploySchema(options), MSM_DEPLOY_TIMEOUT_MS));
+        // A shell that verifies answers {result, verification}, as JSON
+        // text; one before it, the message alone.
+        const answer = decodeObject<{ result?: unknown;
+            verification?: unknown; } | string>(name, await this.caller
+            .callTool(name, msmToolArgs.deploySchema(options),
+                MSM_DEPLOY_TIMEOUT_MS));
+        if (typeof answer !== "object" || answer === null) {
+            return { message: String(answer) };
+        }
+
+        return {
+            message: typeof answer.result === "string" ? answer.result
+                : JSON.stringify(answer),
+            verification: deployVerificationOf(answer.verification),
+        };
+    }
+
+    /**
+     * @returns Whether msm.deploy_schema takes `verify`: a shell before it
+     *          neither verifies nor can be told not to. Where it cannot
+     *          say, it is taken to.
+     */
+    public async canVerifyDeployment(): Promise<boolean> {
+        return !await this.#lacks("msm.deploy_schema", "verify");
     }
 
     /**
