@@ -45,8 +45,14 @@ connections without changing the diagram.
 
 - A compare reads `SHOW CREATE` for every object, so it never runs by
   itself: not on opening or reopening a diagram, not on tree expand. The
-  toolbar's **Diff** button (toggle), the bar's Refresh / Compare With and
-  the MSM Projects view's Compare With... start one. Tree marks show only
+  toolbar's **Diff** button (toggle), the bar's Refresh / Compare With,
+  the MSM Projects view's Compare With... and a deploy's **Open Drift
+  View** start one. That last is `ModelerPanel.compareDeployment(source)`
+  on a live schema's panel: compared once the page has the model
+  (`#toCompare`, as `#toReveal` / `#toPlace`); a panel up since before
+  the deploy is loaded again first, as the deploy rewrote the server's
+  diagrams. An older deployment's schema with only an `msm-schema/1` row
+  has msm refuse `expected: "deployed"`; the bar shows that error. Tree marks show only
   a diff the user asked for; no tree compares on its own.
 - Workspace state keeps only *which* comparison a source used last
   (`comparisonKey(sourceKey)` = `mariadb.modeler.diff:<key>`), never a
