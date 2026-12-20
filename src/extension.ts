@@ -72,6 +72,7 @@ import { MsmLinkHandler, notAProject } from "./msm/msmLinks.js";
 import { dependencyOf, linkQuestion } from "./msm/referenceDrop.js";
 import { MSM_REMOVE_REFERENCE_COMMAND } from "./msm/referenceRemoval.js";
 import { MsmExtensions } from "./msm/msmExtensions.js";
+import { GitMarks } from "./msm/gitMarks.js";
 import { ReferenceImport } from "./msm/referenceImport.js";
 import { ProjectDiffs, type IDiffBasis } from "./msm/projectDiffs.js";
 import { SchemaCompare } from "./msm/schemaCompare.js";
@@ -1115,7 +1116,11 @@ export const activate = (
 
         return { watch: projectPath, hash: entry.source_hash ?? undefined };
     });
+    // Git's marks on the project's files, where they are in a repository.
+    const gitMarks = new GitMarks();
+    void gitMarks.start();
     const msmProjects = new MsmProjectsTreeProvider({
+        gitMarks: (path) => { return gitMarks.shows(path); },
         diffed: (projectPath, reference) => {
             return projectDiffs.get(projectPath, reference) !== undefined;
         },
@@ -1145,7 +1150,8 @@ export const activate = (
     msmProjectsView.onDidExpandElement((event) => {
         void msmProjects.expanded(event.element);
     });
-    context.subscriptions.push(projectDiffs,
+    context.subscriptions.push(projectDiffs, gitMarks,
+        gitMarks.onDidChange(() => { msmProjects.redraw(); }),
         projectDiffs.onDidChange((projectPath) => {
             msmProjects.redraw();
             ModelerPanel.diffsChanged(projectSourceKey(projectPath));

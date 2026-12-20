@@ -427,6 +427,13 @@ export interface IMsmProjectsHost {
      *          none: its row then offers no Clear Diff.
      */
     diffSummary?(projectPath: string): IProjectDiffSummary | undefined;
+    /**
+     * @param path A file or folder of a project.
+     *
+     * @returns Whether its row carries git's marks (and the problems'),
+     *          as the Explorer's does: none where this is missing.
+     */
+    gitMarks?(path: string): boolean;
     log(message: string): void;
 }
 
@@ -925,7 +932,8 @@ export class MsmProjectsTreeProvider
             }
 
             default: {
-                return fileItem(node);
+                return fileItem(node,
+                    this.host.gitMarks?.(node.path) ?? false);
             }
         }
     }
@@ -2032,21 +2040,22 @@ interface IRestRead {
 
 /**
  * @param node A file or folder in a project.
+ * @param gitMarks Whether the row carries git's marks.
  *
  * @returns Its row, as the Explorer draws it: the theme's file icon, and
  *          a file opening on a click.
  */
-const fileItem = (node: IMsmFileNode): vscode.TreeItem => {
+const fileItem = (node: IMsmFileNode, gitMarks: boolean): vscode.TreeItem => {
     const uri = vscode.Uri.file(node.path);
     const item = new vscode.TreeItem(basename(node.path), node.directory
         ? vscode.TreeItemCollapsibleState.Collapsed
         : vscode.TreeItemCollapsibleState.None);
     item.id = rowIdOf(node);
-    // The theme's file icon goes by the name; the query keeps git's marks
-    // (and the problems') off: they go by the file's own URI, and this
-    // view marks only a diff of the schema.
-    item.resourceUri = vscode.Uri.from({ scheme: uri.scheme,
-        path: uri.path, query: FILE_ROW_QUERY });
+    // The theme's file icon goes by the name. Git's marks (and the
+    // problems') go by the file's own URI: where they are not wanted, or
+    // the file is in no git repository, the query keeps them off.
+    item.resourceUri = gitMarks ? uri : vscode.Uri.from({
+        scheme: uri.scheme, path: uri.path, query: FILE_ROW_QUERY });
     item.iconPath = node.directory ? vscode.ThemeIcon.Folder
         : vscode.ThemeIcon.File;
     item.tooltip = node.path;

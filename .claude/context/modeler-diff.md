@@ -126,11 +126,22 @@ connections without changing the diagram.
   schemas', and every comparison of them under way is dropped, a schema
   not yet diffed too). Every `viewItem == mariadbMsmProject` clause in package.json
   takes `(\.diffed)?`, and `extensionRowsOf` lists both values.
-- **Files carry no git marks**: a file row's `resourceUri` is the file's
-  with the query `mariadb-msm-file` (`FILE_ROW_QUERY`), so the theme's
-  icon still goes by its name but git's and the problems' decorations,
-  keyed by the file's own URI, miss it (user decision 2026-12-19: the
-  view marks only a schema's diff). The click opens the plain file URI.
+- **Files carry git's marks only in a git repository** (`msm/gitMarks.ts`,
+  user decision 2026-12-20): a file row's `resourceUri` is the plain file
+  URI where the setting `mariadb.msm.showGitDecorations` (default on,
+  read through `showGitDecorations()` in `connections/settings.ts`) is on
+  and the git extension's `getRepository` finds a repository holding it;
+  otherwise it carries the query `mariadb-msm-file` (`FILE_ROW_QUERY`),
+  so the theme's icon still goes by its name but git's and the problems'
+  decorations, keyed by the file's own URI (query included, in VS Code
+  and in Theia alike), miss it. The repository check is what keeps the
+  problems' marks off projects outside git. `GitMarks` caches the
+  setting, activates and follows `vscode.git` (enablement, repositories
+  opened and closed) only once the setting is on, and fires a redraw of
+  the whole view only while it is on: `redraw()` also re-lists the
+  Overview's projects. A repository git has not opened (a project
+  outside the workspace) counts as none: none is opened for it. The
+  click opens the plain file URI.
 - `ProjectDiffs` keeps one diff per project and schema (own under `""`,
   a referenced one under its lower-cased name) as an `IDiagramDiff`, and
   is a `FileDecorationProvider` of the `mariadb-msm-diff` scheme: schema

@@ -35,6 +35,7 @@ import {
     MSM_RUN_EXTENSION_COMMAND,
 } from "../../msm/extensionWizard.js";
 import { MSM_COMPARE_COMMANDS } from "../../msm/schemaCompare.js";
+import { SHOW_GIT_DECORATIONS_SETTING } from "../../connections/settings.js";
 import { MSM_FOLDER_COMMANDS } from "../../msm/msmProjectsCommands.js";
 import {
     MSM_ADD_COMMANDS,
@@ -71,6 +72,8 @@ const manifest = JSON.parse(readFileSync(
         submenus: Array<{ id: string; label: string }>;
         viewsWelcome: Array<{ view: string; contents: string; when?: string }>;
         views: Record<string, Array<{ id: string; initialSize?: number }>>;
+        configuration: { properties: Record<string,
+            { type: string; default: unknown }> };
     };
 };
 const { commands, menus, submenus } = manifest.contributes;
@@ -526,5 +529,13 @@ describe("Run MSM Extension...", () => {
                 .toEqual([`view == mariadb.msmProjects && viewItem in `
                     + MSM_EXTENSION_ROWS_KEY]);
         }
+    });
+});
+
+describe("the MSM Projects view's settings", () => {
+    it("shows git's marks on a project's files by default", () => {
+        expect(manifest.contributes.configuration.properties[
+            `mariadb.${SHOW_GIT_DECORATIONS_SETTING}`]).toMatchObject({
+            type: "boolean", default: true });
     });
 });
