@@ -293,7 +293,7 @@ describe("MsmApi", () => {
         expect(await new MsmApi(caller).deploySchema({
             projectPath: PROJECT, connectionId: "c1", version: "1.0.0",
             backup: true, backupDirectory: "/backups", checkReferences: true,
-        })).toBe("Schema sakila 1.0.0 deployed.");
+        })).toEqual({ message: "Schema sakila 1.0.0 deployed." });
         expect(caller.calls).toEqual([{
             name: "msm.deploy_schema",
             args: {
@@ -303,6 +303,62 @@ describe("MsmApi", () => {
             },
             timeoutMs: MSM_DEPLOY_TIMEOUT_MS,
         }]);
+    });
+
+    it("reads what verifying a deployment found from the structured "
+        + "answer, or from its JSON text", async () => {
+        const message = "Schema sakila 1.0.0 deployed. Verification: the "
+            + "schema on the server differs from release 1.0.0 in 1 "
+            + "object(s): table `actor`.";
+        const answer = { result: message, verification: {
+            status: "differs", version: "1.0.0",
+            objects: [{ kind: "tables", name: "actor" },
+                { kind: "columns", name: "dropped: not a kind" }],
+        } };
+        const expected = { message, verification: { status: "differs",
+            version: "1.0.0", objects: [{ kind: "tables", name: "actor" }] } };
+        const options = { projectPath: PROJECT, connectionId: "c1",
+            verify: false };
+
+        const structured = createCaller({ "msm.deploy_schema": {
+            content: [{ type: "text", text: JSON.stringify(answer) }],
+            structuredContent: answer } });
+        expect(await new MsmApi(structured).deploySchema(options))
+            .toEqual(expected);
+        expect(structured.calls[0].args).toEqual({ connection_id: "c1",
+            schema_project_path: PROJECT, verify: false });
+
+        const textOnly = createCaller({ "msm.deploy_schema": {
+            content: [{ type: "text", text: JSON.stringify(answer) }] } });
+        expect(await new MsmApi(textOnly).deploySchema(options))
+            .toEqual(expected);
+
+        // A no-op deploy: no verification.
+        const noOp = createCaller({ "msm.deploy_schema": {
+            content: [{ type: "text", text: JSON.stringify({
+                result: "Already on 1.0.0." }) }],
+            structuredContent: { result: "Already on 1.0.0." } } });
+        expect(await new MsmApi(noOp).deploySchema(options))
+            .toEqual({ message: "Already on 1.0.0." });
+
+        const failed = createCaller({ "msm.deploy_schema": {
+            content: [],
+            structuredContent: { result: "Deployed.", verification: {
+                status: "failed", version: "1.0.0", reason: "No lsp." } } } });
+        expect((await new MsmApi(failed).deploySchema(options)).verification)
+            .toEqual({ status: "failed", version: "1.0.0", reason: "No lsp." });
+    });
+
+    it("says whether the shell's deploy takes verify", async () => {
+        expect(await new MsmApi({ ...createCaller(), ...listing(
+            "msm.deploy_schema", ["connection_id", "verify"]) })
+            .canVerifyDeployment()).toBe(true);
+        expect(await new MsmApi({ ...createCaller(), ...listing(
+            "msm.deploy_schema", ["connection_id"]) })
+            .canVerifyDeployment()).toBe(false);
+        // Where it cannot say.
+        expect(await new MsmApi(createCaller()).canVerifyDeployment())
+            .toBe(true);
     });
 
     it("refuses to check the referenced schemas on a shell that would "
@@ -325,6 +381,9 @@ describe("MsmApi", () => {
             checkReferences: false });
         await new MsmApi(old).deploySchema(options);
         expect(old.calls).toHaveLength(2);
+        // Off is sent: msm would take the project's setting instead.
+        expect(old.calls[0].args).toEqual({ connection_id: "c1",
+            schema_project_path: PROJECT, check_references: false });
 
         const current = withArguments(["connection_id", "schema_project_path",
             "check_references"]);

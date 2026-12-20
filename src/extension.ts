@@ -2856,6 +2856,21 @@ export const activate = (
         ...actionHost,
         // A deployed schema is new to the tree and to completion.
         refresh: refreshServer,
+        // The schema's first diagram on the server, its deployment's diff
+        // shown: the server's diagrams are the ones deployed.
+        openDrift: async (uri, schema) => {
+            const names = await diagrams.listDiagrams(uri, schema);
+            if (names.length === 0) {
+                void vscode.window.showInformationMessage(`${schema} has no `
+                    + "diagram on the server to show the differences on.");
+
+                return;
+            }
+            const source = connectionDiagrams(uri, schema);
+            ModelerPanel.show(context.extensionUri, source, names[0],
+                modelerHost);
+            ModelerPanel.compareDeployment(source);
+        },
         projectsChanged: () => { msmProjects.refresh(); },
         projectRemoved: (projectPath) => {
             const removed = projectSourceKey(projectPath);

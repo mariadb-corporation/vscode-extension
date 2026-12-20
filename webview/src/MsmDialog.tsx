@@ -1203,6 +1203,12 @@ export const MsmDialog = (): preact.JSX.Element => {
                                 + "name: the deployment script turns foreign "
                                 + "key checks off. Starts as the project's "
                                 + "checkReferences setting.")}
+                            {load.verifies === true ? box("verify",
+                                "Verify After Deployment",
+                                "Compare the schema on the server with the "
+                                + "deployed version once it is deployed, and "
+                                + "warn where they differ. The deployment "
+                                + "stands either way.") : null}
                         </div>
                         {deploy.backup ? (
                             <div class="wide">

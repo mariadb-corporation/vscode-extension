@@ -885,6 +885,31 @@ describe("ModelerPanel diff", () => {
             panel.dispose();
         });
 
+    it("compares a live schema with its deployment once it is loaded, where "
+        + "a deploy's drift view asks", async () => {
+            const { host: diff, calls } = diffHost([DIFF, DIFF]);
+            const from = source("shop");
+            ModelerPanel.show(extensionUri as never, from, "Main", diff);
+            const panel = lastPanel();
+            expect(ModelerPanel.compareDeployment(from)).toBe(true);
+            await flush();
+            expect(calls).toEqual([]);
+
+            await ready(panel);
+            await flush();
+            expect(calls).toEqual([{ expected: "deployed", actual: "live",
+                connectionId: "session-1", schema: "shop" }]);
+            expect(posted(panel).at(-1)).toEqual(expect.objectContaining({
+                type: "diff" }));
+
+            // Loaded already: compared at once.
+            expect(ModelerPanel.compareDeployment(from)).toBe(true);
+            await flush();
+            expect(calls).toHaveLength(2);
+            panel.dispose();
+            expect(ModelerPanel.compareDeployment(from)).toBe(false);
+        });
+
     it("compares a project with its previous release, and again only what "
         + "an edit touched", async () => {
             const edited: ISchemaModel = { ...model, schema: "shop",

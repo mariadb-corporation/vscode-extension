@@ -280,6 +280,8 @@ export class ModelerPanel {
     #toPlace: DiagramObjectRef[] = [];
     /** An item to show once the page has the model. */
     #toReveal?: { diagram: string; id: string };
+    /** Whether to compare with the deployment once the page has the model. */
+    #toCompare = false;
     /** What is selected on the diagram shown. */
     #selected: IMsmSelected[] = [];
     #schema: string;
@@ -702,6 +704,10 @@ export class ModelerPanel {
             if (this.#toReveal !== undefined) {
                 this.#post({ type: "revealItem", ...this.#toReveal });
                 this.#toReveal = undefined;
+            }
+            if (this.#toCompare) {
+                this.#toCompare = false;
+                void this.#compare({ kind: "deployment" });
             }
         } catch (error) {
             const text = errorText(error);
@@ -1127,6 +1133,29 @@ export class ModelerPanel {
             panel.#post({ type: "revealItem", diagram, id });
         } else {
             panel.#toReveal = { diagram, id };
+        }
+
+        return true;
+    }
+
+    /**
+     * Compares a live schema's diagram with its deployment, once the
+     * source's panel has the model: what Open Drift View after a deploy
+     * shows. The panel is to be up (`show`) first.
+     *
+     * @param source A live schema's diagrams.
+     *
+     * @returns Whether a panel of the source is up to compare it.
+     */
+    public static compareDeployment(source: IModelSource): boolean {
+        const panel = ModelerPanel.#open.get(source.key);
+        if (panel === undefined) {
+            return false;
+        }
+        if (panel.#loaded) {
+            void panel.#compare({ kind: "deployment" });
+        } else {
+            panel.#toCompare = true;
         }
 
         return true;
