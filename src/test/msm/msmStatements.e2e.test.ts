@@ -43,7 +43,7 @@ import { MCP_SERVER_ARGS } from "../../shell/constants.js";
 import { dropInSchemaSql } from "../../sql/objectStatements.js";
 import { LspEdit } from "../../tableEditor/lspEdit.js";
 
-import { addToSection140, makeShellHome } from "./shellHome.js";
+import { addToSection140, hashOf, makeShellHome } from "./shellHome.js";
 
 /**
  * A project's statements written by msm, not by the extension: what the
@@ -97,9 +97,7 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
 
         /** The snapshot's hash in an edit's rows, for the next edit. */
         const next = (result: IMsmSchemaEditResult): void => {
-            const hash = documentOf(result.rows[0]!).source_hash;
-            expect(typeof hash).toBe("string");
-            baseHash = hash as string;
+            baseHash = hashOf(result);
         };
 
         /** The project's schema snapshot, the first of its rows. */

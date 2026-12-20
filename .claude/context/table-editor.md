@@ -230,7 +230,10 @@ table, agreed with the msm session:
     with `msm.set_project_settings({onlineAlter})`;
     msm.edit_schema itself carries an entry over a `rename_table` and drops
     it with a `drop_table`. Deployments use it. The SQL preview asks for
-    merged ALTERs, as msm.edit_schema does. Where the settings write
+    merged ALTERs, as msm.edit_schema does. Each Save's statements are
+    appended to the pending update script as they are; a release folds
+    them (`fold_migration`, see msm.md's Prepare Release). Nothing in the
+    editor changes with it. Where the settings write
     fails after the edits were saved, the Save fails as a
     `PartlyAppliedError` with `changed` set and no `done`: the panel
     follows the rename and reads the table again.
