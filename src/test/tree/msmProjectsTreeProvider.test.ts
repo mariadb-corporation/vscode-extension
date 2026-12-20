@@ -129,6 +129,7 @@ const setUp = (
     diffed?: (projectPath: string, reference?: string) => boolean,
     objectMark?: IMsmProjectsHost["objectMark"],
     diffSummary?: IMsmProjectsHost["diffSummary"],
+    gitMarks?: IMsmProjectsHost["gitMarks"],
 ): IFake => {
     const updates: Array<[string, IMsmProjectDetails]> = [];
     const api = {
@@ -204,6 +205,7 @@ const setUp = (
         ...(diffed === undefined ? {} : { diffed }),
         ...(objectMark === undefined ? {} : { objectMark }),
         ...(diffSummary === undefined ? {} : { diffSummary }),
+        ...(gitMarks === undefined ? {} : { gitMarks }),
     });
 
     return { tree, updates, projects };
@@ -486,6 +488,31 @@ describe("the MSM Projects view", () => {
 
             expect(labels(fake, await fake.tree.getChildren(files[0])))
                 .toEqual(["shop_next.sql"]);
+        });
+
+    it("gives a file in a git repository git's marks, where they are on",
+        async () => {
+            const project = makeProject(root, "shop");
+            const asked: string[] = [];
+            const fake = setUp([listed(project)], undefined, undefined,
+                undefined, undefined, undefined, (path) => {
+                    asked.push(path);
+
+                    return path.endsWith(".json");
+                });
+            const [node] = await fake.tree.getChildren();
+            const [, , , folder, settings] = await fake.tree.getChildren(
+                node) as IMsmFileNode[];
+
+            // The file's own uri, which git's marks go by.
+            const file = fake.tree.getTreeItem(settings);
+            expect(file.resourceUri?.fsPath)
+                .toBe(join(project, "msm.project.json"));
+            expect(file.resourceUri?.query).toBe("");
+            expect(fake.tree.getTreeItem(folder).resourceUri?.query)
+                .toBe(FILE_ROW_QUERY);
+            expect(asked).toEqual([join(project, "msm.project.json"),
+                join(project, "development")]);
         });
 
     it("shows a project's schema below its diagrams, with the Connections "

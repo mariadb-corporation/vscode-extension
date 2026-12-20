@@ -40,6 +40,9 @@ export const PAGE_SIZE_SETTING = "execute.pageSize";
 /** The setting deciding whether primary key columns are frozen. */
 export const FREEZE_KEYS_SETTING = "resultSet.freezePrimaryKeyColumns";
 
+/** The setting deciding whether MSM project files carry git's marks. */
+export const SHOW_GIT_DECORATIONS_SETTING = "msm.showGitDecorations";
+
 /** The setting deciding whether the grid's header shows column types. */
 export const SHOW_COLUMN_TYPES_SETTING = "resultSet.showColumnDataTypes";
 
@@ -146,6 +149,18 @@ const countSetting = (setting: string): number => {
     return typeof value === "number" && Number.isInteger(value) && value >= 1
         ? value
         : DEFAULT_PAGE_SIZE;
+};
+
+/**
+ * Whether the MSM Projects view's files carry git's marks, where they are
+ * in a git repository.
+ *
+ * @returns True to show them, the default.
+ */
+export const showGitDecorations = (): boolean => {
+    return vscode.workspace
+        .getConfiguration(CONFIG_SECTION)
+        .get<boolean>(SHOW_GIT_DECORATIONS_SETTING) ?? true;
 };
 
 /**

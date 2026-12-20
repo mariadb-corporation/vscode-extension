@@ -8,6 +8,13 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **Git's marks on an MSM project's files, as a setting.** The files
+  below a project in the MSM Projects view carry git's color and letter
+  again, as in the Explorer, but only where the file is in a git
+  repository that VS Code has open; a project in no repository shows no
+  marks. Turn them off with **MariaDB > Msm: Show Git Decorations**
+  (`mariadb.msm.showGitDecorations`).
+
 - **A release folds the table editor's Saves.** Each Save of a project's
   table adds its statements to the pending update script; Prepare
   Release now folds them where that is safe, so a column added by one
@@ -198,9 +205,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   Refresh Stored Reference.... The project's row says when a diff is
   on ("diff with release 1.0.0", its tooltip each schema's result) and
   offers Compare With... and Clear Diff too, inline and in its menu;
-  Clear Diff there clears all its schemas' diffs. The project's files
-  no longer carry git's marks in the view: it marks only a schema's
-  diff.
+  Clear Diff there clears all its schemas' diffs.
 
 ## [26.12.2] - 2026-12-15
 
