@@ -85,7 +85,8 @@ export interface IMsmProjectInfo {
     /**
      * What `mariadb-lsp edit --ops` answers for the binary msm edits the
      * project with; left out by an msm that does not say, null where it
-     * has no binary.
+     * has no binary. `column_moves`: Save keeps moves; `fold_migration`:
+     * prepare_release folds the pending update script's statements.
      */
     lspEditOps?: Record<string, unknown> | null;
 }

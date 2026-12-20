@@ -28,8 +28,10 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+import type { IMsmSchemaEditResult } from "../../mcp/msmApi.js";
 import { createSdkConnector } from "../../mcp/sdkConnector.js";
 import type { IMcpConnection } from "../../mcp/session.js";
+import { documentOf } from "../../modeler/modelFormat.js";
 
 /** A shell configuration home, and the shells started with it. */
 export interface IShellHome {
@@ -125,4 +127,18 @@ export const addToSection140 = (script: string, sql: string): void => {
     }
     const end = text.indexOf("\n", closing + 1);
     writeFileSync(script, `${text.slice(0, end)}\n${sql}${text.slice(end)}`);
+};
+
+/**
+ * @param result What an msm edit answered.
+ *
+ * @returns The snapshot's hash in its rows, for the next edit.
+ */
+export const hashOf = (result: IMsmSchemaEditResult): string => {
+    const hash = documentOf(result.rows[0]!).source_hash;
+    if (typeof hash !== "string") {
+        throw new Error("The edit's snapshot has no source_hash.");
+    }
+
+    return hash;
 };

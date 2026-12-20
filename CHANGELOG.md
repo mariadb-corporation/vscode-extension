@@ -8,6 +8,16 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **A release folds the table editor's Saves.** Each Save of a project's
+  table adds its statements to the pending update script; Prepare
+  Release now folds them where that is safe, so a column added by one
+  Save and changed by the next is one `ADD COLUMN` with the final
+  definition, not an ADD followed by a MODIFY that copies the whole
+  table. A column, index or foreign key added and dropped again leaves
+  nothing, and two changes of one column are the last one. Needs a
+  MariaDB Shell whose language server folds; an older one writes the
+  release as before.
+
 - **Connections are typed to find them.** Deploy Schema's Connection
   and the Copy dialogs' Target Connection are boxes that filter the
   list under them as you type, so a long list of connections stays
