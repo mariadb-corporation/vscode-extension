@@ -47,6 +47,11 @@ export interface IMsmLoadMessage {
      */
     verifies?: boolean;
     /**
+     * Whether Deploy Schema offers Check for Drift First: the shell's
+     * msm.deploy_schema takes `check_drift`.
+     */
+    checksDrift?: boolean;
+    /**
      * The folders of the MSM Projects list, offered by New and Edit MSM
      * Project's Folder field.
      */

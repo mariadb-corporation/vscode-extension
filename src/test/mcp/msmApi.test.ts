@@ -390,6 +390,46 @@ describe("MsmApi", () => {
         expect(current.calls).toHaveLength(1);
     });
 
+    it("says whether the shell's deploy checks drift, only where its "
+        + "listing shows it", async () => {
+        expect(await new MsmApi({ ...createCaller(), ...listing(
+            "msm.deploy_schema", ["connection_id", "check_drift"]) })
+            .canCheckDrift()).toBe(true);
+        expect(await new MsmApi({ ...createCaller(), ...listing(
+            "msm.deploy_schema", ["connection_id"]) })
+            .canCheckDrift()).toBe(false);
+        // Where it cannot say: not risked, an old shell upgrades unchecked.
+        expect(await new MsmApi(createCaller()).canCheckDrift()).toBe(false);
+    });
+
+    it("refuses the drift check on a shell that would upgrade unchecked, "
+        + "and sends it to one that checks", async () => {
+        const withArguments = (args: string[]): IToolCaller
+            & { calls: ICall[] } => {
+            return { ...createCaller(), ...listing("msm.deploy_schema",
+                args) };
+        };
+        const options = { projectPath: PROJECT, connectionId: "c1" };
+
+        const old = withArguments(["connection_id", "schema_project_path"]);
+        await expect(new MsmApi(old).deploySchema({ ...options,
+            checkDrift: true })).rejects.toThrow(
+            "This MariaDB Shell's msm.deploy_schema cannot check the schema "
+            + "for drift. Update the MariaDB Shell");
+        // Off is sent, for msm's setting; an old shell drops it.
+        await new MsmApi(old).deploySchema({ ...options, checkDrift: false });
+        expect(old.calls).toEqual([expect.objectContaining({ args: {
+            connection_id: "c1", schema_project_path: PROJECT,
+            check_drift: false } })]);
+
+        const current = withArguments(["connection_id", "schema_project_path",
+            "check_drift"]);
+        await new MsmApi(current).deploySchema({ ...options,
+            checkDrift: true });
+        expect(current.calls.at(-1)?.args).toEqual({ connection_id: "c1",
+            schema_project_path: PROJECT, check_drift: true });
+    });
+
     it("reads again only the referenced schemas, and refuses a shell that "
         + "would make the whole snapshot", async () => {
         const answered = { files: ["/work/shop/development/"

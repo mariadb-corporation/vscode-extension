@@ -69,6 +69,12 @@ export interface IMsmProjectInfo {
      * references in other schemas; false where the project has no setting.
      */
     checkReferences?: boolean;
+    /**
+     * Whether a deploy checks first that an upgraded schema has not drifted
+     * from the version the server is on; false where the project has no
+     * setting.
+     */
+    checkDrift?: boolean;
     /** The version `development/<schema>_next.sql` is for. */
     currentDevelopmentVersion: string;
     /** "1.0.0", or null before the first release. */
@@ -342,6 +348,13 @@ export interface IMsmDeployOptions {
      * does not).
      */
     verify?: boolean;
+    /**
+     * Before an upgrade, refuse it where the schema on the server was
+     * changed since its version was deployed, or that version's release
+     * file since; left out, the project's `checkDrift` setting decides.
+     * A first deployment is never checked.
+     */
+    checkDrift?: boolean;
 }
 
 /**
@@ -994,6 +1007,8 @@ export interface IMsmApi {
     deploySchema(options: IMsmDeployOptions): Promise<IMsmDeployResult>;
     /** Whether msm.deploy_schema takes `verify`. */
     canVerifyDeployment(): Promise<boolean>;
+    /** Whether msm.deploy_schema takes `check_drift`. */
+    canCheckDrift(): Promise<boolean>;
     listSchemaDiagrams(projectPath: string): Promise<IMsmDiagramListing>;
     getSchemaDiagrams(projectPath: string,
         diagram?: string): Promise<IDiagramRow[]>;
@@ -1463,7 +1478,7 @@ export const msmToolArgs = {
             // Off is not msm's default for these: the project's setting
             // decides the check, and msm verifies unless told not to.
             ...defined({ check_references: options.checkReferences,
-                verify: options.verify }),
+                verify: options.verify, check_drift: options.checkDrift }),
         };
     },
 };
@@ -1645,6 +1660,13 @@ export class MsmApi implements IMsmApi {
                 + "the referenced schemas. Update the MariaDB Shell, or "
                 + "deploy without Check Referenced Schemas First.");
         }
+        // As with the references, and unknown is not risked: a shell
+        // before the option would drop it and upgrade unchecked.
+        if (options.checkDrift === true && !await this.canCheckDrift()) {
+            throw new Error(`This MariaDB Shell's ${name} cannot check the `
+                + "schema for drift. Update the MariaDB Shell, or deploy "
+                + "without Check for Drift First.");
+        }
 
         // A shell that verifies answers {result, verification}, as JSON
         // text; one before it, the message alone.
@@ -1670,6 +1692,16 @@ export class MsmApi implements IMsmApi {
      */
     public async canVerifyDeployment(): Promise<boolean> {
         return !await this.#lacks("msm.deploy_schema", "verify");
+    }
+
+    /**
+     * @returns Whether msm.deploy_schema takes `check_drift`: only where
+     *          the tool listing shows it, since a shell before the option
+     *          drops it and upgrades unchecked.
+     */
+    public async canCheckDrift(): Promise<boolean> {
+        return (await this.#arguments("msm.deploy_schema"))
+            ?.has("check_drift") === true;
     }
 
     /**

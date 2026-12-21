@@ -63,6 +63,7 @@ const PROJECT: IMsmProjectContext = {
     schemaDevelopmentFilePath:
         "/work/sakila.msm.project/development/sakila_next.sql",
     checkReferences: false,
+    checkDrift: false,
     dependencies: [],
 };
 
@@ -570,7 +571,7 @@ describe("Deploy Schema", () => {
             values: {
                 connection: "mariadb+ssh://root@b:3306", version: "0.9.0",
                 backup: true, backupDirectory: "",
-                checkReferences: false, verify: true,
+                checkReferences: false, verify: true, checkDrift: false,
             },
         }]);
     });
@@ -678,6 +679,28 @@ describe("Deploy Schema", () => {
         await click("Deploy");
         expect(submitted().at(-1)).toEqual(expect.objectContaining({
             values: expect.objectContaining({ verify: false }) as unknown,
+        }));
+    });
+
+    it("offers Check for Drift First, as the project's setting, only "
+        + "where the shell checks", async () => {
+        await openDeploy();
+        expect(input("checkDrift")).toBeNull();
+
+        const project = { ...PROJECT, checkDrift: true };
+        await open({
+            kind: "deploy", title: "Deploy Schema - sakila", project,
+            values: deployDefaults(project, CONNECTIONS, undefined, true),
+            connections: CONNECTIONS, checksDrift: true,
+        });
+        expect(input("checkDrift").checked).toBe(true);
+        expect(host.textContent).toContain("Check for Drift First");
+        await change("checkDrift", false);
+        await change("connection", "root a:33");
+        await key("Enter");
+        await click("Deploy");
+        expect(submitted().at(-1)).toEqual(expect.objectContaining({
+            values: expect.objectContaining({ checkDrift: false }) as unknown,
         }));
     });
 });

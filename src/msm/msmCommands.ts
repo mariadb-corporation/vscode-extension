@@ -231,6 +231,14 @@ const newProjectOptions = (
 };
 
 /** The dialogs on a project read first, each a command of the Explorer's. */
+/** What the shell's msm.deploy_schema can do, as Deploy Schema offers it. */
+interface IDeployAbilities {
+    /** It takes `verify`. */
+    verifies: boolean;
+    /** It takes `check_drift`. */
+    checksDrift: boolean;
+}
+
 const PROJECT_DIALOGS = ["info", "release", "deploymentScript",
     "deploy"] as const;
 
@@ -470,6 +478,7 @@ export const projectContext = (
         unreleasedDeploymentScripts: info.unreleasedDeploymentScripts,
         schemaDevelopmentFilePath: info.schemaDevelopmentFilePath,
         checkReferences: info.checkReferences ?? false,
+        checkDrift: info.checkDrift ?? false,
         dependencies: dependenciesOf(info.schemaDependencies),
     };
 };
@@ -1342,16 +1351,17 @@ export class MsmCommands {
                 + `project folder: its name has to end in .msm.project.`);
         }
 
-        // Deploy Schema's connections, and whether the shell verifies, are
-        // read side by side with it.
+        // Deploy Schema's connections, and what the shell's deploy can do,
+        // are read side by side with it.
         const connections = kind === "deploy"
             ? this.host.storedConnections() : undefined;
         // Handled where it is awaited; not left unhandled should the
         // project's reading fail first.
         connections?.catch(() => { /* awaited in #show */ });
-        const verifies = kind === "deploy" ? this.#verifies() : undefined;
+        const abilities = kind === "deploy" ? this.#deployAbilities()
+            : undefined;
         await this.#show(kind, await this.#read(projectPath), connections,
-            verifies);
+            abilities);
     }
 
     /**
@@ -1379,14 +1389,14 @@ export class MsmCommands {
      * @param project The project.
      * @param storedConnections The connections Deploy Schema offers, where
      *                          they are being read already.
-     * @param verifies Whether the shell verifies a deployment, where that
-     *                 is being asked already.
+     * @param abilities What the shell's deploy can do, where that is
+     *                  being asked already.
      */
     async #show(
         kind: ProjectDialogKind,
         project: IMsmProjectContext,
         storedConnections?: Promise<readonly IListedConnection[]>,
-        verifies?: Promise<boolean>,
+        abilities?: Promise<IDeployAbilities>,
     ): Promise<void> {
         const title = `${MSM_TITLES[kind]} - ${project.schemaName}`;
         const show = <K extends ProjectDialogKind>(
@@ -1429,15 +1439,15 @@ export class MsmCommands {
             }
 
             default: {
-                const [stored, canVerify] = await Promise.all([
+                const [stored, { verifies, checksDrift }] = await Promise.all([
                     storedConnections ?? this.host.storedConnections(),
-                    verifies ?? this.#verifies(),
+                    abilities ?? this.#deployAbilities(),
                 ]);
                 const connections = connectionChoices(stored);
                 show({
-                    kind, connections, verifies: canVerify,
+                    kind, connections, verifies, checksDrift,
                     values: deployDefaults(project, connections,
-                        this.host.defaultConnection()),
+                        this.host.defaultConnection(), checksDrift),
                 }, {
                     submit: (values) => {
                         return this.#deploy(project, values);
@@ -1452,15 +1462,20 @@ export class MsmCommands {
     }
 
     /**
-     * @returns Whether the shell's msm.deploy_schema verifies; offered
-     *          where it cannot be told: unticked, an older shell drops the
-     *          argument and deploys as asked.
+     * @returns What the shell's msm.deploy_schema can do. Where it cannot
+     *          be told, Verify is offered (unticked, an older shell drops
+     *          the argument and deploys as asked) and the drift check is
+     *          not (ticked, it would drop it and upgrade unchecked).
      */
-    async #verifies(): Promise<boolean> {
+    async #deployAbilities(): Promise<IDeployAbilities> {
         try {
-            return await (await this.host.msmApi()).canVerifyDeployment();
+            const api = await this.host.msmApi();
+            const [verifies, checksDrift] = await Promise.all([
+                api.canVerifyDeployment(), api.canCheckDrift()]);
+
+            return { verifies, checksDrift };
         } catch {
-            return true;
+            return { verifies: true, checksDrift: false };
         }
     }
 
@@ -1778,6 +1793,10 @@ export class MsmCommands {
                             // to, and a shell before the option neither
                             // verifies nor knows the argument.
                             ...(values.verify ? {} : { verify: false }),
+                            // As the references: always when ticked,
+                            // unticked only against the setting.
+                            ...(values.checkDrift || project.checkDrift
+                                ? { checkDrift: values.checkDrift } : {}),
                         };
 
                         return group.step({
