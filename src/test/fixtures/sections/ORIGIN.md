@@ -11,7 +11,7 @@ step: `src/test/msm/scriptFormat.test.ts` runs every case against
 `src/msm/scriptFormat.ts`. The extension reads lines, as msm does, so it checks
 `sections` and `error` and leaves `tokenizer` (lsp-server's) alone.
 
-Copied from mariadb-shell-plugins commit `81f55e3b`,
+Copied from mariadb-shell-plugins commit `b90f51fc` on main,
 mariadb-corporation/mariadb-shell-plugins#233, which renamed the VIEW of
 Section 160 to `msm_metadata`. The `template_next` cases' Section 160 comment
 names it, and the catalog (`msm-catalog/1`) that replaced the snapshot in an
