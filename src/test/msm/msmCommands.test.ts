@@ -1663,8 +1663,8 @@ describe("the MSM Projects list", () => {
             }] }]);
     });
 
-    it("writes the checkDrift setting where the shell knows it: on as "
-        + "true, off by removing it", async () => {
+    it("writes the checkDrift setting where it changed: on as true, off "
+        + "by removing it", async () => {
         const edited = async (canCheckDrift: boolean, setting: boolean,
             ticked: boolean): Promise<unknown[]> => {
             const recorded = setUp({ canCheckDrift,
@@ -1689,8 +1689,8 @@ describe("the MSM Projects list", () => {
         // msm's default is off: the setting is removed, not set false.
         expect(await edited(true, true, false)).toEqual(written(null));
         expect(await edited(true, true, true)).toEqual([]);
-        // A shell before the setting would refuse it: never written.
-        expect(await edited(false, false, true)).toEqual([]);
+        // A hidden box keeps the project's value: nothing is written.
+        expect(await edited(false, true, true)).toEqual([]);
     });
 
     it("confirms what msm says goes with the References tab's changes "

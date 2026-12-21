@@ -804,8 +804,7 @@ export class MsmCommands {
                 return this.#confirmReferences(project, values);
             },
             submit: (values) => {
-                return this.#update(project, before, values, general,
-                    checksDrift);
+                return this.#update(project, before, values, general);
             },
             onFailed: () => { this.host.showActions(GENERAL_ACTIONS); },
             log: this.host.log,
@@ -963,14 +962,12 @@ export class MsmCommands {
      * @param onlineBefore The project's general online ALTER TABLE
      *                     values, as read; undefined where msm gave none,
      *                     which leaves them as they are.
-     * @param checksDrift Whether it offered the `checkDrift` setting.
      */
     async #update(
         project: IMsmProjectContext,
         before: IMsmListValues,
         values: IMsmEditValues,
         onlineBefore?: IOnlineAlterEntry,
-        checksDrift = false,
     ): Promise<void> {
         const version = values.developmentVersion.trim();
         const details = changedDetails(values, before);
@@ -990,10 +987,8 @@ export class MsmCommands {
             values.dependencies);
         const checkChanged = values.checkReferences
             !== project.checkReferences;
-        // Only where the box was offered: a shell before the setting
-        // refuses it.
-        const driftChanged = checksDrift
-            && values.checkDrift !== project.checkDrift;
+        // A hidden box keeps the project's value, so it writes nothing.
+        const driftChanged = values.checkDrift !== project.checkDrift;
         const words = {
             doing: `Updating MSM project ${project.schemaName}`,
             done: `Updated MSM project ${project.schemaName}`,

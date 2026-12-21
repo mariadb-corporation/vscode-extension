@@ -209,7 +209,8 @@ MSM Projects (`mariadb.msmProjects`).
   from. Its drift counterpart, Check for Drift Before an Upgrade (the
   `checkDrift` setting, which agents cannot set: `msm.set_project_settings`
   is gui_only), is on the Project tab, shown only where `canCheckDrift`
-  (a shell before it refuses the setting as unknown); Update writes it
+  (a shell before it refuses the setting as unknown; a hidden box keeps
+  the value read, so `#update` needs no gate of its own); Update writes it
   where it changed, `true` ticked and `null` unticked (removed: off is
   msm's default). `IMsmDependencyValues` `{schema, origin: "file" | "project", project}`;
   `dependenciesOf` reads msm's two entry forms (a name; `{schema,
