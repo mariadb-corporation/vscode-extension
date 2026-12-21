@@ -157,15 +157,15 @@ export interface ISslModeChoice {
  * certificate verified, a self-signed one accepted when the login proves it
  * through the password. PREFERRED and REQUIRED are not modes of that client:
  * the shell warns and uses the default, and TLS without the certificate check,
- * instead. Connector/C has no CA-only check, so VERIFY_CA checks the host name
- * as well.
+ * instead. VERIFY_CA checks the certificate against the CA only, VERIFY_IDENTITY
+ * also the host name.
  */
 export const MARIADB_SSL_MODES: readonly ISslModeChoice[] = [
     { value: "", caption: "Default: Require and Verify, as the mariadb client" },
     { value: "DISABLED", caption: "Disable" },
     { value: "PREFERRED", caption: "Preferred: not a mariadb mode, same as the default" },
     { value: "REQUIRED", caption: "Require, without verifying the certificate" },
-    { value: "VERIFY_CA", caption: "Require and Verify CA (the host name too)" },
+    { value: "VERIFY_CA", caption: "Require and Verify CA" },
     { value: "VERIFY_IDENTITY", caption: "Require and Verify Identity" },
 ];
 
@@ -178,7 +178,7 @@ export const MYSQL_SSL_MODES: readonly ISslModeChoice[] = [
     { value: "DISABLED", caption: "Disable" },
     { value: "PREFERRED", caption: "Preferred" },
     { value: "REQUIRED", caption: "Require" },
-    { value: "VERIFY_CA", caption: "Require and Verify CA (the host name too)" },
+    { value: "VERIFY_CA", caption: "Require and Verify CA" },
     { value: "VERIFY_IDENTITY", caption: "Require and Verify Identity" },
 ];
 
