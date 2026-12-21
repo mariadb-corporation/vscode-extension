@@ -103,7 +103,7 @@ const source = (
             fake.reads += 1;
 
             return Promise.resolve({ model: { ...model, schema },
-                source: `${schema}.msm_schema_diagrams` });
+                source: `${schema}.msm_metadata` });
         },
         changed: (document) => { fake.changes.push(document); },
         flush: () => {
@@ -176,7 +176,7 @@ describe("ModelerPanel", () => {
             expect(posted()).toEqual([{
                 type: "load",
                 model,
-                source: "world.msm_schema_diagrams",
+                source: "world.msm_metadata",
                 diagram: "MRS",
                 editable: false,
                 target: { kind: "connection", connection: "dba@localhost:3310",
@@ -195,7 +195,7 @@ describe("ModelerPanel", () => {
                 read: () => {
                     return Promise.resolve({ model: { ...model,
                         diagrams: diagrams.map(diagramNamed) },
-                    source: "world.msm_schema_diagrams" });
+                    source: "world.msm_metadata" });
                 },
             });
             ModelerPanel.show(extensionUri as never, from, "MRS",
@@ -231,7 +231,7 @@ describe("ModelerPanel", () => {
                 read: () => {
                     return Promise.resolve({ model: { ...model,
                         diagrams: diagrams.map(diagramNamed) },
-                    source: "world.msm_schema_diagrams" });
+                    source: "world.msm_metadata" });
                 },
             });
             const panel = show("Main", from);

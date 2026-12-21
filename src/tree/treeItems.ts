@@ -367,7 +367,7 @@ export const createTreeItem = (
         case "diagrams": {
             return new DiagramsTreeItem(node, resolveIcon, "mariadb",
                 `The diagrams of ${node.schema}, from its `
-                + "msm_schema_diagrams view");
+                + "msm_metadata view");
         }
 
         case "diagram": {

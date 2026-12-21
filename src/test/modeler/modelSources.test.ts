@@ -647,26 +647,43 @@ describe("ConnectionModelSource", () => {
     it("reads a live schema's view, and saves nothing", async () => {
         const source = new ConnectionModelSource("dba@localhost", "shop",
             () => {
-                return Promise.resolve([snapshot(),
+                return Promise.resolve({ view: "msm_metadata", rows: [
+                    snapshot(),
                     { name: "Main", format: DIAGRAM_FORMAT,
-                        document: diagram("Main") }]);
+                        document: diagram("Main") }] });
             });
 
         expect(source.editable).toBe(false);
         expect((source as IModelSource).changed).toBeUndefined();
         expect(source.target("Main")).toEqual({ kind: "connection",
             connection: "dba@localhost", schema: "shop", diagram: "Main" });
+        expect((await source.read()).source).toBe("shop.msm_metadata");
+    });
+
+    it("names the view by the name it had: msm's old one, too", async () => {
+        const source = new ConnectionModelSource("dba@localhost", "shop",
+            () => {
+                return Promise.resolve({ view: "msm_schema_diagrams", rows: [
+                    snapshot(),
+                    { name: "Main", format: DIAGRAM_FORMAT,
+                        document: diagram("Main") }] });
+            });
+
         expect((await source.read()).source).toBe("shop.msm_schema_diagrams");
     });
 
     it("reads the catalog a server deployed by msm has", async () => {
         const source = new ConnectionModelSource("dba@localhost", "shop",
             () => {
-                return Promise.resolve([
+                return Promise.resolve({ view: "msm_metadata", rows: [
                     snapshot("sha256:one", CATALOG_FORMAT),
                     { name: "Main", format: DIAGRAM_FORMAT,
                         document: diagram("Main") },
-                ]);
+                    // A row only a deployed server has, of a format the
+                    // viewer does not read: skipped.
+                    { name: "deployment", format: "msm-deployment/1",
+                        document: "{\"fingerprint\": \"x\"}" },
+                ] });
             });
 
         const { model } = await source.read();

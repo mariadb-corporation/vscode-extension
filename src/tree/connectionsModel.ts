@@ -170,7 +170,7 @@ export interface IObjectNode {
 
 /**
  * The folder of a schema's diagrams: there where the schema has an
- * `msm_schema_diagrams` view.
+ * `msm_metadata` view (`msm_schema_diagrams` before msm renamed it).
  */
 export interface IDiagramsNode {
     kind: "diagrams";
@@ -178,7 +178,7 @@ export interface IDiagramsNode {
     schema: string;
 }
 
-/** One diagram of a schema, as its `msm_schema_diagrams` view names it. */
+/** One diagram of a schema, as its `msm_metadata` view names it. */
 export interface IDiagramNode {
     kind: "diagram";
     uri: string;
@@ -791,7 +791,8 @@ export class ConnectionsModel {
 
     /**
      * The Diagrams folder of a schema, first among its children, where the
-     * schema has an `msm_schema_diagrams` view: the one query expanding a
+     * schema has an `msm_metadata` view, or msm's older
+     * `msm_schema_diagrams`: the one query expanding a
      * schema costs. A schema it cannot be told of (no privileges to look,
      * say) just has no folder.
      *
@@ -820,7 +821,7 @@ export class ConnectionsModel {
     }
 
     /**
-     * Lists the diagrams of a schema, as its `msm_schema_diagrams` view has
+     * Lists the diagrams of a schema, as its `msm_metadata` view has
      * them.
      *
      * @param node The Diagrams folder.

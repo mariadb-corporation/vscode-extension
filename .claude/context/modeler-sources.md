@@ -4,8 +4,12 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md); the viewer as a
 whole is [modeler.md](modeler.md).
 
 
-- **MSM Section 160, the `msm_schema_diagrams` VIEW** (`name`, `format`,
-  `document`), which msm writes (mariadb-shell-plugins
+- **MSM Section 160, the `msm_metadata` VIEW** (`name`, `format`,
+  `document`; `msm_schema_diagrams` before msm renamed it on 2026-12-21:
+  released version files of older projects, and a development script until
+  msm writes its Section 160 again, still create the old name, so a live
+  schema is read by either, `msm_metadata` where it has both:
+  `DIAGRAMS_VIEWS`, `diagramsViewOf`), which msm writes (mariadb-shell-plugins
   `msm_plugin/lib/diagrams.py` is the format; its PROJECT_CONTEXT "Schema
   diagrams (Section 160)" the rules): one row `schema_definition` in
   `msm-schema/1`, the snapshot of the objects the CREATE statements define

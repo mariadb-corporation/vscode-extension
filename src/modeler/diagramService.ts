@@ -17,20 +17,25 @@
 
 import type { IMariaDbApi, IStatementResult } from "../mcp/types.js";
 import { mrsActionRow } from "../mrs/mrsActivity.js";
-import type { IMrsAction } from "../mrs/mrsActions.js";
+import type { IMrsAction, IMrsStatement } from "../mrs/mrsActions.js";
 import { counted, errorText } from "../text.js";
 import type { IActionRow } from "../webview/protocol.js";
 import {
     diagramNames,
     diagramRows,
+    diagramsViewOf,
+    hasDiagramsSql,
     listDiagramsSql,
     readDiagramsSql,
+    type IDiagramViewRows,
 } from "./diagramQueries.js";
-import type { IDiagramRow } from "./modelFormat.js";
+import { DIAGRAMS_VIEW, LEGACY_DIAGRAMS_VIEW } from "./modelFormat.js";
 
 /**
  * Reads a schema's diagrams on a session of their own, "Diagram", and puts
- * every query in the Actions of its connection as it runs: a row with the
+ * every query in the Actions of its connection as it runs - first which
+ * name the schema's view has (`msm_metadata`, or `msm_schema_diagrams`
+ * before msm renamed it), then the view -: a row with the
  * spinner while it does, replaced by what it read or why it failed, the
  * statement beside it, the session in the Conn column.
  */
@@ -68,7 +73,7 @@ export class DiagramService {
      * @returns Their names, as the view has them.
      */
     public async listDiagrams(uri: string, schema: string): Promise<string[]> {
-        const result = await this.#run(uri, listDiagramsSql(schema),
+        const { result } = await this.#run(uri, schema, listDiagramsSql,
             `Listing the diagrams of ${schema}`, (ran) => {
                 return `Listed ${counted(diagramNames(ran).length, "diagram")}`
                     + ` of ${schema}`;
@@ -83,35 +88,39 @@ export class DiagramService {
      * @param uri The connection.
      * @param schema The schema.
      *
-     * @returns The view's rows.
+     * @returns The view's rows, and the name of the view read.
      */
-    public async readDiagrams(uri: string, schema: string): Promise<IDiagramRow[]> {
-        const result = await this.#run(uri, readDiagramsSql(schema),
+    public async readDiagrams(uri: string,
+        schema: string): Promise<IDiagramViewRows> {
+        const { view, result } = await this.#run(uri, schema, readDiagramsSql,
             `Reading the diagrams of ${schema}`, (ran) => {
                 return `Read ${counted(diagramRows(ran).length, "document")}`
                     + ` of ${schema}'s diagrams`;
             });
 
-        return diagramRows(result);
+        return { view, rows: diagramRows(result) };
     }
 
     /**
-     * Runs a query on the Diagram session, reporting it.
+     * Runs a query of a schema's view on the Diagram session, after the
+     * look which name the view has, reporting both as one action.
      *
      * @param uri The connection.
-     * @param sql The query.
+     * @param schema The schema.
+     * @param sqlOf The query, for the schema and its view's name.
      * @param running What is done, while it runs.
      * @param done What was done, from its result.
      *
-     * @returns The result.
-     * @throws Where the query failed.
+     * @returns The name of the view and the query's result.
+     * @throws Where a query failed, or the schema has no view.
      */
     async #run(
         uri: string,
-        sql: string,
+        schema: string,
+        sqlOf: (schema: string, view: string) => string,
         running: string,
         done: (result: IStatementResult) => string,
-    ): Promise<IStatementResult> {
+    ): Promise<{ view: string; result: IStatementResult }> {
         this.#next += 1;
         const id = `diagram-${String(this.#next)}-${String(Date.now())}`;
         const when = new Date();
@@ -124,40 +133,69 @@ export class DiagramService {
                 DIAGRAM_SESSION));
         };
         put({ message: `${running}…`, pending: true, elapsedMs: 0 });
-        const failed = (error: string): Error => {
+        // The statements run so far, with what each did: the action's rows.
+        const statements: IMrsStatement[] = [];
+        const failed = (sql: string, error: string): Error => {
             const elapsedMs = performance.now() - started;
             put({
                 message: running,
                 error,
-                statements: [{ sql, message: error, error, elapsedMs }],
+                statements: [...statements,
+                    ...sql === "" ? [] : [{ sql, message: error, error,
+                        elapsedMs }]],
                 elapsedMs,
             });
 
             return new Error(error);
         };
-        let result: IStatementResult;
+        let connectionId: string;
+        let api: IMariaDbApi;
         try {
             // Opening the session is part of the run: where it fails, the
             // row says so too.
-            const connectionId = await this.host.connect(uri,
-                DIAGRAM_SESSION);
-            result = await (await this.host.api()).executeSql(connectionId,
-                sql);
+            connectionId = await this.host.connect(uri, DIAGRAM_SESSION);
+            api = await this.host.api();
         } catch (error) {
-            throw failed(errorText(error));
+            throw failed("", errorText(error));
         }
-        // The server answers a failed statement with its error, not a throw.
-        if (result.error !== undefined) {
-            throw failed(result.error);
-        }
-        const elapsedMs = performance.now() - started;
-        const message = done(result);
-        put({
-            message,
-            statements: [{ sql, message, elapsedMs }],
-            elapsedMs,
-        });
+        // Runs one statement, noting it with what it did.
+        const execute = async (sql: string,
+            message: (result: IStatementResult) => string,
+        ): Promise<IStatementResult> => {
+            const begun = performance.now();
+            let result: IStatementResult;
+            try {
+                result = await api.executeSql(connectionId, sql);
+            } catch (error) {
+                throw failed(sql, errorText(error));
+            }
+            // The server answers a failed statement with its error, not a
+            // throw.
+            if (result.error !== undefined) {
+                throw failed(sql, result.error);
+            }
 
-        return result;
+            statements.push({ sql, message: message(result),
+                elapsedMs: performance.now() - begun });
+
+            return result;
+        };
+
+        const view = diagramsViewOf(await execute(hasDiagramsSql(schema),
+            (looked) => {
+                const found = diagramsViewOf(looked);
+
+                return found === undefined ? "Found no view"
+                    : `Found ${schema}.${found}`;
+            }));
+        if (view === undefined) {
+            throw failed("", `${schema} has no ${DIAGRAMS_VIEW} `
+                + `(or ${LEGACY_DIAGRAMS_VIEW}) view.`);
+        }
+        const result = await execute(sqlOf(schema, view), done);
+        put({ message: done(result), statements,
+            elapsedMs: performance.now() - started });
+
+        return { view, result };
     }
 }
