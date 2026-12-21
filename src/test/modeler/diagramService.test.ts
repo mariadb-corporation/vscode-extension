@@ -38,9 +38,9 @@ import type { IActionRow } from "../../webview/protocol.js";
 
 describe("the diagram queries", () => {
     it("quote the schema", () => {
-        expect(listDiagramsSql("my`db")).toBe("SELECT `name` FROM "
+        expect(listDiagramsSql("my`db", "msm_metadata")).toBe("SELECT `name` FROM "
             + "`my``db`.`msm_metadata` WHERE `format` LIKE '%diagram%'");
-        expect(readDiagramsSql("x")).toBe("SELECT `name`, `format`, "
+        expect(readDiagramsSql("x", "msm_metadata")).toBe("SELECT `name`, `format`, "
             + "`document` FROM `x`.`msm_metadata`");
         expect(hasDiagramsSql("it's")).toContain("TABLE_SCHEMA = 'it''s'");
     });
@@ -54,7 +54,7 @@ describe("the diagram queries", () => {
 
     it("list the diagrams alone: not the snapshot, nor the catalog", () => {
         // The filter as the server applies it: LIKE '%diagram%'.
-        const like = /LIKE '%(\w+)%'/u.exec(listDiagramsSql("x"))?.[1];
+        const like = /LIKE '%(\w+)%'/u.exec(listDiagramsSql("x", "msm_metadata"))?.[1];
         expect(like).toBe("diagram");
         const listed = (format: string): boolean => {
             return format.includes(like!);
@@ -151,7 +151,7 @@ describe("DiagramService", () => {
                 return [row.statement, row.message];
             })).toEqual([
                 [hasDiagramsSql("world"), "Found world.msm_metadata"],
-                [readDiagramsSql("world"), "Read 1 document of world's diagrams"],
+                [readDiagramsSql("world", "msm_metadata"), "Read 1 document of world's diagrams"],
             ]);
         });
 
@@ -171,7 +171,7 @@ describe("DiagramService", () => {
 
         await expect(diagrams.listDiagrams("u", "world")).resolves
             .toEqual(["MRS"]);
-        expect(statements.at(-1)).toBe(listDiagramsSql("world"));
+        expect(statements.at(-1)).toBe(listDiagramsSql("world", "msm_metadata"));
     });
 
     it("says where the schema has neither view, and reads nothing",
@@ -180,14 +180,14 @@ describe("DiagramService", () => {
                 views());
 
             await expect(diagrams.readDiagrams("u", "world")).rejects
-                .toThrow("world has no msm_metadata (or msm_schema_diagrams) "
+                .toThrow("world has no msm_metadata or msm_schema_diagrams "
                     + "view.");
             expect(statements).toEqual([hasDiagramsSql("world")]);
             expect(rows[1].children?.map((row) => {
                 return [row.kind, row.message];
             })).toEqual([
                 ["info", "Found no view"],
-                ["error", "world has no msm_metadata (or msm_schema_diagrams) "
+                ["error", "world has no msm_metadata or msm_schema_diagrams "
                     + "view."],
             ]);
         });
@@ -208,7 +208,7 @@ describe("DiagramService", () => {
         });
         expect(rows[1].children?.[1]).toMatchObject({
             kind: "error",
-            statement: listDiagramsSql("world"),
+            statement: listDiagramsSql("world", "msm_metadata"),
             message: "no such view",
         });
     });

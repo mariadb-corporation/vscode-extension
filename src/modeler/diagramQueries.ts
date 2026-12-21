@@ -16,12 +16,12 @@
  */
 
 import { fieldOf, rowsOf, type IStatementResult } from "../mcp/types.js";
-import { escapeString, quoteIdentifier } from "../sql/queryBuilder.js";
 import {
-    DIAGRAMS_VIEW,
-    DIAGRAMS_VIEWS,
-    type IDiagramRow,
-} from "./modelFormat.js";
+    escapeString,
+    quoteIdentifier,
+    stringList,
+} from "../sql/queryBuilder.js";
+import { DIAGRAMS_VIEWS, type IDiagramRow } from "./modelFormat.js";
 
 /**
  * The statements that read a schema's diagrams out of its `msm_metadata`
@@ -47,13 +47,10 @@ export interface IDiagramViewRows {
  *          the schema has a view of.
  */
 export const hasDiagramsSql = (schema: string): string => {
-    const names = DIAGRAMS_VIEWS.map((name) => {
-        return `'${name}'`;
-    }).join(", ");
-
     return "SELECT TABLE_NAME FROM information_schema.TABLES "
         + `WHERE TABLE_SCHEMA = '${escapeString(schema)}' `
-        + `AND TABLE_NAME IN (${names}) AND TABLE_TYPE = 'VIEW'`;
+        + `AND TABLE_NAME IN (${stringList(DIAGRAMS_VIEWS)}) `
+        + "AND TABLE_TYPE = 'VIEW'";
 };
 
 /**
@@ -65,8 +62,7 @@ export const hasDiagramsSql = (schema: string): string => {
  *
  * @returns The statement.
  */
-export const listDiagramsSql = (schema: string,
-    view: string = DIAGRAMS_VIEW): string => {
+export const listDiagramsSql = (schema: string, view: string): string => {
     return `SELECT \`name\` FROM ${quoteIdentifier(schema)}.`
         + `${quoteIdentifier(view)} WHERE \`format\` LIKE '%diagram%'`;
 };
@@ -80,8 +76,7 @@ export const listDiagramsSql = (schema: string,
  *
  * @returns The statement.
  */
-export const readDiagramsSql = (schema: string,
-    view: string = DIAGRAMS_VIEW): string => {
+export const readDiagramsSql = (schema: string, view: string): string => {
     return `SELECT \`name\`, \`format\`, \`document\` FROM `
         + `${quoteIdentifier(schema)}.${quoteIdentifier(view)}`;
 };

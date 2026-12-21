@@ -935,7 +935,7 @@ describe("ConnectionsModel: a schema's diagrams", () => {
 
         expect(diagrams).toHaveLength(2);
         expect(manager.connectionIdFor(uri, DIAGRAM_SESSION)).toBeDefined();
-        expect(api.statements.at(-1)?.sql).toBe(listDiagramsSql("world"));
+        expect(api.statements.at(-1)?.sql).toBe(listDiagramsSql("world", "msm_metadata"));
         // The spinner while it runs, then what it read, both on the
         // Diagram session with the look for the view and the listing
         // under it.
@@ -950,7 +950,7 @@ describe("ConnectionsModel: a schema's diagrams", () => {
             return [row.statement, row.message];
         })).toEqual([
             [hasDiagramsSql("world"), "Found world.msm_metadata"],
-            [listDiagramsSql("world"), "Listed 2 diagrams of world"],
+            [listDiagramsSql("world", "msm_metadata"), "Listed 2 diagrams of world"],
         ]);
         expect(rows[0].id).toBe(rows[1].id);
     });
