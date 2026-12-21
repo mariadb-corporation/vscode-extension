@@ -380,6 +380,11 @@ first four with input boxes one after another; Deploy is new.
   either; the UI test keeps to it.
 - The MCP tools take no `substitutions`, so a project declaring them cannot
   be deployed from here; `msm.set_development_version` is not offered.
+- No UI writes the project's `checkDrift` setting (Edit MSM Project has
+  `checkReferences` only), and agents cannot set it either:
+  `msm.set_project_settings` is gui_only. Deploy Schema's box reads it.
+  A drift refusal offers no button for the `msm.compare_schema` calls its
+  message names; the extension matches none of msm's drift texts.
 - The scripts the plugin writes still carry MySQL settings
   (`utf8mb4_0900_ai_ci`, `NO_AUTO_CREATE_USER`); MariaDB 12.3 accepts them.
 - Rename Schema guesses where an open file went (`movedFile`: a name
