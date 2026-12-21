@@ -151,7 +151,8 @@ const PAGE_FIELDS: Record<MsmPage, readonly string[]> = {
     "Schema Objects": ["objects"],
     Project: ["schemaName", "license", "customLicense", "copyrightHolder",
         "yearOfCreation",
-        "allowSpecialChars", "developmentVersion", "mcpAccess"],
+        "allowSpecialChars", "developmentVersion", "mcpAccess",
+        "checkDrift"],
     // Each holder's fields: `copyrights.0.holder`.
     Copyright: ["copyrights"],
     Location: ["targetPath", "createTargetPath", "overwriteExisting"],
@@ -785,7 +786,17 @@ export const MsmDialog = (): preact.JSX.Element => {
                     {text("developmentVersion")}
                 </Field>
                 {licenseFields()}
-                <div class="group flags">{mcpAccessBox()}</div>
+                <div class="group flags">
+                    {mcpAccessBox()}
+                    {load.checksDrift === true ? box("checkDrift",
+                        "Check for Drift Before an Upgrade",
+                        "Deploy Schema starts with Check for Drift First "
+                        + "ticked: before an upgrade, it checks that the "
+                        + "schema on the server is still what its release "
+                        + "deployed and that the release file was not "
+                        + "changed since; drift stops the upgrade. Needs "
+                        + "the MariaDB SQL language server.") : null}
+                </div>
             </section>
         );
     };
