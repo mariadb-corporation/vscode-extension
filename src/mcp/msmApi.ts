@@ -1700,8 +1700,7 @@ export class MsmApi implements IMsmApi {
      *          drops it and upgrades unchecked.
      */
     public async canCheckDrift(): Promise<boolean> {
-        return (await this.#arguments("msm.deploy_schema"))
-            ?.has("check_drift") === true;
+        return this.#has("msm.deploy_schema", "check_drift");
     }
 
     /**
@@ -1983,8 +1982,7 @@ export class MsmApi implements IMsmApi {
      *          gates (`#lacks`), an unknown listing is not risked.
      */
     public async canPreviewProjectSettings(): Promise<boolean> {
-        return (await this.#arguments("msm.set_project_settings"))
-            ?.has("preview") === true;
+        return this.#has("msm.set_project_settings", "preview");
     }
 
     /**
@@ -2305,6 +2303,18 @@ export class MsmApi implements IMsmApi {
         const args = await this.#arguments(name);
 
         return args !== undefined && !args.has(argument);
+    }
+
+    /**
+     * @param name A tool.
+     * @param argument One of its arguments.
+     *
+     * @returns Whether the server lists the tool with the argument: the
+     *          strict side of `#lacks`, for an argument an older shell
+     *          would drop to harm. Where it cannot say, it is taken not to.
+     */
+    async #has(name: string, argument: string): Promise<boolean> {
+        return (await this.#arguments(name))?.has(argument) === true;
     }
 
     /**

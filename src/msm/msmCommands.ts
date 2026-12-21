@@ -230,7 +230,6 @@ const newProjectOptions = (
     };
 };
 
-/** The dialogs on a project read first, each a command of the Explorer's. */
 /** What the shell's msm.deploy_schema can do, as Deploy Schema offers it. */
 interface IDeployAbilities {
     /** It takes `verify`. */
@@ -239,6 +238,7 @@ interface IDeployAbilities {
     checksDrift: boolean;
 }
 
+/** The dialogs on a project read first, each a command of the Explorer's. */
 const PROJECT_DIALOGS = ["info", "release", "deploymentScript",
     "deploy"] as const;
 
@@ -1446,8 +1446,10 @@ export class MsmCommands {
                 const connections = connectionChoices(stored);
                 show({
                     kind, connections, verifies, checksDrift,
-                    values: deployDefaults(project, connections,
-                        this.host.defaultConnection(), checksDrift),
+                    values: deployDefaults(project, connections, {
+                        preferred: this.host.defaultConnection(),
+                        checksDrift,
+                    }),
                 }, {
                     submit: (values) => {
                         return this.#deploy(project, values);

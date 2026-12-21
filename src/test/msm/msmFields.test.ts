@@ -386,7 +386,8 @@ describe("Deploy Schema", () => {
 
     it("starts on the default connection and the newest script, backing up",
         () => {
-            expect(deployDefaults(PROJECT, connections, "mariadb://root@b:3306"))
+            expect(deployDefaults(PROJECT, connections,
+                { preferred: "mariadb://root@b:3306" }))
                 .toEqual({
                     connection: "mariadb://root@b:3306", version: "0.9.0",
                     backup: true, backupDirectory: "",
@@ -398,7 +399,7 @@ describe("Deploy Schema", () => {
             // The drift check's too, but only where the shell can check:
             // a hidden box is never ticked.
             const drifting = { ...PROJECT, checkDrift: true };
-            expect(deployDefaults(drifting, connections, undefined, true)
+            expect(deployDefaults(drifting, connections, { checksDrift: true })
                 .checkDrift).toBe(true);
             expect(deployDefaults(drifting, connections).checkDrift)
                 .toBe(false);
@@ -409,7 +410,8 @@ describe("Deploy Schema", () => {
             .toBe("mariadb://root@a:3306");
         expect(deployDefaults(PROJECT, connections).connection).toBe("");
         // A default connection that is not listed is not picked.
-        expect(deployDefaults(PROJECT, connections, "mariadb://x@y").connection)
+        expect(deployDefaults(PROJECT, connections,
+            { preferred: "mariadb://x@y" }).connection)
             .toBe("");
     });
 

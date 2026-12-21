@@ -690,7 +690,7 @@ describe("Deploy Schema", () => {
         const project = { ...PROJECT, checkDrift: true };
         await open({
             kind: "deploy", title: "Deploy Schema - sakila", project,
-            values: deployDefaults(project, CONNECTIONS, undefined, true),
+            values: deployDefaults(project, CONNECTIONS, { checksDrift: true }),
             connections: CONNECTIONS, checksDrift: true,
         });
         expect(input("checkDrift").checked).toBe(true);

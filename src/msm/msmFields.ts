@@ -1214,19 +1214,23 @@ export const deploymentScriptProblem = (
 /**
  * @param project The project.
  * @param connections The connections it can be deployed onto.
- * @param preferred The connection to start on where it is listed: the
- *                  default connection.
- * @param checksDrift Whether the shell's deploy takes `check_drift`: the
- *                    box starts as the project's setting only where it is
- *                    offered, unticked where the shell cannot check.
+ * @param options What else it starts from.
+ * @param options.preferred The connection to start on where it is listed:
+ *                          the default connection.
+ * @param options.checksDrift Whether the shell's deploy takes
+ *                            `check_drift`: the box starts as the project's
+ *                            setting only where it is offered, unticked
+ *                            where the shell cannot check.
  *
  * @returns What Deploy Schema starts with: the newest deployment script.
  */
 export const deployDefaults = (
     project: IMsmProjectContext,
     connections: ReadonlyArray<{ uri: string }>,
-    preferred?: string,
-    checksDrift = false,
+    { preferred, checksDrift = false }: {
+        preferred?: string;
+        checksDrift?: boolean;
+    } = {},
 ): IMsmDeployValues => {
     const listed = connections.some((choice) => {
         return choice.uri === preferred;

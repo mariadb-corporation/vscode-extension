@@ -118,6 +118,15 @@ const createCaller = (
     };
 };
 
+/**
+ * @param args The arguments msm.deploy_schema's input schema lists.
+ *
+ * @returns A caller whose listing has msm.deploy_schema with them.
+ */
+const deployCaller = (args: string[]): IToolCaller & { calls: ICall[] } => {
+    return { ...createCaller(), ...listing("msm.deploy_schema", args) };
+};
+
 describe("MsmApi", () => {
     it("creates a project with the server's names, sending only what is set",
         async () => {
@@ -348,11 +357,9 @@ describe("MsmApi", () => {
     });
 
     it("says whether the shell's deploy takes verify", async () => {
-        expect(await new MsmApi({ ...createCaller(), ...listing(
-            "msm.deploy_schema", ["connection_id", "verify"]) })
+        expect(await new MsmApi(deployCaller(["connection_id", "verify"]))
             .canVerifyDeployment()).toBe(true);
-        expect(await new MsmApi({ ...createCaller(), ...listing(
-            "msm.deploy_schema", ["connection_id"]) })
+        expect(await new MsmApi(deployCaller(["connection_id"]))
             .canVerifyDeployment()).toBe(false);
         // Where it cannot say.
         expect(await new MsmApi(createCaller()).canVerifyDeployment())
@@ -361,15 +368,10 @@ describe("MsmApi", () => {
 
     it("refuses to check the referenced schemas on a shell that would "
         + "deploy unchecked", async () => {
-        const withArguments = (args: string[]): IToolCaller
-            & { calls: ICall[] } => {
-            return { ...createCaller(), ...listing("msm.deploy_schema",
-                args) };
-        };
         const options = { projectPath: PROJECT, connectionId: "c1" };
 
         // A shell before the option would drop the argument.
-        const old = withArguments(["connection_id", "schema_project_path"]);
+        const old = deployCaller(["connection_id", "schema_project_path"]);
         await expect(new MsmApi(old).deploySchema({ ...options,
             checkReferences: true })).rejects.toThrow(
             "This MariaDB Shell's msm.deploy_schema cannot check the "
@@ -383,7 +385,7 @@ describe("MsmApi", () => {
         expect(old.calls[0].args).toEqual({ connection_id: "c1",
             schema_project_path: PROJECT, check_references: false });
 
-        const current = withArguments(["connection_id", "schema_project_path",
+        const current = deployCaller(["connection_id", "schema_project_path",
             "check_references"]);
         await new MsmApi(current).deploySchema({ ...options,
             checkReferences: true });
@@ -392,11 +394,9 @@ describe("MsmApi", () => {
 
     it("says whether the shell's deploy checks drift, only where its "
         + "listing shows it", async () => {
-        expect(await new MsmApi({ ...createCaller(), ...listing(
-            "msm.deploy_schema", ["connection_id", "check_drift"]) })
+        expect(await new MsmApi(deployCaller(["connection_id", "check_drift"]))
             .canCheckDrift()).toBe(true);
-        expect(await new MsmApi({ ...createCaller(), ...listing(
-            "msm.deploy_schema", ["connection_id"]) })
+        expect(await new MsmApi(deployCaller(["connection_id"]))
             .canCheckDrift()).toBe(false);
         // Where it cannot say: not risked, an old shell upgrades unchecked.
         expect(await new MsmApi(createCaller()).canCheckDrift()).toBe(false);
@@ -404,14 +404,9 @@ describe("MsmApi", () => {
 
     it("refuses the drift check on a shell that would upgrade unchecked, "
         + "and sends it to one that checks", async () => {
-        const withArguments = (args: string[]): IToolCaller
-            & { calls: ICall[] } => {
-            return { ...createCaller(), ...listing("msm.deploy_schema",
-                args) };
-        };
         const options = { projectPath: PROJECT, connectionId: "c1" };
 
-        const old = withArguments(["connection_id", "schema_project_path"]);
+        const old = deployCaller(["connection_id", "schema_project_path"]);
         await expect(new MsmApi(old).deploySchema({ ...options,
             checkDrift: true })).rejects.toThrow(
             "This MariaDB Shell's msm.deploy_schema cannot check the schema "
@@ -422,7 +417,7 @@ describe("MsmApi", () => {
             connection_id: "c1", schema_project_path: PROJECT,
             check_drift: false } })]);
 
-        const current = withArguments(["connection_id", "schema_project_path",
+        const current = deployCaller(["connection_id", "schema_project_path",
             "check_drift"]);
         await new MsmApi(current).deploySchema({ ...options,
             checkDrift: true });
