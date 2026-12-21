@@ -1452,7 +1452,7 @@ export class MsmCommands {
                     }),
                 }, {
                     submit: (values) => {
-                        return this.#deploy(project, values);
+                        return this.#deploy(project, values, checksDrift);
                     },
                     // An action of the connection deployed onto.
                     onFailed: (values) => {
@@ -1758,10 +1758,12 @@ export class MsmCommands {
      *
      * @param project The project.
      * @param values What Deploy Schema says.
+     * @param checksDrift Whether it offered Check for Drift First.
      */
     async #deploy(
         project: IMsmProjectContext,
         values: IMsmDeployValues,
+        checksDrift: boolean,
     ): Promise<IMsmResult> {
         const { version } = values;
         const backupDirectory = values.backup
@@ -1796,8 +1798,12 @@ export class MsmCommands {
                             // verifies nor knows the argument.
                             ...(values.verify ? {} : { verify: false }),
                             // As the references: always when ticked,
-                            // unticked only against the setting.
-                            ...(values.checkDrift || project.checkDrift
+                            // unticked only against the setting, and only
+                            // where the box was offered: a hidden one,
+                            // where the listing could not be read, must
+                            // not turn the setting off.
+                            ...(values.checkDrift
+                                || (checksDrift && project.checkDrift)
                                 ? { checkDrift: values.checkDrift } : {}),
                         };
 

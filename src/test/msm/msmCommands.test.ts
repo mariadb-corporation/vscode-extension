@@ -1287,10 +1287,9 @@ describe("Deploy Schema", () => {
             .toEqual({ ...base, checkDrift: true });
         expect(await deployed(true, true, false))
             .toEqual({ ...base, checkDrift: false });
-        // A shell before the option: not offered, never ticked, and the
-        // setting it does not know of told off, which it drops.
-        expect(await deployed(false, true))
-            .toEqual({ ...base, checkDrift: false });
+        // Not offered (a shell before the option, or one whose listing
+        // could not be read): never ticked, and the setting left to msm.
+        expect(await deployed(false, true)).toEqual(base);
     });
 
     it("warns where the schema on the server differs from the version "
