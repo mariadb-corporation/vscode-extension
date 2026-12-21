@@ -47,8 +47,9 @@ export interface IMsmLoadMessage {
      */
     verifies?: boolean;
     /**
-     * Whether Deploy Schema offers Check for Drift First: the shell's
-     * msm.deploy_schema takes `check_drift`.
+     * Whether Deploy Schema offers Check for Drift First, and Edit MSM
+     * Project the `checkDrift` setting: the shell's msm.deploy_schema
+     * takes `check_drift`.
      */
     checksDrift?: boolean;
     /**

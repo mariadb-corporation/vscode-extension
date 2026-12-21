@@ -206,7 +206,12 @@ MSM Projects (`mariadb.msmProjects`).
   msmDialogPanel starts the picker at a relative folder resolved against
   the project). Below them Check Referenced Schemas Before
   Deploying, the `checkReferences` setting Deploy Schema's box starts
-  from. `IMsmDependencyValues` `{schema, origin: "file" | "project", project}`;
+  from. Its drift counterpart, Check for Drift Before an Upgrade (the
+  `checkDrift` setting, which agents cannot set: `msm.set_project_settings`
+  is gui_only), is on the Project tab, shown only where `canCheckDrift`
+  (a shell before it refuses the setting as unknown); Update writes it
+  where it changed, `true` ticked and `null` unticked (removed: off is
+  msm's default). `IMsmDependencyValues` `{schema, origin: "file" | "project", project}`;
   `dependenciesOf` reads msm's two entry forms (a name; `{schema,
   project}`) and leaves others out. Fields `dependencies.<i>.<key>`;
   `dependenciesProblem` refuses an empty name, one listed twice (case
@@ -380,10 +385,7 @@ first four with input boxes one after another; Deploy is new.
   either; the UI test keeps to it.
 - The MCP tools take no `substitutions`, so a project declaring them cannot
   be deployed from here; `msm.set_development_version` is not offered.
-- No UI writes the project's `checkDrift` setting (Edit MSM Project has
-  `checkReferences` only), and agents cannot set it either:
-  `msm.set_project_settings` is gui_only. Deploy Schema's box reads it.
-  A drift refusal offers no button for the `msm.compare_schema` calls its
+- A drift refusal offers no button for the `msm.compare_schema` calls its
   message names; the extension matches none of msm's drift texts.
 - The scripts the plugin writes still carry MySQL settings
   (`utf8mb4_0900_ai_ci`, `NO_AUTO_CREATE_USER`); MariaDB 12.3 accepts them.

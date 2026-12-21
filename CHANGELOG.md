@@ -17,6 +17,8 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   deployment is not checked. Needs a MariaDB Shell whose
   `msm.deploy_schema` takes `check_drift`, and the MariaDB SQL language
   server; with an older shell the box is not offered.
+  Edit MSM Project's Project tab sets it: **Check for Drift Before an
+  Upgrade**.
 
 - **Deploy Schema verifies the deployment.** Once a version is
   deployed, the schema on the server is compared with it, and the

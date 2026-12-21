@@ -1557,7 +1557,7 @@ describe("the MSM Projects list", () => {
             license: "MIT", customLicense: CUSTOM_LICENSE_START,
             copyrights: [{ holder: "Ada", yearOfCreation: "2024",
                 yearOfLastUpdate: "", tracksUpdates: true }],
-            dependencies: [], checkReferences: false,
+            dependencies: [], checkReferences: false, checkDrift: false,
         });
 
         recorded.calls.length = 0;
@@ -1661,6 +1661,36 @@ describe("the MSM Projects list", () => {
                     { schema: "crm", project: "../crm/crm.msm.project" }],
                 checkReferences: true,
             }] }]);
+    });
+
+    it("writes the checkDrift setting where the shell knows it: on as "
+        + "true, off by removing it", async () => {
+        const edited = async (canCheckDrift: boolean, setting: boolean,
+            ticked: boolean): Promise<unknown[]> => {
+            const recorded = setUp({ canCheckDrift,
+                info: { checkDrift: setting } });
+            await run(MSM_COMMANDS.edit, { kind: "project", project: LISTED });
+            const load = await loaded();
+            expect(load.checksDrift).toBe(canCheckDrift);
+            const values = load.values as IMsmEditValues;
+            expect(values.checkDrift).toBe(setting);
+            recorded.calls.length = 0;
+            await receive({ type: "submit", values: { ...values,
+                checkDrift: ticked } });
+
+            return recorded.calls;
+        };
+        const written = (checkDrift: boolean | null): unknown[] => {
+            return [{ name: "setProjectSettings",
+                args: [PROJECT, { checkDrift }] }];
+        };
+
+        expect(await edited(true, false, true)).toEqual(written(true));
+        // msm's default is off: the setting is removed, not set false.
+        expect(await edited(true, true, false)).toEqual(written(null));
+        expect(await edited(true, true, true)).toEqual([]);
+        // A shell before the setting would refuse it: never written.
+        expect(await edited(false, false, true)).toEqual([]);
     });
 
     it("confirms what msm says goes with the References tab's changes "

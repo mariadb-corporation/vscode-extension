@@ -781,9 +781,9 @@ export class MsmCommands {
             throw new Error(`${basename(projectPath)} is not in the MSM `
                 + "Projects view. Add it there first.");
         }
-        const [project, folders, online] = await Promise.all([
+        const [project, folders, online, { checksDrift }] = await Promise.all([
             this.#read(projectPath), this.#folders(),
-            this.#onlineAlter(projectPath),
+            this.#onlineAlter(projectPath), this.#deployAbilities(),
         ]);
         const before = listValuesOf(listed);
         const title = `${MSM_TITLES.edit} - ${project.schemaName}`;
@@ -796,6 +796,7 @@ export class MsmCommands {
             values: editDefaults(project, before, general),
             licenses: MSM_LICENSES,
             folders,
+            checksDrift,
             ...("context" in online ? { onlineAlter: online.context }
                 : { onlineAlterProblem: online.problem }),
         }, {
@@ -803,7 +804,8 @@ export class MsmCommands {
                 return this.#confirmReferences(project, values);
             },
             submit: (values) => {
-                return this.#update(project, before, values, general);
+                return this.#update(project, before, values, general,
+                    checksDrift);
             },
             onFailed: () => { this.host.showActions(GENERAL_ACTIONS); },
             log: this.host.log,
@@ -961,12 +963,14 @@ export class MsmCommands {
      * @param onlineBefore The project's general online ALTER TABLE
      *                     values, as read; undefined where msm gave none,
      *                     which leaves them as they are.
+     * @param checksDrift Whether it offered the `checkDrift` setting.
      */
     async #update(
         project: IMsmProjectContext,
         before: IMsmListValues,
         values: IMsmEditValues,
         onlineBefore?: IOnlineAlterEntry,
+        checksDrift = false,
     ): Promise<void> {
         const version = values.developmentVersion.trim();
         const details = changedDetails(values, before);
@@ -986,6 +990,10 @@ export class MsmCommands {
             values.dependencies);
         const checkChanged = values.checkReferences
             !== project.checkReferences;
+        // Only where the box was offered: a shell before the setting
+        // refuses it.
+        const driftChanged = checksDrift
+            && values.checkDrift !== project.checkDrift;
         const words = {
             doing: `Updating MSM project ${project.schemaName}`,
             done: `Updated MSM project ${project.schemaName}`,
@@ -1019,7 +1027,8 @@ export class MsmCommands {
                 // One call for what msm.project.json holds, with what
                 // changed; the online setting as a whole, read just now.
                 if (onlineChanged || copyrightsChanged || licenseChanged
-                    || dependencies !== undefined || checkChanged) {
+                    || dependencies !== undefined || checkChanged
+                    || driftChanged) {
                     const api = await this.host.msmApi();
                     const onlineAlter = onlineChanged ? await group.step({
                         doing: "Reading the online ALTER TABLE setting",
@@ -1040,6 +1049,10 @@ export class MsmCommands {
                             ? {} : { schemaDependencies: dependencies }),
                         ...(checkChanged
                             ? { checkReferences: values.checkReferences }
+                            : {}),
+                        // Off removes it: msm's default.
+                        ...(driftChanged
+                            ? { checkDrift: values.checkDrift ? true : null }
                             : {}),
                     };
                     await group.step({

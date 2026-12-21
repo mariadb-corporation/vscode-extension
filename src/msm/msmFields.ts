@@ -185,6 +185,8 @@ export interface IMsmEditValues extends IMsmListValues {
     dependencies: IMsmDependencyValues[];
     /** Whether Deploy Schema checks the referenced schemas by default. */
     checkReferences: boolean;
+    /** Whether Deploy Schema checks an upgrade for drift by default. */
+    checkDrift: boolean;
 }
 
 /**
@@ -953,6 +955,7 @@ export const editDefaults = (
             return { ...dependency };
         }),
         checkReferences: project.checkReferences,
+        checkDrift: project.checkDrift,
     };
 };
 

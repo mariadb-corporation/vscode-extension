@@ -468,6 +468,12 @@ export interface IMsmProjectSettings {
     schemaDependencies?: MsmSchemaDependency[];
     /** Whether msm.deploy_schema checks the referenced schemas by default. */
     checkReferences?: boolean;
+    /**
+     * Whether msm.deploy_schema checks an upgrade for drift by default;
+     * null removes the setting (off, msm's default). A shell before
+     * `check_drift` refuses it as an unknown setting.
+     */
+    checkDrift?: boolean | null;
 }
 
 /**

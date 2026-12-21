@@ -831,9 +831,32 @@ describe("Edit MSM Project", () => {
                 color: "red", mcpAccess: true, onlineAlter: textsOf({}),
                 copyrights: PROJECT.copyrights,
                 license: "MIT", customLicense: CUSTOM_LICENSE_START,
-                dependencies: [], checkReferences: false,
+                dependencies: [], checkReferences: false, checkDrift: false,
             },
         }]);
+    });
+
+    it("offers the checkDrift setting on the Project tab only where the "
+        + "shell knows it", async () => {
+        await open({
+            kind: "edit", title: "Edit MSM Project - shop", project: PROJECT,
+            values: editDefaults(PROJECT, LIST_DEFAULTS), folders: [],
+        });
+        expect(input("checkDrift")).toBeNull();
+
+        await open({
+            kind: "edit", title: "Edit MSM Project - shop", project: PROJECT,
+            values: editDefaults(PROJECT, LIST_DEFAULTS), folders: [],
+            checksDrift: true,
+        });
+        expect(host.textContent).toContain(
+            "Check for Drift Before an Upgrade");
+        expect(input("checkDrift").checked).toBe(false);
+        await change("checkDrift", true);
+        await click("Update");
+
+        expect(submitted().at(-1)).toEqual({ type: "submit",
+            values: expect.objectContaining({ checkDrift: true }) as unknown });
     });
 
     it("links a project and keeps a stored reference on the Referenced "
