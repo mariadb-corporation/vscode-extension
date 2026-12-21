@@ -585,7 +585,7 @@ describe("ConnectionsModel.getChildren", () => {
     });
 
     it("gives a schema one folder per object type, and no Diagrams folder "
-        + "where it has no msm_schema_diagrams view",
+        + "where it has no msm_metadata view",
         async () => {
             const { api, manager, model } = createModel(undefined, false,
                 undefined, diagramService());
@@ -834,9 +834,10 @@ describe("ConnectionsModel: a schema's diagrams", () => {
     const folder: IDiagramsNode = { kind: "diagrams", uri, schema: "world" };
     const withView = {
         [hasDiagramsSql("world")]: {
-            result_sets: [{ columns: ["1"], rows: [{ 1: 1 }] }],
+            result_sets: [{ columns: ["TABLE_NAME"],
+                rows: [{ TABLE_NAME: "msm_metadata" }] }],
         },
-        [listDiagramsSql("world")]: {
+        [listDiagramsSql("world", "msm_metadata")]: {
             result_sets: [{
                 columns: ["name"],
                 rows: [{ name: "MRS" }, { name: "MRS Status" }],
@@ -902,6 +903,28 @@ describe("ConnectionsModel: a schema's diagrams", () => {
         ]);
     });
 
+    it("lists them out of msm's old view where the schema has only that",
+        async () => {
+            const { api, manager, model } = createModel(undefined, false, {
+                [hasDiagramsSql("world")]: {
+                    result_sets: [{ columns: ["TABLE_NAME"],
+                        rows: [{ TABLE_NAME: "msm_schema_diagrams" }] }],
+                },
+                [listDiagramsSql("world", "msm_schema_diagrams")]: {
+                    result_sets: [{ columns: ["name"], rows: [{ name: "MRS" }] }],
+                },
+            }, diagramService());
+            await manager.connect(uri, UI_BACKEND_SESSION);
+
+            expect((await model.getChildren(schema))[0]).toEqual(folder);
+            await expect(model.getChildren(folder)).resolves.toEqual([
+                { kind: "diagram", uri, schema: "world", name: "MRS" },
+            ]);
+            expect(api.statements.at(-1)?.sql).toBe(
+                "SELECT `name` FROM `world`.`msm_schema_diagrams` "
+                + "WHERE `format` LIKE '%diagram%'");
+        });
+
     it("lists them on the Diagram session, put in the Actions", async () => {
         const rows: IActionRow[] = [];
         const { api, manager, model } = createModel(undefined, false,
@@ -912,17 +935,23 @@ describe("ConnectionsModel: a schema's diagrams", () => {
 
         expect(diagrams).toHaveLength(2);
         expect(manager.connectionIdFor(uri, DIAGRAM_SESSION)).toBeDefined();
-        expect(api.statements.at(-1)?.sql).toBe(listDiagramsSql("world"));
+        expect(api.statements.at(-1)?.sql).toBe(listDiagramsSql("world", "msm_metadata"));
         // The spinner while it runs, then what it read, both on the
-        // Diagram session with the statement beside them.
+        // Diagram session with the look for the view and the listing
+        // under it.
         expect(rows.map((row) => { return row.kind; }))
             .toEqual(["pending", "info"]);
         expect(rows[1]).toMatchObject({
             connection: uri,
             connectionLabel: DIAGRAM_SESSION,
-            statement: listDiagramsSql("world"),
             message: "Listed 2 diagrams of world",
         });
+        expect(rows[1].children?.map((row) => {
+            return [row.statement, row.message];
+        })).toEqual([
+            [hasDiagramsSql("world"), "Found world.msm_metadata"],
+            [listDiagramsSql("world", "msm_metadata"), "Listed 2 diagrams of world"],
+        ]);
         expect(rows[0].id).toBe(rows[1].id);
     });
 });

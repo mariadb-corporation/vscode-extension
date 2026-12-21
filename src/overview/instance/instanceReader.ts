@@ -15,7 +15,7 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { escapeString } from "../../sql/queryBuilder.js";
+import { escapeString, stringList } from "../../sql/queryBuilder.js";
 import type { IOverviewConnectionRef } from "../overviewProtocol.js";
 import type { IBatchRequest } from "./instanceCatalog.js";
 import {
@@ -89,34 +89,24 @@ export type RowsQuery = (
 ) => Promise<Array<Record<string, unknown>>>;
 
 /**
- * @param names Variables' names.
- *
- * @returns Them as a list of SQL strings.
- */
-const nameList = (names: readonly string[]): string => {
-    return names.map((name) => { return `'${escapeString(name)}'`; })
-        .join(", ");
-};
-
-/**
  * The header's variables, status and plugins in one round trip, named as
  * `SHOW VARIABLES` names its columns; a plugin's name carries
  * `PLUGIN_PREFIX`, its value is its status.
  */
 export const INFO_SQL = "SELECT VARIABLE_NAME AS Variable_name, "
     + "VARIABLE_VALUE AS Value FROM information_schema.GLOBAL_VARIABLES "
-    + `WHERE VARIABLE_NAME IN (${nameList(INFO_VARIABLES)}) UNION ALL `
+    + `WHERE VARIABLE_NAME IN (${stringList(INFO_VARIABLES)}) UNION ALL `
     + "SELECT VARIABLE_NAME, VARIABLE_VALUE FROM "
     + "information_schema.GLOBAL_STATUS "
-    + `WHERE VARIABLE_NAME IN (${nameList(INFO_STATUS)}) UNION ALL `
+    + `WHERE VARIABLE_NAME IN (${stringList(INFO_STATUS)}) UNION ALL `
     + `SELECT CONCAT('${PLUGIN_PREFIX}', PLUGIN_NAME), PLUGIN_STATUS FROM `
     + "information_schema.PLUGINS "
-    + `WHERE PLUGIN_NAME IN (${nameList(INFO_PLUGINS)})`;
+    + `WHERE PLUGIN_NAME IN (${stringList(INFO_PLUGINS)})`;
 
 /** The live cards' status variables, named as `INFO_SQL` names them. */
 export const STATUS_SQL = "SELECT VARIABLE_NAME AS Variable_name, "
     + "VARIABLE_VALUE AS Value FROM information_schema.GLOBAL_STATUS "
-    + `WHERE VARIABLE_NAME IN (${nameList(STATUS_VARIABLES)})`;
+    + `WHERE VARIABLE_NAME IN (${stringList(STATUS_VARIABLES)})`;
 
 /**
  * How a role is told from a user: MariaDB's `is_role` column; MySQL has

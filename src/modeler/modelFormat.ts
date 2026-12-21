@@ -17,7 +17,7 @@
 
 /**
  * A schema's diagrams, as msm keeps them in MSM Section 160 of a schema
- * project: one document per row of the `msm_schema_diagrams` view - the
+ * project: one document per row of the `msm_metadata` view - the
  * schema snapshot (`msm-schema/1`: the objects the CREATE statements
  * define, as the MariaDB SQL language server's outline writes them) and one
  * document per EER diagram (`msm-diagram/1`: layers, figures and
@@ -452,7 +452,7 @@ export const isSectionOption = (id: string): id is SectionOption => {
 /**
  * A schema model as the viewer shows it: the snapshot's objects and the
  * schema's diagrams, put together from the rows of its
- * `msm_schema_diagrams` view (see `assembleSchemaModel`).
+ * `msm_metadata` view (see `assembleSchemaModel`).
  */
 export interface ISchemaModel {
     schema: string;
@@ -882,7 +882,7 @@ export interface IDiagramDocument extends IModelDiagram {
     connectionNotation?: string;
 }
 
-/** A row of a schema's `msm_schema_diagrams` view. */
+/** A row of a schema's `msm_metadata` view. */
 export interface IDiagramRow {
     name: string;
     format: string;
@@ -896,8 +896,21 @@ export interface IDiagramRow {
     hash?: string;
 }
 
-/** The view a schema's diagrams are kept in. */
-export const DIAGRAMS_VIEW = "msm_schema_diagrams";
+/**
+ * The view msm keeps a schema's catalog and diagrams in: its Section 160
+ * creates it.
+ */
+export const DIAGRAMS_VIEW = "msm_metadata";
+
+/**
+ * The view's name before msm renamed it: what released version files of
+ * older projects still create, and a project's development script until
+ * msm writes its Section 160 again.
+ */
+export const LEGACY_DIAGRAMS_VIEW = "msm_schema_diagrams";
+
+/** Both names of the view, the one read where a schema has both first. */
+export const DIAGRAMS_VIEWS = [DIAGRAMS_VIEW, LEGACY_DIAGRAMS_VIEW] as const;
 
 /** How high a figure or a layer can be raised, in page units. */
 export const MAX_ELEVATION = 240;
@@ -1020,7 +1033,7 @@ export const documentOf = (row: IDiagramRow): Record<string, unknown> => {
 };
 
 /**
- * @param rows The rows of a `msm_schema_diagrams` view, as msm answers
+ * @param rows The rows of a `msm_metadata` view, as msm answers
  *             for a project.
  *
  * @returns Its schema snapshot (`msm-schema/1`), where it has one: never a
@@ -1040,7 +1053,7 @@ export const schemaDefinitionOf = (
 };
 
 /**
- * @param rows The rows of a `msm_schema_diagrams` view.
+ * @param rows The rows of a `msm_metadata` view.
  * @param name A diagram's name.
  *
  * @returns The diagram's document (`msm-diagram/1`), where the rows have
@@ -1060,12 +1073,13 @@ export const diagramDocumentOf = (
 };
 
 /**
- * Puts a schema model together out of the rows of its `msm_schema_diagrams`
- * view: its schema's objects - the snapshot (`msm-schema/1`) of an msm
- * project, or the catalog (`msm-catalog/1`) of a deployed server, the
- * snapshot where both are there - and every diagram (`msm-diagram/1`) in
- * the order the view has them. Rows of another format
- * are skipped, so the view can grow. A figure msm has not placed yet (no
+ * Puts a schema model together out of the rows of its `msm_metadata` view
+ * (`msm_schema_diagrams` before msm renamed it): its schema's objects - the
+ * snapshot (`msm-schema/1`) of an msm project, or the catalog
+ * (`msm-catalog/1`) of a deployed server, the snapshot where both are there
+ * - and every diagram (`msm-diagram/1`) in the order the view has them.
+ * Rows of another format (a deployed server's `msm-deployment/1`, say) are
+ * skipped, so the view can grow. A figure msm has not placed yet (no
  * `left` / `top`, which `msm.edit_schema_diagram`'s `layout` fills) is
  * shown at the corner of its layer or the diagram.
  *
@@ -1089,7 +1103,7 @@ export const assembleSchemaModel = (
         ? rows.find((entry) => { return entry.format === CATALOG_FORMAT; })
         : undefined);
     if (row === undefined) {
-        throw new Error(`The ${DIAGRAMS_VIEW} view has no schema snapshot `
+        throw new Error("The view has no schema snapshot "
             + `(${catalog
                 ? `${SCHEMA_DEFINITION_FORMAT} or ${CATALOG_FORMAT}`
                 : SCHEMA_DEFINITION_FORMAT}).`);
@@ -1121,8 +1135,7 @@ export const assembleSchemaModel = (
         }
     }
     if (diagrams.length === 0) {
-        throw new Error(`The ${DIAGRAMS_VIEW} view has no diagram `
-            + `(${DIAGRAM_FORMAT}).`);
+        throw new Error(`The view has no diagram (${DIAGRAM_FORMAT}).`);
     }
     const referenced = referencedSchemasOf(definition);
 

@@ -15,29 +15,42 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { rowsOf, type IStatementResult } from "../mcp/types.js";
-import { escapeString, quoteIdentifier } from "../sql/queryBuilder.js";
-import { DIAGRAMS_VIEW, type IDiagramRow } from "./modelFormat.js";
+import { fieldOf, rowsOf, type IStatementResult } from "../mcp/types.js";
+import {
+    escapeString,
+    quoteIdentifier,
+    stringList,
+} from "../sql/queryBuilder.js";
+import { DIAGRAMS_VIEWS, type IDiagramRow } from "./modelFormat.js";
 
 /**
- * The statements that read a schema's diagrams out of its
- * `msm_schema_diagrams` view, and what their results mean. Pure, so both
- * the Connections tree and the diagram viewer use them and tests can check
- * them without a server.
+ * The statements that read a schema's diagrams out of its `msm_metadata`
+ * view - `msm_schema_diagrams` before msm renamed it - and what their
+ * results mean. Pure, so both the Connections tree and the diagram viewer
+ * use them and tests can check them without a server.
  */
 
+/** A schema's view's rows, and which of its names the view had. */
+export interface IDiagramViewRows {
+    view: string;
+    rows: IDiagramRow[];
+}
+
 /**
- * Whether a schema has the view: asked when the schema is expanded, so it
- * is one look into the data dictionary rather than a listing of all views.
+ * Which names of the view a schema has: asked when the schema is expanded,
+ * and before its diagrams are read, so it is one look into the data
+ * dictionary rather than a listing of all views.
  *
  * @param schema The schema.
  *
- * @returns The statement; it returns a row where the view is there.
+ * @returns The statement; it returns a row (`TABLE_NAME`) for each name
+ *          the schema has a view of.
  */
 export const hasDiagramsSql = (schema: string): string => {
-    return "SELECT 1 FROM information_schema.TABLES "
+    return "SELECT TABLE_NAME FROM information_schema.TABLES "
         + `WHERE TABLE_SCHEMA = '${escapeString(schema)}' `
-        + `AND TABLE_NAME = '${DIAGRAMS_VIEW}' AND TABLE_TYPE = 'VIEW'`;
+        + `AND TABLE_NAME IN (${stringList(DIAGRAMS_VIEWS)}) `
+        + "AND TABLE_TYPE = 'VIEW'";
 };
 
 /**
@@ -45,12 +58,13 @@ export const hasDiagramsSql = (schema: string): string => {
  * definition's row is left out by its format.
  *
  * @param schema The schema.
+ * @param view The name of its view, as `diagramsViewOf` tells it.
  *
  * @returns The statement.
  */
-export const listDiagramsSql = (schema: string): string => {
+export const listDiagramsSql = (schema: string, view: string): string => {
     return `SELECT \`name\` FROM ${quoteIdentifier(schema)}.`
-        + `${quoteIdentifier(DIAGRAMS_VIEW)} WHERE \`format\` LIKE '%diagram%'`;
+        + `${quoteIdentifier(view)} WHERE \`format\` LIKE '%diagram%'`;
 };
 
 /**
@@ -58,21 +72,37 @@ export const listDiagramsSql = (schema: string): string => {
  * diagram.
  *
  * @param schema The schema.
+ * @param view The name of its view, as `diagramsViewOf` tells it.
  *
  * @returns The statement.
  */
-export const readDiagramsSql = (schema: string): string => {
+export const readDiagramsSql = (schema: string, view: string): string => {
     return `SELECT \`name\`, \`format\`, \`document\` FROM `
-        + `${quoteIdentifier(schema)}.${quoteIdentifier(DIAGRAMS_VIEW)}`;
+        + `${quoteIdentifier(schema)}.${quoteIdentifier(view)}`;
 };
 
 /**
  * @param result The result of `hasDiagramsSql`.
  *
- * @returns Whether the schema has the view.
+ * @returns The name of the schema's view to read: `msm_metadata` where the
+ *          schema has both (a development sandbox can, for a while), else
+ *          the one it has; nothing where it has neither.
+ */
+export const diagramsViewOf = (result: IStatementResult): string | undefined => {
+    const names = new Set(rowsOf(result).map((row) => {
+        return fieldOf(row, "TABLE_NAME");
+    }));
+
+    return DIAGRAMS_VIEWS.find((name) => { return names.has(name); });
+};
+
+/**
+ * @param result The result of `hasDiagramsSql`.
+ *
+ * @returns Whether the schema has the view, by either name.
  */
 export const hasDiagrams = (result: IStatementResult): boolean => {
-    return rowsOf(result).length > 0;
+    return diagramsViewOf(result) !== undefined;
 };
 
 /**

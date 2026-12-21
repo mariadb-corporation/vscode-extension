@@ -42,6 +42,7 @@ import { dropInSchemaSql } from "../sql/objectStatements.js";
 import { ActionGroup, type ActionPutter } from "../restd/actionGroup.js";
 import { counted, errorText } from "../text.js";
 import type { DiagramDrafts } from "./diagramDrafts.js";
+import type { IDiagramViewRows } from "./diagramQueries.js";
 import {
     pagesText,
     setDiagramEdit,
@@ -65,9 +66,9 @@ import type { ModelerTarget, SaveState } from "./modelerProtocol.js";
 
 /**
  * Where a viewer's model comes from, and where its changes go: a live
- * schema's `msm_schema_diagrams` view (read only: msm writes it), or an
- * MSM project through the msm tools, which saves the diagrams and makes
- * schema edits in the project's SQL.
+ * schema's `msm_metadata` view (`msm_schema_diagrams` before msm renamed
+ * it; read only: msm writes it), or an MSM project through the msm tools,
+ * which saves the diagrams and makes schema edits in the project's SQL.
  */
 
 /** What a schema edit came to. */
@@ -235,7 +236,7 @@ export class ConnectionModelSource implements IModelSource {
     public constructor(
         private readonly connection: string,
         private readonly schema: string,
-        private readonly readRows: () => Promise<IDiagramRow[]>,
+        private readonly readRows: () => Promise<IDiagramViewRows>,
     ) { }
 
     public get key(): string {
@@ -256,9 +257,11 @@ export class ConnectionModelSource implements IModelSource {
     }
 
     public async read(): Promise<{ model: ISchemaModel; source: string }> {
+        const { view, rows } = await this.readRows();
+
         return {
-            model: assembleSchemaModel(await this.readRows(), true),
-            source: `${this.schema}.msm_schema_diagrams`,
+            model: assembleSchemaModel(rows, true),
+            source: `${this.schema}.${view}`,
         };
     }
 }

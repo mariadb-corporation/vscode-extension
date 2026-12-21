@@ -34,7 +34,7 @@ The tree is:
 ```text
 dba@localhost:3310/world      connection (icon by scheme; "default" if default)
 └── world                     schema
-    ├── Diagrams              where it has an msm_schema_diagrams view
+    ├── Diagrams              where it has an msm_metadata view
     │   └── MRS               diagram: opens the diagram viewer
     ├── Tables                object group, one per supported type
     │   └── city              object
@@ -74,10 +74,12 @@ dba@localhost:3310/world      connection (icon by scheme; "default" if default)
   (see [object-scripts.md](object-scripts.md)).
 - A schema lists all seven object folders without querying for them; the
   query happens when a folder is opened. Its one query is the look for an
-  `msm_schema_diagrams` view (`hasDiagramsSql`, UI Backend session; a
-  failure means no folder), which puts a **Diagrams** folder first where
-  the view is. Its diagrams are listed on the "Diagram"
-  session, put in the Actions; see [modeler.md](modeler.md).
+  `msm_metadata` view, or msm's older name `msm_schema_diagrams`
+  (`hasDiagramsSql`, UI Backend session; a failure means no folder), which
+  puts a **Diagrams** folder first where either is. Its diagrams are
+  listed on the "Diagram" session, put in the Actions, after the same look
+  tells which name to read (`diagramsViewOf`: `msm_metadata` where a
+  schema has both); see [modeler-sources.md](modeler-sources.md).
 - **A connection row is labelled `connectionLabel(uri)`**: the URI without
   its scheme and without its `?options`, so `user@host:port/schema`. The
   scheme is shown by the icon instead - `connectionMariaDB`,

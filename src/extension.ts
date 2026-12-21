@@ -644,7 +644,7 @@ export const activate = (
      * @param uri A connection.
      * @param schema A schema of it.
      *
-     * @returns Its diagrams, read from its `msm_schema_diagrams` view on
+     * @returns Its diagrams, read from its `msm_metadata` view on
      *          the Diagram session: shown, never saved, as msm writes the
      *          view.
      */
@@ -657,7 +657,7 @@ export const activate = (
     /**
      * Opens a schema's diagram in the viewer - in the schema's viewer
      * where one is up - which reads every document of the schema's
-     * `msm_schema_diagrams` view and shows the diagram asked for.
+     * `msm_metadata` view and shows the diagram asked for.
      *
      * @param node The diagram's row.
      */

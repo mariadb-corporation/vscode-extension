@@ -218,6 +218,14 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   offers Compare With... and Clear Diff too, inline and in its menu;
   Clear Diff there clears all its schemas' diffs.
 
+### Changed
+
+- **Diagrams on a server are read from msm's renamed view.** msm now
+  names the view its Section 160 creates `msm_metadata` (it was
+  `msm_schema_diagrams`). The Connections view's Diagrams folder and
+  the diagram viewer read either name, `msm_metadata` where a schema has
+  both, so schemas deployed from older releases keep their diagrams.
+
 ## [26.12.2] - 2026-12-15
 
 ### Added

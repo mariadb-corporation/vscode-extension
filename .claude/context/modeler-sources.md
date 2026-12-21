@@ -4,8 +4,13 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md); the viewer as a
 whole is [modeler.md](modeler.md).
 
 
-- **MSM Section 160, the `msm_schema_diagrams` VIEW** (`name`, `format`,
-  `document`), which msm writes (mariadb-shell-plugins
+- **MSM Section 160, the `msm_metadata` VIEW** (`name`, `format`,
+  `document`; msm's older name for it is `msm_schema_diagrams`, which
+  released version files of older projects, and a development script until
+  msm writes its Section 160 again, still create, so a live schema is read
+  by either, `msm_metadata` where it has both (a sandbox can, for a while):
+  `DIAGRAMS_VIEWS`, `diagramsViewOf`; keep the fallback, old releases are
+  never rewritten), which msm writes (mariadb-shell-plugins
   `msm_plugin/lib/diagrams.py` is the format; its PROJECT_CONTEXT "Schema
   diagrams (Section 160)" the rules): one row `schema_definition` in
   `msm-schema/1`, the snapshot of the objects the CREATE statements define
@@ -34,7 +39,9 @@ whole is [modeler.md](modeler.md).
   `ProjectModelSource`) read msm's answers and send `source_hash` back as
   an edit base, which a deployed server's catalog never is. `listDiagramsSql`'s
   `LIKE '%diagram%'` excludes both. A diagram
-  is named by its row, other formats are skipped, a figure without `left`
+  is named by its row, other formats are skipped (a deployed server's
+  `msm-deployment/1` fingerprint row, say; a new format must not contain
+  "diagram", or the tree lists it), a figure without `left`
   / `top` (not placed by `msm.edit_schema_diagram`'s `layout` yet) sits at the
   corner. The `mwb-*` formats never shipped and are gone: no
   compatibility. The MRS metadata schema's project in the mariadb-shell
@@ -50,8 +57,8 @@ whole is [modeler.md](modeler.md).
   `ProjectModelSource`, an MSM project through the msm tools (below). A
   panel is one per source (`key`), titled "diagram (schema)".
 - **The Connections view.** Expanding a schema looks for the view
-  (`hasDiagramsSql`: one `information_schema.TABLES` lookup, on the UI
-  Backend session; a failure just means no folder) and, where it is there,
+  (`hasDiagramsSql`: one `information_schema.TABLES` lookup of both names,
+  on the UI Backend session; a failure just means no folder) and, where it is there,
   puts a **Diagrams** folder first, before the object groups
   (`IDiagramsNode`, `mariadbDiagrams`). Expanding it lists
   `SELECT name ... WHERE format LIKE '%diagram%'` (`IDiagramNode`,
@@ -61,10 +68,17 @@ whole is [modeler.md](modeler.md).
   opens).
 - **The Diagram session.** Listing a schema's diagrams and reading them
   run on a session of their own, "Diagram" (`DiagramService`,
-  `src/modeler/diagramService.ts`), and every such query is a row in the
+  `src/modeler/diagramService.ts`), and each is one row in the
   connection's Actions: the spinner while it runs, then what it read or
-  its error, the statement beside it, "Diagram" in the Conn column (the
-  user's wish: "log the queries in the Action tab, as Diagram").
+  its error, "Diagram" in the Conn column (the user's wish: "log the
+  queries in the Action tab, as Diagram"). Each first looks up which name
+  the schema's view has (`#viewOf`, `hasDiagramsSql`), then lists or reads
+  that view (`listDiagramsSql` / `readDiagramsSql` take the view's name),
+  both statements under the row; a schema with neither view is an error.
+  The name is looked up on every read, never cached or carried on the
+  tree's node: an upgrade deployment drops the old VIEW at any time.
+  `readDiagrams` returns `{ view, rows }`, so the viewer's source label
+  names the view read.
 - **The viewer** is one panel per source
   (`ModelerPanel.show(extensionUri, source, diagram, host)`), titled
   "diagram (schema)" (escaped in the page's `<title>` by

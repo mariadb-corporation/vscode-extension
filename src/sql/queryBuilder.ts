@@ -82,6 +82,17 @@ export const escapeString = (value: string): string => {
 };
 
 /**
+ * @param values Strings.
+ *
+ * @returns Them as a comma-separated list of SQL string literals, for an
+ *          `IN (...)`.
+ */
+export const stringList = (values: readonly string[]): string => {
+    return values.map((value) => { return `'${escapeString(value)}'`; })
+        .join(", ");
+};
+
+/**
  * Builds the INSERT, UPDATE and DELETE statements that write an edited
  * result set back to its table.
  *
