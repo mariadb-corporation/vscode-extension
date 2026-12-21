@@ -1209,6 +1209,15 @@ export const MsmDialog = (): preact.JSX.Element => {
                                 + "deployed version once it is deployed, and "
                                 + "warn where they differ. The deployment "
                                 + "stands either way.") : null}
+                            {load.checksDrift === true ? box("checkDrift",
+                                "Check for Drift First",
+                                "Before an upgrade, refuse it where the "
+                                + "schema on the server was changed since "
+                                + "its version was deployed, or that "
+                                + "version's release file since. A first "
+                                + "deployment is not checked. Needs the "
+                                + "MariaDB SQL language server. Starts as the "
+                                + "project's checkDrift setting.") : null}
                         </div>
                         {deploy.backup ? (
                             <div class="wide">

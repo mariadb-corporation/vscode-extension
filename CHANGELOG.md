@@ -8,6 +8,16 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- **Deploy Schema can check for drift before an upgrade.** Tick
+  **Check for Drift First** and the upgrade is refused, before anything
+  is backed up or run, where the schema on the server was changed since
+  its version was deployed, or that release's file since. The message
+  names the objects that differ; untick the box to deploy all the same.
+  The box starts as the project's `checkDrift` setting. A first
+  deployment is not checked. Needs a MariaDB Shell whose
+  `msm.deploy_schema` takes `check_drift`, and the MariaDB SQL language
+  server; with an older shell the box is not offered.
+
 - **Deploy Schema verifies the deployment.** Once a version is
   deployed, the schema on the server is compared with it, and the
   dialog's result says whether they match. Where they differ, a warning

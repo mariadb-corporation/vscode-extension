@@ -153,6 +153,11 @@ interface ISetUp {
     deployed?: Partial<IMsmDeployResult>;
     /** Whether msm.deploy_schema takes `verify`; not recorded as a call. */
     canVerify?: boolean;
+    /**
+     * Whether msm.deploy_schema takes `check_drift`; not recorded as a
+     * call.
+     */
+    canCheckDrift?: boolean;
 }
 
 /** A schema on a server, as msm.list_live_schema_objects lists it. */
@@ -221,6 +226,9 @@ const setUp = (options: ISetUp = {}): IRecorded => {
             ...options.deployed }),
         canVerifyDeployment: () => {
             return Promise.resolve(options.canVerify ?? true);
+        },
+        canCheckDrift: () => {
+            return Promise.resolve(options.canCheckDrift ?? false);
         },
         listProjects: answer("listProjects", options.listed ?? [LISTED]),
         addProject: answer("addProject", LISTED),
@@ -911,6 +919,7 @@ describe("MSM Project Information", () => {
             unreleasedDeploymentScripts: [],
             schemaDevelopmentFilePath: `${PROJECT}/development/sakila_next.sql`,
             checkReferences: false,
+            checkDrift: false,
             dependencies: [],
         });
     });
@@ -1247,6 +1256,39 @@ describe("Deploy Schema", () => {
         expect(await deployed(true, false))
             .toEqual({ ...base, verify: false });
         // A shell before the option: not offered, and deployed as it was.
+        expect(await deployed(false, true)).toEqual(base);
+    });
+
+    it("offers Check for Drift First where the shell checks, as the "
+        + "project's setting, sent as the references check is", async () => {
+        const deployed = async (canCheckDrift: boolean, setting: boolean,
+            ticked?: boolean): Promise<unknown> => {
+            const recorded = setUp({ canCheckDrift,
+                info: { checkDrift: setting } });
+            await run(MSM_COMMANDS.deploy, folder(PROJECT));
+            const load = await loaded();
+            expect(load.checksDrift).toBe(canCheckDrift);
+            expect((load.values as IMsmDeployValues).checkDrift)
+                .toBe(canCheckDrift && setting);
+            await receive({ type: "submit", values: {
+                ...(load.values as IMsmDeployValues),
+                ...(ticked === undefined ? {} : { checkDrift: ticked }),
+            } });
+
+            return recorded.calls.at(-1)?.args[0];
+        };
+        const base = { projectPath: PROJECT, connectionId: `id-of-${SERVER}`,
+            version: "0.9.0", backup: true };
+
+        expect(await deployed(true, false)).toEqual(base);
+        expect(await deployed(true, false, true))
+            .toEqual({ ...base, checkDrift: true });
+        expect(await deployed(true, true))
+            .toEqual({ ...base, checkDrift: true });
+        expect(await deployed(true, true, false))
+            .toEqual({ ...base, checkDrift: false });
+        // Not offered (a shell before the option, or one whose listing
+        // could not be read): never ticked, and the setting left to msm.
         expect(await deployed(false, true)).toEqual(base);
     });
 

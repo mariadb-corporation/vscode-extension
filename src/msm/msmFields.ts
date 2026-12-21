@@ -101,6 +101,8 @@ export interface IMsmProjectContext {
     schemaDevelopmentFilePath: string;
     /** The project's `checkReferences` setting: false where it has none. */
     checkReferences: boolean;
+    /** The project's `checkDrift` setting: false where it has none. */
+    checkDrift: boolean;
     /** The schemas it references (`schemaDependencies`), in order. */
     dependencies: IMsmDependencyValues[];
 }
@@ -231,6 +233,11 @@ export interface IMsmDeployValues {
      * it is deployed; ticked to start with.
      */
     verify: boolean;
+    /**
+     * Whether an upgrade is refused where the schema drifted from the
+     * version the server is on; the project's setting to start with.
+     */
+    checkDrift: boolean;
 }
 
 /** The values of each dialog, by its kind. */
@@ -1207,15 +1214,23 @@ export const deploymentScriptProblem = (
 /**
  * @param project The project.
  * @param connections The connections it can be deployed onto.
- * @param preferred The connection to start on where it is listed: the
- *                  default connection.
+ * @param options What else it starts from.
+ * @param options.preferred The connection to start on where it is listed:
+ *                          the default connection.
+ * @param options.checksDrift Whether the shell's deploy takes
+ *                            `check_drift`: the box starts as the project's
+ *                            setting only where it is offered, unticked
+ *                            where the shell cannot check.
  *
  * @returns What Deploy Schema starts with: the newest deployment script.
  */
 export const deployDefaults = (
     project: IMsmProjectContext,
     connections: ReadonlyArray<{ uri: string }>,
-    preferred?: string,
+    { preferred, checksDrift = false }: {
+        preferred?: string;
+        checksDrift?: boolean;
+    } = {},
 ): IMsmDeployValues => {
     const listed = connections.some((choice) => {
         return choice.uri === preferred;
@@ -1229,6 +1244,7 @@ export const deployDefaults = (
         backupDirectory: "",
         checkReferences: project.checkReferences,
         verify: true,
+        checkDrift: checksDrift && project.checkDrift,
     };
 };
 

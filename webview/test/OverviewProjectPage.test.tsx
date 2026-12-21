@@ -66,6 +66,7 @@ const PROJECT: IMsmProjectContext = {
     schemaDevelopmentFilePath:
         "/work/shop.msm.project/development/shop_next.sql",
     checkReferences: false,
+    checkDrift: false,
     dependencies: [],
 };
 
