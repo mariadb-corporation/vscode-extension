@@ -79,7 +79,7 @@ dba@localhost:3310/world      connection (icon by scheme; "default" if default)
   puts a **Diagrams** folder first where either is. Its diagrams are
   listed on the "Diagram" session, put in the Actions, after the same look
   tells which name to read (`diagramsViewOf`: `msm_metadata` where a
-  schema has both); see [modeler.md](modeler.md).
+  schema has both); see [modeler-sources.md](modeler-sources.md).
 - **A connection row is labelled `connectionLabel(uri)`**: the URI without
   its scheme and without its `?options`, so `user@host:port/schema`. The
   scheme is shown by the icon instead - `connectionMariaDB`,
