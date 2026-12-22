@@ -672,7 +672,7 @@ describe("ExecutionService.execute", () => {
         const api = createFakeApi();
         api.executeScript = () => {
             return Promise.reject(new Error(
-                "MySQL Error (1146): Table 'nope.nope' doesn't exist"));
+                "(1146) Table 'nope.nope' doesn't exist"));
         };
 
         const report = await new ExecutionService(api)
@@ -693,7 +693,7 @@ describe("ExecutionService.execute", () => {
         expect(runOf(report)).toMatchObject({
             role: "run",
             kind: "error",
-            summary: "Execution failed: MySQL Error (1146): Table "
+            summary: "Execution failed: (1146) Table "
                 + "'nope.nope' doesn't exist",
             jumpToRowId: failure?.id,
         });

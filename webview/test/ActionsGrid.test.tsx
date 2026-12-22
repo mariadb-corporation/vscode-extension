@@ -274,7 +274,7 @@ describe("formatMessageCell", () => {
     it("leaves an error to wrap instead of hiding it behind a popup", () => {
         const rendered = formatMessageCell(cell(row({
             kind: "error",
-            message: "MySQL Error (1064): You have an error in your syntax",
+            message: "(1064) You have an error in your syntax",
         })), new Set(), onCopy);
         const content = rendered.querySelector<HTMLElement>(
             ".actionMessageContent");

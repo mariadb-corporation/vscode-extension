@@ -340,17 +340,20 @@ describe("The live status", () => {
     };
 
     it("tells a missing privilege from a server not reached", () => {
+        expect(isPrivilegeError("(1227) Access denied; you need (at least "
+            + "one of) the PROCESS privilege(s) for this operation"))
+            .toBe(true);
+        expect(isPrivilegeError("(1142) SELECT command denied to user "
+            + "'mcp'@'localhost' for table `mysql`.`user`")).toBe(true);
+        expect(isPrivilegeError("(2003) Can't connect to server on "
+            + "'127.0.0.1' (111)")).toBe(false);
+        // A login refused is not reaching the server.
+        expect(isPrivilegeError("(1045) Access denied for user "
+            + "'x'@'localhost' (using password: YES)")).toBe(false);
+        // As older shells write them
         expect(isPrivilegeError("MySQL Error (1227): Access denied; you "
             + "need (at least one of) the PROCESS privilege(s) for this "
             + "operation")).toBe(true);
-        expect(isPrivilegeError("MySQL Error (1142): SELECT command denied "
-            + "to user 'mcp'@'localhost' for table `mysql`.`user`"))
-            .toBe(true);
-        expect(isPrivilegeError("MySQL Error (2003): Can't connect to "
-            + "server on '127.0.0.1' (111)")).toBe(false);
-        // A login refused is not reaching the server.
-        expect(isPrivilegeError("MySQL Error (1045): Access denied for user "
-            + "'x'@'localhost' (using password: YES)")).toBe(false);
     });
 
     it("keeps only the numbers a sample has", () => {
@@ -854,7 +857,7 @@ describe("InstancePageController", () => {
     it("stops at a missing privilege, and asks again only on a try",
         async () => {
             let reads = 0;
-            const denied = "MySQL Error (1227): Access denied; you need (at "
+            const denied = "(1227) Access denied; you need (at "
                 + "least one of) the PROCESS privilege(s) for this operation";
             const reader = readerOf(
                 () => { return Promise.resolve(bareInfo(1)); },
