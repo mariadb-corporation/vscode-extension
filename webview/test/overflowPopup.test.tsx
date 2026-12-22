@@ -106,21 +106,21 @@ describe("buildOverflowPopup", () => {
     it("shows the whole text and offers to copy it", () => {
         const copied: string[] = [];
         const popup = buildOverflowPopup({
-            text: "MySQL Error (1064): You have an error in your SQL syntax",
+            text: "(1064) You have an error in your SQL syntax",
             onCopy: (text) => {
                 copied.push(text);
             },
         });
 
         expect(popup.querySelector(".overflowPopupText")?.textContent)
-            .toBe("MySQL Error (1064): You have an error in your SQL syntax");
+            .toBe("(1064) You have an error in your SQL syntax");
 
         const copy = popup.querySelector("button");
         expect(copy?.title).toBe("Copy the full text");
         copy?.click();
 
         expect(copied).toEqual([
-            "MySQL Error (1064): You have an error in your SQL syntax",
+            "(1064) You have an error in your SQL syntax",
         ]);
     });
 

@@ -61,7 +61,7 @@ describe("textContents", () => {
                 content: [{
                     type: "text",
                     text: "Error executing tool db.execute_sql_script: "
-                        + "MySQL Error (1146): Table 'nope.nope' doesn't exist",
+                        + "(1146) Table 'nope.nope' doesn't exist",
                 }],
                 isError: true,
             });

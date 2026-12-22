@@ -426,7 +426,7 @@ describe("The Database Instance page", () => {
             await mount(PAGE);
             await send({ type: "page", key,
                 message: { type: "instanceInfo", info: INFO } });
-            const denied = "MySQL Error (1227): Access denied; you need the "
+            const denied = "(1227) Access denied; you need the "
                 + "PROCESS privilege(s) for this operation.";
             await send({ type: "page", key, message: { type: "statusDenied",
                 message: denied } });
@@ -1121,7 +1121,7 @@ describe("The Database Instance page's User Accounts section", () => {
 
     it("says where mysql.user may not be read", async () => {
         await expand();
-        const denied = "MySQL Error (1142): SELECT command denied to user "
+        const denied = "(1142) SELECT command denied to user "
             + "'app'@'%' for table 'user'";
 
         await send({ type: "page", key, message: { type: "accountsFailed",

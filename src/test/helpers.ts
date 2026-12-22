@@ -572,8 +572,8 @@ export const createFakeApi = (options: FakeApiOptions = {}): FakeApi => {
                 // The typed answer the real API turns the server's words
                 // into, which is what tells a view apart from a failure.
                 return Promise.reject(new ObjectNotFoundError(
-                    `Error executing tool db.get_object_details: Shell `
-                    + `Error: No ${objectType} '${name}' found in schema `
+                    `Error executing tool db.get_object_details: `
+                    + `No ${objectType} '${name}' found in schema `
                     + `'${schema}'. Use db.list_objects to list the `
                     + `${objectType}s of a schema.`,
                     objectType,

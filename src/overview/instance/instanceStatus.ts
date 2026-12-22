@@ -262,7 +262,7 @@ export const statusPointOf = (
  * The server's errors for a privilege the user lacks: 1044 (no access to
  * a schema), 1142 / 1143 (a table's or column's command denied), 1227
  * (`Access denied; you need ... the PROCESS privilege(s)`), as the shell
- * writes them: `MySQL Error (1227): ...`.
+ * writes them: `(1227) ...` (older shells: `MySQL Error (1227): ...`).
  */
 const PRIVILEGE_ERROR = /\((?:1044|1142|1143|1227)\)/u;
 
