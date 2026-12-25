@@ -49,6 +49,18 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   MariaDB Shell whose language server folds; an older one writes the
   release as before.
 
+- **The dialogs' SQL is coloured.** The SQL shown read only - the
+  table and schema editors' SQL Preview, the result view's Preview SQL,
+  the New <Object> form, a REST object's data mapping view and Object
+  Details - is coloured by the MariaDB SQL language server, in the
+  colour theme's colours, with brackets coloured by depth.
+
+- **Rename Schema follows the projects that link to it.** Renaming an
+  MSM project's schema also updates the development scripts of the
+  projects that reference it as a linked project. The confirmation
+  lists each of them with its file count; their open editors and
+  diagrams are saved and closed around the rename and opened again.
+
 - **Connections are typed to find them.** Deploy Schema's Connection
   and the Copy dialogs' Target Connection are boxes that filter the
   list under them as you type, so a long list of connections stays
