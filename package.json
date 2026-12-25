@@ -14,7 +14,7 @@
     "node": ">=24.15.0"
   },
   "aiPlugins": {
-    "release": "v26.12.1"
+    "release": "v26.12.2"
   },
   "categories": [
     "Other"
@@ -4339,6 +4339,18 @@
       },
       {
         "path": "skills/mariadb-schema-management-develop/SKILL.md",
+        "when": "config.mariadb.copilot.enabled"
+      },
+      {
+        "path": "skills/mariadb-schema-management-diagrams/SKILL.md",
+        "when": "config.mariadb.copilot.enabled"
+      },
+      {
+        "path": "skills/mariadb-schema-management-extension/SKILL.md",
+        "when": "config.mariadb.copilot.enabled"
+      },
+      {
+        "path": "skills/mariadb-schema-management-referenced-schemas/SKILL.md",
         "when": "config.mariadb.copilot.enabled"
       },
       {
