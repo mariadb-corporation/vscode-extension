@@ -156,13 +156,18 @@ change belongs to up to date, and this table with it.
   [`context/object-details.md`](context/object-details.md)). Edit MSM
   Project's confirmation of a changed list uses the same preview (and
   #215's warnings for a schema given another source); without it, it
-  saves unconfirmed (see [`context/msm.md`](context/msm.md)).
+  saves unconfirmed (see [`context/msm.md`](context/msm.md)). 26.12.2,
+  the floor since extension 26.12.3, is the first to ship both.
 - MSM extensions need a shell with mariadb-shell #239 (`msm=` on
   `@plugin_function`) and mariadb-shell-plugins #216; an older one lists
   none, so no Run MSM Extension... shows. Running one on a diagram needs
   mariadb-shell-plugins #221 too, and the `msmCoreExt` extensions with
   their folder fields need msm's `msm_core_extensions_plugin` (see
-  [`context/msm-extensions.md`](context/msm-extensions.md)).
+  [`context/msm-extensions.md`](context/msm-extensions.md)). 26.12.2,
+  the floor since extension 26.12.3, is the first to ship all of these,
+  and Deploy Schema's verification and drift check
+  (mariadb-shell-plugins #232, #234) and the `msm_metadata` VIEW (#233)
+  with them.
 - The result grid edits every value as text; there is no type-aware editor
   (date picker, BLOB viewer) yet. Its cell menu has Save / Load Value and
   Set Field to Null only - none of the MySQL Shell's Copy items.

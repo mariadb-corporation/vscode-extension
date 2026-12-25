@@ -6,6 +6,8 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+## [26.12.3] - 2026-12-25
+
 ### Added
 
 - **Deploy Schema can check for drift before an upgrade.** Tick
@@ -46,6 +48,18 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   nothing, and two changes of one column are the last one. Needs a
   MariaDB Shell whose language server folds; an older one writes the
   release as before.
+
+- **The dialogs' SQL is coloured.** The SQL shown read only - the
+  table and schema editors' SQL Preview, the result view's Preview SQL,
+  the New <Object> form, a REST object's data mapping view and Object
+  Details - is coloured by the MariaDB SQL language server, in the
+  colour theme's colours, with brackets coloured by depth.
+
+- **Rename Schema follows the projects that link to it.** Renaming an
+  MSM project's schema also updates the development scripts of the
+  projects that reference it as a linked project. The confirmation
+  lists each of them with its file count; their open editors and
+  diagrams are saved and closed around the rename and opened again.
 
 - **Connections are typed to find them.** Deploy Schema's Connection
   and the Copy dialogs' Target Connection are boxes that filter the
@@ -237,6 +251,24 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   `msm_schema_diagrams`). The Connections view's Diagrams folder and
   the diagram viewer read either name, `msm_metadata` where a schema has
   both, so schemas deployed from older releases keep their diagrams.
+
+- **MariaDB Shell 26.12.2 is required.** The extension asks for an
+  update of an older MariaDB Shell, and installs 26.12.2 where there is
+  none. It is the shell the features above ask for where they say
+  "Needs a MariaDB Shell": the drift check and the verification of a
+  deployment, releases that fold the table editor's Saves, column
+  moves, Diagram Setup's paper and pages, MSM extensions and the
+  preview of changes to the referenced schemas.
+
+- **Copilot's MariaDB skills come from ai-plugins v26.12.2**: 88
+  skills, three of them new, for MSM projects' schema diagrams
+  (`mariadb-schema-management-diagrams`), MSM extensions
+  (`mariadb-schema-management-extension`) and referenced schemas
+  (`mariadb-schema-management-referenced-schemas`).
+
+- **The MariaDB REST Daemon installed is mariadb-restd 26.12.2.** Set
+  Up MariaDB REST Daemon and a new sandbox with the REST Service
+  install that release where no daemon that new is found.
 
 ## [26.12.2] - 2026-12-15
 
