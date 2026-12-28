@@ -55,7 +55,6 @@ export const CONNECTION_SCHEMES = [
     "mariadb+ssh",
     "mysql",
     "mysql+ssh",
-    "mysqlx",
 ] as const;
 
 export type ConnectionScheme = (typeof CONNECTION_SCHEMES)[number];

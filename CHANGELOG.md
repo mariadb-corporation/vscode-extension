@@ -6,6 +6,12 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+### Removed
+
+- **The connection editor no longer offers `mysqlx`.** MariaDB Shell
+  has no X Protocol, and it now refuses a `mysqlx://` URI as soon as it
+  reads one, so a connection saved with that scheme could never open.
+
 ## [26.12.3] - 2026-12-25
 
 ### Added

@@ -95,7 +95,6 @@ describe("createTreeItem for a connection", () => {
                 // MySQL's schemes have no pictures of their own.
                 ["mysql", "connectionMariaDB.svg"],
                 ["mysql+ssh", "connectionMariaDBSSH.svg"],
-                ["mysqlx", "connectionMariaDB.svg"],
                 ["MySQL+SSH", "connectionMariaDBSSH.svg"],
             ]) {
                 const item = createTreeItem(
@@ -209,7 +208,6 @@ describe("createTreeItem for a connection", () => {
             ["mariadb+ssh", "connectionMariaDBSSHDefault.svg"],
             ["mysql", "connectionMariaDBDefault.svg"],
             ["mysql+ssh", "connectionMariaDBSSHDefault.svg"],
-            ["mysqlx", "connectionMariaDBDefault.svg"],
         ]) {
             const item = createTreeItem(connection({
                 uri: `${scheme}://dba@localhost:3310`,
@@ -225,7 +223,7 @@ describe("createTreeItem for a connection", () => {
 
     it("ships every icon a connection can be shown with", () => {
         const schemes = ["mariadb", "mariadb+ssh", "mysql", "mysql+ssh",
-            "mysqlx", "unknown"];
+            "unknown"];
         for (const scheme of schemes) {
             for (const isDefault of [false, true]) {
                 for (const open of [false, true]) {
