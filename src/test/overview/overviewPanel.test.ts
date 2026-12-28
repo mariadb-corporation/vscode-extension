@@ -313,7 +313,7 @@ describe("the connection icons", () => {
             join(import.meta.dirname, "..", "..", "..", "webview", "src",
                 "overviewStyles.css"), "utf8");
         const schemes = ["mariadb", "mariadb+ssh", "mysql", "mysql+ssh",
-            "mysqlx", "other"];
+            "other"];
         for (const scheme of schemes) {
             for (const isDefault of [false, true]) {
                 const icon = connectionIconFor(`${scheme}://u@h:1`, isDefault)

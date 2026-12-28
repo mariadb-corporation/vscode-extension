@@ -63,8 +63,8 @@ describe("buildConnectionUri", () => {
         expect(uriOf({ user: "my user" }))
             .toBe("mariadb://my%20user@localhost:3306");
 
-        expect(uriOf({ user: "dba", scheme: "mysqlx" }))
-            .toBe("mysqlx://dba@localhost:3306");
+        expect(uriOf({ user: "dba", scheme: "mysql" }))
+            .toBe("mysql://dba@localhost:3306");
 
         expect(uriOf({ user: "dba", host: "::1" }))
             .toBe("mariadb://dba@[::1]:3306");
@@ -150,6 +150,9 @@ describe("buildConnectionUri", () => {
 
         expect(buildConnectionUri(fields({ user: "dba", scheme: "postgres" })).error)
             .toMatch(/not a protocol the shell accepts/);
+        // The shell has no X Protocol, so it refuses `mysqlx` as a scheme.
+        expect(buildConnectionUri(fields({ user: "dba", scheme: "mysqlx" })).error)
+            .toMatch(/not a protocol the shell accepts/);
 
         expect(buildConnectionUri(fields({
             user: "dba", scheme: "mariadb+ssh", sshPort: "0",
@@ -216,8 +219,8 @@ describe("parseConnectionUri", () => {
                 scheme: "mariadb",
             });
 
-        expect(parseConnectionUri("mysqlx://dba@localhost:33060"))
-            .toMatchObject({ scheme: "mysqlx", port: "33060" });
+        expect(parseConnectionUri("mysql://dba@localhost:3307"))
+            .toMatchObject({ scheme: "mysql", port: "3307" });
 
         expect(parseConnectionUri("dba@localhost:3306/my%20db"))
             .toMatchObject({ schema: "my db" });
@@ -292,7 +295,7 @@ describe("parseConnectionUri", () => {
         // server - mariadb:// and mysql:// are two of them - and the `+ssh`
         // extension is the only way to ask for a tunnel, so none of it may be
         // dropped on the way into the editor.
-        for (const scheme of ["mariadb", "mariadb+ssh", "mysql", "mysqlx"]) {
+        for (const scheme of ["mariadb", "mariadb+ssh", "mysql", "mysql+ssh"]) {
             expect(parseConnectionUri(`${scheme}://dba@localhost:3306`))
                 .toMatchObject({ scheme, user: "dba", host: "localhost" });
         }
@@ -334,9 +337,9 @@ describe("parseConnectionUri", () => {
 describe("build and parse together", () => {
     it("round-trips every field the editor has", () => {
         const original = fields({
-            scheme: "mysqlx",
+            scheme: "mysql",
             host: "db.example.com",
-            port: "33060",
+            port: "3307",
             user: "some user",
             schema: "my db",
             sslMode: "VERIFY_IDENTITY",

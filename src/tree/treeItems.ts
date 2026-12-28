@@ -81,8 +81,8 @@ export const connectionIconFor = (
     isDefault: boolean,
     open = false,
 ): string => {
-    // One picture per transport: MySQL's schemes, `mysqlx` too, have none
-    // of their own any more and get MariaDB's.
+    // One picture per transport: MySQL's schemes have none of their own any
+    // more and get MariaDB's.
     const base = schemeOf(uri).endsWith("+ssh")
         ? "connectionMariaDBSSH" : "connectionMariaDB";
 
