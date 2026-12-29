@@ -191,10 +191,12 @@ describe.runIf(shell !== undefined && lspBinary !== undefined)(
             expect(msmProjectOf(options, directory)).toEqual({
                 path: project, service: "/svc" });
 
-            // A rebuild: the options the folder keeps.
+            // A rebuild: the options the folder keeps. When it was made
+            // may differ, by the second.
             const config = (): unknown => {
-                return JSON.parse(readFileSync(join(directory,
-                    "mrs.config.json"), "utf8"));
+                return { ...JSON.parse(readFileSync(join(directory,
+                    "mrs.config.json"), "utf8")) as object,
+                generationDate: undefined };
             };
             const before = config();
             await msm.dumpRestSdk(project, "/svc", directory, {});
