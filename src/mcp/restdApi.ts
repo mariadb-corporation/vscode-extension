@@ -16,12 +16,12 @@
  */
 
 import type { IToolCaller } from "./mariaDbApi.js";
-import { decodeList, decodeObject, decodeScalar } from "./protocol.js";
+import { decodeMember, decodeObject, McpToolError } from "./protocol.js";
 
 /** Whether a REST Daemon is serving. */
 export type RestdStatus = "running" | "stopped";
 
-/** One REST Daemon deployment, as `restd.get_restd_status` lists it. */
+/** One REST Daemon deployment, as `restd.get_status` lists it. */
 export interface IRestdDeployment {
     /** The deployment's folder, which names it in every other call. */
     directory: string;
@@ -48,7 +48,7 @@ export interface IRestdDeployment {
     sandbox_port: number | null;
 }
 
-/** What `restd.configure_restd` answers with. */
+/** What the action `configure` of `restd.run_action` came to. */
 export interface IRestdSetup extends IRestdDeployment {
     /** Whether mariadb-restd was installed for it. */
     installed: boolean;
@@ -67,7 +67,7 @@ export interface IRestdCertificateStatus {
     ca_path: string;
 }
 
-/** What `restd.trust_certificate` did. */
+/** What the action `trust_certificate` did. */
 export interface IRestdCertificateTrust {
     trusted: boolean;
     /** Whether it was registered now, rather than trusted already. */
@@ -75,7 +75,7 @@ export interface IRestdCertificateTrust {
     ca_path: string;
 }
 
-/** What `restd.configure_restd` is asked to set up. */
+/** What the action `configure` is asked to set up. */
 export interface IRestdConfigureOptions {
     /** A connection to the server, opened with `db.connect`. */
     connectionId: string;
@@ -89,9 +89,22 @@ export interface IRestdConfigureOptions {
     metadataSchema?: string;
 }
 
+/** What every action of `restd.run_action` answers. */
+interface IRestdAnswer {
+    message: string;
+    /** The deployment as it is now; null where the action leaves none. */
+    deployment: IRestdDeployment | null;
+    /** Null but for `trust_certificate`. */
+    certificate: IRestdCertificateTrust | null;
+    /** These three for `configure` alone. */
+    installed?: boolean;
+    setup_output?: string;
+    install_output?: string;
+}
+
 /**
  * The mariadb-restd release the extension needs, pinned as
- * `MINIMUM_SHELL_VERSION` pins the shell: `restd.configure_restd` passes over
+ * `MINIMUM_SHELL_VERSION` pins the shell: the action `configure` passes over
  * an installed daemon older than this, and where there is none new enough it
  * installs exactly this release (`MARIADB_RESTD_TAG=v<version>`), not the
  * newest one, with the install script at that release's tag, as
@@ -121,6 +134,22 @@ export const RESTD_LIFECYCLE_TIMEOUT_MS = 2 * 60 * 1000;
  */
 export const RESTD_TRUST_TIMEOUT_MS = 11 * 60 * 1000;
 
+const RUN_ACTION = "restd.run_action";
+
+/**
+ * @param answer What an action that leaves a deployment answered.
+ *
+ * @returns The deployment.
+ */
+const deploymentOf = (answer: IRestdAnswer): IRestdDeployment => {
+    if (answer.deployment === null) {
+        throw new McpToolError(RUN_ACTION,
+            `${RUN_ACTION} answered without deployment.`);
+    }
+
+    return answer.deployment;
+};
+
 /** The `restd.*` tools, as typed calls. */
 export interface IRestdApi {
     getStatus(): Promise<IRestdDeployment[]>;
@@ -149,10 +178,7 @@ export class RestdApi implements IRestdApi {
      *          those set up for other servers, running or not.
      */
     public async getStatus(): Promise<IRestdDeployment[]> {
-        const name = "restd.get_restd_status";
-
-        return decodeList<IRestdDeployment>(name,
-            await this.caller.callTool(name, {}));
+        return await this.#status<IRestdDeployment[]>("deployments");
     }
 
     /**
@@ -167,20 +193,24 @@ export class RestdApi implements IRestdApi {
     public async configure(
         options: IRestdConfigureOptions,
     ): Promise<IRestdSetup> {
-        const name = "restd.configure_restd";
-
-        const setup = decodeObject<IRestdSetup>(name, await this.caller.callTool(
-            name, {
-                connection_id: options.connectionId,
-                ...(options.password === undefined
-                    ? {} : { password: options.password }),
-                ...(options.sandboxPort === undefined
-                    ? {} : { sandbox_port: options.sandboxPort }),
-                ...(options.port === undefined ? {} : { port: options.port }),
-                ...(options.metadataSchema === undefined
-                    ? {} : { metadata_schema: options.metadataSchema }),
-                restd_version: MINIMUM_RESTD_VERSION,
-            }, RESTD_SETUP_TIMEOUT_MS));
+        const answer = await this.#run("configure", {
+            connection_id: options.connectionId,
+            ...(options.password === undefined
+                ? {} : { password: options.password }),
+            ...(options.sandboxPort === undefined
+                ? {} : { sandbox_port: options.sandboxPort }),
+            ...(options.port === undefined ? {} : { port: options.port }),
+            ...(options.metadataSchema === undefined
+                ? {} : { metadata_schema: options.metadataSchema }),
+            restd_version: MINIMUM_RESTD_VERSION,
+        }, RESTD_SETUP_TIMEOUT_MS);
+        const setup: IRestdSetup = {
+            ...deploymentOf(answer),
+            installed: answer.installed === true,
+            setup_output: answer.setup_output ?? "",
+            ...(answer.install_output === undefined
+                ? {} : { install_output: answer.install_output }),
+        };
         // The plugin writes its lines in the shape installer.ts gives the
         // shell's install (`Installing ... with <url>.`, `Running the
         // installer: ...`, `  installer: <line>`, `The installer exited
@@ -202,10 +232,8 @@ export class RestdApi implements IRestdApi {
      * @returns It, started.
      */
     public async start(directory: string): Promise<IRestdDeployment> {
-        const name = "restd.start_restd";
-
-        return decodeObject<IRestdDeployment>(name, await this.caller.callTool(
-            name, { directory }, RESTD_LIFECYCLE_TIMEOUT_MS));
+        return deploymentOf(await this.#run("start", { directory },
+            RESTD_LIFECYCLE_TIMEOUT_MS));
     }
 
     /**
@@ -216,10 +244,8 @@ export class RestdApi implements IRestdApi {
      * @returns It, stopped.
      */
     public async stop(directory: string): Promise<IRestdDeployment> {
-        const name = "restd.stop_restd";
-
-        return decodeObject<IRestdDeployment>(name, await this.caller.callTool(
-            name, { directory }, RESTD_LIFECYCLE_TIMEOUT_MS));
+        return deploymentOf(await this.#run("stop", { directory },
+            RESTD_LIFECYCLE_TIMEOUT_MS));
     }
 
     /**
@@ -227,10 +253,7 @@ export class RestdApi implements IRestdApi {
      *          REST Daemon here serves. Makes nothing.
      */
     public async certificateStatus(): Promise<IRestdCertificateStatus> {
-        const name = "restd.get_certificate_status";
-
-        return decodeObject<IRestdCertificateStatus>(name,
-            await this.caller.callTool(name, {}));
+        return await this.#status<IRestdCertificateStatus>("certificate");
     }
 
     /**
@@ -240,10 +263,14 @@ export class RestdApi implements IRestdApi {
      * @returns What was done; nothing where it was trusted already.
      */
     public async trustCertificate(): Promise<IRestdCertificateTrust> {
-        const name = "restd.trust_certificate";
+        const { certificate } = await this.#run("trust_certificate", {},
+            RESTD_TRUST_TIMEOUT_MS);
+        if (certificate === null) {
+            throw new McpToolError(RUN_ACTION,
+                `${RUN_ACTION} answered without certificate.`);
+        }
 
-        return decodeObject<IRestdCertificateTrust>(name,
-            await this.caller.callTool(name, {}, RESTD_TRUST_TIMEOUT_MS));
+        return certificate;
     }
 
     /**
@@ -260,12 +287,30 @@ export class RestdApi implements IRestdApi {
         directory: string,
         connectionId?: string,
     ): Promise<string> {
-        const name = "restd.delete_restd_config";
-
-        return decodeScalar(name, await this.caller.callTool(name, {
+        const { message } = await this.#run("delete", {
             directory,
             ...(connectionId === undefined
                 ? { drop_accounts: false } : { connection_id: connectionId }),
-        }, RESTD_LIFECYCLE_TIMEOUT_MS));
+        }, RESTD_LIFECYCLE_TIMEOUT_MS);
+
+        return message;
+    }
+
+    async #status<T>(detail: "deployments" | "certificate"): Promise<T> {
+        const name = "restd.get_status";
+
+        return decodeMember<T>(name,
+            await this.caller.callTool(name, { detail }), detail);
+    }
+
+    async #run(
+        action: "configure" | "start" | "stop" | "delete"
+            | "trust_certificate",
+        args: Record<string, unknown>,
+        timeoutMs: number,
+    ): Promise<IRestdAnswer> {
+        return decodeObject<IRestdAnswer>(RUN_ACTION,
+            await this.caller.callTool(RUN_ACTION, { action, ...args },
+                timeoutMs));
     }
 }

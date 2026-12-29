@@ -38,6 +38,7 @@ import {
     clickButton,
     CONNECTION,
     contextMenu,
+    deployAndClose,
     DEPLOY_TIMEOUT,
     dialogText,
     explorerItem,
@@ -47,6 +48,7 @@ import {
     inDialog,
     inputUp,
     openExplorerDialog,
+    pickConnection,
     openSection,
     SANDBOX_PORT,
     screenshot,
@@ -279,14 +281,15 @@ describe("MariaDB Schema Management", () => {
         await openExplorerDialog([FOLDER, PROJECT_FOLDER],
             [SUBMENU, "Deploy MSM Schema..."], title);
         await inDialog(title, async (view) => {
-            await selectOption(view, "connection",
+            await pickConnection(view, "connection",
                 `root@127.0.0.1:${String(SANDBOX_PORT)}`);
             // A new schema: there is nothing to back up.
             await setChecked(view, "backup", false);
             await screenshot("09-deploy-schema");
-            await submitDialog(view, "Deploy", DEPLOY_TIMEOUT,
-                "Deploying the schema...");
+            const said = await deployAndClose(view, DEPLOY_TIMEOUT);
+            assert.match(said, /msm_shop/u);
         });
+        await waitDialogClosed(title);
 
         // An action of the sandbox's connection, and the tree has it.
         await waitForAction(

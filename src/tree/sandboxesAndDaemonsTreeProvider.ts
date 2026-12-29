@@ -42,7 +42,7 @@ export type SandboxOrDaemonNode = IDeploymentSandboxNode | IRestdNode;
 /**
  * Feeds the Sandboxes & REST Daemons view: the sandboxes, each with the
  * REST Daemons that serve it under it, then the REST Daemons set up for
- * any other server - every deployment `restd.get_restd_status` lists.
+ * any other server - every deployment `restd.get_status` lists.
  *
  * It lists nothing of its own, as the Deployments view does not: the
  * sandboxes' and the daemons' providers keep their lists and know what is

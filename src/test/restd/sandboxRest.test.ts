@@ -309,7 +309,8 @@ describe("followSandbox", () => {
         expect(last()?.children?.map((row) => {
             return [row.message, row.statement];
         })).toEqual([
-            ["Started Sandbox on port 3311", "sandbox.start(port=3311)"],
+            ["Started Sandbox on port 3311",
+                "sandbox.run_action(action=start, port=3311)"],
             ["Started REST Daemon on port 33110", `Serves ${DEPLOYMENT.url}`],
         ]);
         expect(last()?.kind).toBe("info");

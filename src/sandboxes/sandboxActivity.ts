@@ -96,7 +96,8 @@ export const sandboxDeployRow = (state: ISandboxDeployState): IActionRow => {
  * @returns The call as the row shows it, the password masked.
  */
 export const deployCall = (options: ISandboxDeployOptions): string => {
-    return `sandbox.deploy(${callArguments({
+    return `sandbox.run_action(${callArguments({
+        action: "deploy",
         port: options.port,
         // Whether one was given, never what it is - and the shell refuses a
         // deploy without one, so it always is.
@@ -142,7 +143,8 @@ export const createLoggingSandboxApi = (
     return {
         listInstances: (port) => {
             return watch(
-                `sandbox.list_instances(${callArguments({ port })})`,
+                `sandbox.get_info(${callArguments({
+                    detail: "instances", port })})`,
                 "Listing the sandboxes",
                 (instances) => {
                     // Not `counted`: sandbox does not pluralize with an s.
@@ -154,7 +156,8 @@ export const createLoggingSandboxApi = (
         },
         listAvailableVersions: (series) => {
             return watch(
-                `sandbox.list_available_versions(${callArguments({ series })})`,
+                `sandbox.get_info(${callArguments({
+                    detail: "available_versions", series })})`,
                 "Listing the versions",
                 (versions) => {
                     return `Listed ${counted(versions.length, "version")}`;
@@ -187,19 +190,19 @@ export const createLoggingSandboxApi = (
             }
         },
         start: (port) => {
-            return watch(`sandbox.start(port=${port})`,
+            return watch(`sandbox.run_action(action=start, port=${port})`,
                 `Starting the sandbox on port ${port}`,
                 (changed) => { return changed.message; },
                 () => { return api.start(port); });
         },
         stop: (port) => {
-            return watch(`sandbox.stop(port=${port})`,
+            return watch(`sandbox.run_action(action=stop, port=${port})`,
                 `Stopping the sandbox on port ${port}`,
                 (changed) => { return changed.message; },
                 () => { return api.stop(port); });
         },
         delete: (port) => {
-            return watch(`sandbox.delete(port=${port})`,
+            return watch(`sandbox.run_action(action=delete, port=${port})`,
                 `Deleting the sandbox on port ${port}`,
                 (changed) => { return changed.message; },
                 () => { return api.delete(port); });

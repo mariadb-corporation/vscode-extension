@@ -1603,7 +1603,7 @@ export const activate = (
     /**
      * @param projectPath A project folder.
      *
-     * @returns What msm.get_project_information says of it, as the
+     * @returns What msm.get_project says of it, as the
      *          dialogs show it; read quietly, no action of its own.
      */
     const readProjectContext = async (

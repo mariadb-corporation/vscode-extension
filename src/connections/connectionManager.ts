@@ -252,7 +252,7 @@ export class ConnectionManager {
      * only after {@link invalidateStoredConnections}: the view's Refresh
      * button, and every add, update or delete made through {@link api}. A
      * connection another client adds meanwhile - `mcp.setup`, an agent's
-     * `sandbox.deploy` - shows up at the next Refresh.
+     * deploy - shows up at the next Refresh.
      *
      * A read that fails is not cached, so the next call tries again.
      *

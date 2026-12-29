@@ -73,7 +73,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 - **MSM `SOURCE` includes** (lsp-server plan P9,
   `docs/plans/source-includes.md` there): the server reads the files a
   development script's `SOURCE '<path>'[<start>:<end>];` lines include, as
-  msm's `prepare_release` does. The extension adds nothing; all of it comes
+  msm's release does. The extension adds nothing; all of it comes
   through the language client as it is:
   - **Outline:** included objects sit on their directive, `· file:line` in the description.
   - **Links and completion:** `textDocument/documentLink` on the paths; path completion, with `/` added to the trigger characters, the server answering an empty list for `/` outside a `SOURCE` path.

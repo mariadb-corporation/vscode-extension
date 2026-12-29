@@ -16,12 +16,12 @@
  */
 
 import type { IToolCaller } from "./mariaDbApi.js";
-import { decodeList, decodeObject, decodeScalar } from "./protocol.js";
+import { decodeMember, decodeObject } from "./protocol.js";
 
-/** Whether a sandbox's server is up, as `sandbox.list_instances` says. */
+/** Whether a sandbox's server is up, as `sandbox.get_info` says. */
 export type SandboxStatus = "running" | "stopped";
 
-/** One entry of `sandbox.list_instances`. */
+/** One entry of `sandbox.get_info`'s `instances`. */
 export interface ISandboxInstance {
     port: number;
     /** `major.minor.patch`, or null where the shell cannot tell. */
@@ -31,7 +31,7 @@ export interface ISandboxInstance {
 
 /**
  * What became of one of a sandbox's REST Daemons as the sandbox was
- * started, stopped or deleted. What `restd.get_restd_status` says of it,
+ * started, stopped or deleted. What `restd.get_status` says of it,
  * where that could still be read.
  */
 export interface ISandboxRestdOutcome {
@@ -43,7 +43,7 @@ export interface ISandboxRestdOutcome {
     error: string | null;
 }
 
-/** What `sandbox.start`, `sandbox.stop` and `sandbox.delete` answer. */
+/** What every action of `sandbox.run_action` answers. */
 export interface ISandboxChange {
     /** The server's confirmation. */
     message: string;
@@ -51,7 +51,7 @@ export interface ISandboxChange {
     restd: ISandboxRestdOutcome[];
 }
 
-/** What `sandbox.deploy` is asked to build. */
+/** What the action `deploy` of `sandbox.run_action` is asked to build. */
 export interface ISandboxDeployOptions {
     port: number;
     /** The root password. The shell refuses a deploy without one. */
@@ -92,24 +92,6 @@ export const DEPLOY_TIMEOUT_MS = 30 * 60 * 1000;
  */
 export const LIFECYCLE_TIMEOUT_MS = 3 * 60 * 1000;
 
-/**
- * Decodes what a start, stop or delete answered.
- *
- * @param name The tool.
- * @param result Its answer.
- *
- * @returns It, with no REST Daemons where the server predates them and
- *          answers with its message alone.
- */
-const decodeChange = (
-    name: string,
-    result: Parameters<typeof decodeObject>[1],
-): ISandboxChange => {
-    const answer = decodeObject<ISandboxChange | string>(name, result);
-
-    return typeof answer === "string" ? { message: answer, restd: [] } : answer;
-};
-
 /** The `sandbox.*` tools the Sandboxes view uses, as typed calls. */
 export interface ISandboxApi {
     listInstances(port?: number): Promise<ISandboxInstance[]>;
@@ -123,8 +105,8 @@ export interface ISandboxApi {
 /**
  * The sandbox tools of the MariaDB MCP server.
  *
- * Only the default sandbox path is worked on: `sandbox.list_instances`
- * lists nothing else, and an instance the view cannot list is one it
+ * Only the default sandbox path is worked on: `sandbox.get_info` lists
+ * nothing else unless told to, and an instance the view cannot list is one it
  * should not be starting or deleting either, so no call names another.
  */
 export class SandboxApi implements ISandboxApi {
@@ -137,16 +119,15 @@ export class SandboxApi implements ISandboxApi {
      *
      * @returns The instances deployed in the default sandbox path, by port.
      *          With a port, that one instance, or none when there is no
-     *          sandbox on it. A server that predates the argument ignores
-     *          it and answers with every instance, so a caller asking about
-     *          one picks it out of the answer rather than trusting it to be
-     *          the only one.
+     *          sandbox on it.
      */
     public async listInstances(port?: number): Promise<ISandboxInstance[]> {
-        const name = "sandbox.list_instances";
+        const name = "sandbox.get_info";
+        const detail = "instances";
 
-        return decodeList<ISandboxInstance>(name, await this.caller.callTool(
-            name, port === undefined ? {} : { port }));
+        return decodeMember<ISandboxInstance[]>(name,
+            await this.caller.callTool(name,
+                { detail, ...(port === undefined ? {} : { port }) }), detail);
     }
 
     /**
@@ -156,10 +137,11 @@ export class SandboxApi implements ISandboxApi {
      * @returns The versions a deploy can be asked for, oldest first.
      */
     public async listAvailableVersions(series?: string): Promise<string[]> {
-        const name = "sandbox.list_available_versions";
+        const name = "sandbox.get_info";
+        const detail = "available_versions";
 
-        return decodeList<string>(name, await this.caller.callTool(
-            name, series === undefined ? {} : { series }));
+        return decodeMember<string[]>(name, await this.caller.callTool(name,
+            { detail, ...(series === undefined ? {} : { series }) }), detail);
     }
 
     /**
@@ -172,9 +154,7 @@ export class SandboxApi implements ISandboxApi {
      *          asked for.
      */
     public async deploy(options: ISandboxDeployOptions): Promise<string> {
-        const name = "sandbox.deploy";
-
-        return decodeScalar(name, await this.caller.callTool(name, {
+        const { message } = await this.#run("deploy", {
             port: options.port,
             password: options.password,
             // Each one left out when not given, so the server's own default
@@ -193,7 +173,9 @@ export class SandboxApi implements ISandboxApi {
                 ? {} : { timeout: options.timeout }),
             ...(options.mcpAccess === undefined
                 ? {} : { mcp_access: options.mcpAccess }),
-        }, DEPLOY_TIMEOUT_MS));
+        }, DEPLOY_TIMEOUT_MS);
+
+        return message;
     }
 
     /**
@@ -206,10 +188,7 @@ export class SandboxApi implements ISandboxApi {
      * @returns The server's confirmation, and its REST Daemons'.
      */
     public async start(port: number): Promise<ISandboxChange> {
-        const name = "sandbox.start";
-
-        return decodeChange(name, await this.caller.callTool(
-            name, { port }, LIFECYCLE_TIMEOUT_MS));
+        return await this.#run("start", { port }, LIFECYCLE_TIMEOUT_MS);
     }
 
     /**
@@ -220,10 +199,7 @@ export class SandboxApi implements ISandboxApi {
      * @returns The server's confirmation, and its REST Daemons'.
      */
     public async stop(port: number): Promise<ISandboxChange> {
-        const name = "sandbox.stop";
-
-        return decodeChange(name, await this.caller.callTool(
-            name, { port }, LIFECYCLE_TIMEOUT_MS));
+        return await this.#run("stop", { port }, LIFECYCLE_TIMEOUT_MS);
     }
 
     /**
@@ -234,9 +210,17 @@ export class SandboxApi implements ISandboxApi {
      * @returns The server's confirmation, and its REST Daemons'.
      */
     public async delete(port: number): Promise<ISandboxChange> {
-        const name = "sandbox.delete";
+        return await this.#run("delete", { port }, LIFECYCLE_TIMEOUT_MS);
+    }
 
-        return decodeChange(name, await this.caller.callTool(
-            name, { port }, LIFECYCLE_TIMEOUT_MS));
+    async #run(
+        action: "deploy" | "start" | "stop" | "delete",
+        args: Record<string, unknown>,
+        timeoutMs: number,
+    ): Promise<ISandboxChange> {
+        const name = "sandbox.run_action";
+
+        return decodeObject<ISandboxChange>(name, await this.caller.callTool(
+            name, { action, ...args }, timeoutMs));
     }
 }

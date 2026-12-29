@@ -60,10 +60,14 @@ describe("McpSession", () => {
                 return {
                     content: [{
                         type: "text",
-                        text: JSON.stringify(name === "restd.configure_restd"
+                        text: JSON.stringify(name === "restd.run_action"
                             ? {
-                                directory: "/s/3311/mariadb-restd",
-                                status: "running", installed: true,
+                                message: "Set up.", certificate: null,
+                                deployment: {
+                                    directory: "/s/3311/mariadb-restd",
+                                    status: "running",
+                                },
+                                installed: true,
                                 setup_output: "",
                                 install_output: "Installing mariadb-restd",
                             } : {}),

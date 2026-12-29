@@ -1040,7 +1040,7 @@ describe("the MSM Projects view", () => {
         expect(await fake.tree.folders()).toEqual(["/Archive", "/Shop"]);
     });
 
-    for (const tool of ["msm.list_projects", "msm_list_projects"]) {
+    for (const tool of ["msm.get_project", "msm_get_project"]) {
         it(`asks for a newer MariaDB Shell where ${tool} is unknown to it`,
             async () => {
                 const tree = treeFailing(new McpToolError(tool,
@@ -1056,7 +1056,7 @@ describe("the MSM Projects view", () => {
     }
 
     it("says in its welcome content that the listing failed", async () => {
-        const tree = treeFailing(new McpToolError("msm.list_projects",
+        const tree = treeFailing(new McpToolError("msm.get_project",
             "The list could not be read."));
 
         expect(await tree.getChildren()).toEqual([]);

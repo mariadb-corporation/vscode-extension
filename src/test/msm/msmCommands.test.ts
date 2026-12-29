@@ -77,7 +77,7 @@ import {
 const PROJECT = "/work/sakila.msm.project";
 const SERVER = "mariadb://root@127.0.0.1:3310";
 
-/** The project as msm.list_projects reports it. */
+/** The project as msm.get_project reports it. */
 const LISTED: IMsmListedProject = {
     projectPath: PROJECT, folder: "/Shop", caption: "", color: "green",
     mcpAccess: false, schemaName: "sakila", exists: true,
@@ -132,14 +132,14 @@ interface ISetUp {
     /** The paths that exist, for the create checks. */
     existing?: string[];
     connections?: string[];
-    /** The files msm.prepare_release says it wrote. */
+    /** The files a release says it wrote. */
     released?: string[];
     /** Both lists' connections, in place of `connections`. */
     stored?: IListedConnection[];
     defaultConnection?: string;
-    /** What msm.list_projects answers. */
+    /** What msm.get_project answers. */
     listed?: IMsmListedProject[];
-    /** What msm.get_project_information answers, changed. */
+    /** What msm.get_project answers, changed. */
     info?: Partial<IMsmProjectInfo>;
     /** msm.project.json's onlineAlter, as msm.get_online_alter_settings has it. */
     online?: Record<string, unknown>;
@@ -160,7 +160,7 @@ interface ISetUp {
     canCheckDrift?: boolean;
 }
 
-/** A schema on a server, as msm.list_live_schema_objects lists it. */
+/** A schema on a server, as msm.import_schema lists it. */
 const LIVE: IMsmLiveSchema = {
     schema: "sakila",
     tables: [{ name: "actor", comment: "", triggers: ["actor_bi"] },
@@ -421,10 +421,12 @@ const folder = (path: string): Uri => {
 
 describe("msmCall", () => {
     it("shows a call's arguments, leaving out those not given", () => {
-        expect(msmCall("msm.prepare_release", {
+        expect(msmCall("msm.run_release_action", {
+            action: "prepare",
             version: "1.0.0", next_version: "1.0.1", overwrite_existing: true,
             allow_to_stay_on_same_version: undefined,
-        })).toBe("msm.prepare_release(version=1.0.0, next_version=1.0.1, "
+        })).toBe("msm.run_release_action(action=prepare, "
+            + "version=1.0.0, next_version=1.0.1, "
             + "overwrite_existing=true)");
         // As every other call's row: a URI without its name.
         expect(msmCall("db.connect", { uri: "mariadb://a" }))
@@ -1044,7 +1046,8 @@ describe("Prepare Release", () => {
         expect(lastAction(recorded).row.children?.[0].message)
             .toBe("Preparing release 1.0.1 of sakila failed: No statements.");
         expect(lastAction(recorded).row.children?.[0].statement)
-            .toBe(`msm.prepare_release(schema_project_path=${PROJECT}, `
+            .toBe("msm.run_release_action(action=prepare, "
+            + `schema_project_path=${PROJECT}, `
             + "version=1.0.1, next_version=1.0.2)");
         expect(recorded.shownActions).toEqual([GENERAL_ACTIONS]);
         expect(recorded.logs.join("\n"))

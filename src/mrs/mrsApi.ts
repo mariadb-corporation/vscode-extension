@@ -673,9 +673,10 @@ export const MRS_TOOL_TIMEOUT_MS = 10 * 60 * 1000;
  */
 export const MRS_UPLOAD_TIMEOUT_MS = 2 ** 31 - 1;
 
-/** What `rest.dump_service_project` writes. */
+/** What `rest.dump_service` writes as a project. */
 export interface IServiceProjectOptions {
-    destination: string;
+    /** The folder or `.zip` file to write. */
+    projectPath: string;
     servicePath: string;
     name: string;
     description: string;
@@ -683,6 +684,8 @@ export interface IServiceProjectOptions {
     version: string;
     iconPath?: string;
     zip: boolean;
+    /** Whether a file that is there already may be replaced. */
+    overwrite: boolean;
 }
 
 /** The SDK options a dump writes and `rest.get_sdk_options` reads back. */
@@ -835,8 +838,9 @@ export class RestToolsApi {
         connectionId: string,
         options: IServiceProjectOptions,
     ): Promise<void> {
-        await this.#tool("rest.dump_service_project", connectionId, {
-            destination: options.destination,
+        await this.#tool("rest.dump_service", connectionId, {
+            kind: "project",
+            project_path: options.projectPath,
             services: [{
                 name: options.servicePath,
                 include_database_endpoints: true,
@@ -851,13 +855,13 @@ export class RestToolsApi {
                 ...(options.iconPath === undefined
                     ? {} : { icon_path: options.iconPath }),
             },
-            overwrite: true,
+            overwrite: options.overwrite,
             zip: options.zip,
         }, decodeVoid,
         words(`Dumping REST Service '${options.servicePath}' as a REST `
-            + `Project to ${options.destination}`,
+            + `Project to ${options.projectPath}`,
         `Dumped REST Service '${options.servicePath}' as a REST Project to `
-            + options.destination),
+            + options.projectPath),
         undefined, MRS_TOOL_TIMEOUT_MS);
     }
 
@@ -865,8 +869,9 @@ export class RestToolsApi {
         connectionId: string,
         source: string,
     ): Promise<void> {
-        await this.#tool("rest.load_service_project", connectionId, { source },
-            decodeVoid, words(`Loading the REST Project ${source}`,
+        await this.#tool("rest.load_service", connectionId,
+            { kind: "project", project_path: source }, decodeVoid,
+            words(`Loading the REST Project ${source}`,
                 `Loaded the REST Project ${source}`),
             undefined, MRS_TOOL_TIMEOUT_MS);
     }

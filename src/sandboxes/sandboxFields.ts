@@ -103,7 +103,7 @@ export const FIRST_SUGGESTED_PORT = 3310;
  */
 export const SERVER_ON_PATH = "Server on the PATH";
 
-/** A version as `sandbox.deploy` takes it: `11`, `11.8` or `11.8.9`. */
+/** A version as a deploy takes it: `11`, `11.8` or `11.8.9`. */
 const VERSION_PATTERN = /^v?\d+(\.\d+){0,2}$/;
 
 /**
@@ -550,7 +550,7 @@ export const generateSandboxPassword = (
 };
 
 /**
- * Turns the fields into what `sandbox.deploy` is asked for. Anything left
+ * Turns the fields into what the deploy is asked for. Anything left
  * at its default is left out, so the server's own default applies.
  *
  * @param fields The fields as typed.

@@ -88,7 +88,7 @@ const runtime = vi.hoisted(() => {
         guiConnections: [] as string[],
         /** The folder each connection is filed in; `/` when left out. */
         paths: {} as Record<string, string>,
-        /** What `sandbox.list_instances` answers with. */
+        /** What `sandbox.get_info` lists as instances with. */
         sandboxes: [] as Array<{
             port: number;
             version: string | null;
@@ -235,26 +235,32 @@ vi.mock("../mcp/sdkConnector.js", async () => {
                     };
                 }
 
-                if (name === "sandbox.list_instances") {
+                if (name === "sandbox.get_info") {
                     return {
-                        content: runtime.sandboxes.filter((instance) => {
-                            return args.port === undefined
-                                || instance.port === args.port;
-                        }).map((instance) => {
-                            return {
-                                type: "text",
-                                text: JSON.stringify(instance),
-                            };
-                        }),
+                        content: [{
+                            type: "text",
+                            text: JSON.stringify(args.detail === "instances"
+                                ? {
+                                    instances: runtime.sandboxes
+                                        .filter((instance) => {
+                                            return args.port === undefined
+                                                || instance.port === args.port;
+                                        }),
+                                } : { available_versions: [] }),
+                        }],
                     };
                 }
 
-                if (name.startsWith("sandbox.")) {
-                    const text = `${name} on port ${String(args.port)}`;
-
+                if (name === "sandbox.run_action") {
                     return {
-                        content: [{ type: "text", text }],
-                        structuredContent: { result: text },
+                        content: [{
+                            type: "text",
+                            text: JSON.stringify({
+                                message: `${String(args.action)} on port `
+                                    + String(args.port),
+                                restd: [],
+                            }),
+                        }],
                     };
                 }
 
@@ -282,6 +288,21 @@ const { OverviewPanel } = await import("../overview/overviewPanel.js");
 const packageJson = JSON.parse(readFileSync(
     new URL("../../package.json", import.meta.url), "utf8")) as {
     contributes: { commands: unknown[] };
+};
+
+/**
+ * @param call A tool call.
+ * @param call.name The tool.
+ * @param call.args Its arguments.
+ *
+ * @returns The tool with what it was told to do or to read, as
+ *          `sandbox.run_action stop`.
+ */
+const callName = (call: { name: string; args: unknown }): string => {
+    const { action, detail } = call.args as
+        { action?: string; detail?: string };
+
+    return [call.name, action ?? detail ?? ""].join(" ").trim();
 };
 
 const versionLine = (version: string): string => {
@@ -1303,7 +1324,8 @@ describe("activate", () => {
             await mockCommands.executeCommand("mariadb.startSandbox", stopped);
 
             expect(sandboxCalls()).toContainEqual({
-                name: "sandbox.start", args: { port: 3310 },
+                name: "sandbox.run_action",
+                args: { action: "start", port: 3310 },
             });
             expect(errorMessages).toEqual([]);
         });
@@ -1318,10 +1340,10 @@ describe("activate", () => {
 
             await mockCommands.executeCommand("mariadb.stopSandbox", running);
 
-            const names = toolCalls().map((call) => { return call.name; });
-            expect(names).toContain("sandbox.stop");
+            const names = toolCalls().map(callName);
+            expect(names).toContain("sandbox.run_action stop");
             expect(names.indexOf("db.close"))
-                .toBeLessThan(names.indexOf("sandbox.stop"));
+                .toBeLessThan(names.indexOf("sandbox.run_action stop"));
             expect(names.indexOf("db.close")).toBeGreaterThanOrEqual(0);
         });
 
@@ -1367,8 +1389,9 @@ describe("activate", () => {
 
             await mockCommands.executeCommand("mariadb.deleteSandbox", running);
 
-            expect(sandboxCalls().map((call) => { return call.name; }))
-                .toEqual(["sandbox.stop", "sandbox.delete"]);
+            expect(sandboxCalls().map(callName))
+                .toEqual(["sandbox.run_action stop",
+                    "sandbox.run_action delete"]);
             // The delete took its connection away server-side.
             await tree.getChildren();
             expect(listed()).toBeGreaterThan(before);
@@ -1381,8 +1404,8 @@ describe("activate", () => {
 
             await mockCommands.executeCommand("mariadb.deleteSandbox", stopped);
 
-            expect(sandboxCalls().map((call) => { return call.name; }))
-                .toEqual(["sandbox.delete"]);
+            expect(sandboxCalls().map(callName))
+                .toEqual(["sandbox.run_action delete"]);
         });
 
         it("ignores the row commands without a sandbox", async () => {
@@ -1410,7 +1433,7 @@ describe("activate", () => {
             activate(createContext() as never);
             const lists = (): number => {
                 return sandboxCalls().filter((call) => {
-                    return call.name === "sandbox.list_instances";
+                    return callName(call) === "sandbox.get_info instances";
                 }).length;
             };
 
@@ -1457,14 +1480,15 @@ describe("activate", () => {
             expect(redraws).toBeGreaterThan(0);
             await tree.getChildren();
 
-            const names = toolCalls().map((call) => { return call.name; });
+            const names = toolCalls().map(callName);
+            expect(names).toContain("sandbox.run_action deploy");
             expect(names.lastIndexOf("db.list_connections"))
-                .toBeGreaterThan(names.indexOf("sandbox.deploy"));
+                .toBeGreaterThan(names.indexOf("sandbox.run_action deploy"));
             // The new sandbox is asked about alone, not the whole list.
             expect(sandboxCalls().filter((call) => {
-                return call.name === "sandbox.list_instances";
+                return callName(call) === "sandbox.get_info instances";
             }).map((call) => { return call.args; }))
-                .toEqual([{ port: 3399 }]);
+                .toEqual([{ detail: "instances", port: 3399 }]);
             // Said by the deploy's row in the Actions tab instead.
             expect(informationMessages).toEqual([]);
         });
@@ -1497,7 +1521,8 @@ describe("activate", () => {
                 }
 
                 expect(sandboxCalls().filter((call) => {
-                    return call.name === "sandbox.list_available_versions";
+                    return callName(call)
+                        === "sandbox.get_info available_versions";
                 })).toHaveLength(1);
             });
 
@@ -1526,8 +1551,8 @@ describe("activate", () => {
                 return row.statement;
             }).filter((call) => { return call.startsWith("sandbox."); }))
                 .toEqual([
-                    "sandbox.start(port=3310)",
-                    "sandbox.list_instances()",
+                    "sandbox.run_action(action=start, port=3310)",
+                    "sandbox.get_info(detail=instances)",
                 ]);
         });
 
@@ -2140,8 +2165,8 @@ describe("activate", () => {
 
                 // The Deployments view's own command, on its own row.
                 await vi.waitFor(() => {
-                    expect(toolCalls().map((call) => { return call.name; }))
-                        .toContain("sandbox.stop");
+                    expect(toolCalls().map(callName))
+                        .toContain("sandbox.run_action stop");
                 });
             });
 
@@ -2177,8 +2202,8 @@ describe("activate", () => {
                     return line.includes("does not apply to that row now");
                 })).toHaveLength(2);
             });
-            expect(toolCalls().map((call) => { return call.name; }))
-                .not.toContain("sandbox.start");
+            expect(toolCalls().map(callName))
+                .not.toContain("sandbox.run_action start");
         });
 
         it("says so when a tile's connection is gone", async () => {

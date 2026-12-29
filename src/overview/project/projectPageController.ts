@@ -52,7 +52,7 @@ export interface IProjectPageServices {
     /**
      * @param projectPath The project folder.
      *
-     * @returns What `msm.get_project_information` says of it, as the
+     * @returns What `msm.get_project` says of it, as the
      *          project's dialogs show it; quietly, no action of the
      *          Actions tab.
      */

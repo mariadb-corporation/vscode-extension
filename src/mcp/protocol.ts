@@ -141,6 +141,32 @@ export const decodeObject = <T>(toolName: string, result: IToolResult): T => {
 };
 
 /**
+ * Decodes a tool that wraps what was asked for in an object, under the name
+ * of what was asked: `{"instances": [...]}`.
+ *
+ * @param toolName The tool that was called.
+ * @param result The result it answered with.
+ * @param member The name.
+ *
+ * @returns What the object has under it, null included.
+ */
+export const decodeMember = <T>(
+    toolName: string,
+    result: IToolResult,
+    member: string,
+): T => {
+    const answer = decodeObject<Record<string, T> | string | null>(
+        toolName, result);
+    if (typeof answer !== "object" || answer === null
+        || answer[member] === undefined) {
+        throw new McpToolError(toolName,
+            `${toolName} answered without ${member}.`);
+    }
+
+    return answer[member];
+};
+
+/**
  * Decodes a tool that returns a scalar, such as the connection UUID.
  *
  * The structured result is preferred where the server sent one, because it

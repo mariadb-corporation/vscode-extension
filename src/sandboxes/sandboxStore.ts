@@ -60,9 +60,9 @@ export interface ISandboxStore {
  * it did, so the kept list is updated in place. Where only the server knows
  * - the version a new sandbox runs, or where a start or stop that failed
  * left it (one that timed out may still have got there) - that ONE sandbox
- * is asked about (`refreshInstance`), which is what `sandbox.list_instances`
+ * is asked about (`refreshInstance`), which is what `sandbox.get_info`
  * takes a port for. Only if that fails too is the whole list dropped.
- * A sandbox something else deploys - an agent's `sandbox.deploy` - shows at
+ * A sandbox something else deploys - one an agent deployed - shows at
  * the next Refresh, as a connection added elsewhere does.
  *
  * The available versions are kept for good once read: the server reads
@@ -154,8 +154,6 @@ export class SandboxStore implements ISandboxStore {
     public async refreshInstance(
         port: number,
     ): Promise<ISandboxInstance | undefined> {
-        // Picked out of the answer, not trusted to be all of it: a server
-        // that predates the argument answers with every sandbox.
         const instance = (await (await this.api()).listInstances(port))
             .find((candidate) => { return candidate.port === port; });
 

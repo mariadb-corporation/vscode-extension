@@ -137,7 +137,7 @@ export const trustCertificateStep = async (
     await group.step({
         doing: "Registering the HTTPS Certificate",
         done: "Registered the HTTPS Certificate",
-    }, "restd.trust_certificate()", async () => {
+    }, "restd.run_action(action=trust_certificate)", async () => {
         return (await restdApi()).trustCertificate();
     }, {
         detail: (trust) => {
@@ -201,7 +201,7 @@ export const deploySandboxWithRest = async (
                         : "Setting up REST Daemon on port "
                             + String(rest.restdPort),
                     done: "Set up REST Daemon",
-                }, `restd.configure_restd(sandbox_port=${port}`
+                }, `restd.run_action(action=configure, sandbox_port=${port}`
                     + (rest.restdPort === undefined
                         ? "" : `, port=${String(rest.restdPort)}`)
                     + ")", async () => {
@@ -340,7 +340,7 @@ export const followSandbox = async (
     const [doing, done] = CHANGE_WORDS[change];
     const sandbox = `Sandbox on port ${String(port)}`;
     const sandboxWords = { doing: `${doing} ${sandbox}`, done: `${done} ${sandbox}` };
-    const call = `sandbox.${change}(port=${String(port)})`;
+    const call = `sandbox.run_action(action=${change}, port=${String(port)})`;
     let group = known
         ? new ActionGroup(host.put, GENERAL_ACTIONS, sandboxWords)
         : undefined;

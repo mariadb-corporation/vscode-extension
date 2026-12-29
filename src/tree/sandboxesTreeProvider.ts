@@ -153,7 +153,7 @@ export class SandboxTreeItem extends vscode.TreeItem {
 
 /**
  * Feeds the Sandboxes view: the instances in the default sandbox path, as
- * `sandbox.list_instances` reports them, and the start, stop and delete
+ * `sandbox.get_info` reports them, and the start, stop and delete
  * run from their rows.
  *
  * Everything goes through the store, which keeps the list: the view redraws

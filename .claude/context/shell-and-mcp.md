@@ -215,3 +215,20 @@ they flatten a list of lists (`[[1, 0, 0]]` arrives as "1", "0", "0") and
 are empty for both `[]` and None. So `decodeList` takes the structured
 result where it is a list (null: none), and the text items otherwise;
 `decodeScalar` takes it where it is a string.
+
+## The merged MCP tools
+
+Five groups have a few tools that are told what to do by an argument
+(mariadb-shell-plugins #270 to #276), and no other names for it, not under
+`--gui` either. What that asks of the shell floor is in
+[PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)'s Known gaps.
+
+- `sandbox.get_info` (detail) and `sandbox.run_action` (action);
+  `restd.get_status` and `restd.run_action`; `util.dump` and `util.copy`
+  (scope); `rest.dump_service` and `rest.load_service` (kind);
+  `msm.get_project` (detail), `msm.run_release_action` (action) and
+  `msm.import_schema` (source, `dry_run`).
+- An argument the choice does not take is refused by name, and `false`,
+  `""` and `[]` count as given: leave it out.
+- What was a list comes wrapped under the name of what was asked,
+  `{"instances": [...]}`: `decodeMember` in `src/mcp/protocol.ts`.

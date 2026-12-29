@@ -54,7 +54,7 @@ Schema Management, the MSM Projects view and the other dialogs, is in
   (`yearProblem`, msm's `check_copyright_year`).
 - **Edit MSM Project** (a project row's menu; `MSM_COMMANDS.edit`, kind
   `edit`) shows the schema as read, and edits the license (above), the
-  development version (`msm.set_development_version`, not below the last
+  development version (`msm.run_release_action`, `set_version`, not below the last
   release) and the list settings; Update sends only what changed
   (`changedDetails`, the folder through `normalizeFolder` and the caption
   through `normalizeCaption` on both sides, so `Shop/` against `/Shop` is
@@ -70,7 +70,7 @@ Schema Management, the MSM Projects view and the other dialogs, is in
   whole. msm has no per-setting writers of msm.project.json (the user's
   decision: no MCP function per msm.project.json parameter), and reads
   them all with
-  `msm.get_project_information`. The development version (the development
+  `msm.get_project`. The development version (the development
   script) and the list entry (`msm.update_project`) are not msm.project.json
   and keep their own calls.
 - **Copyright** (Edit's second tab, `copyrightSettings`): a row per holder

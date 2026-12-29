@@ -69,7 +69,7 @@ export const developmentScript = (
  *
  * @returns Its pending update script, `development/<schema>_update_next.sql`:
  *          the statements msm.edit_schema keeps for the next release, which
- *          msm.prepare_release moves into the release's update script and
+ *          a release moves into the release's update script and
  *          empties. Undefined where `msm.project.json` cannot say.
  */
 export const pendingUpdateScript = (

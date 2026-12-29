@@ -46,7 +46,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   leaves the path and a moved out tab's title as they were until opened
   again. The path: `Overview / MSM Projects / <folders> / MSM Project
   (<label>)`.
-- **The information is read quietly**: `msm.get_project_information`
+- **The information is read quietly**: `msm.get_project`
   through `projectContext`, with no action in the Actions tab (as the
   Database Instance page's reads), once the page opens and on Read Again
   after a failure ("The project could not be read: ..."; what was read

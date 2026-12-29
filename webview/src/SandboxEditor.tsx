@@ -41,7 +41,7 @@ import { post } from "./vscodeApi.js";
 /**
  * The New Sandbox dialog, laid out as the connection editor is: a header,
  * what the result will be called above the tabs, the tabs, and the buttons
- * at the foot. What it asks for is what `sandbox.deploy` takes, less the
+ * at the foot. What it asks for is what a sandbox deploy takes, less the
  * sandbox directory - the Sandboxes view lists the default one only, so a
  * sandbox deployed anywhere else would vanish from it.
  */

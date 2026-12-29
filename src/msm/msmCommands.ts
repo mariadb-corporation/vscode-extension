@@ -203,7 +203,7 @@ const ownSession = (prefix: string): string => {
 /**
  * @param values What New MSM Project, or from Schema, says.
  *
- * @returns What msm.create_project and msm.import_live_schema are both
+ * @returns What msm.create_project and msm.import_schema are both
  *          told of the new project. Filed and shown in the MSM Projects
  *          list as it is made; only what differs from a new project's
  *          place there - the top level, no caption or color - is sent. msm
@@ -390,7 +390,7 @@ export const MSM_COMMANDS: Record<ExplorerDialogKind, string> = {
  * @param args Its arguments, as `msmToolArgs` builds them.
  *
  * @returns The call as its row shows it, as every other call's is:
- *          `msm.prepare_release(version=1.0.0, next_version=1.0.1)`. The
+ *          `msm.run_release_action(action=prepare, version=1.0.0)`. The
  *          connection's id is left out: a UUID says nothing to a reader,
  *          and the action names the connection.
  */
@@ -1001,7 +1001,7 @@ export class MsmCommands {
                     await group.step({
                         doing: `Setting the development version to ${version}`,
                         done: `Set the development version to ${version}`,
-                    }, msmCall("msm.set_development_version",
+                    }, msmCall("msm.run_release_action",
                         msmToolArgs.setDevelopmentVersion(projectPath,
                             version)), async () => {
                         await (await this.host.msmApi())
@@ -1164,7 +1164,7 @@ export class MsmCommands {
                         return group.step({
                             doing: "Listing the schema's objects",
                             done: "Listed the schema's objects",
-                        }, msmCall("msm.list_live_schema_objects",
+                        }, msmCall("msm.import_schema",
                             msmToolArgs.listLiveSchemaObjects(connectionId,
                                 schema)),
                         async () => {
@@ -1224,7 +1224,7 @@ export class MsmCommands {
                 ...newProjectOptions(values),
                 ...(objects === undefined ? {} : { objects }),
             };
-            call = msmCall("msm.import_live_schema",
+            call = msmCall("msm.import_schema",
                 msmToolArgs.importLiveSchema(options));
             started = await (await this.host.msmApi()).importLiveSchema(options);
         } catch (error) {
@@ -1510,7 +1510,7 @@ export class MsmCommands {
                 const info = await group.step({
                     doing: "Reading the project information",
                     done: "Read the project information",
-                }, msmCall("msm.get_project_information", at), () => {
+                }, msmCall("msm.get_project", at), () => {
                     return api.projectInformation(projectPath);
                 }, {
                     detail: (read) => {
@@ -1658,7 +1658,7 @@ export class MsmCommands {
         const group = new ActionGroup(this.host.put, GENERAL_ACTIONS, words);
         try {
             return await group.run(() => {
-                return group.step(words, msmCall("msm.get_project_information",
+                return group.step(words, msmCall("msm.get_project",
                     msmToolArgs.project(projectPath)), async () => {
                     return (await this.host.msmApi())
                         .projectInformation(projectPath);
@@ -1696,7 +1696,7 @@ export class MsmCommands {
             overwriteExisting: values.overwriteExisting,
         };
         const files = await group.run(() => {
-            return group.step(words, msmCall("msm.prepare_release",
+            return group.step(words, msmCall("msm.run_release_action",
                 msmToolArgs.prepareRelease(options)), async () => {
                 return (await this.host.msmApi()).prepareRelease(options);
             }, {
@@ -1749,7 +1749,7 @@ export class MsmCommands {
             overwriteExisting: values.overwriteExisting,
         };
         const script = await group.run(() => {
-            return group.step(words, msmCall("msm.generate_deployment_script",
+            return group.step(words, msmCall("msm.run_release_action",
                 msmToolArgs.generateDeploymentScript(options)), async () => {
                 return (await this.host.msmApi()).generateDeploymentScript(
                     options);

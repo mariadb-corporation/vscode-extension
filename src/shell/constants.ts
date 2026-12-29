@@ -35,6 +35,11 @@
  * and loads; it has no `util.get_task` any more, and the extension does not
  * fall back to it, so an older server cannot follow or cancel a task.
  *
+ * The first release with the merged MCP tools (`sandbox.run_action`,
+ * `msm.get_project` and the like, mariadb-shell-plugins #270 to #276) is the
+ * floor from then on: the extension calls no older name. 26.12.2 does not
+ * have them.
+ *
  * Beyond that floor it tracks the shell release the plugins go out with:
  * `tools/update_version` sets it to the version on the shell repo's
  * `main` branch, where it is bumped for a release - which is also the shell

@@ -128,7 +128,7 @@ describe("ActionGroup", () => {
         const group = new ActionGroup(rows.put, "General", WORDS);
 
         await expect(group.step({ doing: "Setting up", done: "Set up" },
-            "restd.configure_restd()",
+            "restd.run_action()",
             () => { return Promise.reject(new Error("Access denied")); },
             { logOf: () => { return Promise.resolve("/logs/setup.log"); } }))
             .rejects.toThrow("Access denied");
@@ -138,7 +138,7 @@ describe("ActionGroup", () => {
         const failed = row.children![0]!;
         expect(failed).toMatchObject({ kind: "error",
             message: "Setting up failed: Access denied",
-            statement: "restd.configure_restd()", logPath: "/logs/setup.log" });
+            statement: "restd.run_action()", logPath: "/logs/setup.log" });
         expect(row).toMatchObject({ kind: "error",
             message: "Creating Sandbox on port 3311 failed",
             summary: "Finished with 1 error", jumpToRowId: failed.id,
@@ -149,7 +149,7 @@ describe("ActionGroup", () => {
         const group = new ActionGroup(rows.put, "General", WORDS);
 
         await group.step({ doing: "Setting up", done: "Set up" },
-            "restd.configure_restd()",
+            "restd.run_action()",
             () => { return Promise.resolve({ installed: true }); }, {
                 logOfResult: (value) => {
                     return Promise.resolve(value.installed

@@ -248,7 +248,7 @@ object per service, named after it - and `mrs`, typed in the editor.
   `Response`, `Headers`.
 - **HTTPS to the daemon**: Node's `fetch` trusts its own roots, not the
   system's store, so the daemon's certificate - signed by the shell's local
-  certificate authority (`restd.get_certificate_status`, `ca_path`) - is
+  certificate authority (`restd.get_status` with the detail `certificate`, `ca_path`) - is
   refused even once the system trusts it. With an SDK, `fetch` in a cell is
   `trustingFetch`: HTTPS to a loopback address goes through Node's `https`,
   one agent trusting that authority - the only one a daemon's certificate

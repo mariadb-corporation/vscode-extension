@@ -23,6 +23,7 @@ import {
     MINIMUM_RESTD_VERSION,
     RESTD_LIFECYCLE_TIMEOUT_MS,
     RESTD_SETUP_TIMEOUT_MS,
+    RESTD_TRUST_TIMEOUT_MS,
     RestdApi,
 } from "../../mcp/restdApi.js";
 import { createRecordingLog } from "../helpers.js";
@@ -41,6 +42,13 @@ const DEPLOYMENT = {
     connection_uri: "mariadb://root@127.0.0.1:3311", sandbox_port: 3311,
 };
 
+/** What an action that leaves a deployment answers. */
+const ANSWER = { message: "Done.", deployment: DEPLOYMENT, certificate: null };
+
+const answered = (value: unknown): IToolResult => {
+    return { content: [{ type: "text", text: JSON.stringify(value) }] };
+};
+
 const createCaller = (
     answers: Record<string, IToolResult> = {},
 ): IToolCaller & { calls: ICall[] } => {
@@ -51,22 +59,50 @@ const createCaller = (
         callTool: (name, args, timeoutMs) => {
             calls.push({ name, args, timeoutMs });
 
-            return Promise.resolve(answers[name] ?? {
-                content: [{ type: "text", text: JSON.stringify(DEPLOYMENT) }],
-            });
+            return Promise.resolve(answers[name] ?? answered(ANSWER));
         },
     };
 };
 
 describe("RestdApi", () => {
-    it("lists the deployments, one text item each", async () => {
-        const caller = createCaller({
-            "restd.get_restd_status": {
-                content: [{ type: "text", text: JSON.stringify(DEPLOYMENT) }],
-            },
-        });
+    it("lists the deployments", async () => {
+        const caller = createCaller({ "restd.get_status":
+            answered({ deployments: [DEPLOYMENT] }) });
 
         expect(await new RestdApi(caller).getStatus()).toEqual([DEPLOYMENT]);
+        expect(caller.calls[0]).toMatchObject(
+            { name: "restd.get_status", args: { detail: "deployments" } });
+    });
+
+    it("reads the certificate's status, and has it trusted", async () => {
+        const status = { exists: true, trusted: false, ca_path: "/ca.crt",
+            proxied: false };
+        const certificate = { trusted: true, changed: true,
+            ca_path: "/ca.crt" };
+        const caller = createCaller({
+            "restd.get_status": answered({ certificate: status }),
+            "restd.run_action": answered({ message: "Trusted.",
+                deployment: null, certificate }),
+        });
+        const api = new RestdApi(caller);
+
+        expect(await api.certificateStatus()).toEqual(status);
+        expect(await api.trustCertificate()).toEqual(certificate);
+        expect(caller.calls).toEqual([
+            { name: "restd.get_status", args: { detail: "certificate" },
+                timeoutMs: undefined },
+            { name: "restd.run_action", args: { action: "trust_certificate" },
+                timeoutMs: RESTD_TRUST_TIMEOUT_MS },
+        ]);
+    });
+
+    it("refuses an answer without what the action leaves", async () => {
+        const api = new RestdApi(createCaller({ "restd.run_action":
+            answered({ ...ANSWER, deployment: null }) }));
+
+        await expect(api.start("/d")).rejects.toThrow("without deployment");
+        await expect(api.trustCertificate())
+            .rejects.toThrow("without certificate");
     });
 
     it("sets a sandbox's daemon up with the server's names, and time to install",
@@ -79,8 +115,9 @@ describe("RestdApi", () => {
             });
 
             expect(caller.calls).toEqual([{
-                name: "restd.configure_restd",
+                name: "restd.run_action",
                 args: {
+                    action: "configure",
                     connection_id: "c1", password: "pw", sandbox_port: 3311,
                     port: 9443, restd_version: MINIMUM_RESTD_VERSION,
                 },
@@ -94,30 +131,27 @@ describe("RestdApi", () => {
         await new RestdApi(caller).configure({ connectionId: "c1" });
 
         expect(caller.calls[0]?.args).toEqual({
-            connection_id: "c1", restd_version: MINIMUM_RESTD_VERSION,
+            action: "configure", connection_id: "c1", restd_version: MINIMUM_RESTD_VERSION,
         });
     });
 
     it("logs a mariadb-restd install, as the shell's install is logged",
         async () => {
             const caller = createCaller({
-                "restd.configure_restd": {
-                    content: [{
-                        type: "text",
-                        text: JSON.stringify({
-                            ...DEPLOYMENT, installed: true, setup_output: "",
-                            install_output: "Installing mariadb-restd with "
-                                + "https://x/install.sh.\n"
-                                + "  installer: ==> Downloading\n"
-                                + "The installer exited with code 0 after 9.1s.",
-                        }),
-                    }],
-                },
+                "restd.run_action": answered({
+                    ...ANSWER, installed: true, setup_output: "",
+                    install_output: "Installing mariadb-restd with "
+                        + "https://x/install.sh.\n"
+                        + "  installer: ==> Downloading\n"
+                        + "The installer exited with code 0 after 9.1s.",
+                }),
             });
             const log = createRecordingLog();
 
-            await new RestdApi(caller, log).configure({ connectionId: "c1" });
+            const setup = await new RestdApi(caller, log)
+                .configure({ connectionId: "c1" });
 
+            expect(setup).toMatchObject({ ...DEPLOYMENT, installed: true });
             // One channel line per line, as installer.ts writes the shell's.
             expect(log.lines).toEqual([
                 "Installing mariadb-restd with https://x/install.sh.",
@@ -144,9 +178,9 @@ describe("RestdApi", () => {
         expect(caller.calls.map((call) => {
             return [call.name, call.args, call.timeoutMs];
         })).toEqual([
-            ["restd.start_restd", { directory: DEPLOYMENT.directory },
+            ["restd.run_action", { action: "start", directory: DEPLOYMENT.directory },
                 RESTD_LIFECYCLE_TIMEOUT_MS],
-            ["restd.stop_restd", { directory: DEPLOYMENT.directory },
+            ["restd.run_action", { action: "stop", directory: DEPLOYMENT.directory },
                 RESTD_LIFECYCLE_TIMEOUT_MS],
         ]);
     });
@@ -154,19 +188,17 @@ describe("RestdApi", () => {
     it("drops the account with a connection, else deletes the folder only",
         async () => {
             const caller = createCaller({
-                "restd.delete_restd_config": {
-                    content: [{ type: "text", text: "Deleted" }],
-                    structuredContent: { result: "Deleted" },
-                },
+                "restd.run_action": answered({ message: "Deleted",
+                    deployment: null, certificate: null }),
             });
             const api = new RestdApi(caller);
 
-            await api.delete("/d", "c1");
+            expect(await api.delete("/d", "c1")).toBe("Deleted");
             await api.delete("/d");
 
             expect(caller.calls.map((call) => { return call.args; })).toEqual([
-                { directory: "/d", connection_id: "c1" },
-                { directory: "/d", drop_accounts: false },
+                { action: "delete", directory: "/d", connection_id: "c1" },
+                { action: "delete", directory: "/d", drop_accounts: false },
             ]);
         });
 });

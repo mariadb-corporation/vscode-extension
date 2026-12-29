@@ -16,6 +16,9 @@
  */
 
 import { readFileSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -2164,10 +2167,11 @@ describe("the rest tools", () => {
         await run("mariadb.mrs.dumpServiceAsProject", serviceNode());
 
         expect(toolCalls).toEqual([{
-            name: "rest.dump_service_project",
+            name: "rest.dump_service",
             args: {
                 connection_id: "uuid-1",
-                destination: "/out/Shop.ZIP",
+                kind: "project",
+                project_path: "/out/Shop.ZIP",
                 services: [{
                     name: "/myService",
                     include_database_endpoints: true,
@@ -2181,7 +2185,7 @@ describe("the rest tools", () => {
                     version: "2.0.0",
                     icon_path: "/icon.png",
                 },
-                overwrite: true,
+                overwrite: false,
                 zip: true,
             },
             timeoutMs: MRS_TOOL_TIMEOUT_MS,
@@ -2201,6 +2205,78 @@ describe("the rest tools", () => {
         expect(toolCalls[0]!.args).toMatchObject({ zip: false });
         expect((toolCalls[0]!.args.settings as object))
             .not.toHaveProperty("icon_path");
+    });
+
+    describe("a REST project's target", () => {
+        let folder: string;
+
+        beforeEach(async () => {
+            folder = await mkdtemp(join(tmpdir(), "rest-project-"));
+        });
+
+        afterEach(async () => {
+            await rm(folder, { recursive: true, force: true });
+        });
+
+        it("replaces a ZIP file only once that is confirmed", async () => {
+            const zip = join(folder, "shop.zip");
+            await writeFile(zip, "old");
+            fileDialogs.saveAnswer = Uri.file(zip);
+            const { toolCalls } = await setup();
+
+            await run("mariadb.mrs.dumpServiceAsProject", serviceNode());
+
+            expect(warningMessages)
+                .toEqual(["Replace the existing file shop.zip?"]);
+            expect(toolCalls).toEqual([]);
+
+            setWarningMessageAnswer("Replace");
+            inputBoxAnswers.push("shop", "", "", "1.0.0");
+            await run("mariadb.mrs.dumpServiceAsProject", serviceNode());
+
+            expect(toolCalls).toHaveLength(1);
+            expect(toolCalls[0]!.args).toMatchObject(
+                { project_path: zip, zip: true, overwrite: true });
+        });
+
+        it("takes an empty folder, without overwriting", async () => {
+            fileDialogs.saveAnswer = Uri.file(folder);
+            inputBoxAnswers.push("shop", "", "", "1.0.0");
+            const { toolCalls } = await setup();
+
+            await run("mariadb.mrs.dumpServiceAsProject", serviceNode());
+
+            expect(warningMessages).toEqual([]);
+            expect(toolCalls[0]!.args).toMatchObject(
+                { project_path: folder, zip: false, overwrite: false });
+        });
+
+        it("refuses a place the project cannot go to, and asks again",
+            async () => {
+                const file = join(folder, "file");
+                const zipFolder = join(folder, "folder.zip");
+                await writeFile(file, "");
+                await mkdir(zipFolder);
+
+                for (const [path, problem] of [
+                    [folder, `The folder ${folder} is not empty.`],
+                    [file, `${file} is a file, not a folder.`],
+                    [zipFolder, `${zipFolder} is a folder, not a ZIP file.`],
+                ] as const) {
+                    resetVscodeMock();
+                    const { toolCalls } = await setup();
+                    fileDialogs.saveAnswer = Uri.file(path);
+                    setWarningMessageAnswer("Choose Another");
+
+                    await run("mariadb.mrs.dumpServiceAsProject",
+                        serviceNode());
+
+                    // Asked again, refused again, and then given up.
+                    expect(fileDialogs.saveCalls).toHaveLength(2);
+                    expect(warningMessages).toEqual([problem, problem]);
+                    expect(toolCalls).toEqual([]);
+                }
+            });
     });
 
     it("dumps no project when a question is cancelled", async () => {
@@ -2233,8 +2309,9 @@ describe("the rest tools", () => {
 
         expect(api.sent).toEqual([USE_DEV]);
         expect(toolCalls).toEqual([{
-            name: "rest.load_service_project",
-            args: { connection_id: "uuid-1", source: "/p.zip" },
+            name: "rest.load_service",
+            args: { connection_id: "uuid-1", kind: "project",
+                project_path: "/p.zip" },
             timeoutMs: MRS_TOOL_TIMEOUT_MS,
         }]);
         expect(state.refreshed).toBe(1);

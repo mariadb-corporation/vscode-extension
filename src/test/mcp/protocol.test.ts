@@ -208,7 +208,7 @@ describe("decodeList with a structured result", () => {
 
     it("throws the reported error", () => {
         expect(() => {
-            return decodeList("msm.prepare_release", {
+            return decodeList("msm.run_release_action", {
                 content: [{ type: "text", text: "already exists" }],
                 structuredContent: { result: [] },
                 isError: true,

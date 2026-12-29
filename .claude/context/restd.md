@@ -21,7 +21,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
 - **The REST Daemon port**, a sandbox's as a connection's: 8443, or the
   next free one (the user's call). The field's placeholder shows 8443, and it is left to
   the server unless typed.
-- **After the deploy**, in this order: `restd.configure_restd` (which
+- **After the deploy**, in this order: the action `configure` of `restd.run_action` (which
   configures the REST metadata where there is none, installs mariadb-restd
   where none at least `MINIMUM_RESTD_VERSION` is found, sets the daemon up
   and starts it), then the MRS auth
@@ -53,7 +53,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   `SandboxesTreeProvider` and `RestdTreeProvider`, which keep the lists
   and back no view of their own, as the Deployments view does: each sandbox with the
   daemons serving it (`sandbox_port`) under it, then every other daemon
-  `restd.get_restd_status` lists - any connection's, from
+  `restd.get_status` lists - any connection's, from
   `~/.mariadb-restd`, or a sandbox's whose sandbox is not listed - at the
   top level. Its welcome key is `mariadb.sandboxesAndDaemonsView`. A
   failed daemon listing is logged and the sandboxes shown without them; a
@@ -85,7 +85,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   `MINIMUM_SHELL_VERSION` pins the shell (its comment says how), and
   `/release` moves it as it moves the floor, to a published rest-daemon
   release whose tag carries the install scripts; every
-  `restd.configure_restd` carries it as `restd_version`. A shell whose
+  `configure` of `restd.run_action` carries it as `restd_version`. A shell whose
   plugin does not know it (every one up to 26.11.0) ignores it and installs
   the newest release; the floor's shell (26.12.0 and later) passes it on,
   so the pin is in effect wherever the extension installed the shell.
@@ -128,7 +128,7 @@ Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md).
   dialog offer "Register the REST Daemon's HTTPS certificate with the
   system", ticked by default.
   - It is offered only while the system does not trust it yet: the panel
-    asks `restd.get_certificate_status` as it loads (`restCertificateTrusted`
+    asks `restd.get_status` (detail `certificate`) as it loads (`restCertificateTrusted`
     in the sandbox dialog's load message, `certificateTrusted` in the restd
     dialog's context).
   - A status that cannot be read offers the box. That does no harm:

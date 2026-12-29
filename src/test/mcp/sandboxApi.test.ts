@@ -31,6 +31,10 @@ interface ICall {
     timeoutMs?: number;
 }
 
+const answered = (value: unknown): IToolResult => {
+    return { content: [{ type: "text", text: JSON.stringify(value) }] };
+};
+
 /** Records the calls made, and answers from a canned table. */
 const createCaller = (
     answers: Record<string, IToolResult> = {},
@@ -42,76 +46,42 @@ const createCaller = (
         callTool: (name, args, timeoutMs) => {
             calls.push({ name, args, timeoutMs });
 
-            return Promise.resolve(answers[name] ?? {
-                content: [{ type: "text", text: "ok" }],
-                structuredContent: { result: "ok" },
-            });
+            return Promise.resolve(answers[name]
+                ?? answered({ message: "ok", restd: [] }));
         },
     };
 };
 
 describe("SandboxApi", () => {
-    it("lists the instances, one text item per instance", async () => {
-        // What FastMCP renders a list of dicts as: one JSON item each.
-        const caller = createCaller({
-            "sandbox.list_instances": {
-                content: [
-                    {
-                        type: "text",
-                        text: '{"port": 3310, "version": "12.3.2", '
-                            + '"status": "running"}',
-                    },
-                    {
-                        type: "text",
-                        text: '{"port": 3320, "version": null, '
-                            + '"status": "stopped"}',
-                    },
-                ],
-            },
-        });
-
-        const instances = await new SandboxApi(caller).listInstances();
-
-        expect(instances).toEqual([
+    it("lists the instances", async () => {
+        const instances = [
             { port: 3310, version: "12.3.2", status: "running" },
             { port: 3320, version: null, status: "stopped" },
-        ]);
+        ];
+        const caller = createCaller({
+            "sandbox.get_info": answered({ instances }) });
+
+        expect(await new SandboxApi(caller).listInstances())
+            .toEqual(instances);
         expect(caller.calls).toEqual([{
-            name: "sandbox.list_instances", args: {}, timeoutMs: undefined,
+            name: "sandbox.get_info", args: { detail: "instances" },
+            timeoutMs: undefined,
         }]);
     });
 
     it("asks about one instance by its port", async () => {
         const caller = createCaller({
-            "sandbox.list_instances": {
-                content: [{
-                    type: "text",
-                    text: '{"port": 3310, "version": "12.3.2", '
-                        + '"status": "running"}',
-                }],
-            },
-        });
+            "sandbox.get_info": answered({ instances: [] }) });
 
-        const instances = await new SandboxApi(caller).listInstances(3310);
-
-        expect(instances).toEqual([
-            { port: 3310, version: "12.3.2", status: "running" },
-        ]);
-        expect(caller.calls[0]?.args).toEqual({ port: 3310 });
-    });
-
-    it("reads no instances as an empty list", async () => {
-        const caller = createCaller({
-            "sandbox.list_instances": { content: [] },
-        });
-
-        expect(await new SandboxApi(caller).listInstances()).toEqual([]);
+        expect(await new SandboxApi(caller).listInstances(3310)).toEqual([]);
+        expect(caller.calls[0]?.args)
+            .toEqual({ detail: "instances", port: 3310 });
     });
 
     it("says why a listing failed", async () => {
         // A shell whose plugin predates the tool answers this way.
         const caller = createCaller({
-            "sandbox.list_instances": {
+            "sandbox.get_info": {
                 content: [{ type: "text", text: "Unknown tool" }],
                 isError: true,
             },
@@ -122,21 +92,17 @@ describe("SandboxApi", () => {
     });
 
     it("sends a series only when one is asked about", async () => {
-        const caller = createCaller({
-            "sandbox.list_available_versions": {
-                content: [
-                    { type: "text", text: "11.8.9" },
-                    { type: "text", text: "12.3.2" },
-                ],
-            },
-        });
+        const caller = createCaller({ "sandbox.get_info": answered(
+            { available_versions: ["11.8.9", "12.3.2"] }) });
         const api = new SandboxApi(caller);
 
         expect(await api.listAvailableVersions()).toEqual(["11.8.9", "12.3.2"]);
         await api.listAvailableVersions("11.8");
 
-        expect(caller.calls.map((call) => { return call.args; }))
-            .toEqual([{}, { series: "11.8" }]);
+        expect(caller.calls.map((call) => { return call.args; })).toEqual([
+            { detail: "available_versions" },
+            { detail: "available_versions", series: "11.8" },
+        ]);
     });
 
     it("deploys with only the options that were given", async () => {
@@ -147,8 +113,8 @@ describe("SandboxApi", () => {
         // The empty password is sent: the shell refuses a deploy without
         // one, and an empty one is a real choice for a local sandbox.
         expect(caller.calls).toEqual([{
-            name: "sandbox.deploy",
-            args: { port: 3310, password: "" },
+            name: "sandbox.run_action",
+            args: { action: "deploy", port: 3310, password: "" },
             timeoutMs: DEPLOY_TIMEOUT_MS,
         }]);
     });
@@ -169,6 +135,7 @@ describe("SandboxApi", () => {
         });
 
         expect(caller.calls[0]?.args).toEqual({
+            action: "deploy",
             port: 3310,
             password: "secret",
             server_version: "11.8",
@@ -189,7 +156,8 @@ describe("SandboxApi", () => {
             port: 3310, password: "", mariadbdOptions: [],
         });
 
-        expect(caller.calls[0]?.args).toEqual({ port: 3310, password: "" });
+        expect(caller.calls[0]?.args)
+            .toEqual({ action: "deploy", port: 3310, password: "" });
     });
 
     it("gives start, stop and delete room above the shell's own wait",
@@ -202,32 +170,25 @@ describe("SandboxApi", () => {
             await api.delete(3310);
 
             expect(caller.calls).toEqual([
-                { name: "sandbox.start", args: { port: 3310 },
+                { name: "sandbox.run_action",
+                    args: { action: "start", port: 3310 },
                     timeoutMs: LIFECYCLE_TIMEOUT_MS },
-                { name: "sandbox.stop", args: { port: 3310 },
+                { name: "sandbox.run_action",
+                    args: { action: "stop", port: 3310 },
                     timeoutMs: LIFECYCLE_TIMEOUT_MS },
-                { name: "sandbox.delete", args: { port: 3310 },
+                { name: "sandbox.run_action",
+                    args: { action: "delete", port: 3310 },
                     timeoutMs: LIFECYCLE_TIMEOUT_MS },
             ]);
             expect(LIFECYCLE_TIMEOUT_MS).toBeGreaterThan(60_000);
         });
 
-    it("returns the server's confirmation alone, from an older server", async () => {
-        const caller = createCaller({
-            "sandbox.start": {
-                content: [{
-                    type: "text", text: "Sandbox instance on port 3310 started.",
-                }],
-                structuredContent: {
-                    result: "Sandbox instance on port 3310 started.",
-                },
-            },
-        });
+    it("answers a deploy with the server's confirmation", async () => {
+        const caller = createCaller({ "sandbox.run_action": answered(
+            { message: "Sandbox deployed.", restd: [] }) });
 
-        // As a server from before the REST Daemons answers.
-        expect(await new SandboxApi(caller).start(3310)).toEqual({
-            message: "Sandbox instance on port 3310 started.", restd: [],
-        });
+        expect(await new SandboxApi(caller)
+            .deploy({ port: 3310, password: "" })).toBe("Sandbox deployed.");
     });
 
     it("returns what became of the sandbox's REST Daemons", async () => {
@@ -237,9 +198,7 @@ describe("SandboxApi", () => {
                 error: "will not stop" }],
         };
         const caller = createCaller({
-            "sandbox.stop": {
-                content: [{ type: "text", text: JSON.stringify(answer) }],
-            },
+            "sandbox.run_action": answered(answer),
         });
 
         expect(await new SandboxApi(caller).stop(3310)).toEqual(answer);

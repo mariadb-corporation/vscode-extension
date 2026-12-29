@@ -52,6 +52,7 @@ import {
     inlineAction,
     inputUp,
     menuAction,
+    pickConnection,
     pickQuick,
     FILES,
     hasTreeItem,
@@ -336,7 +337,7 @@ describe("Dump and Load", () => {
                 ? await new TextEditor().getText() : undefined;
         }, "the task's log");
         assert.match(text, /^Dump uitest to Disk\n/u);
-        assert.match(text, /Call: util\.dump_schemas\(uitest, /u);
+        assert.match(text, /Call: util\.dump\(scope=schemas, uitest, /u);
         assert.match(text, /Completed\.\n$/u);
         await new EditorView().closeAllEditors();
     });
@@ -645,10 +646,7 @@ describe("Dump and Load", () => {
         await openDialog(connections, [...CONNECTION, ...SCHEMA],
             [SUBMENU, "Copy Schema to Another Server..."], title);
         await inDialog(title, async (view) => {
-            const target = await view.findWebElement(By.xpath(
-                "//select[@name='target']/option[contains(., "
-                + `':${String(SECOND_PORT)}')]`));
-            await target.click();
+            await pickConnection(view, "target", `:${String(SECOND_PORT)}`);
             await screenshot("06-copy-dialog");
             await submitDialog(view, "Copy", SERVER_TIMEOUT * 2);
         });
