@@ -737,7 +737,8 @@ export const OVERVIEW_TITLE = "Overview";
 let currentDialog: string | undefined;
 
 /**
- * Waits for a dialog's tab and works in its webview.
+ * Waits for a dialog's tab, in whichever editor group it is, and works in
+ * its webview.
  *
  * @param title The dialog's tab title.
  * @param work What to do inside it.
@@ -748,30 +749,9 @@ export const inDialog = async <T>(
     title: string,
     work: (view: WebView) => Promise<T>,
 ): Promise<T> => {
-    currentDialog = title;
-    await waitFor(async () => {
-        const titles = await new EditorView().getOpenEditorTitles();
-        if (titles.includes(title)) {
-            return true;
-        }
-        // The command failed instead of opening it: say why, now.
-        await failOnErrorNotification();
-
-        return false;
-    }, `the dialog "${title}"`, SERVER_TIMEOUT);
-    await new EditorView().openEditor(title);
-    const view = new FrontWebView();
-    await view.switchToFrame(TIMEOUT);
-    try {
-        // The frontend renders once the host's load message has arrived.
-        await waitFor(async () => {
-            return (await view.findWebElements(By.css("h1"))).length > 0;
-        }, `the dialog "${title}" to load`);
-
-        return await work(view);
-    } finally {
-        await view.switchBack();
-    }
+    // The frontend renders its heading once the host's load message has
+    // arrived.
+    return await inEditorWebview(title, "h1", work);
 };
 
 /**
@@ -1249,6 +1229,75 @@ export const selectOption = async (
     const option = await select.findElement(
         By.xpath(`.//option[normalize-space()='${label}']`));
     await option.click();
+};
+
+/**
+ * Picks a connection in a dialog's connection box: typing filters its list,
+ * and Enter takes the one left.
+ *
+ * @param view The dialog.
+ * @param name The box's name.
+ * @param address The connection's address, or a part no other one has.
+ *
+ * @returns Nothing.
+ */
+export const pickConnection = async (
+    view: WebView,
+    name: string,
+    address: string,
+): Promise<void> => {
+    await setField(view, name, address);
+    await waitFor(async () => {
+        const options = await view.findWebElements(
+            By.css(".connection-picker-list [role='option']"));
+
+        return options.length === 1
+            && (await options[0]!.getText()).includes(address);
+    }, `${address} alone in the connections' list`);
+    const box = await view.findWebElement(byName(name));
+    await box.sendKeys(Key.ENTER);
+    await waitFor(async () => {
+        const open = await view.findWebElements(
+            By.css(".connection-picker-list"));
+
+        return open.length === 0
+            && (await box.getAttribute("value") ?? "").includes(address);
+    }, `${address} chosen`);
+};
+
+/**
+ * Deploys with the Deploy Schema dialog, which stays open to show its
+ * result, and closes it; fails with the dialog's own message when it shows
+ * an error instead. Called inside {@link inDialog}.
+ *
+ * @param view The dialog.
+ * @param timeout How long the deployment may take.
+ *
+ * @returns What the dialog said it did.
+ */
+export const deployAndClose = async (
+    view: WebView,
+    timeout: number,
+): Promise<string> => {
+    await clickButton(view, "Deploy");
+    const said = await waitFor(async () => {
+        const failed = (await view.findWebElements(
+            By.css(".message.error")))[0];
+        if (failed !== undefined) {
+            return { error: await failed.getText() };
+        }
+        const result = (await view.findWebElements(
+            By.css(".msm-result")))[0];
+
+        return result === undefined
+            ? undefined : { text: await result.getText() };
+    }, "the deployment's result", timeout);
+    if (said.error !== undefined) {
+        throw new Error(`Deploy Schema says "${said.error}"`);
+    }
+    await clickButton(view, "Close");
+
+    return said.text;
 };
 
 /**

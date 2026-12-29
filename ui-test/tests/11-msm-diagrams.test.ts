@@ -39,13 +39,13 @@ import {
     clickButton,
     CONNECTION,
     contextMenu,
+    deployAndClose,
     DEPLOY_TIMEOUT,
     discardEditors,
     driver,
     extensionLog,
     failOnErrorNotification,
     fieldValue,
-    FrontWebView,
     hasTreeItem,
     inDialog,
     inEditorWebview,
@@ -57,11 +57,11 @@ import {
     openExplorerDialog,
     openSection,
     pickOption,
+    pickConnection,
     pickQuick,
     runCommand,
     SANDBOX_PORT,
     screenshot,
-    selectOption,
     SERVER_TIMEOUT,
     setChecked,
     sleep,
@@ -71,6 +71,7 @@ import {
     typeInto,
     viewAction,
     waitFor,
+    waitDialogClosed,
     waitForAction,
     waitGone,
     WORKSPACE,
@@ -297,25 +298,18 @@ describe("MSM schema diagrams", () => {
     });
 
     it("lays it out from the diagram toolbar's menu too", async () => {
-        await new EditorView().openEditor(`${DIAGRAM} (${SCHEMA})`);
-        const diagram = new FrontWebView();
-        await diagram.switchToFrame(SERVER_TIMEOUT);
-        try {
-            const menu = await waitFor(async () => {
-                return (await diagram.findWebElements(
-                    By.css("button[aria-label='More Options']")))[0];
-            }, "the toolbar's menu button");
-            await menu!.click();
-            const entry = await waitFor(async () => {
-                return (await diagram.findWebElements(By.xpath(
-                    "//*[@role='menu']//button[normalize-space()="
-                    + "'Auto Layout...']")))[0];
-            }, "the menu's Auto Layout entry");
-            await screenshot("11-auto-layout-menu");
-            await entry!.click();
-        } finally {
-            await diagram.switchBack();
-        }
+        await inEditorWebview(`${DIAGRAM} (${SCHEMA})`,
+            "button[aria-label='More Options']", async (diagram) => {
+                await (await diagram.findWebElement(
+                    By.css("button[aria-label='More Options']"))).click();
+                const entry = await waitFor(async () => {
+                    return (await diagram.findWebElements(By.xpath(
+                        "//*[@role='menu']//button[normalize-space()="
+                        + "'Auto Layout...']")))[0];
+                }, "the menu's Auto Layout entry");
+                await screenshot("11-auto-layout-menu");
+                await entry!.click();
+            });
         assert.equal(await answerModal("Auto Layout"),
             `Lay out the diagram '${DIAGRAM}' automatically?`);
 
@@ -331,18 +325,11 @@ describe("MSM schema diagrams", () => {
     });
 
     it("sets the open diagram up from the toolbar's gear", async () => {
-        await new EditorView().openEditor(`${DIAGRAM} (${SCHEMA})`);
-        const diagram = new FrontWebView();
-        await diagram.switchToFrame(SERVER_TIMEOUT);
-        try {
-            const gear = await waitFor(async () => {
-                return (await diagram.findWebElements(
-                    By.css("button[aria-label='Diagram Setup...']")))[0];
-            }, "the toolbar's gear");
-            await gear!.click();
-        } finally {
-            await diagram.switchBack();
-        }
+        await inEditorWebview(`${DIAGRAM} (${SCHEMA})`,
+            "button[aria-label='Diagram Setup...']", async (diagram) => {
+                await (await diagram.findWebElement(By.css(
+                    "button[aria-label='Diagram Setup...']"))).click();
+            });
         await inEditorWebview(`Diagram Setup ${DIAGRAM}`, "#diagram-name",
             async (setup) => {
                 await pickOption(setup, "paper-size", "A3");
@@ -587,23 +574,17 @@ describe("MSM schema diagrams", () => {
          */
         const showDiff = async (title: string, pick: string | undefined,
             said: RegExp): Promise<string> => {
-            await new EditorView().openEditor(title);
-            const diagram = new FrontWebView();
-            await diagram.switchToFrame(SERVER_TIMEOUT);
-            try {
+            await inEditorWebview(title, "button", async (diagram) => {
                 const button = await waitFor(async () => {
                     return (await diagram.findWebElements(By.xpath(
                         "//button[normalize-space()='Diff']")))[0];
                 }, "the toolbar's Diff button");
                 await button!.click();
-            } finally {
-                await diagram.switchBack();
-            }
+            });
             if (pick !== undefined) {
                 await pickQuick(pick);
             }
-            await diagram.switchToFrame(SERVER_TIMEOUT);
-            try {
+            return await inEditorWebview(title, "button", async (diagram) => {
                 return await waitFor(async () => {
                     const bar = (await diagram.findWebElements(
                         By.css(".diffBar")))[0];
@@ -611,9 +592,7 @@ describe("MSM schema diagrams", () => {
 
                     return said.test(text) ? text : undefined;
                 }, `the Diff bar to say ${String(said)}`, SERVER_TIMEOUT);
-            } finally {
-                await diagram.switchBack();
-            }
+            });
         };
 
         it("shows what changed since the previous release, with no server",
@@ -674,12 +653,12 @@ describe("MSM schema diagrams", () => {
                     ["MariaDB Schema Management", "Deploy MSM Schema..."],
                     title);
                 await inDialog(title, async (dialog) => {
-                    await selectOption(dialog, "connection",
+                    await pickConnection(dialog, "connection",
                         `root@127.0.0.1:${String(SANDBOX_PORT)}`);
                     await setChecked(dialog, "backup", false);
-                    await submitDialog(dialog, "Deploy", DEPLOY_TIMEOUT,
-                        "Deploying the schema...");
+                    await deployAndClose(dialog, DEPLOY_TIMEOUT);
                 });
+                await waitDialogClosed(title);
                 await waitForAction(new RegExp(`^Deployed ${SCHEMA} `, "u"),
                     DEPLOY_TIMEOUT);
 
