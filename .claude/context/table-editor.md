@@ -98,7 +98,7 @@ read-only Object Details view left editing to this editor.
   `mergesAlters` reads too); new columns move either way. A project's
   table (a stored reference's too) also needs msm's binary to say so,
   since Save runs that one: `movesColumns` in the source's deps,
-  `msm.get_project_information`'s `lspEditOps.column_moves`
+  `msm.get_project`'s `lspEditOps.column_moves`
   (mariadb-shell-plugins #226; an msm
   without `lspEditOps`, or a failed call: no kept moves). A moved
   row's number shows in the warning colour (`grid-moved`).

@@ -18,6 +18,7 @@
 import type { IToolCaller } from "./mariaDbApi.js";
 import {
     decodeList,
+    decodeMember,
     decodeObject,
     decodeScalar,
     decodeVoid,
@@ -51,7 +52,7 @@ export interface IMsmCopyright {
 }
 
 /**
- * What `msm.get_project_information` answers with: the project's
+ * What `msm.get_project` answers with: the project's
  * `msm.project.json` and what its files say about its versions.
  */
 export interface IMsmProjectInfo {
@@ -93,7 +94,7 @@ export interface IMsmProjectInfo {
      * What `mariadb-lsp edit --ops` answers for the binary msm edits the
      * project with; left out by an msm that does not say, null where it
      * has no binary. `column_moves`: Save keeps moves; `fold_migration`:
-     * prepare_release folds the pending update script's statements.
+     * a release folds the pending update script's statements.
      */
     lspEditOps?: Record<string, unknown> | null;
 }
@@ -155,8 +156,8 @@ export interface IMsmViewRead {
 }
 
 /**
- * A schema on a server, as `msm.list_live_schema_objects` lists what
- * `msm.import_live_schema` can take of it; each list sorted by name.
+ * A schema on a server, as a dry run of `msm.import_schema`
+ * lists what it can take of it; each list sorted by name.
  */
 export interface IMsmLiveSchema {
     schema: string;
@@ -195,7 +196,7 @@ export const liveObjectsOf = (
 /** The names of each kind to import. The tables bring their triggers. */
 export type MsmLiveObjects = Record<ImportedKind, string[]>;
 
-/** What `msm.import_live_schema` is told: a new project's, and the source. */
+/** What `msm.import_schema` is told of a live schema: a new project's, and the source. */
 export interface IMsmImportOptions extends Omit<IMsmCreateOptions,
     "schemaName" | "allowSpecialChars"> {
     /** The session `db.connect` opened. */
@@ -226,7 +227,7 @@ export interface IMsmImportResult {
 }
 
 /**
- * A project of the MSM Projects list, as `msm.list_projects` reports it.
+ * A project of the MSM Projects list, as `msm.get_project` reports it.
  * The list is the server's, kept in the msm plugin's data folder.
  */
 export interface IMsmListedProject {
@@ -308,7 +309,7 @@ export interface IMsmProjectDetails {
     mcpAccess?: boolean;
 }
 
-/** What `msm.prepare_release` is asked to do. */
+/** What the action `prepare` of `msm.run_release_action` is asked to do. */
 export interface IMsmReleaseOptions {
     projectPath: string;
     version: string;
@@ -317,7 +318,7 @@ export interface IMsmReleaseOptions {
     overwriteExisting?: boolean;
 }
 
-/** What `msm.generate_deployment_script` is asked to do. */
+/** What its action `generate_script` is asked to do. */
 export interface IMsmDeploymentScriptOptions {
     projectPath: string;
     version: string;
@@ -705,7 +706,7 @@ export type IMsmReferencedSummary =
     Pick<IReferencedSchema, "name" | "origin" | "project" | "error">
     & { tables: number; current: boolean };
 
-/** What `msm.import_schema_reference` stored. */
+/** What `msm.import_schema` stored as a reference. */
 export interface IMsmReferenceImported {
     /** The schema, as the dependency names it. */
     schema: string;
@@ -1201,7 +1202,7 @@ const projectDetailArgs = (
 
 /**
  * @param options A new project's, of msm.create_project or
- *                msm.import_live_schema.
+ *                msm.import_schema.
  *
  * @returns The arguments both tools take for it, by the server's names.
  */
@@ -1266,10 +1267,12 @@ export const msmToolArgs = {
         projectPath: string,
         version: string,
     ): Record<string, unknown> => {
-        return { schema_project_path: projectPath, version };
+        return { action: "set_version", schema_project_path: projectPath,
+            version };
     },
     prepareRelease: (options: IMsmReleaseOptions): Record<string, unknown> => {
         return given({
+            action: "prepare",
             schema_project_path: options.projectPath,
             version: options.version,
             next_version: options.nextVersion,
@@ -1281,6 +1284,7 @@ export const msmToolArgs = {
         options: IMsmDeploymentScriptOptions,
     ): Record<string, unknown> => {
         return given({
+            action: "generate_script",
             schema_project_path: options.projectPath,
             version: options.version,
             overwrite_existing: options.overwriteExisting,
@@ -1376,7 +1380,8 @@ export const msmToolArgs = {
         connectionId: string,
         schema: string,
     ): Record<string, unknown> => {
-        return { connection_id: connectionId, schema };
+        return { source: "live", dry_run: true, connection_id: connectionId,
+            schema };
     },
     compareSchema: (options: IMsmCompareOptions): Record<string, unknown> => {
         return given({
@@ -1391,6 +1396,7 @@ export const msmToolArgs = {
     },
     importLiveSchema: (options: IMsmImportOptions): Record<string, unknown> => {
         return given({
+            source: "live",
             connection_id: options.connectionId,
             schema: options.schema,
             objects: options.objects,
@@ -1403,7 +1409,7 @@ export const msmToolArgs = {
         schema: string,
     ): Record<string, unknown> => {
         // No objects: msm's default, the reference's own or a new one's.
-        return { connection_id: connectionId, schema,
+        return { source: "reference", connection_id: connectionId, schema,
             schema_project_path: projectPath };
     },
     layoutSchemaDiagram: (
@@ -1517,10 +1523,12 @@ export class MsmApi implements IMsmApi {
      * @returns The MSM Projects list, sorted by path.
      */
     public async listProjects(): Promise<IMsmListedProject[]> {
-        const name = "msm.list_projects";
+        const name = "msm.get_project";
+        const detail = "projects";
 
-        return decodeList<IListedOnTheWire>(name,
-            await this.caller.callTool(name, {})).map(listedProject);
+        return decodeMember<IListedOnTheWire[]>(name,
+            await this.caller.callTool(name, { detail }), detail)
+            .map(listedProject);
     }
 
     /**
@@ -1583,7 +1591,7 @@ export class MsmApi implements IMsmApi {
         projectPath: string,
         version: string,
     ): Promise<void> {
-        const name = "msm.set_development_version";
+        const name = "msm.run_release_action";
 
         decodeVoid(name, await this.caller.callTool(name,
             msmToolArgs.setDevelopmentVersion(projectPath, version)));
@@ -1601,9 +1609,10 @@ export class MsmApi implements IMsmApi {
     public async projectInformation(
         projectPath: string,
     ): Promise<IMsmProjectInfo> {
-        const name = "msm.get_project_information";
-        const info = decodeObject<IMsmProjectInfo>(name,
-            await this.caller.callTool(name, msmToolArgs.project(projectPath)));
+        const name = "msm.get_project";
+        const info = decodeMember<IMsmProjectInfo>(name,
+            await this.caller.callTool(name, msmToolArgs.project(projectPath)),
+            "project");
         const lists = [info.releasedVersions, info.deploymentScriptVersions,
             info.missingDeploymentScripts, info.unreleasedDeploymentScripts];
         if (!lists.every((list) => { return Array.isArray(list); })) {
@@ -1623,10 +1632,10 @@ export class MsmApi implements IMsmApi {
     public async prepareRelease(
         options: IMsmReleaseOptions,
     ): Promise<string[]> {
-        const name = "msm.prepare_release";
+        const name = "msm.run_release_action";
 
-        return decodeList<string>(name, await this.caller.callTool(name,
-            msmToolArgs.prepareRelease(options)));
+        return decodeMember<string[]>(name, await this.caller.callTool(name,
+            msmToolArgs.prepareRelease(options)), "files");
     }
 
     /**
@@ -1640,10 +1649,15 @@ export class MsmApi implements IMsmApi {
     public async generateDeploymentScript(
         options: IMsmDeploymentScriptOptions,
     ): Promise<string> {
-        const name = "msm.generate_deployment_script";
+        const name = "msm.run_release_action";
+        const [script] = decodeMember<string[]>(name,
+            await this.caller.callTool(name,
+                msmToolArgs.generateDeploymentScript(options)), "files");
+        if (script === undefined) {
+            throw new McpToolError(name, `${name} named no script.`);
+        }
 
-        return decodeScalar(name, await this.caller.callTool(name,
-            msmToolArgs.generateDeploymentScript(options)));
+        return script;
     }
 
     /**
@@ -2041,7 +2055,7 @@ export class MsmApi implements IMsmApi {
         connectionId: string,
         schema: string,
     ): Promise<IMsmLiveSchema> {
-        const tool = "msm.list_live_schema_objects";
+        const tool = "msm.import_schema";
 
         return decodeObject<IMsmLiveSchema>(tool, await this.caller.callTool(
             tool, msmToolArgs.listLiveSchemaObjects(connectionId, schema)));
@@ -2078,7 +2092,7 @@ export class MsmApi implements IMsmApi {
     public async importLiveSchema(
         options: IMsmImportOptions,
     ): Promise<ITaskStarted> {
-        const tool = "msm.import_live_schema";
+        const tool = "msm.import_schema";
 
         return decodeObject<ITaskStarted>(tool, await this.caller.callTool(
             tool, msmToolArgs.importLiveSchema(options)));
@@ -2089,7 +2103,7 @@ export class MsmApi implements IMsmApi {
         projectPath: string,
         schema: string,
     ): Promise<IMsmReferenceImported> {
-        const tool = "msm.import_schema_reference";
+        const tool = "msm.import_schema";
         const answer = decodeObject<{ schema?: string; file?: string;
             dependency_added?: boolean; tables?: number; sequences?: number;
             views?: number; files?: string[]; warnings?: string[] }>(tool,

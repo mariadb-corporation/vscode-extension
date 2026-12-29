@@ -142,23 +142,23 @@ export class UtilApi implements IUtilApi {
 
     public async dumpInstance(connectionId: string, outputUrl: string,
         options?: UtilOptions): Promise<ITaskStarted> {
-        return await this.#start("util.dump_instance", {
-            connection_id: connectionId, output_url: outputUrl,
+        return await this.#start("util.dump", {
+            connection_id: connectionId, scope: "instance", output_url: outputUrl,
         }, options);
     }
 
     public async dumpSchemas(connectionId: string, schemas: string[],
         outputUrl: string, options?: UtilOptions): Promise<ITaskStarted> {
-        return await this.#start("util.dump_schemas", {
-            connection_id: connectionId, schemas, output_url: outputUrl,
+        return await this.#start("util.dump", {
+            connection_id: connectionId, scope: "schemas", schemas, output_url: outputUrl,
         }, options);
     }
 
     public async dumpTables(connectionId: string, schema: string,
         tables: string[], outputUrl: string,
         options?: UtilOptions): Promise<ITaskStarted> {
-        return await this.#start("util.dump_tables", {
-            connection_id: connectionId, schema, tables, output_url: outputUrl,
+        return await this.#start("util.dump", {
+            connection_id: connectionId, scope: "tables", schema, tables, output_url: outputUrl,
         }, options);
     }
 
@@ -194,8 +194,8 @@ export class UtilApi implements IUtilApi {
 
     public async copyInstance(connectionId: string, targetConnectionId: string,
         options?: UtilOptions): Promise<ITaskStarted> {
-        return await this.#start("util.copy_instance", {
-            connection_id: connectionId,
+        return await this.#start("util.copy", {
+            connection_id: connectionId, scope: "instance",
             target_connection_id: targetConnectionId,
         }, options);
     }
@@ -211,8 +211,8 @@ export class UtilApi implements IUtilApi {
     public async copySchemas(connectionId: string, schemas: string[],
         targetConnectionId: string,
         options?: UtilOptions): Promise<ITaskStarted> {
-        return await this.#start("util.copy_schemas", {
-            connection_id: connectionId, schemas,
+        return await this.#start("util.copy", {
+            connection_id: connectionId, scope: "schemas", schemas,
             target_connection_id: targetConnectionId,
         }, options);
     }
@@ -220,8 +220,8 @@ export class UtilApi implements IUtilApi {
     public async copyTables(connectionId: string, schema: string,
         tables: string[], targetConnectionId: string,
         options?: UtilOptions): Promise<ITaskStarted> {
-        return await this.#start("util.copy_tables", {
-            connection_id: connectionId, schema, tables,
+        return await this.#start("util.copy", {
+            connection_id: connectionId, scope: "tables", schema, tables,
             target_connection_id: targetConnectionId,
         }, options);
     }

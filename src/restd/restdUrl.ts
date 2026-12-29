@@ -46,7 +46,7 @@ const sameHost = (host: string): string => {
 };
 
 /**
- * @param deployments The local REST Daemons, as `restd.get_restd_status`
+ * @param deployments The local REST Daemons, as `restd.get_status`
  *                    lists them.
  * @param uri A connection.
  * @param metadataSchema The metadata schema the tree row is on. Undefined

@@ -83,16 +83,19 @@ describe("createLoggingSandboxApi", () => {
                 return [event.connection, event.label, event.call,
                     event.message];
             })).toEqual([
-            [GENERAL_ACTIONS, "", "sandbox.list_instances()",
+            [GENERAL_ACTIONS, "", "sandbox.get_info(detail=instances)",
                 "Listed 2 sandboxes"],
-            [GENERAL_ACTIONS, "", "sandbox.list_instances(port=3310)",
+            [GENERAL_ACTIONS, "", "sandbox.get_info(detail=instances, port=3310)",
                 "Listed 2 sandboxes"],
-            [GENERAL_ACTIONS, "", "sandbox.list_available_versions()",
+            [GENERAL_ACTIONS, "", "sandbox.get_info(detail=available_versions)",
                 "Listed 1 version"],
-            [GENERAL_ACTIONS, "", "sandbox.list_available_versions(series=11.8)",
+            [GENERAL_ACTIONS, "",
+                "sandbox.get_info(detail=available_versions, series=11.8)",
                 "Listed 1 version"],
-            [GENERAL_ACTIONS, "", "sandbox.start(port=3310)", "Started 3310."],
-            [GENERAL_ACTIONS, "", "sandbox.stop(port=3310)", "Stopped 3310."],
+            [GENERAL_ACTIONS, "", "sandbox.run_action(action=start, port=3310)",
+                "Started 3310."],
+            [GENERAL_ACTIONS, "", "sandbox.run_action(action=stop, port=3310)",
+                "Stopped 3310."],
         ]);
     });
 
@@ -109,7 +112,8 @@ describe("createLoggingSandboxApi", () => {
             mcpAccess: false,
         });
 
-        const call = "sandbox.deploy(port=3310, password=***, "
+        const call = "sandbox.run_action(action=deploy, port=3310, "
+            + "password=***, "
             + "server_version=11.8, mariadbd_options=a=1 b=2, "
             + "mcp_access=false)";
         expect(rows.map(([connection]) => { return connection; }))
@@ -148,7 +152,8 @@ describe("createLoggingSandboxApi", () => {
         expect(failed.children).toEqual([expect.objectContaining({
             id: `${failed.id}-error`, kind: "error",
             message: "Port 3310 is in use.",
-            statement: "sandbox.deploy(port=3310, password=***)",
+            statement: "sandbox.run_action(action=deploy, port=3310, "
+                + "password=***)",
         })]);
     });
 
@@ -161,7 +166,7 @@ describe("createLoggingSandboxApi", () => {
             message: "Deleting the sandbox on port 3310" });
         expect(events[1]).toMatchObject({
             id: events[0]!.id,
-            call: "sandbox.delete(port=3310)",
+            call: "sandbox.run_action(action=delete, port=3310)",
             error: "It is running.",
         });
     });

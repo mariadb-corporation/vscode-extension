@@ -130,7 +130,7 @@ describe("SchemaCompare", () => {
         + "warning", async () => {
         report = { ...report, equal: false,
             diff: { tables: { added: ["film"] } },
-            warnings: ["Refresh it with msm.import_schema_reference."] };
+            warnings: ["Refresh it with msm.import_schema."] };
         quickPickAnswers.push("$(server) A Server...", "Staging");
         inputBoxAnswers.push("sakila");
         setWarningMessageAnswer("Refresh Stored Reference...");
@@ -138,7 +138,7 @@ describe("SchemaCompare", () => {
 
         expect(warningMessages).toEqual(["1 object of sakila differs from "
             + "Staging: marked in the MSM Projects view. Refresh it with "
-            + "msm.import_schema_reference."]);
+            + "msm.import_schema."]);
         expect(refreshed).toEqual([STORED_ROW]);
     });
 

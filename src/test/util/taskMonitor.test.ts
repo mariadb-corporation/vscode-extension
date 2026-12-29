@@ -244,14 +244,14 @@ describe("TaskMonitor", () => {
 
             await monitor.follow({ task_id: "t1", status: "running" },
                 { title: "Dump", connection: "root@h",
-                    call: "util.dump_instance(/d)" });
+                    call: "util.dump(scope=instance, /d)" });
 
             expect(reports).toEqual([
                 [true, "running", []],
                 [false, "running", ["One"]],
                 [false, "completed", []],
             ]);
-            expect(monitor.tasks[0].call).toBe("util.dump_instance(/d)");
+            expect(monitor.tasks[0].call).toBe("util.dump(scope=instance, /d)");
         });
 
     it("drops the colours a copy gives its messages for a terminal",

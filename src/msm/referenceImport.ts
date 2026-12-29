@@ -16,7 +16,7 @@
  */
 
 /**
- * Stored references from a server (`msm.import_schema_reference`): Import
+ * Stored references from a server (`msm.import_schema`): Import
  * Schema Reference... on a project's schema row stores another schema of a
  * server in the project, adding it to `schemaDependencies`; Refresh Stored
  * Reference... on a stored reference's row writes its file again from a
@@ -280,7 +280,7 @@ export class ReferenceImport {
                 + "as a reference",
         };
         const imported = await msmAction(this.host, words,
-            msmCall("msm.import_schema_reference",
+            msmCall("msm.import_schema",
                 msmToolArgs.importSchemaReference(connectionId, projectPath,
                     schema)),
             async () => {

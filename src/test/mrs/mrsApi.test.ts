@@ -485,24 +485,26 @@ describe("RestToolsApi", () => {
     it("dumps a service project with every endpoint", async () => {
         const { calls, tools } = createCaller();
         const options = {
-            destination: "/out",
+            projectPath: "/out",
             servicePath: "/svc",
             name: "svc",
             description: "d",
             publisher: "p",
             version: "1.0.0",
             zip: false,
+            overwrite: false,
         };
 
         await tools.dumpServiceProject("c1", options);
         await tools.dumpServiceProject("c1",
-            { ...options, iconPath: "/i.png", zip: true });
+            { ...options, iconPath: "/i.png", zip: true, overwrite: true });
 
         expect(calls[0]).toEqual({
-            name: "rest.dump_service_project",
+            name: "rest.dump_service",
             args: {
                 connection_id: "c1",
-                destination: "/out",
+                kind: "project",
+                project_path: "/out",
                 services: [{
                     name: "/svc",
                     include_database_endpoints: true,
@@ -515,13 +517,14 @@ describe("RestToolsApi", () => {
                     publisher: "p",
                     version: "1.0.0",
                 },
-                overwrite: true,
+                overwrite: false,
                 zip: false,
             },
             timeoutMs: MRS_TOOL_TIMEOUT_MS,
         });
         expect(calls[1]!.args).toMatchObject({
             settings: { icon_path: "/i.png" },
+            overwrite: true,
             zip: true,
         });
     });
@@ -532,8 +535,9 @@ describe("RestToolsApi", () => {
         await tools.loadServiceProject("c1", "/p.zip");
 
         expect(calls).toEqual([{
-            name: "rest.load_service_project",
-            args: { connection_id: "c1", source: "/p.zip" },
+            name: "rest.load_service",
+            args: { connection_id: "c1", kind: "project",
+                project_path: "/p.zip" },
             timeoutMs: MRS_TOOL_TIMEOUT_MS,
         }]);
     });

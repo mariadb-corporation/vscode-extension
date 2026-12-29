@@ -39,15 +39,15 @@ describe("UtilApi", () => {
             await api.copyTables("c1", "a", ["t"], "c2", { schema: "z" });
 
             expect(calls).toEqual([
-                { name: "util.dump_instance", args: { connection_id: "c1", output_url: "/d" }, timeoutMs: START_TIMEOUT_MS },
-                { name: "util.dump_schemas", args: { connection_id: "c1", schemas: ["a"], output_url: "/d", options: { threads: 2 } }, timeoutMs: START_TIMEOUT_MS },
-                { name: "util.dump_tables", args: { connection_id: "c1", schema: "a", tables: ["t"], output_url: "/d" }, timeoutMs: START_TIMEOUT_MS },
+                { name: "util.dump", args: { connection_id: "c1", scope: "instance", output_url: "/d" }, timeoutMs: START_TIMEOUT_MS },
+                { name: "util.dump", args: { connection_id: "c1", scope: "schemas", schemas: ["a"], output_url: "/d", options: { threads: 2 } }, timeoutMs: START_TIMEOUT_MS },
+                { name: "util.dump", args: { connection_id: "c1", scope: "tables", schema: "a", tables: ["t"], output_url: "/d" }, timeoutMs: START_TIMEOUT_MS },
                 { name: "util.export_table", args: { connection_id: "c1", table: "a.t", output_url: "/f.tsv" }, timeoutMs: START_TIMEOUT_MS },
                 { name: "util.load_dump", args: { connection_id: "c1", url: "/d", options: { schema: "b" } }, timeoutMs: START_TIMEOUT_MS },
                 { name: "util.import_table", args: { connection_id: "c1", urls: ["/a", "/b"] }, timeoutMs: START_TIMEOUT_MS },
-                { name: "util.copy_instance", args: { connection_id: "c1", target_connection_id: "c2" }, timeoutMs: START_TIMEOUT_MS },
-                { name: "util.copy_schemas", args: { connection_id: "c1", schemas: ["a"], target_connection_id: "c2" }, timeoutMs: START_TIMEOUT_MS },
-                { name: "util.copy_tables", args: { connection_id: "c1", schema: "a", tables: ["t"], target_connection_id: "c2", options: { schema: "z" } }, timeoutMs: START_TIMEOUT_MS },
+                { name: "util.copy", args: { connection_id: "c1", scope: "instance", target_connection_id: "c2" }, timeoutMs: START_TIMEOUT_MS },
+                { name: "util.copy", args: { connection_id: "c1", scope: "schemas", schemas: ["a"], target_connection_id: "c2" }, timeoutMs: START_TIMEOUT_MS },
+                { name: "util.copy", args: { connection_id: "c1", scope: "tables", schema: "a", tables: ["t"], target_connection_id: "c2", options: { schema: "z" } }, timeoutMs: START_TIMEOUT_MS },
             ]);
         });
 

@@ -5,12 +5,12 @@ Daemon side of it is in [restd.md](restd.md)), a sandbox's Start / Stop / Delete
 buttons, and the New Sandbox dialog.
 
 Part of [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md). The server side -
-`sandbox.list_instances` and the rest of the `sandbox.*` tools - is in the
+`sandbox.get_info` and `sandbox.run_action` - is in the
 MCP plugin's own `context/sandbox.md`.
 
 | File | Purpose |
 | --- | --- |
-| `src/mcp/sandboxApi.ts` | `ISandboxApi` / `SandboxApi`: the six `sandbox.*` tools used, typed, and their timeouts. |
+| `src/mcp/sandboxApi.ts` | `ISandboxApi` / `SandboxApi`: `sandbox.get_info` and `sandbox.run_action`, typed, and their timeouts. |
 | `src/tree/sandboxesTreeProvider.ts` | The view: rows, the welcome state, and the actions with their spinner. |
 | `src/sandboxes/sandboxStore.ts` | `SandboxStore`: the instance and version lists, read once and kept, and the calls that change them. |
 | `src/sandboxes/sandboxActivity.ts` | `createLoggingSandboxApi`: every `sandbox.*` call as a General Action. |
@@ -28,7 +28,7 @@ MCP plugin's own `context/sandbox.md`.
 
 - **The lists are read once and kept** (`SandboxStore`), because listing
   walks the sandbox directory and probes every instance, which is slow, and
-  the view redraws twice per action. `sandbox.list_instances` is called:
+  the view redraws twice per action. `sandbox.get_info` is called:
   the first time the view needs it; on the toolbar's **Refresh**
   (`mariadb.refreshSandboxes` -> `RestdTreeProvider.refresh()`, then
   `SandboxesTreeProvider.reload()` -> `invalidate()`). Nothing else lists them all. A successful start, stop
@@ -36,13 +36,12 @@ MCP plugin's own `context/sandbox.md`.
   sandbox's version after a deploy (success OR failure, a late failure may
   leave one behind), or where a FAILED start / stop / delete left it -
   `refreshInstance(port)` asks about that one sandbox
-  (`sandbox.list_instances(port=...)`) and patches it in: updated, added in
-  port order, or taken out. It picks the port out of the answer, since an
-  older plugin ignores the argument and lists everything. Only if that
+  (`sandbox.get_info(detail=instances, port=...)`) and patches it in: updated, added in
+  port order, or taken out. Only if that
   lookup fails too is the whole list dropped (`#settle`), and it never
   masks the original failure.
   A listing in flight is never patched over (`#kept`), a failed one is not
-  kept, and concurrent callers share one. `sandbox.list_available_versions`
+  kept, and concurrent callers share one. Its detail `available_versions`
   is kept for good once read - the server reads a file its plugin ships -
   so the dialog lists it once per extension session. `refresh()` redraws
   from what is kept; only `reload()` re-reads. Known cost: a sandbox an
@@ -74,9 +73,9 @@ MCP plugin's own `context/sandbox.md`.
   `session.sandboxApi` instance and kept, as `ConnectionManager.api()`
   keeps `#logged`. The deploy's password shows as `***`.
 
-- **Only the default sandbox path.** `sandbox.list_instances` lists
-  nothing else (the user's decision, made on the plugin side), so nothing
-  in the extension names a `sandbox_dir` - not the dialog, not start, stop
+- **Only the default sandbox path.** `sandbox.get_info` lists
+  nothing else unless given a `sandbox_dir`, and nothing in the extension
+  names one (the user's decision) - not the dialog, not start, stop
   or delete. A sandbox deployed elsewhere would vanish from the view.
 - **A separate API, not more of `IMariaDbApi`.** `SandboxApi` sits on the
   same `IToolCaller`, and `McpSession` builds it beside `MariaDbApi` and
@@ -92,7 +91,7 @@ MCP plugin's own `context/sandbox.md`.
   is 30 min, `LIFECYCLE_TIMEOUT_MS` 3 min.
 - **Start takes no server binary.** The start script written at deploy
   time records the binary it was built with, downloaded ones included, so
-  `sandbox.start(port)` alone starts it on the right version.
+  `sandbox.run_action`'s `start` with the port alone starts it on the right version.
 - **Delete stops a running sandbox first** (the shell refuses otherwise),
   and says so in its modal confirmation. Stop and Delete also close
   whatever the extension has OPEN on the sandbox's registered connection
@@ -193,10 +192,7 @@ MCP plugin's own `context/sandbox.md`.
 
 ## Known gaps
 
-- `sandbox.list_instances` and `mcp_access` first shipped in shell
-  26.10.0's bundled `mcp_plugin`, so every shell `MINIMUM_SHELL_VERSION`
-  allows has them.
-- `sandbox.deploy` runs synchronously in the server's event loop, so a
+- A deploy runs synchronously in the server's event loop, so a
   client timeout (30 min) cannot stop it there: the extension would report
   a failure while the deploy completes.
 - **Stop on Windows sends no password.** The shell uses the root password to

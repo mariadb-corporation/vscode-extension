@@ -19,7 +19,7 @@ only says what is the default anyway. Of the rest:
    `package.json`, the mariadb-corporation/ai-plugins release whose skills
    the extension contributes to Copilot.
 4. **The daemon pin**: `MINIMUM_RESTD_VERSION` in `src/mcp/restdApi.ts`,
-   the mariadb-corporation/rest-daemon release that `restd.configure_restd`
+   the mariadb-corporation/rest-daemon release that `restd.run_action`
    installs where no mariadb-restd that new is found. Exactly that
    release: unlike the floor, the pin is not a minimum but the release
    installed.

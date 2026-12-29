@@ -183,7 +183,7 @@ describe("MsmApi", () => {
 
     it("stores a schema reference with msm's default objects, and reads "
         + "what it stored", async () => {
-        const caller = createCaller({ "msm.import_schema_reference":
+        const caller = createCaller({ "msm.import_schema":
             structured({ schema: "Sakila", file: "/p/development/references/"
                 + "sakila.sql", dependency_added: true, tables: 2,
             sequences: 0, views: 1, files: ["/p/msm.project.json"],
@@ -194,22 +194,42 @@ describe("MsmApi", () => {
             file: "/p/development/references/sakila.sql",
             dependencyAdded: true, tables: 2, sequences: 0, views: 1,
             files: ["/p/msm.project.json"], warnings: ["Left out a key."] });
-        expect(caller.calls[0].args).toEqual({ connection_id: "id-1",
-            schema: "sakila", schema_project_path: PROJECT });
+        expect(caller.calls[0].args).toEqual({ source: "reference",
+            connection_id: "id-1", schema: "sakila", schema_project_path: PROJECT });
+    });
+
+    it("lists and imports a live schema with msm.import_schema", async () => {
+        const live = { schema: "sakila", tables: [] };
+        const started = { task_id: "t1", status: "running" };
+        const caller = createCaller({ "msm.import_schema": (args) => {
+            return structured(args.dry_run === true ? live : started);
+        } });
+        const api = new MsmApi(caller);
+
+        expect(await api.listLiveSchemaObjects("id-1", "sakila"))
+            .toEqual(live);
+        expect(await api.importLiveSchema({ connectionId: "id-1",
+            schema: "sakila", targetPath: "/work", overwriteExisting: false,
+        })).toEqual(started);
+        // What the choice does not take, and a flag that is off, is left
+        // out: msm refuses the one by name.
+        expect(caller.calls.map((call) => { return call.args; })).toEqual([
+            { source: "live", dry_run: true, connection_id: "id-1",
+                schema: "sakila" },
+            { source: "live", connection_id: "id-1", schema: "sakila",
+                target_path: "/work" },
+        ]);
     });
 
     it("reads the project information as the dict it is", async () => {
         const caller = createCaller({
-            "msm.get_project_information": {
-                content: [{ type: "text", text: JSON.stringify(INFO, null, 2) }],
-                structuredContent: { result: INFO }, isError: false,
-            },
+            "msm.get_project": structured({ project: INFO }),
         });
 
         expect(await new MsmApi(caller).projectInformation(PROJECT))
             .toEqual(INFO);
         expect(caller.calls[0]).toEqual({
-            name: "msm.get_project_information",
+            name: "msm.get_project",
             args: { schema_project_path: PROJECT },
         });
     });
@@ -218,10 +238,7 @@ describe("MsmApi", () => {
         async () => {
             const { releasedVersions: _released, ...older } = INFO;
             const caller = createCaller({
-                "msm.get_project_information": {
-                    content: [{ type: "text", text: JSON.stringify(older) }],
-                    structuredContent: { result: older }, isError: false,
-                },
+                "msm.get_project": structured({ project: older }),
             });
 
             await expect(new MsmApi(caller).projectInformation(PROJECT))
@@ -231,18 +248,17 @@ describe("MsmApi", () => {
     it("prepares a release and answers with the files written", async () => {
         const file = `${PROJECT}/releases/versions/sakila_1.0.0.sql`;
         const caller = createCaller({
-            "msm.prepare_release": {
-                content: [{ type: "text", text: file }],
-                structuredContent: { result: [file] }, isError: false,
-            },
+            "msm.run_release_action": structured(
+                { version: "1.0.0", files: [file] }),
         });
 
         expect(await new MsmApi(caller).prepareRelease({
             projectPath: PROJECT, version: "1.0.0", nextVersion: "1.0.1",
         })).toEqual([file]);
         expect(caller.calls[0]).toEqual({
-            name: "msm.prepare_release",
+            name: "msm.run_release_action",
             args: {
+                action: "prepare",
                 schema_project_path: PROJECT, version: "1.0.0",
                 next_version: "1.0.1",
             },
@@ -251,9 +267,8 @@ describe("MsmApi", () => {
 
     it("sends a release's flags only when ticked", async () => {
         const caller = createCaller({
-            "msm.prepare_release": {
-                content: [], structuredContent: { result: [] }, isError: false,
-            },
+            "msm.run_release_action": structured(
+                { version: "1.0.0", files: [] }),
         });
 
         await new MsmApi(caller).prepareRelease({
@@ -268,8 +283,8 @@ describe("MsmApi", () => {
 
     it("surfaces a refused release as the server's message", async () => {
         const caller = createCaller({
-            "msm.prepare_release": failure("Error executing tool "
-                + "msm.prepare_release: The file /x already exists. Please "
+            "msm.run_release_action": failure("Error executing tool "
+                + "msm.run_release_action: The file /x already exists. Please "
                 + "explicitly allow to replace existing files."),
         });
 
@@ -282,13 +297,15 @@ describe("MsmApi", () => {
         const script =
             `${PROJECT}/releases/deployment/sakila_deployment_1.0.0.sql`;
         const caller = createCaller({
-            "msm.generate_deployment_script": scalar(script),
+            "msm.run_release_action": structured(
+                { version: "1.0.0", files: [script] }),
         });
 
         expect(await new MsmApi(caller).generateDeploymentScript({
             projectPath: PROJECT, version: "1.0.0", overwriteExisting: true,
         })).toBe(script);
         expect(caller.calls[0].args).toEqual({
+            action: "generate_script",
             schema_project_path: PROJECT, version: "1.0.0",
             overwrite_existing: true,
         });
@@ -519,7 +536,7 @@ describe("MsmApi", () => {
             options: {} });
 
         const old = { ...createCaller(),
-            ...listing("msm.get_project_information", []) };
+            ...listing("msm.get_project", []) };
         expect(await new MsmApi(old).listExtensions(PROJECT))
             .toEqual({ extensions: [], problems: [] });
         expect(old.calls).toEqual([]);
@@ -586,7 +603,7 @@ describe("MsmApi", () => {
 
         // Where the listing cannot say, it is not risked either.
         for (const unsure of [createCaller(), { ...createCaller(),
-            ...listing("msm.get_project_information", []) }]) {
+            ...listing("msm.get_project", []) }]) {
             await expect(new MsmApi(unsure).previewProjectSettings(PROJECT,
                 settings)).rejects.toThrow("Update the MariaDB Shell");
             expect(unsure.calls).toHaveLength(0);
@@ -646,12 +663,7 @@ describe("MsmApi", () => {
             },
         ];
         const caller = createCaller({
-            "msm.list_projects": {
-                content: listed.map((entry) => {
-                    return { type: "text", text: JSON.stringify(entry) };
-                }),
-                structuredContent: { result: listed }, isError: false,
-            },
+            "msm.get_project": structured({ projects: listed }),
         });
 
         expect(await new MsmApi(caller).listProjects()).toEqual([
@@ -669,7 +681,8 @@ describe("MsmApi", () => {
                 caption: "", mcpAccess: true, exists: false,
             },
         ]);
-        expect(caller.calls).toEqual([{ name: "msm.list_projects", args: {} }]);
+        expect(caller.calls).toEqual([{ name: "msm.get_project",
+            args: { detail: "projects" } }]);
     });
 
     it("adds, updates and removes a project, sending only what is set",
@@ -709,7 +722,8 @@ describe("MsmApi", () => {
                     mcp_access: true,
                 }],
                 ["msm.remove_project", { schema_project_path: PROJECT }],
-                ["msm.set_development_version", {
+                ["msm.run_release_action", {
+                    action: "set_version",
                     schema_project_path: PROJECT, version: "0.1.0",
                 }],
             ]);

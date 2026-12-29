@@ -221,7 +221,8 @@ export class RestdCommands {
                 doing: "Setting up REST Daemon"
                     + (port === "" ? "" : ` on port ${port}`),
                 done: "Set up REST Daemon",
-            }, "restd.configure_restd(" + [
+            }, "restd.run_action(" + [
+                "action=configure",
                 ...(port === "" ? [] : [`port=${port}`]),
                 ...(values.metadataSchema === ""
                     ? [] : [`metadata_schema='${values.metadataSchema}'`]),
@@ -275,7 +276,8 @@ export class RestdCommands {
             ? { doing: `Starting ${daemon}`, done: `Started ${daemon}` }
             : { doing: `Stopping ${daemon}`, done: `Stopped ${daemon}` };
         await this.#singleStep(node, change === "start" ? "starting" : "stopping",
-            words, `restd.${change}_restd(directory='${node.directory}')`,
+            words, `restd.run_action(action=${change}, `
+                + `directory='${node.directory}')`,
             async () => {
                 const api = await this.host.restdApi();
                 await (change === "start"
@@ -366,7 +368,7 @@ export class RestdCommands {
         const daemon = `REST Daemon on port ${String(node.port)}`;
         const words = { doing: `Deleting ${daemon}`, done: `Deleted ${daemon}` };
         await this.#singleStep(node, "deleting", words,
-            "restd.delete_restd_config("
+            "restd.run_action(action=delete, "
             + `directory='${node.directory}'`
             + (connectionId === undefined ? ", drop_accounts=False" : "")
             + ")", async () => {

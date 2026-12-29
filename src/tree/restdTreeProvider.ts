@@ -121,7 +121,7 @@ export class RestdTreeItem extends vscode.TreeItem {
 
 /**
  * Keeps the REST Daemons the Sandboxes & REST Daemons and the Deployments
- * views show: every deployment `restd.get_restd_status` lists - the
+ * views show: every deployment `restd.get_status` lists - the
  * sandboxes' and those set up for other servers - running or stopped,
  * and the start, stop and delete run from their rows.
  */

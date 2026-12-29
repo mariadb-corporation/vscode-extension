@@ -58,7 +58,7 @@ as possible.
   `REMOVE AUTH APP ... IF EXISTS` says otherwise. The user's decision:
   msm writes them, as for removed routines (#106's Section 260) - a new
   update-script Section 280 (Removal of REST Endpoints) that
-  `prepare_release` fills from the previous release's Section 180, run for
+  a release (`msm.run_release_action`) fills from the previous release's Section 180, run for
   every updatable version in a new deployment Section 380 before Section
   180, a drop of what the target defines again commented out. A removed
   service also lists the drops of its schemas, objects and auth app links,

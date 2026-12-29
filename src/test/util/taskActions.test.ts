@@ -31,7 +31,7 @@ const tracked = (state: Partial<ITaskState> = {},
     extra: Partial<ITrackedTask> = {}): ITrackedTask => {
     return {
         connection: "mariadb://root@h:3306",
-        call: "util.dump_schemas(shop, /d)",
+        call: "util.dump(scope=schemas, shop, /d)",
         cancelling: false,
         state: {
             task_id: "t1", task_type: "util", kind: "dump_schemas",
@@ -93,7 +93,7 @@ describe("tasks in the Actions tab", () => {
         const { log, put } = recordingLog();
 
         log.startFailed("mariadb://root@h:3306", "Dump shop to Disk",
-            "util.dump_schemas(shop, /tmp/d)", "Access denied");
+            "util.dump(scope=schemas, shop, /tmp/d)", "Access denied");
 
         expect(put).toHaveLength(1);
         expect(put[0]).toMatchObject({
@@ -103,7 +103,7 @@ describe("tasks in the Actions tab", () => {
         });
         expect(put[0]!.children).toEqual([expect.objectContaining({
             id: `${put[0]!.id}-error`, kind: "error", message: "Access denied",
-            statement: "util.dump_schemas(shop, /tmp/d)",
+            statement: "util.dump(scope=schemas, shop, /tmp/d)",
         })]);
     });
 

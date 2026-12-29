@@ -6,6 +6,19 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+### Changed
+
+- **Needs the MariaDB Shell released together with it.** The shell's MCP
+  server has fewer tools now, merged and renamed, and the extension calls
+  the new ones: an older shell does not have them, and an older extension
+  does not work with the new shell. Update both.
+
+### Fixed
+
+- **Dump REST Project no longer writes over what is there.** It asks
+  before it replaces a ZIP file, and asks for another place where the
+  folder picked is not empty.
+
 ### Removed
 
 - **The connection editor no longer offers `mysqlx`.** MariaDB Shell

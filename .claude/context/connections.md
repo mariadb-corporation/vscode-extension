@@ -139,7 +139,7 @@ top is redundant but harmless), the editor's folder list
 (`IConnectionEditorHost.listStored`), SQL-file connection choice, a folder
 move - reads the cache. A read that FAILS is not cached, so the next call
 retries. Known cost: a connection another client adds (`mcp.setup`, an
-agent's `sandbox.deploy`) shows up at the next Refresh.
+agent's deploy) shows up at the next Refresh.
 
 ## Connections view
 

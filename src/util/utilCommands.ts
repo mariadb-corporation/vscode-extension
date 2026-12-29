@@ -533,18 +533,28 @@ export class UtilCommands {
     }
 }
 
+/** What the dump and copy tools are told to work on. */
+const SCOPES: Partial<Record<UtilOperation, string>> = {
+    dumpInstance: "instance",
+    dumpSchemas: "schemas",
+    dumpTables: "tables",
+    copyInstance: "instance",
+    copySchemas: "schemas",
+    copyTables: "tables",
+};
+
 /** The `util.*` tool behind each operation. */
 const TOOLS: Record<UtilOperation, string> = {
-    dumpInstance: "util.dump_instance",
-    dumpSchemas: "util.dump_schemas",
-    dumpTables: "util.dump_tables",
+    dumpInstance: "util.dump",
+    dumpSchemas: "util.dump",
+    dumpTables: "util.dump",
     exportTable: "util.export_table",
     loadDump: "util.load_dump",
     loadTableDump: "util.load_dump",
     importTable: "util.import_table",
-    copyInstance: "util.copy_instance",
-    copySchemas: "util.copy_schemas",
-    copyTables: "util.copy_tables",
+    copyInstance: "util.copy",
+    copySchemas: "util.copy",
+    copyTables: "util.copy",
 };
 
 /**
@@ -557,7 +567,7 @@ const TOOLS: Record<UtilOperation, string> = {
  * @param where The paths, or the target connection's address.
  * @param options The options sent.
  *
- * @returns `util.dump_schemas(shop, crm, /home/me/dump, {"threads":8})`.
+ * @returns `util.dump(scope=schemas, shop, crm, /home/me/dump, {"threads":8})`.
  */
 export const utilCall = (
     operation: UtilOperation,
@@ -574,7 +584,9 @@ export const utilCall = (
             : operation === "dumpTables" || operation === "copyTables"
                 ? [names.schemas?.[0] ?? "", ...(names.tables ?? [])]
                 : names.schemas ?? [];
-    const args = [...subject, ...where];
+    const scope = SCOPES[operation];
+    const args = [...(scope === undefined ? [] : [`scope=${scope}`]),
+        ...subject, ...where];
     if (Object.keys(options).length > 0) {
         args.push(JSON.stringify(options));
     }

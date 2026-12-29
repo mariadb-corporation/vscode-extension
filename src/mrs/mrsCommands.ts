@@ -15,6 +15,9 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+import { readdir, stat } from "node:fs/promises";
+import { basename } from "node:path";
+
 import * as vscode from "vscode";
 
 import {
@@ -265,6 +268,90 @@ const confirm = async (message: string, action: string): Promise<boolean> => {
         { modal: true, detail: "This operation cannot be reverted!" }, action);
 
     return answer === action;
+};
+
+/** Where a REST project goes, as picked and looked at. */
+interface IProjectTarget {
+    path: string;
+    zip: boolean;
+    /** Whether the user agreed to replace the zip that is there. */
+    overwrite: boolean;
+}
+
+/**
+ * Looks at where a REST project is to go. The server runs on this machine,
+ * so the extension sees the same files.
+ *
+ * @param path The folder or `.zip` file.
+ * @param zip Whether it is a file.
+ *
+ * @returns Whether a file is there that could be replaced, or why the
+ *          project cannot go there: never into a folder that holds
+ *          something, which a dump would write into and could leave half
+ *          updated.
+ */
+const lookAtProjectTarget = async (
+    path: string,
+    zip: boolean,
+): Promise<{ replaces: boolean; problem?: string }> => {
+    try {
+        const folder = (await stat(path)).isDirectory();
+        if (zip) {
+            return folder
+                ? { replaces: false,
+                    problem: `${path} is a folder, not a ZIP file.` }
+                : { replaces: true };
+        }
+        if (!folder) {
+            return { replaces: false,
+                problem: `${path} is a file, not a folder.` };
+        }
+
+        return (await readdir(path)).length === 0 ? { replaces: false }
+            : { replaces: false, problem: `The folder ${path} is not empty.` };
+    } catch {
+        // ENOENT: the dump makes it. Anything else, the shell reports.
+        return { replaces: false };
+    }
+};
+
+/**
+ * Asks where a REST project goes, again where it cannot go there.
+ *
+ * @param name What the project is called at first.
+ *
+ * @returns The place, or undefined where the user gave up.
+ */
+const pickProjectTarget = async (
+    name: string,
+): Promise<IProjectTarget | undefined> => {
+    for (;;) {
+        const target = await vscode.window.showSaveDialog({
+            title: "Dump REST Project...",
+            saveLabel: "Dump REST Project",
+            defaultUri: vscode.Uri.file(`${process.env.HOME ?? ""}/${name}`),
+        });
+        if (target === undefined) {
+            return undefined;
+        }
+        const path = target.fsPath;
+        const zip = path.toLowerCase().endsWith(".zip");
+        const { problem, replaces } = await lookAtProjectTarget(path, zip);
+        if (problem === undefined) {
+            if (replaces && !await confirm(
+                `Replace the existing file ${basename(path)}?`, "Replace")) {
+                return undefined;
+            }
+
+            return { path, zip, overwrite: replaces };
+        }
+        const again = "Choose Another";
+        if (await vscode.window.showWarningMessage(problem, { modal: true,
+            detail: "Dump the REST project to a new or an empty folder, or "
+                + "to a .zip file." }, again) !== again) {
+            return undefined;
+        }
+    }
 };
 
 /**
@@ -994,12 +1081,8 @@ export class MrsCommands {
             return;
         }
         const scope = this.#scope(node);
-        const target = await vscode.window.showSaveDialog({
-            title: "Dump REST Project...",
-            saveLabel: "Dump REST Project",
-            defaultUri: vscode.Uri.file(`${process.env.HOME ?? ""}/`
-                + `${camelCase(servicePathOf(node.service))}`),
-        });
+        const target = await pickProjectTarget(
+            camelCase(servicePathOf(node.service)));
         if (target === undefined) {
             return;
         }
@@ -1028,14 +1111,15 @@ export class MrsCommands {
             await this.host.api.run(scope, []);
         }
         await (await this.host.tools()).dumpServiceProject(scope.connectionId, {
-            destination: target.fsPath,
+            projectPath: target.path,
             servicePath: node.service.full_service_path,
             name,
             description,
             publisher,
             version,
             ...(icon?.[0] === undefined ? {} : { iconPath: icon[0].fsPath }),
-            zip: target.fsPath.toLowerCase().endsWith(".zip"),
+            zip: target.zip,
+            overwrite: target.overwrite,
         });
     }
 

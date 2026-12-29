@@ -1757,7 +1757,7 @@ describe("ResultViewProvider", () => {
                 });
                 await provider.appendEvent(anEvent({
                     connection: "General Actions", label: "",
-                    call: "sandbox.list_instances()", message: "Listed 0",
+                    call: "sandbox.get_info()", message: "Listed 0",
                 }));
                 await provider.selectConnection("General Actions");
                 expect(view.shown).toBeFalsy();
@@ -1792,7 +1792,7 @@ describe("ResultViewProvider", () => {
             const { provider, view } = createWithSessions();
             await provider.appendEvent(anEvent({
                 connection: "General Actions", label: "",
-                call: "sandbox.list_instances()", message: "Listed 0 sandboxes",
+                call: "sandbox.get_info()", message: "Listed 0 sandboxes",
             }));
             await provider.selectConnection("General Actions");
 
@@ -1808,7 +1808,7 @@ describe("ResultViewProvider", () => {
 
                 await provider.appendEvent(anEvent({
                     connection: "General Actions", label: "",
-                    call: "sandbox.start(port=3310)", message: "Started.",
+                    call: "sandbox.run_action(port=3310)", message: "Started.",
                 }));
 
                 expect(view.description).toBe("dba@localhost:3310");

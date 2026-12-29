@@ -621,7 +621,7 @@ describe("MSM schema diagrams", () => {
                 const agent = await startAgent();
                 try {
                     const info = await agent.callTool({
-                        name: "msm_get_project_information",
+                        name: "msm_get_project",
                         arguments: { schema_project_path: PROJECT } });
                     const said = (info.content as Array<{ text?: string }>)
                         .map((part) => { return part.text ?? ""; }).join("");
@@ -629,7 +629,8 @@ describe("MSM schema diagrams", () => {
                         .exec(said)?.[1] ?? "";
                     assert.notEqual(released, "", "the development version");
                     const [major, minor, patch] = released.split(".");
-                    await agentCall(agent, "msm_prepare_release", {
+                    await agentCall(agent, "msm_run_release_action", {
+                        action: "prepare",
                         version: released,
                         next_version: `${major}.${minor}.`
                             + String(Number(patch) + 1) });
@@ -662,8 +663,8 @@ describe("MSM schema diagrams", () => {
                 }
                 const agent = await startAgent();
                 try {
-                    await agentCall(agent, "msm_generate_deployment_script",
-                        { version: released });
+                    await agentCall(agent, "msm_run_release_action",
+                        { action: "generate_script", version: released });
                 } finally {
                     await agent.close();
                 }

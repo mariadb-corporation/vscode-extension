@@ -354,3 +354,11 @@ panel, in plain words (the user's rule: a verbose log is not read):
   up only skipped the set's settings. A failed action says "Creating ...
   failed" (`failedWords`), not its done form. Still: a connection closed
   mid-run drops the final report, leaving the spinner.
+
+## Where a REST project is dumped to
+
+Dump REST Project looks at the place picked first (`pickProjectTarget` in
+`src/mrs/mrsCommands.ts`). A ZIP file that is there is replaced only once
+the user confirms it, and only then is `overwrite` sent. A folder that is
+not empty is refused, and another asked for: with `overwrite` the shell
+writes into it, and fails halfway where a schema's dump is there already.

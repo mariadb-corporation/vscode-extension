@@ -27,7 +27,7 @@ connections without changing the diagram.
   schemaDependencies>`: a stored reference's file, or a linked project's
   development (its substitutions at their defaults). msm allows no other
   sides with it; a stored reference is compared on its tables, views and
-  sequences only, and warns naming `msm.import_schema_reference` where it
+  sequences only, and warns naming `msm.import_schema` where it
   differs. The answer carries `reference: {name, origin, project?}`, no
   `snapshot_current`. Refused: a schema not in `schemaDependencies`, a
   stored reference with no file yet.

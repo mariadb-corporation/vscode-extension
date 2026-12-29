@@ -109,41 +109,20 @@ change belongs to up to date, and this table with it.
 
 ## Known gaps
 
-- `MINIMUM_SHELL_VERSION` (`src/shell/constants.ts`) is set by the release
-  tooling (`tools/update_version`, the shell repo's `main` version); the hard
-  floor is 26.11.0 (`mariadb://` URIs from 26.9.3, `db.test_connection` and
-  per-statement script results from 26.9.4, the `task.*` tools from
-  26.11.0). 26.10.0 is the first release
-  whose bundled `mcp_plugin` has connection folders / captions / colors,
-  `sandbox.list_instances` and `mcp_access`, paging (`has_more_pages`) and
-  `column_metadata`. 26.10.3 is the first with the MRS module
-  (mariadb-shell #71) and mcp_plugin's `rest` group, which the REST Service
-  tree needs. 26.11.0 is the first whose background tasks are the shell's
-  own (`mysqlsh.task_manager`), followed with `task.get` / `task.list` /
-  `task.cancel` rather than `util.get_task` and the like, which Dump and
-  Load now needs - see [`context/dump-and-load.md`](context/dump-and-load.md).
-  The server runs each util task in a shell process of its own.
-  The MSM Projects view needs the msm plugin's project list and
-  mcp_plugin's `msm.list_projects` / `add_project` / `update_project` /
-  `remove_project` with `mcp_access` (mariadb-shell-plugins #80), which
-  26.11.1 is the first to ship: with an older shell its welcome content
-  asks for a newer MariaDB Shell. 26.11.3 is the first with
-  `mcp start-server --toolNameSeparator` (mariadb-shell-plugins #134),
-  which Copilot needs for tool names VS Code accepts (issue #56).
-  26.12.0 is the first with
-  mariadb-shell-plugins #139 (`msm.set_schema_statements` takes CREATE and
-  DROP statements of schema objects and REST items), #140
-  (`msm.get_project_information` lists the released versions and
-  deployment scripts), #141 (`msm.get_schema_diagrams` reads and
-  `msm.edit_schema_diagram` writes diagrams), #146 (the project lock,
-  diagram hashes, `base_hash`, the `edit` action; see
-  [`context/agent-control.md`](context/agent-control.md)) and #154
-  (`limit`, `offset`, `include_system_schemas` and `name_prefix` on
-  `db.list_schemas` / `db.list_objects`, without which the Connections
-  view cannot list the tree; see
-  [`context/connections-view.md`](context/connections-view.md)). The MSM
-  project features and the Connections view need these, so the floor may
-  not go below 26.12.0.
+- **The shell floor has to have the merged MCP tools**
+  (`sandbox.run_action`, `msm.get_project` and the like,
+  mariadb-shell-plugins #270 to #276; see
+  [`context/shell-and-mcp.md`](context/shell-and-mcp.md)). The extension
+  calls no older name, and 26.12.2 does not have them: with it the
+  sandboxes, REST Daemons, dumps and copies, REST projects and most of MSM
+  answer `Unknown tool`, while the version check lets it pass. The release
+  tooling sets `MINIMUM_SHELL_VERSION` (`src/shell/constants.ts`); the
+  version in `README.md`'s Requirements goes with it. An extension from
+  before the merged tools does not work with a shell that has them, so the
+  two are released together.
+- **`aiPlugins.release` in `package.json` moves with that floor**, to the
+  first ai-plugins release whose skills name the merged tools: v26.12.2's
+  send Copilot to `msm.prepare_release` and others that are gone.
 - The New <Object> scripts need a shell with `msm.get_object_script` and
   `msm.get_object_script_templates` (mariadb-shell-plugins #180). 26.12.1,
   the floor since extension 26.12.1, is the first to ship them; an older

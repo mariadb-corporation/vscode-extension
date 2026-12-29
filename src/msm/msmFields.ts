@@ -890,7 +890,7 @@ export const readsNote = (missing: readonly IMsmViewRead[]): string => {
  * @param live The schema, as msm lists it.
  * @param objects The names ticked.
  *
- * @returns What `msm.import_live_schema` is sent: nothing where every
+ * @returns What `msm.import_schema` is sent: nothing where every
  *          object is ticked, so msm takes them all, those made meanwhile
  *          too; else every kind, one with none ticked as an empty list.
  *          Never triggers: the tables bring theirs.

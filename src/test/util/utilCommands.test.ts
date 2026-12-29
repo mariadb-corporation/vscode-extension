@@ -558,7 +558,7 @@ describe("the dump and load commands", () => {
             expect(recorded.logs.at(-1)).toContain("did not start");
             // A row of the connection's Actions, which comes up on it.
             expect(recorded.failedStarts).toEqual([[URI, load.spec.title,
-                expect.stringContaining("util.dump_schemas") as string,
+                expect.stringContaining("util.dump(scope=schemas") as string,
                 "Access denied for user 'root'"]]);
             expect(recorded.shownActions).toEqual([URI]);
             expect(errorMessages).toEqual([]);

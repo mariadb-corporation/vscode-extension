@@ -33,7 +33,7 @@ import { addToSection140, hashOf, makeShellHome } from "./shellHome.js";
 /**
  * The pending update script folded when a release is prepared: each Save
  * of the table editor is one `msm.edit_schema`, whose statements msm
- * appends to `development/<schema>_update_next.sql`; `msm.prepare_release`
+ * appends to `development/<schema>_update_next.sql`; a release
  * runs them through mariadb-lsp's `fold_migration` (`edit --fold`), so a
  * column added by one Save and changed by the next is one ADD COLUMN in
  * the release, and one added and dropped again is not there at all.

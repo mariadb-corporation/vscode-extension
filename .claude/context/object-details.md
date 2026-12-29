@@ -169,7 +169,7 @@ viewer is [`modeler.md`](modeler.md), its palette
     stored reference's row, **Refresh Stored Reference...**;
     `src/msm/referenceImport.ts`): a connection picked, then (import) a
     schema of it, the project's own and its linked ones left out
-    (`importableSchemas`), on the UI session; `msm.import_schema_reference`
+    (`importableSchemas`), on the UI session; `msm.import_schema`
     with no `objects` (msm's default: the file's objects, or every table
     and sequence of a new reference), an action of the General Actions
     (`msmAction`, the counts as its detail), then `snapshotUpdated`. msm

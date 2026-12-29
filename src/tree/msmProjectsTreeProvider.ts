@@ -124,7 +124,7 @@ export const MSM_PROJECTS_VIEW_ID = "mariadb.msmProjects";
 /**
  * The context key the view's welcome content switches on, a `ViewState`:
  * `unsupported` where the MariaDB Shell has no MSM Projects list yet (one
- * released before `msm.list_projects`).
+ * released before `msm.get_project`).
  */
 export const MSM_PROJECTS_VIEW_STATE_CONTEXT_KEY = "mariadb.msmProjectsView";
 
@@ -134,7 +134,7 @@ export const MSM_PROJECTS_VIEW_STATE_CONTEXT_KEY = "mariadb.msmProjectsView";
  * @returns Whether it failed because the MariaDB Shell is too old to have
  *          the MSM Projects list, which answers `Unknown tool: <name>`: the
  *          name with the server's tool-name separator, `.` by default
- *          (`msm.list_projects`), `_` with `--toolNameSeparator=_`; or
+ *          (`msm.get_project`), `_` with `--toolNameSeparator=_`; or
  *          whose tool answers in an older shape ({@link OutdatedMsmError}).
  */
 export const isUnsupportedShell = (error: unknown): boolean => {
@@ -510,7 +510,7 @@ export const msmFolderOf = (
 
 /**
  * Feeds the MSM Projects view: the MSM Projects list the server keeps
- * (`msm.list_projects`), filed in its folders, each project with its
+ * (`msm.get_project`), filed in its folders, each project with its
  * development version and whether LLMs may work on it, and expandable to
  * the files in its folder.
  *

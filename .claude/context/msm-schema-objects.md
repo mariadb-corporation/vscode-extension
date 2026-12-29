@@ -16,7 +16,7 @@ group only.
 
 - **The listing** (`MsmCommands.importLiveSchema`): an action of the
   connection's, "Read schema <s> for an MSM project", with `db.connect`
-  and `msm.list_live_schema_objects` as its steps, on a session of its own
+  and `msm.import_schema` (`source` live, `dry_run`) as its steps, on a session of its own
   (`MSM Import <n>`, as Deploy's), closed once listed: the wizard may stay
   open a long while. A failure (no such schema) opens no wizard.
 - **The wizard** is New MSM Project's (kind `import`, `IMsmImportValues`:
@@ -40,7 +40,7 @@ group only.
   ticked is refused (an empty project is New MSM Project's), then
   `createProblem`; `#checkCreate` checks the folder as for New.
 - **Create Project** connects a second `MSM Import <n>` session and starts
-  `msm.import_live_schema`. `objects` is left out where everything is
+  `msm.import_schema`. `objects` is left out where everything is
   ticked, so objects made meanwhile come too (`importedObjects`); else
   every kind is sent, an empty list for none, never a `triggers` key. msm
   refuses what it would refuse (folder, license, selection, no
