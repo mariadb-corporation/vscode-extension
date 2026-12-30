@@ -148,6 +148,8 @@ export const useComboList = (count: number, selected: number,
 export const ComboBox = (props: {
     value: string;
     choices: readonly string[];
+    /** How the list shows a choice; the choice itself where left out. */
+    label?(choice: string): string;
     onInput(value: string): void;
     invalid?: boolean;
     disabled?: boolean;
@@ -216,7 +218,7 @@ export const ComboBox = (props: {
                                 }}
                                 onMouseEnter={() => { list.setHighlight(at); }}
                             >
-                                {choice}
+                                {props.label?.(choice) ?? choice}
                             </li>
                         );
                     })}

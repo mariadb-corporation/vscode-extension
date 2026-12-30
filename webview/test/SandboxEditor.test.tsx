@@ -53,6 +53,7 @@ const load = async (takenPorts: number[] = []): Promise<void> => {
         fields: emptySandboxFields("3310", "12.3.2"),
         takenPorts,
         versions: ["12.3.2", "11.8.9"],
+        maturity: {},
         restCertificateTrusted: false,
     });
 };
@@ -271,6 +272,28 @@ describe("SandboxEditor", () => {
             ]);
         });
 
+    it("names an RC as MariaDB does, and takes it as its bare version",
+        async () => {
+            await mount();
+            await send({
+                type: "load",
+                fields: emptySandboxFields("3310", "13.1.2"),
+                takenPorts: [],
+                versions: ["13.2.1", "13.1.2"],
+                maturity: { "13.2.1": "RC" },
+                restCertificateTrusted: false,
+            });
+            await openVersions();
+
+            expect(versionChoices()).toEqual([
+                "13.2.1 RC", "13.1.2", "Server on the PATH",
+            ]);
+
+            await choose("13.2.1 RC");
+
+            expect(versionBox().value).toBe("13.2.1");
+        });
+
     it("offers only the server on the PATH when no version was listed",
         async () => {
             await mount();
@@ -279,6 +302,7 @@ describe("SandboxEditor", () => {
                 fields: emptySandboxFields("3310"),
                 takenPorts: [],
                 versions: [],
+                maturity: {},
                 restCertificateTrusted: false,
             });
             await openVersions();
@@ -687,7 +711,8 @@ describe("SandboxEditor's REST Service", () => {
                 "Register the REST Daemon's HTTPS certificate with the system");
 
             await send({ type: "load", fields: emptySandboxFields("3310"),
-                takenPorts: [], versions: [], restCertificateTrusted: true });
+                takenPorts: [], versions: [], maturity: {},
+                restCertificateTrusted: true });
             await setRest(true);
             expect(host.querySelector("input[name=trustRestCertificate]"))
                 .toBeNull();

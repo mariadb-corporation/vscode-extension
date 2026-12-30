@@ -32,7 +32,9 @@ const api: ISandboxApi = {
             { port: 3320, version: null, status: "stopped" },
         ]);
     },
-    listAvailableVersions: () => { return Promise.resolve(["12.3.2"]); },
+    listAvailableVersions: () => {
+        return Promise.resolve({ versions: ["12.3.2"], maturity: {} });
+    },
     deploy: () => { return Promise.resolve("Sandbox deployed."); },
     start: (port) => {
         return Promise.resolve({ message: `Started ${port}.`, restd: [] });

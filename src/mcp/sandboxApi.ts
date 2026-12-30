@@ -92,10 +92,22 @@ export const DEPLOY_TIMEOUT_MS = 30 * 60 * 1000;
  */
 export const LIFECYCLE_TIMEOUT_MS = 3 * 60 * 1000;
 
+/** What `sandbox.get_info` offers to deploy. */
+export interface IAvailableVersions {
+    /** The versions a deploy can be asked for, oldest first. */
+    versions: string[];
+    /**
+     * MariaDB's word ("Preview", "RC") for those of them that are not GA:
+     * the series of MariaDB's next release, which nothing should start on
+     * unasked. `{"13.2.1": "RC"}`; empty from a plugin too old to say.
+     */
+    maturity: Record<string, string>;
+}
+
 /** The `sandbox.*` tools the Sandboxes view uses, as typed calls. */
 export interface ISandboxApi {
     listInstances(port?: number): Promise<ISandboxInstance[]>;
-    listAvailableVersions(series?: string): Promise<string[]>;
+    listAvailableVersions(series?: string): Promise<IAvailableVersions>;
     deploy(options: ISandboxDeployOptions): Promise<string>;
     start(port: number): Promise<ISandboxChange>;
     stop(port: number): Promise<ISandboxChange>;
@@ -134,14 +146,31 @@ export class SandboxApi implements ISandboxApi {
      * @param series A `major.minor` or `major` version to list every release
      *               below; left out, the latest release of every series.
      *
-     * @returns The versions a deploy can be asked for, oldest first.
+     * @returns The versions a deploy can be asked for, oldest first, and
+     *          the maturity of those that are not GA.
      */
-    public async listAvailableVersions(series?: string): Promise<string[]> {
+    public async listAvailableVersions(
+        series?: string,
+    ): Promise<IAvailableVersions> {
         const name = "sandbox.get_info";
         const detail = "available_versions";
+        const result = await this.caller.callTool(name,
+            { detail, ...(series === undefined ? {} : { series }) });
+        const versions = decodeMember<string[]>(name, result, detail);
+        // Only in the answers of plugins that ship a Preview or RC series.
+        const marked = decodeObject<Record<string, unknown>>(name, result)
+            .maturity;
+        const maturity: Record<string, string> = {};
+        if (typeof marked === "object" && marked !== null) {
+            for (const version of versions) {
+                const word = (marked as Record<string, unknown>)[version];
+                if (typeof word === "string" && word !== "") {
+                    maturity[version] = word;
+                }
+            }
+        }
 
-        return decodeMember<string[]>(name, await this.caller.callTool(name,
-            { detail, ...(series === undefined ? {} : { series }) }), detail);
+        return { versions, maturity };
     }
 
     /**

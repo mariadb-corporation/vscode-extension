@@ -29,7 +29,10 @@ import {
     type ISandboxFields,
     type ISandboxRestOptions,
 } from "./sandboxFields.js";
-import type { ISandboxDeployOptions } from "../mcp/sandboxApi.js";
+import type {
+    IAvailableVersions,
+    ISandboxDeployOptions,
+} from "../mcp/sandboxApi.js";
 import type {
     SandboxHostMessage,
     SandboxWebviewMessage,
@@ -189,19 +192,20 @@ export class SandboxEditorPanel
                         this.#certificateTrusted(),
                     ]);
                 this.#restCertificateTrusted = certificateTrusted;
-                // A new sandbox starts on the newest major version - the
-                // server on the PATH is whatever happens to be installed,
-                // and is a choice rather than the default.
-                const offered = newestFirst(versions);
+                // A new sandbox starts on the newest GA version, not a
+                // Preview or RC - the server on the PATH is whatever happens
+                // to be installed, and is a choice rather than the default.
+                const offered = newestFirst(versions.versions);
                 this.post({
                     type: "load",
                     fields: emptySandboxFields(
                         String(suggestSandboxPort(
                             [...takenPorts, ...connectionPorts])),
-                        defaultServerVersion(offered),
+                        defaultServerVersion(offered, versions.maturity),
                     ),
                     takenPorts,
                     versions: offered,
+                    maturity: versions.maturity,
                     restCertificateTrusted: certificateTrusted,
                 });
                 break;
@@ -243,14 +247,14 @@ export class SandboxEditorPanel
      *
      * @returns The latest release of every series, or nothing.
      */
-    async #versions(): Promise<string[]> {
+    async #versions(): Promise<IAvailableVersions> {
         try {
             return await this.host.store.availableVersions();
         } catch (error) {
             this.host.log("Could not list the sandbox server versions: "
                 + errorText(error));
 
-            return [];
+            return { versions: [], maturity: {} };
         }
     }
 

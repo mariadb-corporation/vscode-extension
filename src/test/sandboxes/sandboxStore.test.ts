@@ -74,7 +74,7 @@ const createApi = (instances: ISandboxInstance[] = []): IFakeApi => {
         listAvailableVersions: async () => {
             await call("versions", "");
 
-            return ["11.8.9", "12.3.2"];
+            return { versions: ["11.8.9", "12.3.2"], maturity: {} };
         },
         deploy: (options) => { return call("deploy", `deployed ${options.port}`); },
         start: (port) => { return changed("start", `started ${port}`); },
@@ -286,7 +286,8 @@ describe("SandboxStore", () => {
         const api = createApi();
         const store = storeOver(api);
 
-        expect(await store.availableVersions()).toEqual(["11.8.9", "12.3.2"]);
+        expect(await store.availableVersions())
+            .toEqual({ versions: ["11.8.9", "12.3.2"], maturity: {} });
         store.invalidate();
         await store.availableVersions();
 
@@ -302,6 +303,6 @@ describe("SandboxStore", () => {
         await expect(store.availableVersions()).rejects.toThrow();
         api.failing.clear();
 
-        expect(await store.availableVersions()).toHaveLength(2);
+        expect((await store.availableVersions()).versions).toHaveLength(2);
     });
 });

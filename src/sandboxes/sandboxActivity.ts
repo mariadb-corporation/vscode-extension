@@ -159,8 +159,8 @@ export const createLoggingSandboxApi = (
                 `sandbox.get_info(${callArguments({
                     detail: "available_versions", series })})`,
                 "Listing the versions",
-                (versions) => {
-                    return `Listed ${counted(versions.length, "version")}`;
+                (offered) => {
+                    return `Listed ${counted(offered.versions.length, "version")}`;
                 },
                 () => { return api.listAvailableVersions(series); },
             );

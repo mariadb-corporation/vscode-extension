@@ -58,7 +58,9 @@ const createApi = (instances: ISandboxInstance[] = []): IFakeSandboxApi => {
                 ? Promise.reject(new Error("Unknown tool"))
                 : Promise.resolve(api.instances);
         },
-        listAvailableVersions: () => { return Promise.resolve([]); },
+        listAvailableVersions: () => {
+            return Promise.resolve({ versions: [], maturity: {} });
+        },
         deploy: () => { return Promise.resolve("deployed"); },
         start: async (port) => {
             api.calls.push(`start ${port}`);

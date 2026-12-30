@@ -68,6 +68,7 @@ const createHost = (options: {
     taken?: number[];
     connections?: string[] | Error;
     versions?: string[] | Error;
+    maturity?: Record<string, string>;
     deploy?: (deploy: ISandboxDeployOptions) => Promise<string>;
 } = {}): IHostState => {
     const state: IHostState = {
@@ -84,7 +85,10 @@ const createHost = (options: {
         listAvailableVersions: () => {
             return options.versions instanceof Error
                 ? Promise.reject(options.versions)
-                : Promise.resolve(options.versions ?? ["11.8.9", "12.3.2"]);
+                : Promise.resolve({
+                    versions: options.versions ?? ["11.8.9", "12.3.2"],
+                    maturity: options.maturity ?? {},
+                });
         },
         deploy: (deploy) => {
             state.deployed.push(deploy);
@@ -176,6 +180,7 @@ describe("SandboxEditorPanel", () => {
                 fields: emptySandboxFields("3311", "12.3.2"),
                 takenPorts: [3310],
                 versions: ["12.3.2", "11.8.9"],
+                maturity: {},
                 // A host that cannot tell offers the box.
                 restCertificateTrusted: false,
             }]);
@@ -193,6 +198,22 @@ describe("SandboxEditorPanel", () => {
         expect(posted()[0]).toMatchObject({
             fields: { serverVersion: "11.10.1" },
             versions: ["11.10.1", "11.9.4", "10.6.21"],
+        });
+    });
+
+    it("starts past an RC, and says which one it is", async () => {
+        const { host } = createHost({
+            versions: ["11.4.14", "11.8.10", "12.3.4", "13.1.2", "13.2.1"],
+            maturity: { "13.2.1": "RC" },
+        });
+
+        SandboxEditorPanel.show(extensionUri as never, host);
+        await receive({ type: "ready" });
+
+        expect(posted()[0]).toMatchObject({
+            fields: { serverVersion: "13.1.2" },
+            versions: ["13.2.1", "13.1.2", "12.3.4", "11.8.10", "11.4.14"],
+            maturity: { "13.2.1": "RC" },
         });
     });
 
@@ -240,7 +261,7 @@ describe("SandboxEditorPanel", () => {
         // The server on the PATH is then the one choice, and so the one
         // picked.
         expect(posted()[0]).toMatchObject({
-            type: "load", versions: [],
+            type: "load", versions: [], maturity: {},
             fields: { serverVersion: "Server on the PATH" },
         });
         expect(state.logs).toEqual([
