@@ -26,6 +26,7 @@ import {
     sandboxConnectionUri,
     sandboxFieldProblem,
     serverVersionChoices,
+    serverVersionLabel,
     serverVersionProblem,
     type ISandboxFields,
     type SandboxField,
@@ -78,6 +79,7 @@ export const SandboxEditor = (): preact.JSX.Element => {
     const [tab, setTab] = useState<Tab>("Basic");
     const [takenPorts, setTakenPorts] = useState<number[]>([]);
     const [versions, setVersions] = useState<string[]>([]);
+    const [maturity, setMaturity] = useState<Record<string, string>>({});
     // Trusted already, the certificate needs no box to register it.
     const [certificateTrusted, setCertificateTrusted] = useState(false);
     const [createError, setCreateError] =
@@ -106,6 +108,7 @@ export const SandboxEditor = (): preact.JSX.Element => {
                     setFields(message.fields);
                     setTakenPorts(message.takenPorts);
                     setVersions(message.versions);
+                    setMaturity(message.maturity);
                     setCertificateTrusted(message.restCertificateTrusted);
                     setCreateError(undefined);
                     setTouched(new Set());
@@ -281,6 +284,9 @@ export const SandboxEditor = (): preact.JSX.Element => {
                             <ComboBox
                                 value={fields.serverVersion}
                                 choices={serverVersionChoices(versions)}
+                                label={(choice) => {
+                                    return serverVersionLabel(choice, maturity);
+                                }}
                                 invalid={versionProblem !== undefined}
                                 disabled={busy}
                                 placeholder="12.3.2"

@@ -262,12 +262,42 @@ export const isServerOnPath = (text: string): boolean => {
 
 /**
  * @param versions The versions a deploy can download.
+ * @param maturity MariaDB's word ("Preview", "RC") for those of them that
+ *                 are not GA.
  *
- * @returns The highest of them, which is what a new sandbox starts on; the
- *          server on the PATH where there are none.
+ * @returns The highest GA one, which is what a new sandbox starts on:
+ *          nobody should land on a release candidate without asking for
+ *          it. The highest of all where none is GA, and the server on the
+ *          PATH where there is nothing.
  */
-export const defaultServerVersion = (versions: readonly string[]): string => {
-    return newestFirst(versions)[0] ?? SERVER_ON_PATH;
+export const defaultServerVersion = (
+    versions: readonly string[],
+    maturity: Readonly<Record<string, string>> = {},
+): string => {
+    const offered = newestFirst(versions);
+
+    return offered.find((version) => { return !(version in maturity); })
+        ?? offered[0] ?? SERVER_ON_PATH;
+};
+
+/**
+ * How the Server Version field's list shows a choice.
+ *
+ * @param choice One of the choices.
+ * @param maturity MariaDB's word ("Preview", "RC") for the versions that
+ *                 are not GA.
+ *
+ * @returns The choice, followed by its maturity when it is not GA, as
+ *          MariaDB announces it ("13.2.1 RC"). The field still takes the
+ *          bare version.
+ */
+export const serverVersionLabel = (
+    choice: string,
+    maturity: Readonly<Record<string, string>>,
+): string => {
+    const word = maturity[choice];
+
+    return word === undefined ? choice : `${choice} ${word}`;
 };
 
 /**

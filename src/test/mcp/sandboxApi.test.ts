@@ -91,12 +91,24 @@ describe("SandboxApi", () => {
             .rejects.toThrow(McpToolError);
     });
 
+    it("gives the maturity of the versions that are not GA", async () => {
+        const caller = createCaller({ "sandbox.get_info": answered({
+            available_versions: ["13.1.2", "13.2.1"],
+            // A version it did not offer is not taken from this map.
+            maturity: { "13.2.1": "RC", "13.3.0": "Preview" },
+        }) });
+
+        expect(await new SandboxApi(caller).listAvailableVersions())
+            .toEqual({ versions: ["13.1.2", "13.2.1"], maturity: { "13.2.1": "RC" } });
+    });
+
     it("sends a series only when one is asked about", async () => {
         const caller = createCaller({ "sandbox.get_info": answered(
             { available_versions: ["11.8.9", "12.3.2"] }) });
         const api = new SandboxApi(caller);
 
-        expect(await api.listAvailableVersions()).toEqual(["11.8.9", "12.3.2"]);
+        expect(await api.listAvailableVersions())
+            .toEqual({ versions: ["11.8.9", "12.3.2"], maturity: {} });
         await api.listAvailableVersions("11.8");
 
         expect(caller.calls.map((call) => { return call.args; })).toEqual([

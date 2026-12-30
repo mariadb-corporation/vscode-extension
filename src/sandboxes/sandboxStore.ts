@@ -17,6 +17,7 @@
 
 import type {
     ISandboxApi,
+    IAvailableVersions,
     ISandboxChange,
     ISandboxDeployOptions,
     ISandboxInstance,
@@ -29,7 +30,7 @@ import type {
  */
 export interface ISandboxStore {
     listInstances(): Promise<ISandboxInstance[]>;
-    availableVersions(): Promise<string[]>;
+    availableVersions(): Promise<IAvailableVersions>;
     invalidate(): void;
     refreshInstance(port: number): Promise<ISandboxInstance | undefined>;
     /** The ports of the sandboxes last listed; empty before the first. */
@@ -80,7 +81,7 @@ export class SandboxStore implements ISandboxStore {
      * it brings its own answer.
      */
     #kept = false;
-    #versions?: Promise<string[]>;
+    #versions?: Promise<IAvailableVersions>;
 
     /**
      * @param api The sandbox API, starting the MCP server if it is not up.
@@ -115,15 +116,18 @@ export class SandboxStore implements ISandboxStore {
     }
 
     /**
-     * @returns The latest release of every series a deploy can download.
+     * @returns The latest release of every series a deploy can download,
+     *          and the maturity of those that are not GA.
      */
-    public async availableVersions(): Promise<string[]> {
+    public async availableVersions(): Promise<IAvailableVersions> {
         const listing = this.#versions ??= (async () => {
             return await (await this.api()).listAvailableVersions();
         })();
 
         try {
-            return [...await listing];
+            const { versions, maturity } = await listing;
+
+            return { versions: [...versions], maturity: { ...maturity } };
         } catch (error) {
             if (this.#versions === listing) {
                 this.#versions = undefined;

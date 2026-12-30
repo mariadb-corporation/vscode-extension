@@ -15,6 +15,10 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Fixed
 
+- **New sandboxes no longer start on a release candidate.** The New
+  Sandbox dialog starts on the newest GA MariaDB Server release, and its
+  list names a preview or release candidate as MariaDB does, such as
+  "13.2.1 RC". It can still be picked.
 - **Dump REST Project no longer writes over what is there.** It asks
   before it replaces a ZIP file, and asks for another place where the
   folder picked is not empty.

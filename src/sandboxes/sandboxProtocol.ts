@@ -37,11 +37,12 @@ export interface ISandboxLoadMessage {
     takenPorts: number[];
     /**
      * The latest release of every series a deploy can download, NEWEST
-     * first; `fields.serverVersion` starts on the newest major version.
-     * Empty where they could not be listed, which leaves the server on the
-     * PATH as the one choice offered - and the one started on.
+     * first; `fields.serverVersion` starts on the newest GA one. Empty where they could not be listed, which leaves the
+     * server on the PATH as the one choice offered - and the one started on.
      */
     versions: string[];
+    /** MariaDB's word ("Preview", "RC") for those of `versions` not GA. */
+    maturity: Record<string, string>;
     /**
      * Whether this system trusts the REST Daemons' HTTPS certificate
      * already, in which case the dialog does not offer to register it.

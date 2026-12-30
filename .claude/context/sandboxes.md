@@ -42,7 +42,8 @@ MCP plugin's own `context/sandbox.md`.
   masks the original failure.
   A listing in flight is never patched over (`#kept`), a failed one is not
   kept, and concurrent callers share one. Its detail `available_versions`
-  is kept for good once read - the server reads a file its plugin ships -
+  (with `maturity`, MariaDB's word for the versions not GA, `{"13.2.1":
+  "RC"}`; absent from older plugins, read as none) is kept for good once read - the server reads a file its plugin ships -
   so the dialog lists it once per extension session. `refresh()` redraws
   from what is kept; only `reload()` re-reads. Known cost: a sandbox an
   agent deploys shows at the next Refresh.
@@ -153,8 +154,12 @@ MCP plugin's own `context/sandbox.md`.
   holds, so a box starting on `12` would never offer the PATH. The list is
   `serverVersionChoices`: every listed version newest first (`newestFirst`
   compares numbers, so 11.10 > 11.9), then `SERVER_ON_PATH` ("Server on the
-  PATH") last. The box starts on the HIGHEST full version
-  (`defaultServerVersion`, `12.3.2` today). (A bare major version, `12`,
+  PATH") last, a Preview or RC shown as MariaDB announces it, "13.2.1 RC"
+  (`serverVersionLabel`, through ComboBox's `label`; the field still takes
+  the bare version; never "pre-release", GitHub's word for our own
+  pre-release builds). The box starts on the HIGHEST GA full version
+  (`defaultServerVersion`, `13.1.2` today), the highest Preview/RC only
+  when nothing else is listed. (A bare major version, `12`,
   was offered and pre-filled for one round and dropped as harder to read.)
   It still accepts a typed `12`, `11.8`,
   `11.8.9` (optional `v`) or "Server on the PATH" in any case, which

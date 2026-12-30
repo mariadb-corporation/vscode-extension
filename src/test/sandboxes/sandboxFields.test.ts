@@ -27,6 +27,7 @@ import {
     localConnectionPorts,
     mariadbdOptionLines,
     serverVersionChoices,
+    serverVersionLabel,
     serverVersionProblem,
     sandboxConnectionUri,
     sandboxDeployOptions,
@@ -69,6 +70,23 @@ describe("the server version", () => {
             .toBe("12.3.2");
         expect(defaultServerVersion(["11.9.4", "11.10.1"])).toBe("11.10.1");
         expect(defaultServerVersion([])).toBe("Server on the PATH");
+    });
+
+    it("starts past a Preview or RC, unless there is nothing else", () => {
+        expect(defaultServerVersion(["12.3.4", "13.1.2", "13.2.1"],
+            { "13.2.1": "RC" })).toBe("13.1.2");
+        expect(defaultServerVersion(["13.2.1"], { "13.2.1": "RC" }))
+            .toBe("13.2.1");
+    });
+
+    it("names the maturity in the list, not in the field", () => {
+        expect(serverVersionLabel("13.2.1", { "13.2.1": "RC" }))
+            .toBe("13.2.1 RC");
+        expect(serverVersionLabel("13.3.0", { "13.3.0": "Preview" }))
+            .toBe("13.3.0 Preview");
+        expect(serverVersionLabel("13.1.2", { "13.2.1": "RC" })).toBe("13.1.2");
+        expect(serverVersionLabel("Server on the PATH", { "13.2.1": "RC" }))
+            .toBe("Server on the PATH");
     });
 
     it("offers the versions newest first, then the PATH", () => {
