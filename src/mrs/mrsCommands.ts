@@ -70,6 +70,7 @@ import {
     changesContentSetAuth,
     contentSetStatements,
     DEFAULT_METADATA_SCHEMA,
+    hasCacheTime,
     objectDefaults,
     objectStatements,
     requestPathFor,
@@ -1428,6 +1429,7 @@ export class MrsCommands {
             ...(object === undefined ? {} : {
                 existingPath: object.request_path,
                 paged: (stored?.items_per_page ?? null) !== null,
+                cached: hasCacheTime(stored?.options),
             }),
             ...this.#scriptContext(source),
         };

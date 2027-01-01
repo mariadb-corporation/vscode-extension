@@ -259,6 +259,9 @@ describe.runIf(shell !== undefined)("REST SQL against a real shell", () => {
 
         const stored = await api.object(scope, "TABLE", "/e2e", "/e2e", "/city");
         expect(stored.crud_operations).toEqual(["CREATE", "READ", "UPDATE"]);
+        // The shell's for a view that says nothing of it.
+        const storedValues = objectDefaults(stored, document, "/e2e", "/e2e");
+        expect(storedValues).toMatchObject({ cacheTime: "1s", options: "" });
         const mapping = stored.data_mappings![0];
         expect(mapping.name).toBe("E2eCity");
         const countryField = mapping.fields.find((field) => {
@@ -274,6 +277,7 @@ describe.runIf(shell !== undefined)("REST SQL against a real shell", () => {
             ...objectDefaults(stored, reread, "/e2e", "/e2e"),
             requestPath: "/cities",
             enabled: 2 as const,
+            cacheTime: "OFF",
         };
         await api.run(scope, objectStatements(changed,
             { ...objectContext, existingPath: "/city" }));
@@ -281,6 +285,10 @@ describe.runIf(shell !== undefined)("REST SQL against a real shell", () => {
         expect(objects.map((object) => {
             return [object.request_path, object.enabled];
         })).toEqual([["/cities", 2]]);
+        const uncached = await api.object(scope, "TABLE", "/e2e", "/e2e",
+            "/cities");
+        expect(objectDefaults(uncached, reread, "/e2e", "/e2e").cacheTime)
+            .toBe("OFF");
 
         // A procedure with a result set, and a function.
         const procedureColumns = await api.columns(scope, "PROCEDURE", "e2e",

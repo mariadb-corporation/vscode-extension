@@ -888,6 +888,43 @@ describe("object dialog", () => {
         });
     });
 
+    it("offers cache times for a view, and takes any other", async () => {
+        await load("object", tableObject(), OBJECT_CONTEXT);
+        await selectTab("Settings");
+        expect(inputOf("Cache Time").placeholder)
+            .toBe("As the REST schema, or 1s");
+
+        await act(async () => {
+            fieldOf("Cache Time").querySelector("button")!.click();
+            await tick();
+        });
+        const choices = [...fieldOf("Cache Time")
+            .querySelectorAll(".combo-choice")];
+        expect(choices.map((choice) => { return choice.textContent; }))
+            .toEqual(["OFF", "1s", "2s", "3s", "5s", "10s", "30s"]);
+        await act(async () => {
+            choices[4]!.dispatchEvent(new MouseEvent("mousedown",
+                { bubbles: true, cancelable: true }));
+            await tick();
+        });
+        expect(inputOf("Cache Time").value).toBe("5s");
+
+        await type("Cache Time", "soon");
+        await pressOk();
+        expect(postedOf("save")).toHaveLength(0);
+        expect(hintOf("Cache Time")).toMatch(/^The cache time must be OFF/u);
+
+        await type("Cache Time", "0.5");
+        expect(await save()).toMatchObject({ cacheTime: "0.5" });
+    });
+
+    it("has no cache time for a routine", async () => {
+        await load("object", routineObject("FUNCTION"), OBJECT_CONTEXT);
+        await selectTab("Settings");
+
+        expect(hasField("Cache Time")).toBe(false);
+    });
+
     it("jumps to Settings for a bad items per page", async () => {
         await load("object", { ...tableObject(), itemsPerPage: "x" },
             OBJECT_CONTEXT);

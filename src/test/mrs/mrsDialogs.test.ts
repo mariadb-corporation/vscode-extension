@@ -36,8 +36,10 @@ import {
     contentSetPathFor,
     requestPathFor,
     contentSetStatements,
+    hasCacheTime,
     objectDefaults,
     objectStatements,
+    parseCacheTime,
     parseItemsPerPage,
     parseJsonObject,
     passwordProblems,
@@ -65,6 +67,7 @@ import {
     type IConfigureValues,
     type IContentSetContext,
     type IContentSetDialogValues,
+    type IObjectContext,
     type IObjectDialogValues,
     type ISchemaDialogValues,
     type IServiceDialogValues,
@@ -895,6 +898,7 @@ describe("the object dialog", () => {
             enabled: ENABLED_STATE.enabled,
             requiresAuth: true,
             itemsPerPage: "",
+            cacheTime: "",
             comments: "",
             mediaType: "",
             autoDetectMediaType: false,
@@ -1047,6 +1051,103 @@ describe("the object dialog", () => {
             services: [], schemas: {}, existingPath: "/city", paged: true,
         });
         expect(alter).toContain("ITEMS PER PAGE DEFAULT");
+    });
+
+    it("reads a cache time", () => {
+        for (const [text, seconds] of [
+            ["", null], [" ", null], ["OFF", 0], [" off ", 0], ["0", 0],
+            ["5s", 5], ["5", 5], ["30 S", 30], ["0.5", 0.5], [".5s", 0.5],
+            ["31536000", 31536000],
+        ] as const) {
+            expect(parseCacheTime(text), text).toBe(seconds);
+        }
+        for (const text of ["x", "-1", "5m", "1e3", "0.0001", "31536001",
+            "5 5", "s"]) {
+            expect(parseCacheTime(text), text).toBeNaN();
+        }
+    });
+
+    it("takes a view's cache time out of its options, and no routine's",
+        () => {
+            const open = (result: Record<string, number | string | boolean>,
+                routine = false) => {
+                const { cacheTime, options } = objectDefaults({
+                    name: "city", object_type: "VIEW",
+                    options: { a: 1, result },
+                }, routine ? { ...viewDocument, objectType: "FUNCTION" }
+                    : viewDocument, "/svc", "/sakila");
+
+                return [cacheTime, options === "" ? null
+                    : JSON.parse(options) as unknown];
+            };
+            expect(open({ cacheTimeToLive: 2.5 })).toEqual(["2.5s", { a: 1 }]);
+            expect(open({ cacheTimeToLive: 0, includeLinks: true }))
+                .toEqual(["OFF", { a: 1, result: { includeLinks: true } }]);
+            expect(open({ includeLinks: true }))
+                .toEqual(["", { a: 1, result: { includeLinks: true } }]);
+            // No CACHE clause can say these.
+            for (const cacheTimeToLive of [-1, 1e9, "5"]) {
+                expect(open({ cacheTimeToLive }))
+                    .toEqual(["", { a: 1, result: { cacheTimeToLive } }]);
+            }
+            expect(open({ cacheTimeToLive: 5 }, true))
+                .toEqual(["", { a: 1, result: { cacheTimeToLive: 5 } }]);
+        });
+
+    it("takes any cache time in the options for the view's own", () => {
+        for (const cacheTimeToLive of [0, 5, null, "5"]) {
+            expect(hasCacheTime({ result: { cacheTimeToLive } })).toBe(true);
+        }
+        for (const options of [null, undefined, {}, { result: 1 },
+            { result: { includeLinks: true } }]) {
+            expect(hasCacheTime(options)).toBe(false);
+        }
+    });
+
+    it("writes the cache time as the clause", () => {
+        const sql = (cacheTime: string, existingPath?: string): string => {
+            return objectStatements(objectValues({ cacheTime }), {
+                services: [], schemas: {},
+                ...(existingPath === undefined ? {} : { existingPath }),
+            })[0]!;
+        };
+        for (const path of [undefined, "/city"]) {
+            expect(sql("", path)).not.toContain("CACHE");
+            expect(sql("OFF", path)).toMatch(/\n {4}NOCACHE[\n;]/u);
+            expect(sql("5s", path)).toMatch(/\n {4}CACHE 5[\n;]/u);
+            expect(sql("0.5", path)).toMatch(/\n {4}CACHE 0\.5[\n;]/u);
+        }
+    });
+
+    it("checks the cache time", () => {
+        const context = { services: [], schemas: {}, existingPath: "/city",
+            cached: true };
+        const problems = (values: Partial<IObjectDialogValues>,
+            on: IObjectContext = context): string[] => {
+            return validateObject(objectValues(values), on).map((problem) => {
+                return problem.field;
+            });
+        };
+        const inOptions = "{\"result\": {\"cacheTimeToLive\": 5}}";
+        expect(problems({ cacheTime: "soon" })).toEqual(["cacheTime"]);
+        expect(problems({ cacheTime: "OFF" })).toEqual([]);
+        // An ALTER keeps the view's time when it names none.
+        expect(problems({ cacheTime: "" })).toEqual(["cacheTime"]);
+        expect(problems({ cacheTime: "" }, { ...context, cached: false }))
+            .toEqual([]);
+        expect(problems({ cacheTime: "" }, { ...context, forScript: true }))
+            .toEqual([]);
+        expect(problems({ cacheTime: "", options: inOptions })).toEqual([]);
+        expect(problems({ cacheTime: "1s", options: inOptions }))
+            .toEqual(["options"]);
+        for (const odd of ["null", "\"5\""]) {
+            expect(problems({ cacheTime: "1s",
+                options: `{"result": {"cacheTimeToLive": ${odd}}}` }))
+                .toEqual(["options"]);
+        }
+        expect(problems({ cacheTime: "", options: "{" })).toEqual(["options"]);
+        expect(problems({ cacheTime: "", document: { ...viewDocument,
+            objectType: "PROCEDURE" } })).toEqual([]);
     });
 });
 

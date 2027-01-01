@@ -15,11 +15,13 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+import { isRoutine, type IMappingDocument } from "../../../src/mrs/dataMapping.js";
 import {
     isOAuthVendor,
     type IMrsScriptDefinitions,
 } from "../../../src/mrs/mrsTypes.js";
 import {
+    CACHE_TIMES,
     vendorIdOf,
     type IAuthAppContext,
     type IAuthAppDialogValues,
@@ -43,6 +45,7 @@ import {
     ACCESS_CHOICES,
     CheckBox,
     CheckList,
+    ComboField,
     PathField,
     Select,
     StringSelect,
@@ -257,12 +260,11 @@ const configure: IDialogDefinition = {
                 return (
                     <section class="grid">
                         <TextField ctx={ctx} field="responseCacheSize"
-                            caption="Endpoint Response Cache" placeholder="1M"
+                            caption="Endpoint Response Cache" placeholder="64M"
                             hint={"Maximum size of the in-memory cache of "
-                                + "responses to GET requests on tables, "
-                                + "views, procedures and functions. An "
-                                + "endpoint is cached when it sets the "
-                                + "cacheTimeToLive option."} />
+                                + "responses to GET requests on REST "
+                                + "objects. A REST view is cached for its "
+                                + "Cache Time. Default is 64M."} />
                         <TextField ctx={ctx} field="fileCacheSize"
                             caption="Static File Cache" placeholder="1M"
                             hint={"Maximum size of the in-memory cache of "
@@ -532,6 +534,16 @@ const schema: IDialogDefinition = {
     },
 };
 
+/**
+ * @param context What the object dialog was opened on.
+ *
+ * @returns What a REST view has without a cache time of its own.
+ */
+const cacheTimePlaceholder = (context: IObjectContext): string => {
+    return context.existingPath === undefined || context.forScript === true
+        ? "As the REST schema, or 1s" : "As the REST schema, or OFF";
+};
+
 const object: IDialogDefinition = {
     main: (ctx, extras) => {
         const context = extras.context as IObjectContext;
@@ -567,6 +579,7 @@ const object: IDialogDefinition = {
     fieldTabs: {
         className: "Data Mapping",
         itemsPerPage: "Settings",
+        cacheTime: "Settings",
         comments: "Settings",
         mediaType: "Settings",
         format: "Settings",
@@ -587,6 +600,7 @@ const object: IDialogDefinition = {
                             enabled: ctx.get("enabled"),
                             requiresAuth: ctx.get("requiresAuth"),
                             itemsPerPage: ctx.get("itemsPerPage"),
+                            cacheTime: ctx.get("cacheTime"),
                             comments: ctx.get("comments"),
                             mediaType: ctx.get("mediaType"),
                             autoDetectMediaType: ctx.get("autoDetectMediaType"),
@@ -609,6 +623,18 @@ const object: IDialogDefinition = {
                         <TextField ctx={ctx} field="itemsPerPage"
                             caption="Items per Page"
                             placeholder="As the REST schema" />
+                        {isRoutine((ctx.get("document") as IMappingDocument)
+                            .objectType) ? null : (
+                            <ComboField ctx={ctx} field="cacheTime"
+                                caption="Cache Time"
+                                choices={CACHE_TIMES}
+                                placeholder={cacheTimePlaceholder(
+                                    extras.context as IObjectContext)}
+                                listLabel="Show the cache times"
+                                hint={"How long a response may be served "
+                                    + "from the cache. Pick a time, or "
+                                    + "enter the seconds, such as 0.5."} />
+                        )}
                         <TextField ctx={ctx} field="mediaType" caption="Media Type"
                             hint="The HTML MIME Type of the result" />
                         <div class="mrs-check-cell">

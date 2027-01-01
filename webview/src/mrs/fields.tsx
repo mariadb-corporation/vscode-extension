@@ -18,6 +18,7 @@
 import { useEffect, useRef } from "preact/hooks";
 
 import type { MrsWebviewMessage } from "../../../src/mrs/mrsDialogProtocol.js";
+import { ComboBox } from "../ComboBox.js";
 import { Field } from "../dialogParts.js";
 import { post } from "../vscodeApi.js";
 
@@ -240,6 +241,36 @@ export const StringSelect = (props: {
                 return { value: choice, label: choice };
             })}
         />
+    );
+};
+
+/** A text typed in, or taken from the choices listed under it. */
+export const ComboField = (props: {
+    ctx: IFieldContext;
+    field: string;
+    caption: string;
+    hint?: string;
+    choices: readonly string[];
+    placeholder?: string;
+    /** What the button that opens the list is called. */
+    listLabel: string;
+}): preact.JSX.Element => {
+    return (
+        <Field
+            caption={props.caption}
+            hint={hintOf(props.ctx, props.field, props.hint)}
+        >
+            <ComboBox
+                value={String(props.ctx.get(props.field) ?? "")}
+                choices={props.choices}
+                invalid={props.ctx.problem(props.field) !== undefined}
+                disabled={props.ctx.busy}
+                {...(props.placeholder === undefined
+                    ? {} : { placeholder: props.placeholder })}
+                listLabel={props.listLabel}
+                onInput={(value) => { props.ctx.set(props.field, value); }}
+            />
+        </Field>
     );
 };
 

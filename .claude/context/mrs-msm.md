@@ -61,6 +61,13 @@ as possible.
   (`defaultOptions`). An ALTER
   writes all of them, as one left out keeps its value; `ITEMS PER PAGE DEFAULT`
   takes an object back to the page size of its REST schema (`paged`).
+- **The Cache Time field** (views only) is the `CACHE` / `NOCACHE` clause:
+  `objectDefaults` takes `result.cacheTimeToLive` out of the options shown,
+  `parseCacheTime` reads the field. Empty writes no clause: a CREATE then
+  inherits, or gets the shell's 1 second. An ALTER keeps the time the view has,
+  new `OPTIONS` or not (only `MERGE OPTIONS` with a null would remove it), so
+  the dialog refuses to clear it there (`cached`); a script's `CREATE OR
+  REPLACE` can.
 - **In place never prunes**: what a new version removes from Section 180
   stays on servers deployed before, unless a `DROP REST ... IF EXISTS` /
   `REMOVE AUTH APP ... IF EXISTS` says otherwise. The user's decision:

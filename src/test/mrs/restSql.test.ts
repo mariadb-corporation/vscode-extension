@@ -105,6 +105,7 @@ const settings = (
         enabled: ENABLED_STATE.enabled,
         requiresAuth: true,
         itemsPerPage: null,
+        cacheTime: null,
         comments: "",
         mediaType: "",
         autoDetectMediaType: false,
@@ -448,6 +449,16 @@ describe("REST objects", () => {
             ...all.slice(0, 2), "ITEMS PER PAGE DEFAULT", ...all.slice(2)]);
         expect(objectOptions(settings({ itemsPerPage: 5 }), false, "alter"))
             .toContain("ITEMS PER PAGE 5");
+        for (const [cacheTime, clause] of [
+            [0, "NOCACHE"], [0.5, "CACHE 0.5"], [30, "CACHE 30"],
+        ] as const) {
+            for (const change of ["create", "alter"] as const) {
+                expect(objectOptions(settings({ cacheTime }), false, change))
+                    .toContain(clause);
+                expect(objectOptions(settings({ cacheTime }), true, change)
+                    .join("\n")).not.toContain("CACHE");
+            }
+        }
         expect(objectOptions(settings(), true, "alterPaged"))
             .not.toContain("ITEMS PER PAGE DEFAULT");
     });
