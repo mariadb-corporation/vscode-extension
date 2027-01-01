@@ -37,8 +37,8 @@ import {
 } from "./restSql.js";
 
 /**
- * The data mapping editor's model: what the REST Object dialog's Data
- * Mapping tab shows and edits, and the REST SQL it becomes.
+ * The data mapping editor's model: what the REST Object dialog's
+ * mapping tab shows and edits, and the REST SQL it becomes.
  *
  * A table or view's mapping starts from its columns (`SHOW REST COLUMNS`)
  * merged with what is stored (`SHOW CREATE REST VIEW ... FORMAT=JSON`), so
@@ -104,7 +104,7 @@ export interface IRoutineMapping {
     fields: IMappingField[];
 }
 
-/** Everything the Data Mapping tab edits. */
+/** Everything the mapping tab edits. */
 export interface IMappingDocument {
     objectType: string;
     /** The database object, `schema.name`. */
@@ -250,12 +250,24 @@ const uniqueName = (name: string, taken: Set<string>): string => {
     return unique;
 };
 
+/**
+ * @param options A stored mapping's or reference's options.
+ *
+ * @returns Its CRUD flags; metadata written by an older shell has them only
+ *          under their `duality_view_*` names.
+ */
 const crudOf = (options: JsonObject | null | undefined): ICrudFlags => {
+    const flag = (name: string, older: string): boolean => {
+        const value = options?.[name];
+
+        return (value === undefined ? options?.[older] : value) === true;
+    };
+
     return {
-        insert: options?.dataMappingViewInsert === true,
-        update: options?.dataMappingViewUpdate === true,
-        delete: options?.dataMappingViewDelete === true,
-        noCheck: options?.dataMappingViewNoCheck === true,
+        insert: flag("dualityViewInsert", "duality_view_insert"),
+        update: flag("dualityViewUpdate", "duality_view_update"),
+        delete: flag("dualityViewDelete", "duality_view_delete"),
+        noCheck: flag("dualityViewNoCheck", "duality_view_no_check"),
     };
 };
 

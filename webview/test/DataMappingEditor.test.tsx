@@ -41,7 +41,7 @@ import type {
 } from "../../src/mrs/mrsTypes.js";
 
 /**
- * The Data Mapping tab of the REST Object dialog, driven inside the dialog
+ * The mapping tab of the REST Object dialog, driven inside the dialog
  * the host loads, so every edit is read back from what OK saves - the
  * document as the host would get it.
  */

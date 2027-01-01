@@ -20,6 +20,12 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   server has fewer tools now, merged and renamed, and the extension calls
   the new ones: an older shell does not have them, and an older extension
   does not work with the new shell. Update both.
+- **REST views are now called JSON-Relational Duality Views**, not REST data
+  mapping views. The tab of a view in the REST object dialog is
+  **JSON-Relational Duality**, and the REST SQL is
+  `CREATE REST JSON RELATIONAL DUALITY VIEW`, or `CREATE REST VIEW` as
+  before. `DATA MAPPING` before `VIEW` is no longer accepted, so change it
+  in the scripts of your MSM projects.
 - **New REST services, schemas and objects leave their defaults out.** The
   REST SQL of the dialogs wrote every setting, such as
   `ITEMS PER PAGE 25`, which kept a REST object from following the page

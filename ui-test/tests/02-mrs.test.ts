@@ -349,7 +349,7 @@ describe("MariaDB REST Service", () => {
             ["Add Table to REST Service..."], title);
         await inDialog(title, async (view) => {
             assert.deepEqual(await tabNames(view),
-                ["Data Mapping", "Settings", "Authorization", "Options"]);
+                ["JSON-Relational Duality", "Settings", "Authorization", "Options"]);
             const fields = async (): Promise<string[]> => {
                 return await mappingFields(view);
             };

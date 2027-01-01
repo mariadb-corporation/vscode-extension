@@ -93,7 +93,7 @@ variable, operator, function, parameter, identifier.
 | Schema editor: SQL Preview | `webview/src/schemaEditor/SchemaEditor.tsx` |
 | Result view: Preview SQL | `webview/src/SqlPreview.tsx` |
 | New <Object> form: query preview | `webview/src/NewObjectForm.tsx` |
-| REST data mapping view: SQL preview | `webview/src/mrs/DataMappingEditor.tsx` |
+| JSON-Relational Duality View: SQL preview | `webview/src/mrs/DataMappingEditor.tsx` |
 | Object Details: code block | `webview/src/details/ObjectDetails.tsx` |
 
 Out of scope: SQL the user types into a field (textareas).

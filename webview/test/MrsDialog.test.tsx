@@ -857,8 +857,8 @@ describe("object dialog", () => {
         expect(inputOf("REST Object Path").value).toBe("/city");
         expect(selectOf("Access").value).toBe("1");
         expect(checkboxOf("Auth. Required").checked).toBe(true);
-        expect(tabs()).toEqual(["Data Mapping", "Settings", "Authorization",
-            "Options"]);
+        expect(tabs()).toEqual(["JSON-Relational Duality", "Settings",
+            "Authorization", "Options"]);
         expect(host.querySelector("[data-field=country]")).not.toBeNull();
     });
 
@@ -937,7 +937,7 @@ describe("object dialog", () => {
             .toBe("The items per page must be a positive number.");
     });
 
-    it("jumps to the Data Mapping tab for an empty class name", async () => {
+    it("jumps to the duality tab for an empty class name", async () => {
         await load("object", tableObject(), OBJECT_CONTEXT);
         // Edited as there: a double click on it, Enter to keep it.
         await act(async () => {
@@ -957,7 +957,7 @@ describe("object dialog", () => {
         await pressOk();
 
         expect(postedOf("save")).toHaveLength(0);
-        expect(currentTab()).toBe("Data Mapping");
+        expect(currentTab()).toBe("JSON-Relational Duality");
         expect(messages()).toContain("The object name must not be empty.");
     });
 
@@ -970,7 +970,7 @@ describe("object dialog", () => {
             .toBe("The request path must start with /.");
         await pressOk();
         expect(postedOf("save")).toHaveLength(0);
-        expect(currentTab()).toBe("Data Mapping");
+        expect(currentTab()).toBe("JSON-Relational Duality");
     });
 
     it("offers the schemas of the service picked", async () => {

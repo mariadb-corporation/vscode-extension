@@ -302,10 +302,10 @@ const ENABLED_STATES: Record<"ENABLED" | "DISABLED" | "PRIVATE",
  */
 const crudOptions = (options: readonly string[]): IMrsDataMappingOptions => {
     return {
-        dataMappingViewInsert: options.includes("INSERT"),
-        dataMappingViewUpdate: options.includes("UPDATE"),
-        dataMappingViewDelete: options.includes("DELETE"),
-        dataMappingViewNoCheck: options.includes("NOCHECK"),
+        dualityViewInsert: options.includes("INSERT"),
+        dualityViewUpdate: options.includes("UPDATE"),
+        dualityViewDelete: options.includes("DELETE"),
+        dualityViewNoCheck: options.includes("NOCHECK"),
     };
 };
 
