@@ -213,7 +213,7 @@ describe.skipIf(lspBinary === undefined)("Edit REST Object with mariadb-lsp",
                 skip(`${lspBinary} has no rest_cache`);
             }
             for (const [clause, seconds] of [
-                ["CACHE 2.5", 2.5], ["CACHE OFF", 0],
+                ["CACHE 2.5", 2.5], ["NOCACHE", 0],
             ] as const) {
                 const source = await sourceOf(`${SCHEMA}CREATE REST VIEW
                     /orders ON SERVICE /svc SCHEMA /shop AS orders ${clause}

@@ -90,7 +90,7 @@ export interface IOutlineRestObject {
     media_type_autodetect: boolean;
     format: "FEED" | "ITEM" | "MEDIA" | null;
     auth_procedure: string | null;
-    /** The seconds of a CACHE clause, 0 for CACHE OFF; an older
+    /** The seconds of a CACHE clause, 0 for NOCACHE; an older
      *  mariadb-lsp refuses the clause and does not report it. */
     cache_ttl?: number | null;
     options: JsonObject | null;
