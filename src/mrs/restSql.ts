@@ -221,6 +221,7 @@ export interface IServiceValues {
     published: boolean;
     protocol: "HTTP" | "HTTPS";
     comments: string;
+    /** Null for the default ones a new service gets, `{}` for none. */
     options: JsonObject | null;
     metadata: JsonObject | null;
     authPath: string;
@@ -262,7 +263,6 @@ const DEFAULT_AUTH_PATH = "/authentication";
  * @param values A new service.
  * @param addApps The names of the auth apps to link to it.
  * @param removeApps The ones to unlink.
- * @param forScript Whether the statement is kept in a script.
  *
  * @returns Its option lines: what is the default is left out.
  */
@@ -270,7 +270,6 @@ const newServiceOptions = (
     values: IServiceValues,
     addApps: string[],
     removeApps: string[],
-    forScript: boolean,
 ): string[] => {
     const authentication = [
         ...(values.authPath === "" || values.authPath === DEFAULT_AUTH_PATH
@@ -294,11 +293,10 @@ const newServiceOptions = (
             ? [] : [`COMMENT ${quoteText(values.comments)}`]),
         ...(authentication.length === 0
             ? [] : ["AUTHENTICATION", ...authentication]),
-        // Without the clause it gets the default ones, not none: a script's
-        // that had no clause stays so, and a new one's cleared field is {}.
-        ...((values.options === null && forScript)
+        // Without the clause it gets the default ones; `{}` is none.
+        ...(values.options === null
             || jsonText(values.options) === jsonText(DEFAULT_SERVICE_OPTIONS)
-            ? [] : [`OPTIONS ${jsonText(values.options ?? {})}`]),
+            ? [] : [`OPTIONS ${jsonText(values.options)}`]),
         ...(values.metadata === null
             ? [] : [`METADATA ${jsonText(values.metadata)}`]),
         ...authAppLines(addApps, removeApps),
@@ -358,7 +356,7 @@ export const createServiceSql = (
 ): string => {
     return statement(
         `${createRest(forScript)} SERVICE ${quoteServicePath(values.path)}`,
-        newServiceOptions(values, authApps, removeApps, forScript));
+        newServiceOptions(values, authApps, removeApps));
 };
 
 /**

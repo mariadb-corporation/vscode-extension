@@ -1018,6 +1018,19 @@ describe("the object dialog", () => {
         ]);
     });
 
+    it("keeps a service without options apart from one with the default "
+        + "ones", () => {
+        const create = (options: string, defaultOptions?: boolean): string => {
+            return serviceStatements(serviceValues({ options }), {
+                allAuthApps: [], linkedAuthApps: [], forScript: true,
+                existingPath: "/myService/v1", defaultOptions,
+            })[0]!;
+        };
+        expect(create("")).toContain("OPTIONS {}");
+        expect(create("", true)).not.toContain("OPTIONS");
+        expect(create("{\"a\": 1}", true)).toContain("OPTIONS {\n");
+    });
+
     it("takes the page size of the REST schema as inherited", () => {
         const pages = (own: number | null, schema?: number | null): string => {
             return objectDefaults({ name: "city", object_type: "TABLE",

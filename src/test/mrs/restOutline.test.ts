@@ -274,7 +274,10 @@ describe("storedObject", () => {
                 schema_name: "shop", object_type: "VIEW", items_per_page: 7,
                 format: "MEDIA", media_type: "image/png", options: { a: 1 },
                 metadata: null, enabled: ENABLED_STATE.disabled,
-                requires_auth: false, comments: null, data_mappings: [] });
+                requires_auth: true, comments: null, data_mappings: [] });
+            expect(storedObject(outlined("view", "/o", "orders", {
+                requires_auth: false }), "/svc", "/shop", "shop", [])
+                .requires_auth).toBe(false);
             expect(storedObject(outlined("view", "/o", "orders"), "/svc",
                 "/shop", "shop", [])).toMatchObject({
                 format: "FEED", enabled: ENABLED_STATE.enabled });

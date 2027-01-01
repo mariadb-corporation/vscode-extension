@@ -21,6 +21,10 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Fixed
 
+- **Editing a REST object of an MSM project no longer makes it public.**
+  An object whose statement has no authentication clause requires
+  authentication, but the dialog showed that it did not, and saving it
+  wrote `AUTHENTICATION NOT REQUIRED`.
 - **New sandboxes no longer start on a release candidate.** The New
   Sandbox dialog starts on the newest GA MariaDB Server release, and its
   list names a preview or release candidate as MariaDB does, such as

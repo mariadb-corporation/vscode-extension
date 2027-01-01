@@ -592,7 +592,8 @@ export const storedObject = (
         object_type: object.kind.toUpperCase() as IMrsObject["object_type"],
         crud_operations: [],
         enabled: ENABLED_STATES[object.enabled ?? "ENABLED"],
-        requires_auth: object.requires_auth ?? false,
+        // An object without the clause requires it, unlike a REST schema.
+        requires_auth: object.requires_auth ?? true,
         comments: object.comment,
         format: object.format ?? "FEED",
         items_per_page: object.items_per_page,

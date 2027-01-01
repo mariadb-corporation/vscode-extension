@@ -269,12 +269,9 @@ describe("services", () => {
             authPath: "/authentication",
             options: structuredClone(DEFAULT_SERVICE_OPTIONS),
         }))).toBe("CREATE REST SERVICE /svc;");
-        // No options are not the default ones, but a script's statement
-        // that had no clause gets none.
-        expect(createServiceSql(service()))
-            .toBe("CREATE REST SERVICE /svc\n    OPTIONS {};");
         expect(createServiceSql(service(), [], true))
             .toBe("CREATE OR REPLACE REST SERVICE /svc;");
+        // No options are not the default ones.
         expect(createServiceSql(service({ options: {} }), [], true))
             .toBe("CREATE OR REPLACE REST SERVICE /svc\n    OPTIONS {};");
     });

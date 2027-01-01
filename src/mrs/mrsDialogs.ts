@@ -598,6 +598,11 @@ export interface IServiceContext extends IScriptContext {
     existingPath?: string;
     /** The apps linked when it was opened. */
     linkedAuthApps: string[];
+    /**
+     * Whether the edited statement of a script has no options, which gives
+     * the service the default ones: an empty field keeps it so.
+     */
+    defaultOptions?: boolean;
 }
 
 /** What a dialog whose statements are kept in a script is told. */
@@ -722,7 +727,8 @@ export const serviceStatements = (
         published: values.published,
         protocol: values.protocol,
         comments: values.comments,
-        options: json(values.options),
+        options: json(values.options)
+            ?? (context.defaultOptions === true ? null : {}),
         metadata: json(values.metadata),
         authPath: values.authPath,
         authCompletedUrl: values.authCompletedUrl,

@@ -57,7 +57,8 @@ as possible.
   `objectOptions` with `create`), as a clause written out pins what would be
   inherited; only the authentication is always written. A service without
   `OPTIONS` gets the shell's `DEFAULT_SERVICE_OPTIONS`, so no options are
-  `OPTIONS {}`, except in a script, whose null is a missing clause. An ALTER
+  `OPTIONS {}`, and a script's statement that had no clause keeps none
+  (`defaultOptions`). An ALTER
   writes all of them, as one left out keeps its value; `ITEMS PER PAGE DEFAULT`
   takes an object back to the page size of its REST schema (`paged`).
 - **In place never prunes**: what a new version removes from Section 180
