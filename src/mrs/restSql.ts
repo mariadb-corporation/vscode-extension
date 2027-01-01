@@ -248,7 +248,6 @@ export const DEFAULT_SERVICE_OPTIONS: JsonObject = {
         response: { body: true, headers: true },
     },
     returnInternalErrorDetails: true,
-    includeLinksInResults: false,
 };
 
 /** `'text'`, or `DEFAULT` for none. */
