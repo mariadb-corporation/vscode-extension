@@ -18,6 +18,9 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   size of its REST schema. It now has only what differs, on a server and
   in an MSM project. The Items per Page field of a REST object is empty
   when it has that of its REST schema, and clearing it goes back to that.
+- **New REST services no longer get the option `includeLinksInResults`.**
+  The REST Daemon never read it. Results have no navigation links by
+  default now; `{"result": {"includeLinks": true}}` adds them.
 
 ### Fixed
 
