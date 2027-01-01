@@ -27,7 +27,8 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 - **Editing a REST object of an MSM project no longer makes it public.**
   An object whose statement has no authentication clause requires
   authentication, but the dialog showed that it did not, and saving it
-  wrote `AUTHENTICATION NOT REQUIRED`.
+  wrote `AUTHENTICATION NOT REQUIRED`. Its icon in the MSM Projects view
+  did not show that either.
 - **Editing a REST view of an MSM project keeps its `CACHE` clause.** The
   time is shown, and saved, as `cacheTimeToLive` in the view's options.
 - **New sandboxes no longer start on a release candidate.** The New
