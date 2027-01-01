@@ -6,6 +6,14 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+### Added
+
+- **The REST object dialog has a Cache Time.** It says how long the
+  responses of a REST view may come from the REST Daemon's cache: pick
+  OFF or a time from 1s to 30s on the Settings tab, or type the seconds.
+  Until now it could only be set as `cacheTimeToLive` in the options. A
+  new view without one gets that of its REST schema, or 1 second.
+
 ### Changed
 
 - **Needs the MariaDB Shell released together with it.** The shell's MCP
@@ -28,8 +36,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   An object whose statement has no authentication clause requires
   authentication, but the dialog showed that it did not, and saving it
   wrote `AUTHENTICATION NOT REQUIRED`.
-- **Editing a REST view of an MSM project keeps its `CACHE` clause.** The
-  time is shown, and saved, as `cacheTimeToLive` in the view's options.
+- **Editing a REST view of an MSM project keeps its `CACHE` clause.**
 - **New sandboxes no longer start on a release candidate.** The New
   Sandbox dialog starts on the newest GA MariaDB Server release, and its
   list names a preview or release candidate as MariaDB does, such as

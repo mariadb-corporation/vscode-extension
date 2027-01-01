@@ -223,6 +223,127 @@ const itemsPerPageProblems = (text: string): IDialogProblem[] => {
         : [];
 };
 
+/** What a cache time field holds for no caching. */
+const CACHE_OFF = "OFF";
+
+/** The cache times a REST view's dialog offers; any other can be typed. */
+export const CACHE_TIMES: readonly string[] = [
+    CACHE_OFF, "1s", "2s", "3s", "5s", "10s", "30s",
+];
+
+/** The cache times a CACHE clause takes, in seconds. */
+const MIN_CACHE_TIME = 0.001;
+const MAX_CACHE_TIME = 365 * 24 * 60 * 60;
+
+/** @returns Whether a CACHE or NOCACHE clause can say a number of seconds. */
+const isCacheTime = (seconds: number): boolean => {
+    return seconds === 0
+        || (seconds >= MIN_CACHE_TIME && seconds <= MAX_CACHE_TIME);
+};
+
+/**
+ * @param text What a cache time field holds: `OFF`, or seconds with or
+ *             without their unit, as `5s` or `0.5`.
+ *
+ * @returns The seconds, 0 for off; null for an empty field; NaN where it is
+ *          no time a CACHE clause takes.
+ */
+export const parseCacheTime = (text: string): number | null => {
+    const value = text.trim();
+    if (value === "") {
+        return null;
+    }
+    if (value.toUpperCase() === CACHE_OFF) {
+        return 0;
+    }
+    const digits = /^(\d+(?:\.\d+)?|\.\d+)\s*s?$/iu.exec(value)?.[1];
+    const seconds = digits === undefined ? Number.NaN : Number(digits);
+
+    return isCacheTime(seconds) ? seconds : Number.NaN;
+};
+
+/** @returns The `result` group of a REST object's options, if it has one. */
+const resultOptions = (
+    options: JsonObject | null | undefined,
+): JsonObject | undefined => {
+    const result = options?.result;
+
+    return typeof result === "object" && result !== null
+        && !Array.isArray(result) ? result as JsonObject : undefined;
+};
+
+/** @returns Whether a REST object's own options have a cache time. */
+export const hasCacheTime = (
+    options: JsonObject | null | undefined,
+): boolean => {
+    return typeof resultOptions(options)?.cacheTimeToLive === "number";
+};
+
+/**
+ * @param options A REST view's options.
+ *
+ * @returns Its own cache time as the dialog's field shows it, and the
+ *          options without it. One that no CACHE clause can say stays in
+ *          the options, as in SHOW CREATE.
+ */
+const takeCacheTime = (
+    options: JsonObject | null | undefined,
+): { cacheTime: string; options: JsonObject | null | undefined } => {
+    const { cacheTimeToLive: seconds, ...others } = resultOptions(options)
+        ?? {};
+    if (typeof seconds !== "number" || !isCacheTime(seconds)) {
+        return { cacheTime: "", options };
+    }
+    const { result: _, ...rest } = options!;
+
+    return {
+        cacheTime: seconds === 0 ? CACHE_OFF : `${seconds}s`,
+        options: Object.keys(others).length === 0
+            ? rest : { ...options, result: others },
+    };
+};
+
+/**
+ * @param values The object dialog's fields.
+ * @param context What it was opened on.
+ *
+ * @returns What is wrong with its cache time.
+ */
+const cacheTimeProblems = (
+    values: IObjectDialogValues,
+    context: IObjectContext | undefined,
+): IDialogProblem[] => {
+    if (isRoutine(values.document.objectType)) {
+        return [];
+    }
+    const seconds = parseCacheTime(values.cacheTime);
+    const inOptions = hasCacheTime(parseJsonObject(values.options));
+    if (Number.isNaN(seconds)) {
+        return [{
+            field: "cacheTime",
+            message: "The cache time must be OFF or a number of seconds "
+                + "from 0.001 to 31536000, such as 5 or 0.5.",
+        }];
+    }
+    if (seconds !== null && inOptions) {
+        return [{
+            field: "options",
+            message: "The cache time is set on the Settings tab: remove "
+                + "cacheTimeToLive here, or clear it there.",
+        }];
+    }
+
+    // An ALTER without the clause keeps the time the view has.
+    return seconds === null && !inOptions && context?.cached === true
+        && context.forScript !== true
+        ? [{
+            field: "cacheTime",
+            message: "This REST view has a cache time of its own, which can "
+                + "be changed but not removed. Use OFF for no caching.",
+        }]
+        : [];
+};
+
 /** The parsed JSON fields; only called once they passed validation. */
 const json = (text: string): JsonObject | null => {
     return parseJsonObject(text) ?? null;
@@ -1083,6 +1204,8 @@ export interface IObjectDialogValues {
     enabled: EnabledState;
     requiresAuth: boolean;
     itemsPerPage: string;
+    /** A REST view's, as `parseCacheTime` reads it. */
+    cacheTime: string;
     comments: string;
     mediaType: string;
     autoDetectMediaType: boolean;
@@ -1103,6 +1226,8 @@ export interface IObjectContext extends IScriptContext {
     existingPath?: string;
     /** Whether the edited object has a page size of its own. */
     paged?: boolean;
+    /** Whether the edited object has a cache time of its own. */
+    cached?: boolean;
 }
 
 /**
@@ -1122,6 +1247,11 @@ export const objectDefaults = (
     schemaPath: string,
     schemaItemsPerPage?: number | null,
 ): IObjectDialogValues => {
+    // A routine has no CACHE clause: what its options say stays there.
+    const { cacheTime, options } = isRoutine(document.objectType)
+        ? { cacheTime: "", options: object.options }
+        : takeCacheTime(object.options);
+
     return {
         servicePath,
         schemaPath,
@@ -1134,12 +1264,13 @@ export const objectDefaults = (
             || object.items_per_page
                 === (schemaItemsPerPage ?? DEFAULT_ITEMS_PER_PAGE)
             ? "" : String(object.items_per_page),
+        cacheTime,
         comments: object.comments ?? "",
         mediaType: object.media_type ?? "",
         autoDetectMediaType: object.auto_detect_media_type ?? false,
         format: object.format ?? "FEED",
         authStoredProcedure: object.auth_stored_procedure ?? "",
-        options: prettyJson(object.options),
+        options: prettyJson(options),
         metadata: prettyJson(object.metadata),
         document,
     };
@@ -1147,6 +1278,7 @@ export const objectDefaults = (
 
 export const validateObject = (
     values: IObjectDialogValues,
+    context?: IObjectContext,
 ): IDialogProblem[] => {
     return [
         ...(values.servicePath === ""
@@ -1161,6 +1293,7 @@ export const validateObject = (
             ? [{ field: "className", message: "The object name must not be empty." }]
             : []),
         ...itemsPerPageProblems(values.itemsPerPage),
+        ...cacheTimeProblems(values, context),
         ...(parseJsonObject(values.options) === undefined
             ? [{
                 field: "options",
@@ -1194,6 +1327,7 @@ export const objectStatements = (
         enabled: values.enabled,
         requiresAuth: values.requiresAuth,
         itemsPerPage: parseItemsPerPage(values.itemsPerPage),
+        cacheTime: parseCacheTime(values.cacheTime),
         comments: values.comments,
         mediaType: values.mediaType,
         autoDetectMediaType: values.autoDetectMediaType,
@@ -1862,7 +1996,7 @@ export const validateLogin = (values: ILoginDialogValues): IDialogProblem[] => {
     ];
 };
 
-/** A dialog's validation, by kind; the object dialog's needs no context. */
+/** A dialog's validation, by kind. */
 export const validateDialog = (
     kind: MrsDialogKind,
     values: unknown,
@@ -1883,7 +2017,8 @@ export const validateDialog = (
         }
 
         case "object": {
-            return validateObject(values as IObjectDialogValues);
+            return validateObject(values as IObjectDialogValues,
+                context as IObjectContext | undefined);
         }
 
         case "contentSet": {

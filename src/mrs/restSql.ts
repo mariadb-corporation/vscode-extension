@@ -548,6 +548,9 @@ export interface IObjectSettings {
     requiresAuth: boolean;
     /** Null for that of the REST schema. */
     itemsPerPage: number | null;
+    /** The seconds a REST view's responses are cached, 0 for not at all;
+     *  null to say nothing about it. */
+    cacheTime: number | null;
     comments: string;
     /** `''` with autodetect off for none. */
     mediaType: string;
@@ -587,6 +590,9 @@ export const objectOptions = (
         ...(routine || (settings.itemsPerPage === null
             && change !== "alterPaged")
             ? [] : [`ITEMS PER PAGE ${settings.itemsPerPage ?? "DEFAULT"}`]),
+        ...(routine || settings.cacheTime === null
+            ? [] : [settings.cacheTime === 0
+                ? "NOCACHE" : `CACHE ${settings.cacheTime}`]),
         ...(create && settings.comments === ""
             ? [] : [`COMMENT ${quoteText(settings.comments)}`]),
         ...(settings.autoDetectMediaType

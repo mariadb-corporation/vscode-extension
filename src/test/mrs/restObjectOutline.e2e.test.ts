@@ -231,8 +231,9 @@ describe.skipIf(lspBinary === undefined)("Edit REST Object with mariadb-lsp",
                 const after = outlineRestObject(
                     (await outlineOf(`${SCHEMA}${rewritten}\n`)).rest,
                     "/svc", "/shop", "/orders")!;
+                expect(after.object.cache_ttl).toBe(seconds);
                 expect(after.object.options).toEqual({ result: {
-                    includeLinks: false, cacheTimeToLive: seconds } });
+                    includeLinks: false } });
             }
         });
 

@@ -192,6 +192,7 @@ const settings = (
         enabled: ENABLED_STATE.enabled,
         requiresAuth: true,
         itemsPerPage: null,
+        cacheTime: null,
         comments: "",
         mediaType: "",
         autoDetectMediaType: false,
