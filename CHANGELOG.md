@@ -25,6 +25,8 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   An object whose statement has no authentication clause requires
   authentication, but the dialog showed that it did not, and saving it
   wrote `AUTHENTICATION NOT REQUIRED`.
+- **Editing a REST view of an MSM project keeps its `CACHE` clause.** The
+  time is shown, and saved, as `cacheTimeToLive` in the view's options.
 - **New sandboxes no longer start on a release candidate.** The New
   Sandbox dialog starts on the newest GA MariaDB Server release, and its
   list names a preview or release candidate as MariaDB does, such as

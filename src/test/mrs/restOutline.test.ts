@@ -282,6 +282,22 @@ describe("storedObject", () => {
                 "/shop", "shop", [])).toMatchObject({
                 format: "FEED", enabled: ENABLED_STATE.enabled });
         });
+
+    it("has the time of a CACHE clause in the options, as a server stores "
+        + "it", () => {
+        const options = (extra: Partial<IOutlineRestObject>) => {
+            return storedObject(outlined("view", "/o", "orders", extra),
+                "/svc", "/shop", "shop", []).options;
+        };
+        expect(options({ cache_ttl: 2.5 }))
+            .toEqual({ result: { cacheTimeToLive: 2.5 } });
+        expect(options({ cache_ttl: 0, options: { a: 1, result: {
+            includeLinks: false, cacheTimeToLive: 9 } } })).toEqual({ a: 1,
+            result: { includeLinks: false, cacheTimeToLive: 0 } });
+        expect(options({ cache_ttl: null, options: { a: 1 } }))
+            .toEqual({ a: 1 });
+        expect(options({})).toBeNull();
+    });
 });
 
 describe("outlineRestObject", () => {

@@ -90,6 +90,9 @@ export interface IOutlineRestObject {
     media_type_autodetect: boolean;
     format: "FEED" | "ITEM" | "MEDIA" | null;
     auth_procedure: string | null;
+    /** The seconds of a CACHE clause, 0 for CACHE OFF; an older
+     *  mariadb-lsp refuses the clause and does not report it. */
+    cache_ttl?: number | null;
     options: JsonObject | null;
     /** The OPTIONS were written MERGE OPTIONS: a patch, not the whole. */
     merge_options: boolean;
@@ -569,6 +572,26 @@ const disabled = (
 
 /**
  * @param object A REST object as mariadb-lsp's outline reports it.
+ *
+ * @returns Its options with the time of its CACHE clause, which a server
+ *          stores there and which goes before one in the OPTIONS.
+ */
+const storedOptions = (object: IOutlineRestObject): JsonObject | null => {
+    const { options, cache_ttl: cacheTimeToLive } = object;
+    if (cacheTimeToLive === undefined || cacheTimeToLive === null) {
+        return options;
+    }
+    const result = options?.result;
+
+    return { ...options, result: {
+        ...(typeof result === "object" && !Array.isArray(result)
+            ? result : {}),
+        cacheTimeToLive,
+    } };
+};
+
+/**
+ * @param object A REST object as mariadb-lsp's outline reports it.
  * @param servicePath Its REST service.
  * @param schemaPath Its REST schema.
  * @param dbSchema The database schema of what it serves.
@@ -600,7 +623,7 @@ export const storedObject = (
         media_type: object.media_type,
         auto_detect_media_type: object.media_type_autodetect,
         auth_stored_procedure: object.auth_procedure,
-        options: object.options,
+        options: storedOptions(object),
         metadata: object.metadata,
         data_mappings: mappings,
     };
