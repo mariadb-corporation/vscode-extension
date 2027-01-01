@@ -209,7 +209,8 @@ as possible.
   real outline, saves them with the dialog's `objectStatements`, and has
   mariadb-lsp read the result the same (but for the authentication, which
   the dialog always writes out). Finding a figure's object (`objects()`) and the tree still
-  go through `restScript.ts` (debt). Saved, a script's object is `CREATE OR REPLACE`
+  go through `restScript.ts` (debt), which knows the same authentication
+  defaults as the outline's `storedSchema` and `storedObject`. Saved, a script's object is `CREATE OR REPLACE`
   (no ALTER: `objectSql` with `forScript`); a renamed one is sent with
   `replaces` (its old paths), and msm puts it where the old one stood
   (where the script creates what it now names, that is replaced and the
