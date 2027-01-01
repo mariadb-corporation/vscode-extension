@@ -12,6 +12,12 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   server has fewer tools now, merged and renamed, and the extension calls
   the new ones: an older shell does not have them, and an older extension
   does not work with the new shell. Update both.
+- **New REST services, schemas and objects leave their defaults out.** The
+  REST SQL of the dialogs wrote every setting, such as
+  `ITEMS PER PAGE 25`, which kept a REST object from following the page
+  size of its REST schema. It now has only what differs, on a server and
+  in an MSM project. The Items per Page field of a REST object is empty
+  when it has that of its REST schema, and clearing it goes back to that.
 
 ### Fixed
 

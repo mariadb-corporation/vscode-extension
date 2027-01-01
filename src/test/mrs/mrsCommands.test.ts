@@ -2522,7 +2522,7 @@ describe("an MSM project's rows", () => {
         expect(state.writes).toHaveLength(1);
         const [statement] = state.writes[0]!.statements;
         expect(statement).toMatch(
-            /^CREATE OR REPLACE REST SERVICE \/svc\n {4}ENABLED\n/u);
+            /^CREATE OR REPLACE REST SERVICE \/svc\n {4}ADD AUTH APP/u);
         expect(statement).toMatch(/ {4}ADD AUTH APP 'MRS';$/u);
         // A script has no session: no USE, and nothing goes to a server.
         expect(state.writes[0]!.statements).toHaveLength(1);
@@ -2544,7 +2544,7 @@ describe("an MSM project's rows", () => {
 
             expect(state.writes).toEqual([{ statements: [
                 expect.stringMatching(
-                    /^CREATE OR REPLACE REST SERVICE \/svc\n {4}ENABLED\n {4}PUBLISHED\n/u),
+                    /^CREATE OR REPLACE REST SERVICE \/svc\n {4}PUBLISHED\n/u),
             ] }]);
         });
 

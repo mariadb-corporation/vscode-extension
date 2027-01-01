@@ -1169,11 +1169,7 @@ describe("objectSql", () => {
             "    AS `sakila`.`city` CLASS `MyCity` @INSERT @DELETE @NOCHECK {",
             "        `id`: `id` @KEY",
             "    }",
-            "    ENABLED",
             "    AUTHENTICATION REQUIRED",
-            "    ITEMS PER PAGE 25",
-            "    COMMENT ''",
-            "    FORMAT FEED",
             "    OPTIONS {",
             "        \"a\": 1",
             "    };",
@@ -1207,10 +1203,7 @@ describe("objectSql", () => {
             "CREATE REST PROCEDURE /p",
             "    ON SERVICE /svc SCHEMA /sakila",
             "    AS `sakila`.`p`",
-            "    ENABLED",
-            "    AUTHENTICATION REQUIRED",
-            "    COMMENT ''",
-            "    OPTIONS {};",
+            "    AUTHENTICATION REQUIRED;",
         ].join("\n"));
     });
 
@@ -1224,6 +1217,10 @@ describe("objectSql", () => {
             "    }",
             "    ENABLED",
         ]);
+        expect(objectSql(viewDocument(), place, settings(), "/city", false,
+            true)).toContain("\n    ITEMS PER PAGE DEFAULT\n");
+        expect(objectSql(viewDocument(), place, settings(), "/city", true,
+            true)).not.toContain("ITEMS PER PAGE");
     });
 
     it("moves a view to a new path", () => {
@@ -1271,10 +1268,7 @@ describe("objectSql", () => {
             "        `x`: `x` @DATATYPE('int')",
             "    }",
             "    RESULT `Empty` {}",
-            "    ENABLED",
-            "    AUTHENTICATION REQUIRED",
-            "    COMMENT ''",
-            "    OPTIONS {};",
+            "    AUTHENTICATION REQUIRED;",
         ].join("\n"));
     });
 

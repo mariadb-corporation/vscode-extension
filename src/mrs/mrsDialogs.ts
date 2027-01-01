@@ -53,6 +53,8 @@ import {
     createSchemaSql,
     createServiceSql,
     createUserSql,
+    DEFAULT_ITEMS_PER_PAGE,
+    DEFAULT_SERVICE_OPTIONS,
     linkAuthAppSql,
     useServiceSql,
     userRoleSql,
@@ -610,24 +612,6 @@ export interface IScriptContext {
     forScript?: boolean;
 }
 
-/** The options a new service starts with, as the shell gives them too. */
-export const DEFAULT_SERVICE_OPTIONS: JsonObject = {
-    headers: {
-        "Access-Control-Allow-Credentials": "true",
-        "Access-Control-Allow-Headers":
-            "Content-Type, Authorization, X-Requested-With, Origin, X-Auth-Token",
-        "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-    },
-    http: { allowedOrigin: "auto" },
-    logging: {
-        exceptions: true,
-        request: { body: true, headers: true },
-        response: { body: true, headers: true },
-    },
-    returnInternalErrorDetails: true,
-    includeLinksInResults: false,
-};
-
 /**
  * @param service The service to edit; undefined for a new one.
  * @param linked The names of the apps linked to it.
@@ -1111,6 +1095,8 @@ export interface IObjectContext extends IScriptContext {
     schemas: Record<string, string[]>;
     /** The object's path, when it is edited. */
     existingPath?: string;
+    /** Whether the edited object has a page size of its own. */
+    paged?: boolean;
 }
 
 /**
@@ -1118,6 +1104,8 @@ export interface IObjectContext extends IScriptContext {
  * @param document Its data mapping.
  * @param servicePath Its service.
  * @param schemaPath Its REST schema.
+ * @param schemaItemsPerPage The page size of that REST schema: the same one
+ *        on the object is taken as inherited, as SHOW CREATE does.
  *
  * @returns The dialog's fields.
  */
@@ -1126,6 +1114,7 @@ export const objectDefaults = (
     document: IMappingDocument,
     servicePath: string,
     schemaPath: string,
+    schemaItemsPerPage?: number | null,
 ): IObjectDialogValues => {
     return {
         servicePath,
@@ -1136,6 +1125,8 @@ export const objectDefaults = (
         requiresAuth: object.requires_auth ?? true,
         itemsPerPage: object.items_per_page === null
             || object.items_per_page === undefined
+            || object.items_per_page
+                === (schemaItemsPerPage ?? DEFAULT_ITEMS_PER_PAGE)
             ? "" : String(object.items_per_page),
         comments: object.comments ?? "",
         mediaType: object.media_type ?? "",
@@ -1204,7 +1195,7 @@ export const objectStatements = (
         authStoredProcedure: values.authStoredProcedure,
         options: json(values.options),
         metadata: json(values.metadata),
-    }, context.existingPath, context.forScript)];
+    }, context.existingPath, context.forScript, context.paged)];
 };
 
 // --- content sets -----------------------------------------------------

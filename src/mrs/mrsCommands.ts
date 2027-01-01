@@ -1418,7 +1418,10 @@ export class MrsCommands {
                 return candidate.full_service_path;
             }),
             schemas,
-            ...(object === undefined ? {} : { existingPath: object.request_path }),
+            ...(object === undefined ? {} : {
+                existingPath: object.request_path,
+                paged: (stored?.items_per_page ?? null) !== null,
+            }),
             ...this.#scriptContext(source),
         };
 
@@ -1430,7 +1433,8 @@ export class MrsCommands {
             values: objectDefaults(stored ?? {
                 name: dbObject,
                 object_type: objectType as MrsObjectType,
-            }, document, service.full_service_path, schema.request_path),
+            }, document, service.full_service_path, schema.request_path,
+            schema.items_per_page),
             context,
             save: async (values) => {
                 // In a script, the edited object's statement is where its

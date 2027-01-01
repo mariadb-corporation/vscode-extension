@@ -935,6 +935,7 @@ export interface IObjectPlace {
  *        to CREATE it. A script's is created all the same.
  * @param forScript Whether a new one is kept in a script that is run again
  *        and again: `CREATE OR REPLACE`.
+ * @param paged Whether the object to ALTER has a page size of its own.
  *
  * @returns The REST SQL.
  */
@@ -944,14 +945,16 @@ export const objectSql = (
     settings: IObjectSettings,
     existingPath?: string,
     forScript = false,
+    paged = false,
 ): string => {
+    const create = existingPath === undefined || forScript;
     const keyword = objectKeyword(document.objectType);
     const where = `ON SERVICE ${quoteServicePath(place.servicePath)} `
         + `SCHEMA ${quoteRequestPath(place.schemaPath)}`;
     const routine = isRoutine(document.objectType);
     // A script's statement is run again and again: no ALTER, its new
     // form replaces it (`IRestSource.run`'s `replaces`).
-    const lines: string[] = existingPath === undefined || forScript
+    const lines: string[] = create
         ? [
             `${createRest(forScript)} ${keyword} `
             + quoteRequestPath(place.requestPath),
@@ -989,7 +992,8 @@ export const objectSql = (
         }
     }
 
-    for (const option of objectOptions(settings, routine)) {
+    for (const option of objectOptions(settings, routine,
+        create ? "create" : paged ? "alterPaged" : "alter")) {
         lines.push(`    ${option.replaceAll("\n", "\n    ")}`);
     }
 

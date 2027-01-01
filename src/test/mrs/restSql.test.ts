@@ -32,6 +32,7 @@ import {
     createAuthAppSql,
     createSchemaSql,
     createServiceSql,
+    DEFAULT_SERVICE_OPTIONS,
     createUserSql,
     dropAuthAppSql,
     dropContentFileSql,
@@ -263,20 +264,19 @@ describe("configureMetadataSql", () => {
 });
 
 describe("services", () => {
-    it("creates a service with every option", () => {
-        expect(createServiceSql(service())).toBe([
-            "CREATE REST SERVICE /svc",
-            "    ENABLED",
-            "    UNPUBLISHED",
-            "    PROTOCOL HTTPS",
-            "    COMMENT ''",
-            "    AUTHENTICATION",
-            "        PATH DEFAULT",
-            "        REDIRECTION DEFAULT",
-            "        VALIDATION DEFAULT",
-            "        PAGE CONTENT DEFAULT",
-            "    OPTIONS {};",
-        ].join("\n"));
+    it("leaves the defaults out of a new service", () => {
+        expect(createServiceSql(service({
+            authPath: "/authentication",
+            options: structuredClone(DEFAULT_SERVICE_OPTIONS),
+        }))).toBe("CREATE REST SERVICE /svc;");
+        // No options are not the default ones, but a script's statement
+        // that had no clause gets none.
+        expect(createServiceSql(service()))
+            .toBe("CREATE REST SERVICE /svc\n    OPTIONS {};");
+        expect(createServiceSql(service(), [], true))
+            .toBe("CREATE OR REPLACE REST SERVICE /svc;");
+        expect(createServiceSql(service({ options: {} }), [], true))
+            .toBe("CREATE OR REPLACE REST SERVICE /svc\n    OPTIONS {};");
     });
 
     it("writes what is set and links apps", () => {
@@ -354,15 +354,14 @@ describe("services", () => {
 });
 
 describe("schemas", () => {
-    it("creates a schema with the default page size", () => {
-        expect(createSchemaSql(schema())).toBe([
+    it("leaves the defaults out of a new schema", () => {
+        const plain = [
             "CREATE REST SCHEMA /sakila ON SERVICE /svc FROM `sakila`",
-            "    ENABLED",
-            "    AUTHENTICATION NOT REQUIRED",
-            "    ITEMS PER PAGE 25",
-            "    COMMENT ''",
-            "    OPTIONS {};",
-        ].join("\n"));
+            "    AUTHENTICATION NOT REQUIRED;",
+        ].join("\n");
+        expect(createSchemaSql(schema())).toBe(plain);
+        expect(createSchemaSql(schema({ itemsPerPage: 25, options: {} })))
+            .toBe(plain);
     });
 
     it("writes what is set", () => {
@@ -428,15 +427,32 @@ describe("REST objects", () => {
         expect(objectKeyword("SCRIPT")).toBe("VIEW");
     });
 
-    it("writes a view's options", () => {
-        expect(objectOptions(settings(), false)).toEqual([
+    it("leaves what is inherited or the default out of a new view", () => {
+        expect(objectOptions(settings(), false))
+            .toEqual(["AUTHENTICATION REQUIRED"]);
+        expect(objectOptions(settings({ options: {} }), false))
+            .toEqual(["AUTHENTICATION REQUIRED"]);
+        // Its own: the REST schema may have another page size.
+        expect(objectOptions(settings({ itemsPerPage: 25 }), false))
+            .toContain("ITEMS PER PAGE 25");
+    });
+
+    it("writes all of a view's options to alter it", () => {
+        const all = [
             "ENABLED",
             "AUTHENTICATION REQUIRED",
-            "ITEMS PER PAGE 25",
             "COMMENT ''",
             "FORMAT FEED",
             "OPTIONS {}",
-        ]);
+        ];
+        expect(objectOptions(settings(), false, "alter")).toEqual(all);
+        // Back to the page size of the REST schema.
+        expect(objectOptions(settings(), false, "alterPaged")).toEqual([
+            ...all.slice(0, 2), "ITEMS PER PAGE DEFAULT", ...all.slice(2)]);
+        expect(objectOptions(settings({ itemsPerPage: 5 }), false, "alter"))
+            .toContain("ITEMS PER PAGE 5");
+        expect(objectOptions(settings(), true, "alterPaged"))
+            .not.toContain("ITEMS PER PAGE DEFAULT");
     });
 
     it("leaves pages and format out of a routine's options", () => {
@@ -444,12 +460,7 @@ describe("REST objects", () => {
             requiresAuth: false,
             itemsPerPage: 5,
             format: "ITEM",
-        }), true)).toEqual([
-            "ENABLED",
-            "AUTHENTICATION NOT REQUIRED",
-            "COMMENT ''",
-            "OPTIONS {}",
-        ]);
+        }), true)).toEqual(["AUTHENTICATION NOT REQUIRED"]);
     });
 
     it("writes the media type, autodetect winning", () => {
