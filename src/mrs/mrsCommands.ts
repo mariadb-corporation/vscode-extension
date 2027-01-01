@@ -787,6 +787,9 @@ export class MrsCommands {
                 ? {} : { existingPath: service.full_service_path }),
             ...this.#scriptContext(source),
         };
+        if (context.forScript === true && service?.options === null) {
+            context.defaultOptions = true;
+        }
 
         this.#show({
             dialog: "service",
@@ -1394,6 +1397,10 @@ export class MrsCommands {
             : await source.object(object.object_type,
                 service.full_service_path, schema.request_path,
                 object.request_path);
+        // The tree's row may be old, and a project's has no page size.
+        const pageSize = object === undefined ? null
+            : (await source.schema(service.full_service_path,
+                schema.request_path)).items_per_page;
         const columns = await source.columns(objectType, dbSchema, dbObject);
         const mappings = stored?.data_mappings ?? [];
         let document = buildDocument(objectType, dbSchema, dbObject, columns,
@@ -1418,7 +1425,10 @@ export class MrsCommands {
                 return candidate.full_service_path;
             }),
             schemas,
-            ...(object === undefined ? {} : { existingPath: object.request_path }),
+            ...(object === undefined ? {} : {
+                existingPath: object.request_path,
+                paged: (stored?.items_per_page ?? null) !== null,
+            }),
             ...this.#scriptContext(source),
         };
 
@@ -1430,7 +1440,8 @@ export class MrsCommands {
             values: objectDefaults(stored ?? {
                 name: dbObject,
                 object_type: objectType as MrsObjectType,
-            }, document, service.full_service_path, schema.request_path),
+            }, document, service.full_service_path, schema.request_path,
+            pageSize),
             context,
             save: async (values) => {
                 // In a script, the edited object's statement is where its

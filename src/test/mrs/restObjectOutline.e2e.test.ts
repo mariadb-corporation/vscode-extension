@@ -208,6 +208,34 @@ describe.skipIf(lspBinary === undefined)("Edit REST Object with mariadb-lsp",
                 });
         }
 
+        it("keeps the time of a CACHE clause", async ({ skip }) => {
+            if (!(await lsp.outlineFeatures()).includes("rest_cache")) {
+                skip(`${lspBinary} has no rest_cache`);
+            }
+            for (const [clause, seconds] of [
+                ["CACHE 2.5", 2.5], ["NOCACHE", 0],
+            ] as const) {
+                const source = await sourceOf(`${SCHEMA}CREATE REST VIEW
+                    /orders ON SERVICE /svc SCHEMA /shop AS orders ${clause}
+                    OPTIONS {"result": {"includeLinks": false}};\n`);
+                const stored = await source.object("VIEW", "/svc", "/shop",
+                    "/orders");
+                const document = buildDocument("VIEW", "shop", "orders",
+                    await source.columns("VIEW", "shop", "orders"),
+                    stored.data_mappings ?? [], "X");
+                const [rewritten] = objectStatements(
+                    objectDefaults(stored, document, "/svc", "/shop"), {
+                        services: ["/svc"], schemas: { "/svc": ["/shop"] },
+                        existingPath: "/orders", forScript: true,
+                    });
+                const after = outlineRestObject(
+                    (await outlineOf(`${SCHEMA}${rewritten}\n`)).rest,
+                    "/svc", "/shop", "/orders")!;
+                expect(after.object.options).toEqual({ result: {
+                    includeLinks: false, cacheTimeToLive: seconds } });
+            }
+        });
+
         /** What a service's statement says, as the outline reads it. */
         const serviceSettings = (service: IOutlineRestService) => {
             return {

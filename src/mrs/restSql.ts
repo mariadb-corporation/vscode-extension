@@ -221,6 +221,7 @@ export interface IServiceValues {
     published: boolean;
     protocol: "HTTP" | "HTTPS";
     comments: string;
+    /** Null for the default ones a new service gets, `{}` for none. */
     options: JsonObject | null;
     metadata: JsonObject | null;
     authPath: string;
@@ -229,11 +230,91 @@ export interface IServiceValues {
     authCompletedPageContent: string;
 }
 
+/**
+ * The options a new service starts with, as the shell gives them too
+ * when a statement has none.
+ */
+export const DEFAULT_SERVICE_OPTIONS: JsonObject = {
+    headers: {
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Headers":
+            "Content-Type, Authorization, X-Requested-With, Origin, X-Auth-Token",
+        "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+    },
+    http: { allowedOrigin: "auto" },
+    logging: {
+        exceptions: true,
+        request: { body: true, headers: true },
+        response: { body: true, headers: true },
+    },
+    returnInternalErrorDetails: true,
+    includeLinksInResults: false,
+};
+
 /** `'text'`, or `DEFAULT` for none. */
 const textOrDefault = (text: string): string => {
     return text === "" ? "DEFAULT" : quoteText(text);
 };
 
+/** The path users sign in at when a service names none. */
+const DEFAULT_AUTH_PATH = "/authentication";
+
+/**
+ * @param values A new service.
+ * @param addApps The names of the auth apps to link to it.
+ * @param removeApps The ones to unlink.
+ *
+ * @returns Its option lines: what is the default is left out.
+ */
+const newServiceOptions = (
+    values: IServiceValues,
+    addApps: string[],
+    removeApps: string[],
+): string[] => {
+    const authentication = [
+        ...(values.authPath === "" || values.authPath === DEFAULT_AUTH_PATH
+            ? [] : [`    PATH ${quoteText(values.authPath)}`]),
+        ...(values.authCompletedUrl === ""
+            ? [] : [`    REDIRECTION ${quoteText(values.authCompletedUrl)}`]),
+        ...(values.authCompletedUrlValidation === ""
+            ? [] : ["    VALIDATION "
+                + quoteText(values.authCompletedUrlValidation)]),
+        ...(values.authCompletedPageContent === ""
+            ? [] : ["    PAGE CONTENT "
+                + quoteText(values.authCompletedPageContent)]),
+    ];
+
+    return [
+        ...(values.enabled ? [] : ["DISABLED"]),
+        ...(values.published ? ["PUBLISHED"] : []),
+        ...(values.protocol === "HTTPS"
+            ? [] : [`PROTOCOL ${values.protocol}`]),
+        ...(values.comments === ""
+            ? [] : [`COMMENT ${quoteText(values.comments)}`]),
+        ...(authentication.length === 0
+            ? [] : ["AUTHENTICATION", ...authentication]),
+        // Without the clause it gets the default ones; `{}` is none.
+        ...(values.options === null
+            || jsonText(values.options) === jsonText(DEFAULT_SERVICE_OPTIONS)
+            ? [] : [`OPTIONS ${jsonText(values.options)}`]),
+        ...(values.metadata === null
+            ? [] : [`METADATA ${jsonText(values.metadata)}`]),
+        ...authAppLines(addApps, removeApps),
+    ];
+};
+
+const authAppLines = (addApps: string[], removeApps: string[]): string[] => {
+    return [
+        ...removeApps.map((name) => {
+            return `REMOVE AUTH APP ${quoteText(name)} IF EXISTS`;
+        }),
+        ...addApps.map((name) => {
+            return `ADD AUTH APP ${quoteText(name)}`;
+        }),
+    ];
+};
+
+/** An ALTER's: all of them, as one left out keeps its old value. */
 const serviceOptions = (
     values: IServiceValues,
     addApps: string[],
@@ -252,12 +333,7 @@ const serviceOptions = (
         `OPTIONS ${jsonText(values.options ?? {})}`,
         ...(values.metadata === null
             ? [] : [`METADATA ${jsonText(values.metadata)}`]),
-        ...removeApps.map((name) => {
-            return `REMOVE AUTH APP ${quoteText(name)} IF EXISTS`;
-        }),
-        ...addApps.map((name) => {
-            return `ADD AUTH APP ${quoteText(name)}`;
-        }),
+        ...authAppLines(addApps, removeApps),
     ];
 };
 
@@ -280,7 +356,7 @@ export const createServiceSql = (
 ): string => {
     return statement(
         `${createRest(forScript)} SERVICE ${quoteServicePath(values.path)}`,
-        serviceOptions(values, authApps, removeApps));
+        newServiceOptions(values, authApps, removeApps));
 };
 
 /**
@@ -344,12 +420,49 @@ export interface ISchemaValues {
     metadata: JsonObject | null;
 }
 
+/** The page size of a REST schema that names none. */
+export const DEFAULT_ITEMS_PER_PAGE = 25;
+
+/**
+ * @param options The options of a new REST schema or object.
+ *
+ * @returns Their clause; none without any, which is what a new one has.
+ */
+const newOptions = (options: JsonObject | null): string[] => {
+    return options === null || Object.keys(options).length === 0
+        ? [] : [`OPTIONS ${jsonText(options)}`];
+};
+
+/**
+ * @param values A new REST schema.
+ *
+ * @returns Its option lines: what is the default is left out, but for the
+ *          authentication, which is to be seen.
+ */
+const newSchemaOptions = (values: ISchemaValues): string[] => {
+    return [
+        ...(values.enabled === ENABLED_STATE.enabled
+            ? [] : [enabledKeyword(values.enabled)]),
+        values.requiresAuth
+            ? "AUTHENTICATION REQUIRED" : "AUTHENTICATION NOT REQUIRED",
+        ...(values.itemsPerPage === null
+            || values.itemsPerPage === DEFAULT_ITEMS_PER_PAGE
+            ? [] : [`ITEMS PER PAGE ${values.itemsPerPage}`]),
+        ...(values.comments === ""
+            ? [] : [`COMMENT ${quoteText(values.comments)}`]),
+        ...newOptions(values.options),
+        ...(values.metadata === null
+            ? [] : [`METADATA ${jsonText(values.metadata)}`]),
+    ];
+};
+
+/** An ALTER's: all of them, as one left out keeps its old value. */
 const schemaOptions = (values: ISchemaValues): string[] => {
     return [
         enabledKeyword(values.enabled),
         values.requiresAuth
             ? "AUTHENTICATION REQUIRED" : "AUTHENTICATION NOT REQUIRED",
-        `ITEMS PER PAGE ${values.itemsPerPage ?? 25}`,
+        `ITEMS PER PAGE ${values.itemsPerPage ?? DEFAULT_ITEMS_PER_PAGE}`,
         `COMMENT ${quoteText(values.comments)}`,
         `OPTIONS ${jsonText(values.options ?? {})}`,
         ...(values.metadata === null
@@ -384,7 +497,7 @@ export const createSchemaSql = (
     forScript = false,
 ): string => {
     return statement(createSchemaHead(values, forScript),
-        schemaOptions(values));
+        newSchemaOptions(values));
 };
 
 /**
@@ -434,6 +547,7 @@ export const alterSchemaSql = (
 export interface IObjectSettings {
     enabled: EnabledState;
     requiresAuth: boolean;
+    /** Null for that of the REST schema. */
     itemsPerPage: number | null;
     comments: string;
     /** `''` with autodetect off for none. */
@@ -450,33 +564,47 @@ export interface IObjectSettings {
  * @param settings A REST object's settings.
  * @param routine Whether it is a procedure or function, which have no
  *                result format and pages of their own.
+ * @param change What the statement does: `create` it, where what is the
+ *               default or inherited from the REST schema is left out, but
+ *               for the authentication, which is to be seen; `alter` it,
+ *               where one left out keeps its old value; or `alterPaged`,
+ *               the same for one that has a page size of its own.
  *
  * @returns Its option lines.
  */
 export const objectOptions = (
     settings: IObjectSettings,
     routine: boolean,
+    change: "create" | "alter" | "alterPaged" = "create",
 ): string[] => {
+    const create = change === "create";
     const [schema, name] = splitQualified(settings.authStoredProcedure);
 
     return [
-        enabledKeyword(settings.enabled),
+        ...(create && settings.enabled === ENABLED_STATE.enabled
+            ? [] : [enabledKeyword(settings.enabled)]),
         settings.requiresAuth
             ? "AUTHENTICATION REQUIRED" : "AUTHENTICATION NOT REQUIRED",
-        ...(routine ? [] : [`ITEMS PER PAGE ${settings.itemsPerPage ?? 25}`]),
-        `COMMENT ${quoteText(settings.comments)}`,
+        ...(routine || (settings.itemsPerPage === null
+            && change !== "alterPaged")
+            ? [] : [`ITEMS PER PAGE ${settings.itemsPerPage ?? "DEFAULT"}`]),
+        ...(create && settings.comments === ""
+            ? [] : [`COMMENT ${quoteText(settings.comments)}`]),
         ...(settings.autoDetectMediaType
             ? ["MEDIA TYPE AUTODETECT"]
             : settings.mediaType === ""
                 ? []
                 : [`MEDIA TYPE ${quoteText(settings.mediaType)}`]),
-        ...(routine ? [] : [`FORMAT ${settings.format}`]),
+        ...(routine || (create && settings.format === "FEED")
+            ? [] : [`FORMAT ${settings.format}`]),
         ...(name === ""
             ? []
             : [`AUTHENTICATION PROCEDURE ${schema === ""
                 ? quoteIdentifier(name)
                 : qualifiedName(schema, name)}`]),
-        `OPTIONS ${jsonText(settings.options ?? {})}`,
+        ...(create
+            ? newOptions(settings.options)
+            : [`OPTIONS ${jsonText(settings.options ?? {})}`]),
         ...(settings.metadata === null
             ? [] : [`METADATA ${jsonText(settings.metadata)}`]),
     ];

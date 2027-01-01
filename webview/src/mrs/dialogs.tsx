@@ -607,7 +607,8 @@ const object: IDialogDefinition = {
                         <StringSelect ctx={ctx} field="format"
                             caption="Result Format" choices={["FEED", "ITEM", "MEDIA"]} />
                         <TextField ctx={ctx} field="itemsPerPage"
-                            caption="Items per Page" placeholder="25" />
+                            caption="Items per Page"
+                            placeholder="As the REST schema" />
                         <TextField ctx={ctx} field="mediaType" caption="Media Type"
                             hint="The HTML MIME Type of the result" />
                         <div class="mrs-check-cell">

@@ -274,11 +274,30 @@ describe("storedObject", () => {
                 schema_name: "shop", object_type: "VIEW", items_per_page: 7,
                 format: "MEDIA", media_type: "image/png", options: { a: 1 },
                 metadata: null, enabled: ENABLED_STATE.disabled,
-                requires_auth: false, comments: null, data_mappings: [] });
+                requires_auth: true, comments: null, data_mappings: [] });
+            expect(storedObject(outlined("view", "/o", "orders", {
+                requires_auth: false }), "/svc", "/shop", "shop", [])
+                .requires_auth).toBe(false);
             expect(storedObject(outlined("view", "/o", "orders"), "/svc",
                 "/shop", "shop", [])).toMatchObject({
                 format: "FEED", enabled: ENABLED_STATE.enabled });
         });
+
+    it("has the time of a CACHE clause in the options, as a server stores "
+        + "it", () => {
+        const options = (extra: Partial<IOutlineRestObject>) => {
+            return storedObject(outlined("view", "/o", "orders", extra),
+                "/svc", "/shop", "shop", []).options;
+        };
+        expect(options({ cache_ttl: 2.5 }))
+            .toEqual({ result: { cacheTimeToLive: 2.5 } });
+        expect(options({ cache_ttl: 0, options: { a: 1, result: {
+            includeLinks: false, cacheTimeToLive: 9 } } })).toEqual({ a: 1,
+            result: { includeLinks: false, cacheTimeToLive: 0 } });
+        expect(options({ cache_ttl: null, options: { a: 1 } }))
+            .toEqual({ a: 1 });
+        expect(options({})).toBeNull();
+    });
 });
 
 describe("outlineRestObject", () => {

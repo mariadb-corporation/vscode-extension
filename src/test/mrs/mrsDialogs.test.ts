@@ -23,7 +23,6 @@ import {
     DEFAULT_AUTH_APP,
     DEFAULT_IGNORE_LIST,
     DEFAULT_METADATA_SCHEMA,
-    DEFAULT_SERVICE_OPTIONS,
     GENERATED_CONTENT_SET_OPTIONS,
     JSON_PROBLEM,
     SDK_LANGUAGES,
@@ -82,6 +81,7 @@ import {
     servicePathProblem,
     defaultAuthAppStatements,
 } from "../../mrs/mrsDialogs.js";
+import { DEFAULT_SERVICE_OPTIONS } from "../../mrs/restSql.js";
 import {
     ENABLED_STATE,
     MARIADB_VENDOR_ID,
@@ -851,10 +851,8 @@ describe("the schema dialog", () => {
             options: "{\"a\": 1}",
         }), { services: ["/svc"] })).toEqual([[
             "CREATE REST SCHEMA /sakila ON SERVICE /svc FROM `sakila`",
-            "    ENABLED",
             "    AUTHENTICATION NOT REQUIRED",
             "    ITEMS PER PAGE 7",
-            "    COMMENT ''",
             "    OPTIONS {",
             "        \"a\": 1",
             "    };",
@@ -997,7 +995,6 @@ describe("the object dialog", () => {
             "CREATE REST VIEW /city",
             "    ON SERVICE /svc SCHEMA /sakila",
             "    AS `sakila`.`city` CLASS `MyCity` {}",
-            "    ENABLED",
             "    AUTHENTICATION REQUIRED",
             "    ITEMS PER PAGE 4",
             "    COMMENT 'c'",
@@ -1019,6 +1016,37 @@ describe("the object dialog", () => {
             "    ON SERVICE /svc SCHEMA /sakila",
             "    NEW REQUEST PATH /city",
         ]);
+    });
+
+    it("keeps a service without options apart from one with the default "
+        + "ones", () => {
+        const create = (options: string, defaultOptions?: boolean): string => {
+            return serviceStatements(serviceValues({ options }), {
+                allAuthApps: [], linkedAuthApps: [], forScript: true,
+                existingPath: "/myService/v1", defaultOptions,
+            })[0]!;
+        };
+        expect(create("")).toContain("OPTIONS {}");
+        expect(create("", true)).not.toContain("OPTIONS");
+        expect(create("{\"a\": 1}", true)).toContain("OPTIONS {\n");
+    });
+
+    it("takes the page size of the REST schema as inherited", () => {
+        const pages = (own: number | null, schema?: number | null): string => {
+            return objectDefaults({ name: "city", object_type: "TABLE",
+                items_per_page: own }, viewDocument, "/svc", "/sakila",
+            schema).itemsPerPage;
+        };
+        expect(pages(25)).toBe("");
+        expect(pages(25, null)).toBe("");
+        expect(pages(25, 50)).toBe("25");
+        expect(pages(50, 50)).toBe("");
+        expect(pages(null, 50)).toBe("");
+
+        const [alter] = objectStatements(objectValues({ itemsPerPage: "" }), {
+            services: [], schemas: {}, existingPath: "/city", paged: true,
+        });
+        expect(alter).toContain("ITEMS PER PAGE DEFAULT");
     });
 });
 

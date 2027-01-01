@@ -53,6 +53,14 @@ as possible.
   SERVICE` (a script has no session; the service dialog hides its Default
   flag), and a view with no column known (a project view without a column
   list) gets no field list, which the server fills.
+- **A CREATE leaves defaults out** (`newServiceOptions`, `newSchemaOptions`,
+  `objectOptions` with `create`), as a clause written out pins what would be
+  inherited; only the authentication is always written. A service without
+  `OPTIONS` gets the shell's `DEFAULT_SERVICE_OPTIONS`, so no options are
+  `OPTIONS {}`, and a script's statement that had no clause keeps none
+  (`defaultOptions`). An ALTER
+  writes all of them, as one left out keeps its value; `ITEMS PER PAGE DEFAULT`
+  takes an object back to the page size of its REST schema (`paged`).
 - **In place never prunes**: what a new version removes from Section 180
   stays on servers deployed before, unless a `DROP REST ... IF EXISTS` /
   `REMOVE AUTH APP ... IF EXISTS` says otherwise. The user's decision:
@@ -192,8 +200,8 @@ as possible.
   (`restColumns`). `restObjectOutline.e2e.test.ts` (opt-in,
   `MARIADB_LSP=...`) reads objects written in another notation through the
   real outline, saves them with the dialog's `objectStatements`, and has
-  mariadb-lsp read the result the same (but for the defaults the dialog
-  writes out). Finding a figure's object (`objects()`) and the tree still
+  mariadb-lsp read the result the same (but for the authentication, which
+  the dialog always writes out). Finding a figure's object (`objects()`) and the tree still
   go through `restScript.ts` (debt). Saved, a script's object is `CREATE OR REPLACE`
   (no ALTER: `objectSql` with `forScript`); a renamed one is sent with
   `replaces` (its old paths), and msm puts it where the old one stood
