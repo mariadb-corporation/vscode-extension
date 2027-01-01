@@ -419,8 +419,8 @@ describe("fieldsFromColumns", () => {
                 unnest: true,
                 reduce_to_value_of_field_id: "f-child",
                 options: {
-                    dataMappingViewInsert: true,
-                    dataMappingViewNoCheck: true,
+                    dualityViewInsert: true,
+                    dualityViewNoCheck: true,
                 },
             }),
         ], null, null, ["sakila.customer"]);
@@ -647,10 +647,10 @@ describe("buildDocument", () => {
             position: 0,
             row_ownership_field_id: "f-city",
             options: {
-                dataMappingViewInsert: true,
-                dataMappingViewUpdate: true,
-                dataMappingViewDelete: true,
-                dataMappingViewNoCheck: true,
+                dualityViewInsert: true,
+                dualityViewUpdate: true,
+                dualityViewDelete: true,
+                dualityViewNoCheck: true,
             },
             fields: [stored({
                 id: "f-city", name: "town", db_column: { name: "city" },
@@ -665,6 +665,28 @@ describe("buildDocument", () => {
         expect(document.fields[1]).toMatchObject({
             key: "f-city", name: "town", rowOwnership: true,
         });
+    });
+
+    it("reads the CRUD flags an older shell stored", () => {
+        const crudOf = (flags: Record<string, boolean | null>) => {
+            const options = flags as IMrsDataMapping["options"];
+
+            return buildDocument("VIEW", "sakila", "city", tableColumns, [{
+                id: "m1", name: "MyCity", kind: "RESULT", position: 0,
+                row_ownership_field_id: null, options, fields: [],
+            }], "C").crud;
+        };
+        expect(crudOf({
+            duality_view_insert: true, duality_view_update: true,
+            duality_view_delete: null,
+        })).toEqual({
+            insert: true, update: true, delete: false, noCheck: false,
+        });
+        // The current name wins.
+        expect(crudOf({
+            dualityViewInsert: false, duality_view_insert: true,
+            dualityViewUpdate: null, duality_view_update: true,
+        })).toMatchObject({ insert: false, update: false });
     });
 
     it("builds a document without columns", () => {

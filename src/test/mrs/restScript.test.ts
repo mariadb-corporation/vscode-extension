@@ -97,7 +97,7 @@ describe("parseRestScript", () => {
         const entries = parseRestScript([
             "CREATE REST SERVICE mike@`/my-service` DISABLED;",
             "create rest database `/1st` from `my shop`;",
-            "CREATE REST DATA MAPPING VIEW `/it-em` AS `my shop`.`it.em`;",
+            "CREATE REST JSON RELATIONAL DUALITY VIEW `/it-em` AS `my shop`.`it.em`;",
             "CREATE REST PROCEDURE /tidy ON SERVICE mike@`/my-service` "
             + "SCHEMA `/1st` AS `my shop`.tidy PARAMETERS P { a: a @IN };",
             "CREATE OR REPLACE REST FUNCTION /total AS total;",
@@ -118,6 +118,23 @@ describe("parseRestScript", () => {
             ["PROCEDURE", "/tidy", "my shop", "tidy"],
             ["FUNCTION", "/total", "", "total"],
         ]);
+    });
+
+    it("reads a view by each of its names", () => {
+        const views = (words: string) => {
+            return parseRestScript([
+                "CREATE REST SERVICE /s;", "CREATE REST SCHEMA /d FROM d;",
+                `CREATE REST ${words} /v AS d.v;`,
+            ].join("\n")).length - 2;
+        };
+        for (const words of ["VIEW", "DUALITY VIEW", "json duality view",
+            "JSON RELATIONAL DUALITY VIEW"]) {
+            expect(views(words), words).toBe(1);
+        }
+        for (const words of ["DATA MAPPING VIEW", "JSON VIEW",
+            "RELATIONAL DUALITY VIEW", "DUALITY PROCEDURE"]) {
+            expect(views(words), words).toBe(0);
+        }
     });
 
     it("leaves out what is no REST service, schema or object", () => {

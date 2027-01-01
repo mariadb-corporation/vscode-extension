@@ -448,13 +448,14 @@
     "/sakila"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
 104: 
-105: CREATE OR REPLACE REST DATA MAPPING VIEW /city
+105: CREATE OR REPLACE REST JSON RELATIONAL DUALITY VIEW /city
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/city"  string.unquoted.path.rest.sql
 106: AS `sakila`.`city`;
@@ -493,13 +494,14 @@
     "/city"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
 113: 
-114: CREATE OR REPLACE REST DATA MAPPING VIEW /city
+114: CREATE OR REPLACE REST JSON RELATIONAL DUALITY VIEW /city
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/city"  string.unquoted.path.rest.sql
 115:     AS sakila.city
@@ -580,13 +582,14 @@
     "/city"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
 131: 
-132: CREATE OR REPLACE REST DATA MAPPING VIEW /country
+132: CREATE OR REPLACE REST JSON RELATIONAL DUALITY VIEW /country
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/country"  string.unquoted.path.rest.sql
 133: ON SERVICE /myTestService SCHEMA /sakila
@@ -662,24 +665,47 @@
 147: FORMAT FEED
     "FORMAT"  keyword.other.unreserved.sql
     "FEED"  keyword.other.rest.sql
-148: AUTHENTICATION PROCEDURE sakila.auth_proc;
+148: AUTHENTICATION PROCEDURE sakila.auth_proc
     "AUTHENTICATION"  keyword.other.rest.sql
     "PROCEDURE"  keyword.other.reserved.sql
     "sakila"  entity.name.identifier.sql
     "."  punctuation.accessor.sql
     "auth_proc"  entity.name.identifier.sql
+149: CACHE 2.5;
+    "CACHE"  keyword.other.unreserved.sql
+    "2.5"  constant.numeric.decimal.sql
     ";"  punctuation.terminator.statement.sql
-149: 
-150: CREATE OR REPLACE REST DATA MAPPING VIEW /actor
+150: 
+151: ALTER REST VIEW /country NOCACHE;
+    "ALTER"  keyword.other.reserved.sql
+    "REST"  keyword.other.rest.sql
+    "VIEW"  keyword.other.unreserved.sql
+    "/country"  string.unquoted.path.rest.sql
+    "NOCACHE"  keyword.other.unreserved.sql
+    ";"  punctuation.terminator.statement.sql
+152: 
+153: ALTER REST VIEW /country ITEMS PER PAGE DEFAULT;
+    "ALTER"  keyword.other.reserved.sql
+    "REST"  keyword.other.rest.sql
+    "VIEW"  keyword.other.unreserved.sql
+    "/country"  string.unquoted.path.rest.sql
+    "ITEMS"  keyword.other.rest.sql
+    "PER"  keyword.other.rest.sql
+    "PAGE"  keyword.other.unreserved.sql
+    "DEFAULT"  keyword.other.reserved.sql
+    ";"  punctuation.terminator.statement.sql
+154: 
+155: CREATE OR REPLACE REST JSON RELATIONAL DUALITY VIEW /actor
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/actor"  string.unquoted.path.rest.sql
-151: AS `sakila`.`actor` CLASS MyServiceSakilaActor {
+156: AS `sakila`.`actor` CLASS MyServiceSakilaActor {
     "AS"  keyword.other.reserved.sql
     "`"  punctuation.definition.identifier.begin.sql
     "sakila"  entity.name.identifier.quoted.sql
@@ -691,28 +717,28 @@
     "CLASS"  keyword.other.rest.sql
     "MyServiceSakilaActor"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-152:     actorId: actor_id @SORTABLE,
+157:     actorId: actor_id @SORTABLE,
     "actorId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "actor_id"  entity.name.identifier.sql
     "@SORTABLE"  storage.modifier.annotation.rest.sql
     ","  punctuation.separator.comma.sql
-153:     firstName: first_name,
+158:     firstName: first_name,
     "firstName"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "first_name"  entity.name.identifier.sql
     ","  punctuation.separator.comma.sql
-154:     lastName: last_name,
+159:     lastName: last_name,
     "lastName"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "last_name"  entity.name.identifier.sql
     ","  punctuation.separator.comma.sql
-155:     lastUpdate: last_update,
+160:     lastUpdate: last_update,
     "lastUpdate"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "last_update"  entity.name.identifier.sql
     ","  punctuation.separator.comma.sql
-156:     filmActor: sakila.film_actor @UNNEST {
+161:     filmActor: sakila.film_actor @UNNEST {
     "filmActor"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "sakila"  entity.name.identifier.sql
@@ -720,7 +746,7 @@
     "film_actor"  entity.name.identifier.sql
     "@UNNEST"  storage.modifier.annotation.rest.sql
     "{"  punctuation.section.braces.sql
-157:         film: sakila.film @UNNEST {
+162:         film: sakila.film @UNNEST {
     "film"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "sakila"  entity.name.identifier.sql
@@ -728,26 +754,27 @@
     "film"  entity.name.identifier.sql
     "@UNNEST"  storage.modifier.annotation.rest.sql
     "{"  punctuation.section.braces.sql
-158:             title: title
+163:             title: title
     "title"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "title"  entity.name.identifier.sql
-159:         }
+164:         }
     "}"  punctuation.section.braces.sql
-160:     }
+165:     }
     "}"  punctuation.section.braces.sql
-161: };
+166: };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-162: 
-163: CREATE REST DATA MAPPING VIEW /actorInfo
+167: 
+168: CREATE REST JSON RELATIONAL DUALITY VIEW /actorInfo
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/actorInfo"  string.unquoted.path.rest.sql
-164: AS `sakila`.`actor_info` CLASS MyServiceSakilaActorInfo {
+169: AS `sakila`.`actor_info` CLASS MyServiceSakilaActorInfo {
     "AS"  keyword.other.reserved.sql
     "`"  punctuation.definition.identifier.begin.sql
     "sakila"  entity.name.identifier.quoted.sql
@@ -759,49 +786,50 @@
     "CLASS"  keyword.other.rest.sql
     "MyServiceSakilaActorInfo"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-165:     actorId: actor_id @SORTABLE,
+170:     actorId: actor_id @SORTABLE,
     "actorId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "actor_id"  entity.name.identifier.sql
     "@SORTABLE"  storage.modifier.annotation.rest.sql
     ","  punctuation.separator.comma.sql
-166:     firstName: first_name,
+171:     firstName: first_name,
     "firstName"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "first_name"  entity.name.identifier.sql
     ","  punctuation.separator.comma.sql
-167:     lastName: last_name,
+172:     lastName: last_name,
     "lastName"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "last_name"  entity.name.identifier.sql
     ","  punctuation.separator.comma.sql
-168:     filmInfo: film_info
+173:     filmInfo: film_info
     "filmInfo"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "film_info"  entity.name.identifier.sql
-169: };
+174: };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-170: 
-171: ALTER REST DATA MAPPING VIEW /actorInfo
+175: 
+176: ALTER REST JSON RELATIONAL DUALITY VIEW /actorInfo
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/actorInfo"  string.unquoted.path.rest.sql
-172: ON SERVICE /myTestService SCHEMA /sakila
+177: ON SERVICE /myTestService SCHEMA /sakila
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
-173: DISABLED
+178: DISABLED
     "DISABLED"  keyword.other.rest.sql
-174: OPTIONS {
+179: OPTIONS {
     "OPTIONS"  keyword.other.unreserved.sql
     "{"  punctuation.section.braces.sql
-175:     "option1": "this is option 1",
+180:     "option1": "this is option 1",
     "\""  punctuation.definition.string.begin.sql
     "option1"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -810,13 +838,13 @@
     "this is option 1"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ","  punctuation.separator.comma.sql
-176:     "option2": {
+181:     "option2": {
     "\""  punctuation.definition.string.begin.sql
     "option2"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ":"  punctuation.separator.colon.sql
     "{"  punctuation.section.braces.sql
-177:         "option11": "this is option 1.1"
+182:         "option11": "this is option 1.1"
     "\""  punctuation.definition.string.begin.sql
     "option11"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -824,165 +852,169 @@
     "\""  punctuation.definition.string.begin.sql
     "this is option 1.1"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
-178:     }
+183:     }
     "}"  punctuation.section.braces.sql
-179: }
+184: }
     "}"  punctuation.section.braces.sql
-180: FORMAT ITEM;
+185: FORMAT ITEM;
     "FORMAT"  keyword.other.unreserved.sql
     "ITEM"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-181: 
-182: ALTER REST DATA MAPPING VIEW /actorInfo
+186: 
+187: ALTER REST JSON RELATIONAL DUALITY VIEW /actorInfo
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/actorInfo"  string.unquoted.path.rest.sql
-183: NEW REQUEST PATH /actorInfo2
+188: NEW REQUEST PATH /actorInfo2
     "NEW"  keyword.other.rest.sql
     "REQUEST"  keyword.other.rest.sql
     "PATH"  keyword.other.unreserved.sql
     "/actorInfo2"  string.unquoted.path.rest.sql
-184: CLASS MyServiceSakilaActorInfoTest;
+189: CLASS MyServiceSakilaActorInfoTest;
     "CLASS"  keyword.other.rest.sql
     "MyServiceSakilaActorInfoTest"  entity.name.identifier.sql
     ";"  punctuation.terminator.statement.sql
-185: 
-186: ALTER REST DATA MAPPING VIEW /actorInfo2
+190: 
+191: ALTER REST JSON RELATIONAL DUALITY VIEW /actorInfo2
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/actorInfo2"  string.unquoted.path.rest.sql
-187: NEW REQUEST PATH /actorInfo;
+192: NEW REQUEST PATH /actorInfo;
     "NEW"  keyword.other.rest.sql
     "REQUEST"  keyword.other.rest.sql
     "PATH"  keyword.other.unreserved.sql
     "/actorInfo"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-188: 
-189: SHOW CREATE REST VIEW /actorInfo;
+193: 
+194: SHOW CREATE REST VIEW /actorInfo;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/actorInfo"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-190: 
-191: ALTER REST DATA MAPPING VIEW /actorInfo
+195: 
+196: ALTER REST JSON RELATIONAL DUALITY VIEW /actorInfo
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/actorInfo"  string.unquoted.path.rest.sql
-192: CLASS MyServiceSakilaActorInfoTest2 @UPDATE @INSERT @DELETE {
+197: CLASS MyServiceSakilaActorInfoTest2 @UPDATE @INSERT @DELETE {
     "CLASS"  keyword.other.rest.sql
     "MyServiceSakilaActorInfoTest2"  entity.name.identifier.sql
     "@UPDATE"  storage.modifier.annotation.rest.sql
     "@INSERT"  storage.modifier.annotation.rest.sql
     "@DELETE"  storage.modifier.annotation.rest.sql
     "{"  punctuation.section.braces.sql
-193:     actorId: actor_id @SORTABLE,
+198:     actorId: actor_id @SORTABLE,
     "actorId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "actor_id"  entity.name.identifier.sql
     "@SORTABLE"  storage.modifier.annotation.rest.sql
     ","  punctuation.separator.comma.sql
-194:     firstName: first_name
+199:     firstName: first_name
     "firstName"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "first_name"  entity.name.identifier.sql
-195: }
+200: }
     "}"  punctuation.section.braces.sql
-196: DISABLED;
+201: DISABLED;
     "DISABLED"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-197: 
-198: SHOW CREATE REST VIEW /actorInfo;
+202: 
+203: SHOW CREATE REST VIEW /actorInfo;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/actorInfo"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-199: 
-200: ALTER REST DATA MAPPING VIEW /actorInfo
+204: 
+205: ALTER REST JSON RELATIONAL DUALITY VIEW /actorInfo
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/actorInfo"  string.unquoted.path.rest.sql
-201: CLASS MyServiceSakilaActorInfoTest5 {
+206: CLASS MyServiceSakilaActorInfoTest5 {
     "CLASS"  keyword.other.rest.sql
     "MyServiceSakilaActorInfoTest5"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-202:     actorId: actor_id @SORTABLE,
+207:     actorId: actor_id @SORTABLE,
     "actorId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "actor_id"  entity.name.identifier.sql
     "@SORTABLE"  storage.modifier.annotation.rest.sql
     ","  punctuation.separator.comma.sql
-203:     firstName: first_name
+208:     firstName: first_name
     "firstName"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "first_name"  entity.name.identifier.sql
-204: };
+209: };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-205: 
-206: SHOW CREATE REST VIEW /actorInfo;
+210: 
+211: SHOW CREATE REST VIEW /actorInfo;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/actorInfo"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-207: 
-208: CREATE OR REPLACE REST PROCEDURE /filmInStock
+212: 
+213: CREATE OR REPLACE REST PROCEDURE /filmInStock
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "PROCEDURE"  keyword.other.reserved.sql
     "/filmInStock"  string.unquoted.path.rest.sql
-209: AS sakila.film_in_stock
+214: AS sakila.film_in_stock
     "AS"  keyword.other.reserved.sql
     "sakila"  entity.name.identifier.sql
     "."  punctuation.accessor.sql
     "film_in_stock"  entity.name.identifier.sql
-210: PARAMETERS MyServiceSakilaFilmInStockParams {
+215: PARAMETERS MyServiceSakilaFilmInStockParams {
     "PARAMETERS"  keyword.other.rest.sql
     "MyServiceSakilaFilmInStockParams"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-211:     pFilmId: p_film_id @IN,
+216:     pFilmId: p_film_id @IN,
     "pFilmId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_film_id"  entity.name.identifier.sql
     "@IN"  storage.modifier.annotation.rest.sql
     ","  punctuation.separator.comma.sql
-212:     pStoreId: p_store_id @IN,
+217:     pStoreId: p_store_id @IN,
     "pStoreId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_store_id"  entity.name.identifier.sql
     "@IN"  storage.modifier.annotation.rest.sql
     ","  punctuation.separator.comma.sql
-213:     pFilmCount: p_film_count @OUT
+218:     pFilmCount: p_film_count @OUT
     "pFilmCount"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_film_count"  entity.name.identifier.sql
     "@OUT"  storage.modifier.annotation.rest.sql
-214: }
+219: }
     "}"  punctuation.section.braces.sql
-215: RESULT MyServiceSakilaFilmInStock {
+220: RESULT MyServiceSakilaFilmInStock {
     "RESULT"  keyword.other.rest.sql
     "MyServiceSakilaFilmInStock"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-216:     inventoryId: inventory_id @DATATYPE("int")
+221:     inventoryId: inventory_id @DATATYPE("int")
     "inventoryId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "inventory_id"  entity.name.identifier.sql
@@ -992,55 +1024,55 @@
     "int"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ")"  punctuation.section.parens.end.sql
-217: };
+222: };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-218: 
-219: SHOW CREATE REST PROCEDURE /filmInStock;
+223: 
+224: SHOW CREATE REST PROCEDURE /filmInStock;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "PROCEDURE"  keyword.other.reserved.sql
     "/filmInStock"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-220: 
-221: ALTER REST PROCEDURE /filmInStock
+225: 
+226: ALTER REST PROCEDURE /filmInStock
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "PROCEDURE"  keyword.other.reserved.sql
     "/filmInStock"  string.unquoted.path.rest.sql
-222: ON SERVICE /myTestService SCHEMA /sakila
+227: ON SERVICE /myTestService SCHEMA /sakila
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
-223: PARAMETERS {
+228: PARAMETERS {
     "PARAMETERS"  keyword.other.rest.sql
     "{"  punctuation.section.braces.sql
-224:     pFilmId: p_film_id @IN,
+229:     pFilmId: p_film_id @IN,
     "pFilmId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_film_id"  entity.name.identifier.sql
     "@IN"  storage.modifier.annotation.rest.sql
     ","  punctuation.separator.comma.sql
-225:     pStoreId: p_store_id @IN,
+230:     pStoreId: p_store_id @IN,
     "pStoreId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_store_id"  entity.name.identifier.sql
     "@IN"  storage.modifier.annotation.rest.sql
     ","  punctuation.separator.comma.sql
-226:     pFilmCount: p_film_count @OUT
+231:     pFilmCount: p_film_count @OUT
     "pFilmCount"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_film_count"  entity.name.identifier.sql
     "@OUT"  storage.modifier.annotation.rest.sql
-227: }
+232: }
     "}"  punctuation.section.braces.sql
-228: RESULT {
+233: RESULT {
     "RESULT"  keyword.other.rest.sql
     "{"  punctuation.section.braces.sql
-229:     inventoryId: inventory_id @DATATYPE("int")
+234:     inventoryId: inventory_id @DATATYPE("int")
     "inventoryId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "inventory_id"  entity.name.identifier.sql
@@ -1050,12 +1082,12 @@
     "int"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ")"  punctuation.section.parens.end.sql
-230: }
+235: }
     "}"  punctuation.section.braces.sql
-231: RESULT {
+236: RESULT {
     "RESULT"  keyword.other.rest.sql
     "{"  punctuation.section.braces.sql
-232:     inventoryId2: inventory_id @DATATYPE("int")
+237:     inventoryId2: inventory_id @DATATYPE("int")
     "inventoryId2"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "inventory_id"  entity.name.identifier.sql
@@ -1065,62 +1097,62 @@
     "int"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ")"  punctuation.section.parens.end.sql
-233: };
+238: };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-234: 
-235: SHOW CREATE REST PROCEDURE /filmInStock;
+239: 
+240: SHOW CREATE REST PROCEDURE /filmInStock;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "PROCEDURE"  keyword.other.reserved.sql
     "/filmInStock"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-236: 
-237: ALTER REST PROCEDURE /filmInStock
+241: 
+242: ALTER REST PROCEDURE /filmInStock
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "PROCEDURE"  keyword.other.reserved.sql
     "/filmInStock"  string.unquoted.path.rest.sql
-238: ON SERVICE /myTestService SCHEMA /sakila
+243: ON SERVICE /myTestService SCHEMA /sakila
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
-239: NEW REQUEST PATH /filmInStockUpdated
+244: NEW REQUEST PATH /filmInStockUpdated
     "NEW"  keyword.other.rest.sql
     "REQUEST"  keyword.other.rest.sql
     "PATH"  keyword.other.unreserved.sql
     "/filmInStockUpdated"  string.unquoted.path.rest.sql
-240: PARAMETERS MyServiceSakilaFilmInStockUpdated {
+245: PARAMETERS MyServiceSakilaFilmInStockUpdated {
     "PARAMETERS"  keyword.other.rest.sql
     "MyServiceSakilaFilmInStockUpdated"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-241:     pFilmId: p_film_id @IN,
+246:     pFilmId: p_film_id @IN,
     "pFilmId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_film_id"  entity.name.identifier.sql
     "@IN"  storage.modifier.annotation.rest.sql
     ","  punctuation.separator.comma.sql
-242:     pStoreId: p_store_id @IN,
+247:     pStoreId: p_store_id @IN,
     "pStoreId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_store_id"  entity.name.identifier.sql
     "@IN"  storage.modifier.annotation.rest.sql
     ","  punctuation.separator.comma.sql
-243:     pFilmCount: p_film_count @OUT
+248:     pFilmCount: p_film_count @OUT
     "pFilmCount"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_film_count"  entity.name.identifier.sql
     "@OUT"  storage.modifier.annotation.rest.sql
-244: }
+249: }
     "}"  punctuation.section.braces.sql
-245: RESULT MyServiceSakilaFilmInStock {
+250: RESULT MyServiceSakilaFilmInStock {
     "RESULT"  keyword.other.rest.sql
     "MyServiceSakilaFilmInStock"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-246:     inventoryId: inventory_id @DATATYPE("int")
+251:     inventoryId: inventory_id @DATATYPE("int")
     "inventoryId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "inventory_id"  entity.name.identifier.sql
@@ -1130,13 +1162,13 @@
     "int"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ")"  punctuation.section.parens.end.sql
-247: }
+252: }
     "}"  punctuation.section.braces.sql
-248: RESULT MyServiceSakilaFilmInStock2 {
+253: RESULT MyServiceSakilaFilmInStock2 {
     "RESULT"  keyword.other.rest.sql
     "MyServiceSakilaFilmInStock2"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-249:     inventoryId2: inventory_id @DATATYPE("int")
+254:     inventoryId2: inventory_id @DATATYPE("int")
     "inventoryId2"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "inventory_id"  entity.name.identifier.sql
@@ -1146,62 +1178,62 @@
     "int"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ")"  punctuation.section.parens.end.sql
-250: };
+255: };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-251: 
-252: SHOW CREATE REST PROCEDURE /filmInStockUpdated;
+256: 
+257: SHOW CREATE REST PROCEDURE /filmInStockUpdated;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "PROCEDURE"  keyword.other.reserved.sql
     "/filmInStockUpdated"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-253: 
-254: ALTER REST PROCEDURE /filmInStockUpdated
+258: 
+259: ALTER REST PROCEDURE /filmInStockUpdated
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "PROCEDURE"  keyword.other.reserved.sql
     "/filmInStockUpdated"  string.unquoted.path.rest.sql
-255: ON SERVICE /myTestService SCHEMA /sakila
+260: ON SERVICE /myTestService SCHEMA /sakila
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
-256: NEW REQUEST PATH /filmInStock
+261: NEW REQUEST PATH /filmInStock
     "NEW"  keyword.other.rest.sql
     "REQUEST"  keyword.other.rest.sql
     "PATH"  keyword.other.unreserved.sql
     "/filmInStock"  string.unquoted.path.rest.sql
-257: PARAMETERS MyServiceSakilaFilmInStockParams {
+262: PARAMETERS MyServiceSakilaFilmInStockParams {
     "PARAMETERS"  keyword.other.rest.sql
     "MyServiceSakilaFilmInStockParams"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-258:     pFilmId: p_film_id @IN,
+263:     pFilmId: p_film_id @IN,
     "pFilmId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_film_id"  entity.name.identifier.sql
     "@IN"  storage.modifier.annotation.rest.sql
     ","  punctuation.separator.comma.sql
-259:     pStoreId: p_store_id @IN,
+264:     pStoreId: p_store_id @IN,
     "pStoreId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_store_id"  entity.name.identifier.sql
     "@IN"  storage.modifier.annotation.rest.sql
     ","  punctuation.separator.comma.sql
-260:     pFilmCount: p_film_count @OUT
+265:     pFilmCount: p_film_count @OUT
     "pFilmCount"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_film_count"  entity.name.identifier.sql
     "@OUT"  storage.modifier.annotation.rest.sql
-261: }
+266: }
     "}"  punctuation.section.braces.sql
-262: RESULT MyServiceSakilaFilmInStock {
+267: RESULT MyServiceSakilaFilmInStock {
     "RESULT"  keyword.other.rest.sql
     "MyServiceSakilaFilmInStock"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-263:     inventoryId: inventory_id @DATATYPE("int")
+268:     inventoryId: inventory_id @DATATYPE("int")
     "inventoryId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "inventory_id"  entity.name.identifier.sql
@@ -1211,13 +1243,13 @@
     "int"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ")"  punctuation.section.parens.end.sql
-264: }
+269: }
     "}"  punctuation.section.braces.sql
-265: RESULT MyServiceSakilaFilmInStock2 {
+270: RESULT MyServiceSakilaFilmInStock2 {
     "RESULT"  keyword.other.rest.sql
     "MyServiceSakilaFilmInStock2"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-266:     inventoryId2: inventory_id @DATATYPE("int")
+271:     inventoryId2: inventory_id @DATATYPE("int")
     "inventoryId2"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "inventory_id"  entity.name.identifier.sql
@@ -1227,51 +1259,51 @@
     "int"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ")"  punctuation.section.parens.end.sql
-267: };
+272: };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-268: 
-269: SHOW CREATE REST PROCEDURE /filmInStock;
+273: 
+274: SHOW CREATE REST PROCEDURE /filmInStock;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "PROCEDURE"  keyword.other.reserved.sql
     "/filmInStock"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-270: 
-271: SHOW CREATE REST VIEW /country;
+275: 
+276: SHOW CREATE REST VIEW /country;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/country"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-272: SHOW CREATE REST PROCEDURE /filmInStock;
+277: SHOW CREATE REST PROCEDURE /filmInStock;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "PROCEDURE"  keyword.other.reserved.sql
     "/filmInStock"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-273: 
-274: CREATE REST CONTENT SET /testContent
+278: 
+279: CREATE REST CONTENT SET /testContent
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
     "SET"  keyword.other.reserved.sql
     "/testContent"  string.unquoted.path.rest.sql
-275: ON SERVICE /myTestService
+280: ON SERVICE /myTestService
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
-276: COMMENT "Inline content";
+281: COMMENT "Inline content";
     "COMMENT"  keyword.other.unreserved.sql
     "\""  punctuation.definition.string.begin.sql
     "Inline content"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-277: 
-278: CREATE REST CONTENT FILE `/index.html`
+282: 
+283: CREATE REST CONTENT FILE `/index.html`
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
@@ -1279,33 +1311,33 @@
     "`"  punctuation.definition.identifier.begin.sql
     "/index.html"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
-279: ON SERVICE /myTestService CONTENT SET /testContent
+284: ON SERVICE /myTestService CONTENT SET /testContent
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "CONTENT"  keyword.other.rest.sql
     "SET"  keyword.other.reserved.sql
     "/testContent"  string.unquoted.path.rest.sql
-280: CONTENT "<!doctype html><html><body>Test</body></html>";
+285: CONTENT "<!doctype html><html><body>Test</body></html>";
     "CONTENT"  keyword.other.rest.sql
     "\""  punctuation.definition.string.begin.sql
     "<!doctype html><html><body>Test</body></html>"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-281: 
-282: CREATE REST CONTENT SET /scripts
+286: 
+287: CREATE REST CONTENT SET /scripts
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
     "SET"  keyword.other.reserved.sql
     "/scripts"  string.unquoted.path.rest.sql
-283: ON SERVICE /myTestService;
+288: ON SERVICE /myTestService;
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-284: 
-285: CREATE REST CONTENT FILE `/src/hello.mts`
+289: 
+290: CREATE REST CONTENT FILE `/src/hello.mts`
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
@@ -1313,33 +1345,33 @@
     "`"  punctuation.definition.identifier.begin.sql
     "/src/hello.mts"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
-286: ON SERVICE /myTestService CONTENT SET /scripts
+291: ON SERVICE /myTestService CONTENT SET /scripts
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "CONTENT"  keyword.other.rest.sql
     "SET"  keyword.other.reserved.sql
     "/scripts"  string.unquoted.path.rest.sql
-287: CONTENT '@Mrs.module({ name: "hello", requestPath: "/hello" })
+292: CONTENT '@Mrs.module({ name: "hello", requestPath: "/hello" })
     "CONTENT"  keyword.other.rest.sql
     "'"  punctuation.definition.string.begin.sql
     "@Mrs.module({ name: \"hello\", requestPath: \"/hello\" })"  string.quoted.single.sql
-288: class Hello {
+293: class Hello {
     "class Hello {"  string.quoted.single.sql
-289:     @Mrs.script({ name: "greet", requiresAuth: false })
+294:     @Mrs.script({ name: "greet", requiresAuth: false })
     "    @Mrs.script({ name: \"greet\", requiresAuth: false })"  string.quoted.single.sql
-290:     public static async greet(name: string): Promise<string> {
+295:     public static async greet(name: string): Promise<string> {
     "    public static async greet(name: string): Promise<string> {"  string.quoted.single.sql
-291:         return "Hello " + name;
+296:         return "Hello " + name;
     "        return \"Hello \" + name;"  string.quoted.single.sql
-292:     }
+297:     }
     "    }"  string.quoted.single.sql
-293: }';
+298: }';
     "}"  string.quoted.single.sql
     "'"  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-294: 
-295: CREATE REST CONTENT FILE `/dist/hello.mjs`
+299: 
+300: CREATE REST CONTENT FILE `/dist/hello.mjs`
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
@@ -1347,57 +1379,57 @@
     "`"  punctuation.definition.identifier.begin.sql
     "/dist/hello.mjs"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
-296: ON SERVICE /myTestService CONTENT SET /scripts
+301: ON SERVICE /myTestService CONTENT SET /scripts
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "CONTENT"  keyword.other.rest.sql
     "SET"  keyword.other.reserved.sql
     "/scripts"  string.unquoted.path.rest.sql
-297: CONTENT 'export class Hello {}';
+302: CONTENT 'export class Hello {}';
     "CONTENT"  keyword.other.rest.sql
     "'"  punctuation.definition.string.begin.sql
     "export class Hello {}"  string.quoted.single.sql
     "'"  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-298: 
-299: ALTER REST CONTENT SET /scripts
+303: 
+304: ALTER REST CONTENT SET /scripts
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
     "SET"  keyword.other.reserved.sql
     "/scripts"  string.unquoted.path.rest.sql
-300: ON SERVICE /myTestService
+305: ON SERVICE /myTestService
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
-301: LOAD TYPESCRIPT SCRIPTS;
+306: LOAD TYPESCRIPT SCRIPTS;
     "LOAD"  keyword.other.reserved.sql
     "TYPESCRIPT"  keyword.other.rest.sql
     "SCRIPTS"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-302: 
-303: SHOW CREATE REST CONTENT SET /scripts
+307: 
+308: SHOW CREATE REST CONTENT SET /scripts
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
     "SET"  keyword.other.reserved.sql
     "/scripts"  string.unquoted.path.rest.sql
-304: ON SERVICE /myTestService;
+309: ON SERVICE /myTestService;
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-305: 
-306: SHOW REST CONTENT SETS;
+310: 
+311: SHOW REST CONTENT SETS;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
     "SETS"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-307: 
-308: SHOW REST CONTENT SETS ON SERVICE /myTestService FORMAT=JSON;
+312: 
+313: SHOW REST CONTENT SETS ON SERVICE /myTestService FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
@@ -1409,8 +1441,8 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-309: 
-310: SHOW REST CONTENT FILES ON SERVICE /myTestService CONTENT SET /scripts FORMAT=JSON;
+314: 
+315: SHOW REST CONTENT FILES ON SERVICE /myTestService CONTENT SET /scripts FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
@@ -1425,8 +1457,8 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-311: 
-312: SHOW REST SCRIPTS ON SERVICE /myTestService SCHEMA /hello;
+316: 
+317: SHOW REST SCRIPTS ON SERVICE /myTestService SCHEMA /hello;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SCRIPTS"  keyword.other.rest.sql
@@ -1436,8 +1468,8 @@
     "SCHEMA"  keyword.other.unreserved.sql
     "/hello"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-313: 
-314: SHOW REST SCRIPTS FROM SERVICE /myTestService SCHEMA /hello FORMAT=JSON;
+318: 
+319: SHOW REST SCRIPTS FROM SERVICE /myTestService SCHEMA /hello FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SCRIPTS"  keyword.other.rest.sql
@@ -1450,15 +1482,15 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-315: 
-316: SHOW REST METADATA STATUS;
+320: 
+321: SHOW REST METADATA STATUS;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "METADATA"  keyword.other.rest.sql
     "STATUS"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-317: 
-318: SHOW REST METADATA SCHEMAS FORMAT=JSON;
+322: 
+323: SHOW REST METADATA SCHEMAS FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "METADATA"  keyword.other.rest.sql
@@ -1467,8 +1499,8 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-319: 
-320: SHOW REST STATUS FORMAT=JSON;
+324: 
+325: SHOW REST STATUS FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "STATUS"  keyword.other.unreserved.sql
@@ -1476,40 +1508,41 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-321: 
-322: SHOW REST SERVICES;
+326: 
+327: SHOW REST SERVICES;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICES"  keyword.other.rest.sql
-    ";"  punctuation.terminator.statement.sql
-323: 
-324: SHOW REST SCHEMAS;
-    "SHOW"  keyword.other.reserved.sql
-    "REST"  keyword.other.rest.sql
-    "SCHEMAS"  keyword.other.reserved.sql
-    ";"  punctuation.terminator.statement.sql
-325: 
-326: SHOW REST DATA MAPPING VIEWS
-    "SHOW"  keyword.other.reserved.sql
-    "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
-    "VIEWS"  keyword.other.rest.sql
-327:     FROM SERVICE /myTestService SCHEMA /sakila;
-    "FROM"  keyword.other.reserved.sql
-    "SERVICE"  keyword.other.rest.sql
-    "/myTestService"  string.unquoted.path.rest.sql
-    "SCHEMA"  keyword.other.unreserved.sql
-    "/sakila"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
 328: 
-329: SHOW REST PROCEDURES;
+329: SHOW REST SCHEMAS;
+    "SHOW"  keyword.other.reserved.sql
+    "REST"  keyword.other.rest.sql
+    "SCHEMAS"  keyword.other.reserved.sql
+    ";"  punctuation.terminator.statement.sql
+330: 
+331: SHOW REST JSON RELATIONAL DUALITY VIEWS
+    "SHOW"  keyword.other.reserved.sql
+    "REST"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
+    "VIEWS"  keyword.other.rest.sql
+332:     FROM SERVICE /myTestService SCHEMA /sakila;
+    "FROM"  keyword.other.reserved.sql
+    "SERVICE"  keyword.other.rest.sql
+    "/myTestService"  string.unquoted.path.rest.sql
+    "SCHEMA"  keyword.other.unreserved.sql
+    "/sakila"  string.unquoted.path.rest.sql
+    ";"  punctuation.terminator.statement.sql
+333: 
+334: SHOW REST PROCEDURES;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "PROCEDURES"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-330: 
-331: SHOW REST SERVICES FORMAT=JSON;
+335: 
+336: SHOW REST SERVICES FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICES"  keyword.other.rest.sql
@@ -1517,8 +1550,8 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-332: 
-333: SHOW REST SCHEMAS ON SERVICE /myTestService FORMAT=JSON;
+337: 
+338: SHOW REST SCHEMAS ON SERVICE /myTestService FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SCHEMAS"  keyword.other.reserved.sql
@@ -1529,8 +1562,8 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-334: 
-335: SHOW REST VIEWS FROM SERVICE /myTestService SCHEMA /sakila FORMAT=JSON;
+339: 
+340: SHOW REST VIEWS FROM SERVICE /myTestService SCHEMA /sakila FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "VIEWS"  keyword.other.rest.sql
@@ -1543,8 +1576,8 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-336: 
-337: SHOW REST PROCEDURES FORMAT=JSON;
+341: 
+342: SHOW REST PROCEDURES FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "PROCEDURES"  keyword.other.rest.sql
@@ -1552,8 +1585,8 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-338: 
-339: SHOW REST FUNCTIONS FORMAT=TRADITIONAL;
+343: 
+344: SHOW REST FUNCTIONS FORMAT=TRADITIONAL;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "FUNCTIONS"  keyword.other.rest.sql
@@ -1561,24 +1594,24 @@
     "="  keyword.operator.comparison.sql
     "TRADITIONAL"  entity.name.identifier.sql
     ";"  punctuation.terminator.statement.sql
-340: 
-341: SHOW CREATE REST SERVICE /myTestService;
+345: 
+346: SHOW CREATE REST SERVICE /myTestService;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-342: 
-343: SHOW CREATE REST SCHEMA /sakila;
+347: 
+348: SHOW CREATE REST SCHEMA /sakila;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-344: 
-345: SHOW CREATE REST SCHEMA /sakila FORMAT=JSON;
+349: 
+350: SHOW CREATE REST SCHEMA /sakila FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
@@ -1588,8 +1621,8 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-346: 
-347: SHOW CREATE REST SERVICE /myTestService INCLUDING DATABASE ENDPOINTS FORMAT=JSON;
+351: 
+352: SHOW CREATE REST SERVICE /myTestService INCLUDING DATABASE ENDPOINTS FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
@@ -1602,21 +1635,22 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-348: 
-349: SHOW CREATE REST DATA MAPPING VIEW /actorInfo FORMAT=JSON;
+353: 
+354: SHOW CREATE REST JSON RELATIONAL DUALITY VIEW /actorInfo FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/actorInfo"  string.unquoted.path.rest.sql
     "FORMAT"  keyword.other.unreserved.sql
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-350: 
-351: SHOW REST COLUMNS FROM sakila.city;
+355: 
+356: SHOW REST COLUMNS FROM sakila.city;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "COLUMNS"  keyword.other.unreserved.sql
@@ -1625,8 +1659,8 @@
     "."  punctuation.accessor.sql
     "city"  entity.name.identifier.sql
     ";"  punctuation.terminator.statement.sql
-352: 
-353: SHOW REST COLUMNS FROM TABLE sakila.city FORMAT=JSON;
+357: 
+358: SHOW REST COLUMNS FROM TABLE sakila.city FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "COLUMNS"  keyword.other.unreserved.sql
@@ -1639,8 +1673,8 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-354: 
-355: SHOW REST COLUMNS FROM PROCEDURE sakila.film_in_stock;
+359: 
+360: SHOW REST COLUMNS FROM PROCEDURE sakila.film_in_stock;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "COLUMNS"  keyword.other.unreserved.sql
@@ -1650,62 +1684,63 @@
     "."  punctuation.accessor.sql
     "film_in_stock"  entity.name.identifier.sql
     ";"  punctuation.terminator.statement.sql
-356: 
-357: SHOW CREATE REST DATA MAPPING VIEW /actorInfo;
+361: 
+362: SHOW CREATE REST JSON RELATIONAL DUALITY VIEW /actorInfo;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/actorInfo"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-358: 
-359: ALTER REST SCHEMA /sakila
+363: 
+364: ALTER REST SCHEMA /sakila
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
-360: ON SERVICE /myTestService
+365: ON SERVICE /myTestService
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
-361: NEW REQUEST PATH /sakila123;
+366: NEW REQUEST PATH /sakila123;
     "NEW"  keyword.other.rest.sql
     "REQUEST"  keyword.other.rest.sql
     "PATH"  keyword.other.unreserved.sql
     "/sakila123"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-362: 
-363: SHOW REST SCHEMAS;
+367: 
+368: SHOW REST SCHEMAS;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SCHEMAS"  keyword.other.reserved.sql
     ";"  punctuation.terminator.statement.sql
-364: 
-365: ALTER REST SCHEMA /sakila123
+369: 
+370: ALTER REST SCHEMA /sakila123
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila123"  string.unquoted.path.rest.sql
-366: ON SERVICE /myTestService
+371: ON SERVICE /myTestService
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
-367: NEW REQUEST PATH /sakila;
+372: NEW REQUEST PATH /sakila;
     "NEW"  keyword.other.rest.sql
     "REQUEST"  keyword.other.rest.sql
     "PATH"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-368: 
-369: SHOW REST SCHEMAS;
+373: 
+374: SHOW REST SCHEMAS;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SCHEMAS"  keyword.other.reserved.sql
     ";"  punctuation.terminator.statement.sql
-370: 
-371: CREATE OR REPLACE REST AUTH APP "MRS" VENDOR MRS;
+375: 
+376: CREATE OR REPLACE REST AUTH APP "MRS" VENDOR MRS;
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
@@ -1718,7 +1753,7 @@
     "VENDOR"  keyword.other.rest.sql
     "MRS"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-372: CREATE REST AUTH APP IF NOT EXISTS "MRS" VENDOR MRS;
+377: CREATE REST AUTH APP IF NOT EXISTS "MRS" VENDOR MRS;
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "AUTH"  keyword.other.rest.sql
@@ -1732,13 +1767,13 @@
     "VENDOR"  keyword.other.rest.sql
     "MRS"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-373: 
-374: ALTER REST SERVICE /myTestService
+378: 
+379: ALTER REST SERVICE /myTestService
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
-375: ADD AUTH APP "MRS";
+380: ADD AUTH APP "MRS";
     "ADD"  keyword.other.reserved.sql
     "AUTH"  keyword.other.rest.sql
     "APP"  keyword.other.rest.sql
@@ -1746,8 +1781,8 @@
     "MRS"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-376: 
-377: CREATE REST USER "mike"@"MRS" IDENTIFIED BY "MariaDBR0cks!";
+381: 
+382: CREATE REST USER "mike"@"MRS" IDENTIFIED BY "MariaDBR0cks!";
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "USER"  keyword.other.reserved.sql
@@ -1762,7 +1797,7 @@
     "MariaDBR0cks!"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-378: CREATE REST USER "mike2"@"MRS" IDENTIFIED BY "MariaDBR0cks!";
+383: CREATE REST USER "mike2"@"MRS" IDENTIFIED BY "MariaDBR0cks!";
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "USER"  keyword.other.reserved.sql
@@ -1777,7 +1812,7 @@
     "MariaDBR0cks!"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-379: CREATE REST USER "boss"@"MRS" IDENTIFIED BY "MariaDBR0cks!" ACCOUNT LOCK OPTIONS {
+384: CREATE REST USER "boss"@"MRS" IDENTIFIED BY "MariaDBR0cks!" ACCOUNT LOCK OPTIONS {
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "USER"  keyword.other.reserved.sql
@@ -1795,7 +1830,7 @@
     "LOCK"  keyword.other.reserved.sql
     "OPTIONS"  keyword.other.unreserved.sql
     "{"  punctuation.section.braces.sql
-380:     "email": "boss@example.com",
+385:     "email": "boss@example.com",
     "\""  punctuation.definition.string.begin.sql
     "email"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -1804,7 +1839,7 @@
     "boss@example.com"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ","  punctuation.separator.comma.sql
-381:     "vendor_user_id": "vendor",
+386:     "vendor_user_id": "vendor",
     "\""  punctuation.definition.string.begin.sql
     "vendor_user_id"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -1813,7 +1848,7 @@
     "vendor"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ","  punctuation.separator.comma.sql
-382:     "mapped_user_id": "vendorboss123",
+387:     "mapped_user_id": "vendorboss123",
     "\""  punctuation.definition.string.begin.sql
     "mapped_user_id"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -1822,13 +1857,13 @@
     "vendorboss123"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ","  punctuation.separator.comma.sql
-383:     "other_option": false
+388:     "other_option": false
     "\""  punctuation.definition.string.begin.sql
     "other_option"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ":"  punctuation.separator.colon.sql
     "false"  constant.language.sql
-384: } APP OPTIONS {"myoption": 12345};
+389: } APP OPTIONS {"myoption": 12345};
     "}"  punctuation.section.braces.sql
     "APP"  keyword.other.rest.sql
     "OPTIONS"  keyword.other.unreserved.sql
@@ -1840,8 +1875,8 @@
     "12345"  constant.numeric.integer.sql
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-385: 
-386: ALTER REST USER "mike"@"MRS" IDENTIFIED BY "MariaDBR0cks!!";
+390: 
+391: ALTER REST USER "mike"@"MRS" IDENTIFIED BY "MariaDBR0cks!!";
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "USER"  keyword.other.reserved.sql
@@ -1856,8 +1891,8 @@
     "MariaDBR0cks!!"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-387: 
-388: ALTER REST USER "mike"@"MRS" OPTIONS {
+392: 
+393: ALTER REST USER "mike"@"MRS" OPTIONS {
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "USER"  keyword.other.reserved.sql
@@ -1868,7 +1903,7 @@
     "\"MRS\""  string.other.host.sql
     "OPTIONS"  keyword.other.unreserved.sql
     "{"  punctuation.section.braces.sql
-389:     "email": "mike@example.com",
+394:     "email": "mike@example.com",
     "\""  punctuation.definition.string.begin.sql
     "email"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -1877,7 +1912,7 @@
     "mike@example.com"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ","  punctuation.separator.comma.sql
-390:     "vendor_user_id": "vendor2",
+395:     "vendor_user_id": "vendor2",
     "\""  punctuation.definition.string.begin.sql
     "vendor_user_id"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -1886,7 +1921,7 @@
     "vendor2"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ","  punctuation.separator.comma.sql
-391:     "mapped_user_id": "vendormike123"
+396:     "mapped_user_id": "vendormike123"
     "\""  punctuation.definition.string.begin.sql
     "mapped_user_id"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -1894,12 +1929,12 @@
     "\""  punctuation.definition.string.begin.sql
     "vendormike123"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
-392: } APP OPTIONS {
+397: } APP OPTIONS {
     "}"  punctuation.section.braces.sql
     "APP"  keyword.other.rest.sql
     "OPTIONS"  keyword.other.unreserved.sql
     "{"  punctuation.section.braces.sql
-393:     "anything": [32]
+398:     "anything": [32]
     "\""  punctuation.definition.string.begin.sql
     "anything"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -1907,11 +1942,11 @@
     "["  punctuation.section.brackets.sql
     "32"  constant.numeric.integer.sql
     "]"  punctuation.section.brackets.sql
-394: };
+399: };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-395: 
-396: select * from mariadb_rest_service.mrs_user;
+400: 
+401: select * from mariadb_rest_service.mrs_user;
     "select"  keyword.other.reserved.sql
     "*"  keyword.operator.arithmetic.sql
     "from"  keyword.other.reserved.sql
@@ -1919,8 +1954,8 @@
     "."  punctuation.accessor.sql
     "mrs_user"  entity.name.identifier.sql
     ";"  punctuation.terminator.statement.sql
-397: 
-398: CREATE OR REPLACE REST ROLE "role1";
+402: 
+403: CREATE OR REPLACE REST ROLE "role1";
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
@@ -1930,7 +1965,7 @@
     "role1"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-399: CREATE REST ROLE IF NOT EXISTS "role1";
+404: CREATE REST ROLE IF NOT EXISTS "role1";
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "ROLE"  keyword.other.unreserved.sql
@@ -1941,7 +1976,7 @@
     "role1"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-400: CREATE OR REPLACE REST ROLE "role2" EXTENDS "role1";
+405: CREATE OR REPLACE REST ROLE "role2" EXTENDS "role1";
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
@@ -1955,17 +1990,17 @@
     "role1"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-401: -- should cascade and drop role1 and role2
+406: -- should cascade and drop role1 and role2
     "-- should cascade and drop role1 and role2"  comment.line.double-dash.sql
-402: -- DROP REST ROLE "role1";
+407: -- DROP REST ROLE "role1";
     "-- DROP REST ROLE \"role1\";"  comment.line.double-dash.sql
-403: 
-404: -- CREATE REST ROLE "role1";
+408: 
+409: -- CREATE REST ROLE "role1";
     "-- CREATE REST ROLE \"role1\";"  comment.line.double-dash.sql
-405: -- CREATE REST ROLE "role2" EXTENDS "role1";
+410: -- CREATE REST ROLE "role2" EXTENDS "role1";
     "-- CREATE REST ROLE \"role2\" EXTENDS \"role1\";"  comment.line.double-dash.sql
-406: 
-407: CREATE REST ROLE "role3" EXTENDS "role1" ON SERVICE /myTestService COMMENT "A comment here" OPTIONS {"option1":1, "option2": false, "option3": [1, "bla", null]};
+411: 
+412: CREATE REST ROLE "role3" EXTENDS "role1" ON SERVICE /myTestService COMMENT "A comment here" OPTIONS {"option1":1, "option2": false, "option3": [1, "bla", null]};
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "ROLE"  keyword.other.unreserved.sql
@@ -2012,8 +2047,8 @@
     "]"  punctuation.section.brackets.sql
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-408: 
-409: CREATE REST ROLE "myrole" ON SERVICE /myService;
+413: 
+414: CREATE REST ROLE "myrole" ON SERVICE /myService;
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "ROLE"  keyword.other.unreserved.sql
@@ -2024,8 +2059,8 @@
     "SERVICE"  keyword.other.rest.sql
     "/myService"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-410: 
-411: GRANT REST CREATE, READ, UPDATE, DELETE ON SERVICE /myTestService SCHEMA /sakila TO "role1";
+415: 
+416: GRANT REST CREATE, READ, UPDATE, DELETE ON SERVICE /myTestService SCHEMA /sakila TO "role1";
     "GRANT"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CREATE"  keyword.other.reserved.sql
@@ -2045,7 +2080,7 @@
     "role1"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-412: GRANT REST CREATE, READ, UPDATE, DELETE ON SERVICE /myTestService SCHEMA /sakila OBJECT /country TO "role2";
+417: GRANT REST CREATE, READ, UPDATE, DELETE ON SERVICE /myTestService SCHEMA /sakila OBJECT /country TO "role2";
     "GRANT"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CREATE"  keyword.other.reserved.sql
@@ -2067,7 +2102,7 @@
     "role2"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-413: GRANT REST UPDATE ON SERVICE /myTestService SCHEMA /sakila OBJECT /filmInStock TO "role1";
+418: GRANT REST UPDATE ON SERVICE /myTestService SCHEMA /sakila OBJECT /filmInStock TO "role1";
     "GRANT"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "UPDATE"  keyword.other.reserved.sql
@@ -2083,7 +2118,7 @@
     "role1"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-414: GRANT REST READ ON SCHEMA /sakila OBJECT /actor TO "role2";
+419: GRANT REST READ ON SCHEMA /sakila OBJECT /actor TO "role2";
     "GRANT"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "READ"  keyword.other.reserved.sql
@@ -2097,8 +2132,8 @@
     "role2"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-415: 
-416: GRANT REST ROLE "role1" TO "mike"@"MRS" COMMENT "Hello World!?";
+420: 
+421: GRANT REST ROLE "role1" TO "mike"@"MRS" COMMENT "Hello World!?";
     "GRANT"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "ROLE"  keyword.other.unreserved.sql
@@ -2116,8 +2151,8 @@
     "Hello World!?"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-417: 
-418: SHOW REST GRANTS FOR "role1";
+422: 
+423: SHOW REST GRANTS FOR "role1";
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "GRANTS"  keyword.other.unreserved.sql
@@ -2126,7 +2161,7 @@
     "role1"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-419: SHOW REST GRANTS FOR "role2";
+424: SHOW REST GRANTS FOR "role2";
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "GRANTS"  keyword.other.unreserved.sql
@@ -2135,8 +2170,8 @@
     "role2"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-420: 
-421: SHOW REST ROLES FOR "mike"@"MRS";
+425: 
+426: SHOW REST ROLES FOR "mike"@"MRS";
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "ROLES"  keyword.other.rest.sql
@@ -2147,8 +2182,8 @@
     "@"  punctuation.separator.host.sql
     "\"MRS\""  string.other.host.sql
     ";"  punctuation.terminator.statement.sql
-422: 
-423: REVOKE REST ROLE "role1" FROM "mike"@"MRS";
+427: 
+428: REVOKE REST ROLE "role1" FROM "mike"@"MRS";
     "REVOKE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "ROLE"  keyword.other.unreserved.sql
@@ -2162,8 +2197,8 @@
     "@"  punctuation.separator.host.sql
     "\"MRS\""  string.other.host.sql
     ";"  punctuation.terminator.statement.sql
-424: 
-425: SHOW REST ROLES FOR "mike"@"MRS";
+429: 
+430: SHOW REST ROLES FOR "mike"@"MRS";
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "ROLES"  keyword.other.rest.sql
@@ -2174,8 +2209,8 @@
     "@"  punctuation.separator.host.sql
     "\"MRS\""  string.other.host.sql
     ";"  punctuation.terminator.statement.sql
-426: 
-427: REVOKE REST CREATE ON SERVICE /myTestService SCHEMA /sakila FROM "role1";
+431: 
+432: REVOKE REST CREATE ON SERVICE /myTestService SCHEMA /sakila FROM "role1";
     "REVOKE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CREATE"  keyword.other.reserved.sql
@@ -2189,8 +2224,8 @@
     "role1"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-428: 
-429: SHOW REST GRANTS FOR "role1";
+433: 
+434: SHOW REST GRANTS FOR "role1";
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "GRANTS"  keyword.other.unreserved.sql
@@ -2199,13 +2234,13 @@
     "role1"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-430: 
-431: SHOW REST ROLES;
+435: 
+436: SHOW REST ROLES;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "ROLES"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-432: SHOW REST ROLES ON SERVICE /myTestService;
+437: SHOW REST ROLES ON SERVICE /myTestService;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "ROLES"  keyword.other.rest.sql
@@ -2213,7 +2248,7 @@
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-433: SHOW REST ROLES ON ANY SERVICE FORMAT=JSON;
+438: SHOW REST ROLES ON ANY SERVICE FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "ROLES"  keyword.other.rest.sql
@@ -2224,7 +2259,7 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-434: SHOW REST ROLES FOR "mike"@"MRS" FORMAT=JSON;
+439: SHOW REST ROLES FOR "mike"@"MRS" FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "ROLES"  keyword.other.rest.sql
@@ -2238,8 +2273,8 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-435: 
-436: DROP REST ROLE "role3" ON SERVICE /myTestService;
+440: 
+441: DROP REST ROLE "role3" ON SERVICE /myTestService;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "ROLE"  keyword.other.unreserved.sql
@@ -2250,7 +2285,7 @@
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-437: DROP REST ROLE IF EXISTS "role3" ON SERVICE /myTestService;
+442: DROP REST ROLE IF EXISTS "role3" ON SERVICE /myTestService;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "ROLE"  keyword.other.unreserved.sql
@@ -2263,7 +2298,7 @@
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-438: DROP REST ROLE "role2";
+443: DROP REST ROLE "role2";
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "ROLE"  keyword.other.unreserved.sql
@@ -2271,7 +2306,7 @@
     "role2"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-439: DROP REST ROLE "role1";
+444: DROP REST ROLE "role1";
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "ROLE"  keyword.other.unreserved.sql
@@ -2279,8 +2314,8 @@
     "role1"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-440: 
-441: DROP REST USER "mike"@"MRS";
+445: 
+446: DROP REST USER "mike"@"MRS";
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "USER"  keyword.other.reserved.sql
@@ -2290,7 +2325,7 @@
     "@"  punctuation.separator.host.sql
     "\"MRS\""  string.other.host.sql
     ";"  punctuation.terminator.statement.sql
-442: DROP REST USER IF EXISTS "mike"@"MRS";
+447: DROP REST USER IF EXISTS "mike"@"MRS";
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "USER"  keyword.other.reserved.sql
@@ -2302,8 +2337,8 @@
     "@"  punctuation.separator.host.sql
     "\"MRS\""  string.other.host.sql
     ";"  punctuation.terminator.statement.sql
-443: 
-444: CREATE OR REPLACE REST AUTH APP "MariaDB" VENDOR MariaDB
+448: 
+449: CREATE OR REPLACE REST AUTH APP "MariaDB" VENDOR MariaDB
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
@@ -2315,21 +2350,21 @@
     "\""  punctuation.definition.string.end.sql
     "VENDOR"  keyword.other.rest.sql
     "MariaDB"  keyword.other.rest.sql
-445: ALLOW NEW USERS TO REGISTER
+450: ALLOW NEW USERS TO REGISTER
     "ALLOW"  keyword.other.rest.sql
     "NEW"  keyword.other.rest.sql
     "USERS"  keyword.other.rest.sql
     "TO"  keyword.other.reserved.sql
     "REGISTER"  keyword.other.rest.sql
-446: DEFAULT ROLE "Full Access";
+451: DEFAULT ROLE "Full Access";
     "DEFAULT"  keyword.other.reserved.sql
     "ROLE"  keyword.other.unreserved.sql
     "\""  punctuation.definition.string.begin.sql
     "Full Access"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-447: 
-448: CREATE REST AUTH APP IF NOT EXISTS "MariaDB" VENDOR MariaDB
+452: 
+453: CREATE REST AUTH APP IF NOT EXISTS "MariaDB" VENDOR MariaDB
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "AUTH"  keyword.other.rest.sql
@@ -2342,26 +2377,26 @@
     "\""  punctuation.definition.string.end.sql
     "VENDOR"  keyword.other.rest.sql
     "MariaDB"  keyword.other.rest.sql
-449: ALLOW NEW USERS TO REGISTER
+454: ALLOW NEW USERS TO REGISTER
     "ALLOW"  keyword.other.rest.sql
     "NEW"  keyword.other.rest.sql
     "USERS"  keyword.other.rest.sql
     "TO"  keyword.other.reserved.sql
     "REGISTER"  keyword.other.rest.sql
-450: DEFAULT ROLE "Full Access";
+455: DEFAULT ROLE "Full Access";
     "DEFAULT"  keyword.other.reserved.sql
     "ROLE"  keyword.other.unreserved.sql
     "\""  punctuation.definition.string.begin.sql
     "Full Access"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-451: 
-452: ALTER REST SERVICE /myTestService
+456: 
+457: ALTER REST SERVICE /myTestService
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
-453: ADD AUTH APP "MariaDB";
+458: ADD AUTH APP "MariaDB";
     "ADD"  keyword.other.reserved.sql
     "AUTH"  keyword.other.rest.sql
     "APP"  keyword.other.rest.sql
@@ -2369,8 +2404,8 @@
     "MariaDB"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-454: 
-455: SHOW REST AUTH APPS FROM SERVICE /myTestService;
+459: 
+460: SHOW REST AUTH APPS FROM SERVICE /myTestService;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "AUTH"  keyword.other.rest.sql
@@ -2379,15 +2414,15 @@
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-456: 
-457: SHOW REST AUTH VENDORS;
+461: 
+462: SHOW REST AUTH VENDORS;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "AUTH"  keyword.other.rest.sql
     "VENDORS"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-458: 
-459: SHOW REST AUTH VENDORS FORMAT=JSON;
+463: 
+464: SHOW REST AUTH VENDORS FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "AUTH"  keyword.other.rest.sql
@@ -2396,8 +2431,8 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-460: 
-461: SHOW REST AUTH APPS ON ANY SERVICE;
+465: 
+466: SHOW REST AUTH APPS ON ANY SERVICE;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "AUTH"  keyword.other.rest.sql
@@ -2406,8 +2441,8 @@
     "ANY"  keyword.other.unreserved.sql
     "SERVICE"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-462: 
-463: SHOW REST AUTH APPS FROM SERVICE /myTestService FORMAT=JSON;
+467: 
+468: SHOW REST AUTH APPS FROM SERVICE /myTestService FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "AUTH"  keyword.other.rest.sql
@@ -2419,14 +2454,14 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-464: 
-465: SHOW REST DAEMONS;
+469: 
+470: SHOW REST DAEMONS;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "DAEMONS"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-466: 
-467: SHOW REST DAEMONS FORMAT=JSON;
+471: 
+472: SHOW REST DAEMONS FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "DAEMONS"  keyword.other.rest.sql
@@ -2434,8 +2469,8 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-468: 
-469: DROP REST DAEMON IF EXISTS '0199a1b2-0000-7000-8000-000000000999';
+473: 
+474: DROP REST DAEMON IF EXISTS '0199a1b2-0000-7000-8000-000000000999';
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "DAEMON"  keyword.other.rest.sql
@@ -2445,8 +2480,8 @@
     "0199a1b2-0000-7000-8000-000000000999"  string.quoted.single.sql
     "'"  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-470: 
-471: SHOW REST SERVICES FOR AUTH APP "MariaDB";
+475: 
+476: SHOW REST SERVICES FOR AUTH APP "MariaDB";
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICES"  keyword.other.rest.sql
@@ -2457,8 +2492,8 @@
     "MariaDB"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-472: 
-473: SHOW REST USERS ON SERVICE /myTestService;
+477: 
+478: SHOW REST USERS ON SERVICE /myTestService;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "USERS"  keyword.other.rest.sql
@@ -2466,8 +2501,8 @@
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-474: 
-475: SHOW REST USERS FOR AUTH APP "MRS";
+479: 
+480: SHOW REST USERS FOR AUTH APP "MRS";
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "USERS"  keyword.other.rest.sql
@@ -2478,8 +2513,8 @@
     "MRS"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-476: 
-477: SHOW REST USERS ON SERVICE /myTestService FORMAT=JSON;
+481: 
+482: SHOW REST USERS ON SERVICE /myTestService FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "USERS"  keyword.other.rest.sql
@@ -2490,8 +2525,8 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-478: 
-479: SHOW REST SERVICES FOR AUTH APP "MariaDB" FORMAT=JSON;
+483: 
+484: SHOW REST SERVICES FOR AUTH APP "MariaDB" FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICES"  keyword.other.rest.sql
@@ -2505,8 +2540,8 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-480: 
-481: SHOW CREATE REST AUTH APP "MRS";
+485: 
+486: SHOW CREATE REST AUTH APP "MRS";
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
@@ -2516,8 +2551,8 @@
     "MRS"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-482: 
-483: SHOW CREATE REST AUTH APP "MariaDB";
+487: 
+488: SHOW CREATE REST AUTH APP "MariaDB";
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
@@ -2527,8 +2562,8 @@
     "MariaDB"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-484: 
-485: SHOW CREATE REST AUTH APP "MariaDB" FORMAT=JSON;
+489: 
+490: SHOW CREATE REST AUTH APP "MariaDB" FORMAT=JSON;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
@@ -2541,16 +2576,16 @@
     "="  keyword.operator.comparison.sql
     "JSON"  keyword.other.unreserved.sql
     ";"  punctuation.terminator.statement.sql
-486: 
-487: ALTER REST SERVICE /myTestService DISABLED;
+491: 
+492: ALTER REST SERVICE /myTestService DISABLED;
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "DISABLED"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-488: 
-489: DROP REST AUTH APP "MRS";
+493: 
+494: DROP REST AUTH APP "MRS";
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "AUTH"  keyword.other.rest.sql
@@ -2559,7 +2594,7 @@
     "MRS"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-490: DROP REST AUTH APP IF EXISTS "MRS";
+495: DROP REST AUTH APP IF EXISTS "MRS";
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "AUTH"  keyword.other.rest.sql
@@ -2570,8 +2605,8 @@
     "MRS"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-491: 
-492: DROP REST AUTH APP "MariaDB";
+496: 
+497: DROP REST AUTH APP "MariaDB";
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "AUTH"  keyword.other.rest.sql
@@ -2580,64 +2615,68 @@
     "MariaDB"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-493: 
-494: DROP REST DATA MAPPING VIEW /country
+498: 
+499: DROP REST JSON RELATIONAL DUALITY VIEW /country
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/country"  string.unquoted.path.rest.sql
-495: FROM SERVICE /myTestService SCHEMA /sakila;
+500: FROM SERVICE /myTestService SCHEMA /sakila;
     "FROM"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-496: 
-497: DROP REST DATA MAPPING VIEW IF EXISTS /country
+501: 
+502: DROP REST JSON RELATIONAL DUALITY VIEW IF EXISTS /country
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "IF"  keyword.other.reserved.sql
     "EXISTS"  keyword.other.reserved.sql
     "/country"  string.unquoted.path.rest.sql
-498: FROM SERVICE /myTestService SCHEMA /sakila;
+503: FROM SERVICE /myTestService SCHEMA /sakila;
     "FROM"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-499: 
-500: DROP REST DATA MAPPING VIEW /actor;
+504: 
+505: DROP REST JSON RELATIONAL DUALITY VIEW /actor;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/actor"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-501: 
-502: DROP REST DATA MAPPING VIEW /actorInfo;
+506: 
+507: DROP REST JSON RELATIONAL DUALITY VIEW /actorInfo;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/actorInfo"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-503: 
-504: DROP REST PROCEDURE /filmInStock;
+508: 
+509: DROP REST PROCEDURE /filmInStock;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "PROCEDURE"  keyword.other.reserved.sql
     "/filmInStock"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-505: DROP REST PROCEDURE IF EXISTS /filmInStock;
+510: DROP REST PROCEDURE IF EXISTS /filmInStock;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "PROCEDURE"  keyword.other.reserved.sql
@@ -2645,15 +2684,15 @@
     "EXISTS"  keyword.other.reserved.sql
     "/filmInStock"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-506: 
-507: DROP REST CONTENT SET /testContent;
+511: 
+512: DROP REST CONTENT SET /testContent;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
     "SET"  keyword.other.reserved.sql
     "/testContent"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-508: DROP REST CONTENT SET IF EXISTS /testContent;
+513: DROP REST CONTENT SET IF EXISTS /testContent;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
@@ -2662,23 +2701,24 @@
     "EXISTS"  keyword.other.reserved.sql
     "/testContent"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-509: 
-510: CREATE OR REPLACE REST DATA MAPPING VIEW /moviesByLanguage
+514: 
+515: CREATE OR REPLACE REST JSON RELATIONAL DUALITY VIEW /moviesByLanguage
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/moviesByLanguage"  string.unquoted.path.rest.sql
-511: ON SERVICE /myTestService SCHEMA /sakila
+516: ON SERVICE /myTestService SCHEMA /sakila
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
-512: AS `sakila`.`language` {
+517: AS `sakila`.`language` {
     "AS"  keyword.other.reserved.sql
     "`"  punctuation.definition.identifier.begin.sql
     "sakila"  entity.name.identifier.quoted.sql
@@ -2688,48 +2728,49 @@
     "language"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
     "{"  punctuation.section.braces.sql
-513:     id: language_id,
+518:     id: language_id,
     "id"  keyword.other.unreserved.sql
     ":"  punctuation.separator.colon.sql
     "language_id"  entity.name.identifier.sql
     ","  punctuation.separator.comma.sql
-514:     name: name,
+519:     name: name,
     "name"  keyword.other.unreserved.sql
     ":"  punctuation.separator.colon.sql
     "name"  keyword.other.unreserved.sql
     ","  punctuation.separator.comma.sql
-515:     films: film {
+520:     films: film {
     "films"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "film"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-516:         title: title
+521:         title: title
     "title"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "title"  entity.name.identifier.sql
-517:     }
+522:     }
     "}"  punctuation.section.braces.sql
-518: };
+523: };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-519: 
-520: CREATE REST DATA MAPPING VIEW IF NOT EXISTS /moviesByLanguage
+524: 
+525: CREATE REST JSON RELATIONAL DUALITY VIEW IF NOT EXISTS /moviesByLanguage
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "IF"  keyword.other.reserved.sql
     "NOT"  keyword.other.reserved.sql
     "EXISTS"  keyword.other.reserved.sql
     "/moviesByLanguage"  string.unquoted.path.rest.sql
-521: ON SERVICE /myTestService SCHEMA /sakila
+526: ON SERVICE /myTestService SCHEMA /sakila
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
-522: AS `sakila`.`language` {
+527: AS `sakila`.`language` {
     "AS"  keyword.other.reserved.sql
     "`"  punctuation.definition.identifier.begin.sql
     "sakila"  entity.name.identifier.quoted.sql
@@ -2739,52 +2780,53 @@
     "language"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
     "{"  punctuation.section.braces.sql
-523:     id: language_id,
+528:     id: language_id,
     "id"  keyword.other.unreserved.sql
     ":"  punctuation.separator.colon.sql
     "language_id"  entity.name.identifier.sql
     ","  punctuation.separator.comma.sql
-524:     name: name,
+529:     name: name,
     "name"  keyword.other.unreserved.sql
     ":"  punctuation.separator.colon.sql
     "name"  keyword.other.unreserved.sql
     ","  punctuation.separator.comma.sql
-525:     films: film {
+530:     films: film {
     "films"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "film"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-526:         title: title
+531:         title: title
     "title"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "title"  entity.name.identifier.sql
-527:     }
+532:     }
     "}"  punctuation.section.braces.sql
-528: };
+533: };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-529: 
-530: DROP REST DATA MAPPING VIEW /moviesByLanguage;
+534: 
+535: DROP REST JSON RELATIONAL DUALITY VIEW /moviesByLanguage;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/moviesByLanguage"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-531: 
-532: CREATE REST FUNCTION /actorFunc
+536: 
+537: CREATE REST FUNCTION /actorFunc
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "FUNCTION"  keyword.other.unreserved.sql
     "/actorFunc"  string.unquoted.path.rest.sql
-533: ON SERVICE /myTestService SCHEMA /sakila
+538: ON SERVICE /myTestService SCHEMA /sakila
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
-534: AS `sakila`.`actor`;
+539: AS `sakila`.`actor`;
     "AS"  keyword.other.reserved.sql
     "`"  punctuation.definition.identifier.begin.sql
     "sakila"  entity.name.identifier.quoted.sql
@@ -2794,60 +2836,60 @@
     "actor"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
     ";"  punctuation.terminator.statement.sql
-535: 
-536: SHOW CREATE REST FUNCTION /actorFunc
+540: 
+541: SHOW CREATE REST FUNCTION /actorFunc
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "FUNCTION"  keyword.other.unreserved.sql
     "/actorFunc"  string.unquoted.path.rest.sql
-537: ON SERVICE /myTestService SCHEMA /sakila;
+542: ON SERVICE /myTestService SCHEMA /sakila;
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-538: 
-539: ALTER REST FUNCTION /actorFunc
+543: 
+544: ALTER REST FUNCTION /actorFunc
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "FUNCTION"  keyword.other.unreserved.sql
     "/actorFunc"  string.unquoted.path.rest.sql
-540: ON SERVICE /myTestService SCHEMA /sakila
+545: ON SERVICE /myTestService SCHEMA /sakila
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
-541: NEW REQUEST PATH /actorFuncNew;
+546: NEW REQUEST PATH /actorFuncNew;
     "NEW"  keyword.other.rest.sql
     "REQUEST"  keyword.other.rest.sql
     "PATH"  keyword.other.unreserved.sql
     "/actorFuncNew"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-542: 
-543: SHOW CREATE REST FUNCTION /actorFuncNew
+547: 
+548: SHOW CREATE REST FUNCTION /actorFuncNew
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "FUNCTION"  keyword.other.unreserved.sql
     "/actorFuncNew"  string.unquoted.path.rest.sql
-544: ON SERVICE /myTestService SCHEMA /sakila;
+549: ON SERVICE /myTestService SCHEMA /sakila;
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-545: 
-546: DROP REST FUNCTION /actorFuncNew;
+550: 
+551: DROP REST FUNCTION /actorFuncNew;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "FUNCTION"  keyword.other.unreserved.sql
     "/actorFuncNew"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-547: DROP REST FUNCTION IF EXISTS /actorFuncNew;
+552: DROP REST FUNCTION IF EXISTS /actorFuncNew;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "FUNCTION"  keyword.other.unreserved.sql
@@ -2855,41 +2897,41 @@
     "EXISTS"  keyword.other.reserved.sql
     "/actorFuncNew"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-548: 
-549: CREATE OR REPLACE REST FUNCTION /actorFunc
+553: 
+554: CREATE OR REPLACE REST FUNCTION /actorFunc
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "FUNCTION"  keyword.other.unreserved.sql
     "/actorFunc"  string.unquoted.path.rest.sql
-550:     ON SERVICE /myTestService SCHEMA /sakila
+555:     ON SERVICE /myTestService SCHEMA /sakila
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
-551:     AS sakila.actor
+556:     AS sakila.actor
     "AS"  keyword.other.reserved.sql
     "sakila"  entity.name.identifier.sql
     "."  punctuation.accessor.sql
     "actor"  entity.name.identifier.sql
-552:     PARAMETERS LocalhostMyServiceSakilaActorFuncParams {
+557:     PARAMETERS LocalhostMyServiceSakilaActorFuncParams {
     "PARAMETERS"  keyword.other.rest.sql
     "LocalhostMyServiceSakilaActorFuncParams"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-553:         s: s @IN
+558:         s: s @IN
     "s"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "s"  entity.name.identifier.sql
     "@IN"  storage.modifier.annotation.rest.sql
-554:     }
+559:     }
     "}"  punctuation.section.braces.sql
-555:     RESULT LocalhostMyServiceSakilaActorFunc {
+560:     RESULT LocalhostMyServiceSakilaActorFunc {
     "RESULT"  keyword.other.rest.sql
     "LocalhostMyServiceSakilaActorFunc"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-556:         result: result @DATATYPE("char")
+561:         result: result @DATATYPE("char")
     "result"  keyword.other.rest.sql
     ":"  punctuation.separator.colon.sql
     "result"  keyword.other.rest.sql
@@ -2899,11 +2941,11 @@
     "char"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ")"  punctuation.section.parens.end.sql
-557:     };
+562:     };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-558: 
-559: CREATE REST FUNCTION IF NOT EXISTS /actorFunc
+563: 
+564: CREATE REST FUNCTION IF NOT EXISTS /actorFunc
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "FUNCTION"  keyword.other.unreserved.sql
@@ -2911,33 +2953,33 @@
     "NOT"  keyword.other.reserved.sql
     "EXISTS"  keyword.other.reserved.sql
     "/actorFunc"  string.unquoted.path.rest.sql
-560:     ON SERVICE /myTestService SCHEMA /sakila
+565:     ON SERVICE /myTestService SCHEMA /sakila
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTestService"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
-561:     AS sakila.actor
+566:     AS sakila.actor
     "AS"  keyword.other.reserved.sql
     "sakila"  entity.name.identifier.sql
     "."  punctuation.accessor.sql
     "actor"  entity.name.identifier.sql
-562:     PARAMETERS LocalhostMyServiceSakilaActorFuncParams {
+567:     PARAMETERS LocalhostMyServiceSakilaActorFuncParams {
     "PARAMETERS"  keyword.other.rest.sql
     "LocalhostMyServiceSakilaActorFuncParams"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-563:         s: s @IN
+568:         s: s @IN
     "s"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "s"  entity.name.identifier.sql
     "@IN"  storage.modifier.annotation.rest.sql
-564:     }
+569:     }
     "}"  punctuation.section.braces.sql
-565:     RESULT LocalhostMyServiceSakilaActorFunc {
+570:     RESULT LocalhostMyServiceSakilaActorFunc {
     "RESULT"  keyword.other.rest.sql
     "LocalhostMyServiceSakilaActorFunc"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-566:         result: result @DATATYPE("char")
+571:         result: result @DATATYPE("char")
     "result"  keyword.other.rest.sql
     ":"  punctuation.separator.colon.sql
     "result"  keyword.other.rest.sql
@@ -2947,18 +2989,18 @@
     "char"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ")"  punctuation.section.parens.end.sql
-567:     };
+572:     };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-568: 
-569: DROP REST FUNCTION /actorFunc;
+573: 
+574: DROP REST FUNCTION /actorFunc;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "FUNCTION"  keyword.other.unreserved.sql
     "/actorFunc"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-570: 
-571: DROP REST SCHEMA /sakila FROM /myTestService;
+575: 
+576: DROP REST SCHEMA /sakila FROM /myTestService;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
@@ -2966,7 +3008,7 @@
     "FROM"  keyword.other.reserved.sql
     "/myTestService"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-572: DROP REST SCHEMA IF EXISTS /sakila FROM /myTestService;
+577: DROP REST SCHEMA IF EXISTS /sakila FROM /myTestService;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
@@ -2976,40 +3018,33 @@
     "FROM"  keyword.other.reserved.sql
     "/myTestService"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-573: 
-574: DROP REST SERVICE /myTestService;
+578: DROP REST SCHEMA IF EXISTS /sakila FROM /myTestService FOR DATABASE sakila;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "SERVICE"  keyword.other.rest.sql
-    "/myTestService"  string.unquoted.path.rest.sql
-    ";"  punctuation.terminator.statement.sql
-575: DROP REST SERVICE IF EXISTS /myTestService;
-    "DROP"  keyword.other.reserved.sql
-    "REST"  keyword.other.rest.sql
-    "SERVICE"  keyword.other.rest.sql
+    "SCHEMA"  keyword.other.unreserved.sql
     "IF"  keyword.other.reserved.sql
     "EXISTS"  keyword.other.reserved.sql
+    "/sakila"  string.unquoted.path.rest.sql
+    "FROM"  keyword.other.reserved.sql
     "/myTestService"  string.unquoted.path.rest.sql
+    "FOR"  keyword.other.reserved.sql
+    "DATABASE"  keyword.other.unreserved.sql
+    "sakila"  entity.name.identifier.sql
     ";"  punctuation.terminator.statement.sql
-576: 
-577: SHOW REST SERVICES;
-    "SHOW"  keyword.other.reserved.sql
-    "REST"  keyword.other.rest.sql
-    "SERVICES"  keyword.other.rest.sql
-    ";"  punctuation.terminator.statement.sql
-578: 
 579: 
-580: 
-581: CREATE OR REPLACE REST SERVICE mike@/myTestService;
-    "CREATE"  keyword.other.reserved.sql
-    "OR"  keyword.other.reserved.sql
-    "REPLACE"  keyword.other.reserved.sql
+580: DROP REST SERVICE /myTestService;
+    "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
-    "mike"  entity.name.identifier.sql
-    "@"  punctuation.separator.host.sql
-    "/"  keyword.operator.arithmetic.sql
-    "myTestService"  entity.name.identifier.sql
+    "/myTestService"  string.unquoted.path.rest.sql
+    ";"  punctuation.terminator.statement.sql
+581: DROP REST SERVICE IF EXISTS /myTestService;
+    "DROP"  keyword.other.reserved.sql
+    "REST"  keyword.other.rest.sql
+    "SERVICE"  keyword.other.rest.sql
+    "IF"  keyword.other.reserved.sql
+    "EXISTS"  keyword.other.reserved.sql
+    "/myTestService"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
 582: 
 583: SHOW REST SERVICES;
@@ -3019,7 +3054,27 @@
     ";"  punctuation.terminator.statement.sql
 584: 
 585: 
-586: CREATE OR REPLACE REST SERVICE miguel,'alfredo@oracle.com'@/myTestService;
+586: 
+587: CREATE OR REPLACE REST SERVICE mike@/myTestService;
+    "CREATE"  keyword.other.reserved.sql
+    "OR"  keyword.other.reserved.sql
+    "REPLACE"  keyword.other.reserved.sql
+    "REST"  keyword.other.rest.sql
+    "SERVICE"  keyword.other.rest.sql
+    "mike"  entity.name.identifier.sql
+    "@"  punctuation.separator.host.sql
+    "/"  keyword.operator.arithmetic.sql
+    "myTestService"  entity.name.identifier.sql
+    ";"  punctuation.terminator.statement.sql
+588: 
+589: SHOW REST SERVICES;
+    "SHOW"  keyword.other.reserved.sql
+    "REST"  keyword.other.rest.sql
+    "SERVICES"  keyword.other.rest.sql
+    ";"  punctuation.terminator.statement.sql
+590: 
+591: 
+592: CREATE OR REPLACE REST SERVICE miguel,'alfredo@oracle.com'@/myTestService;
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
@@ -3034,14 +3089,14 @@
     "/"  keyword.operator.arithmetic.sql
     "myTestService"  entity.name.identifier.sql
     ";"  punctuation.terminator.statement.sql
-587: 
-588: SHOW REST SERVICES;
+593: 
+594: SHOW REST SERVICES;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICES"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-589: 
-590: ALTER REST SERVICE mike@/myTestService
+595: 
+596: ALTER REST SERVICE mike@/myTestService
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
@@ -3049,7 +3104,7 @@
     "@"  punctuation.separator.host.sql
     "/"  keyword.operator.arithmetic.sql
     "myTestService"  entity.name.identifier.sql
-591:     NEW REQUEST PATH mike,alfredo@/myTestService;
+597:     NEW REQUEST PATH mike,alfredo@/myTestService;
     "NEW"  keyword.other.rest.sql
     "REQUEST"  keyword.other.rest.sql
     "PATH"  keyword.other.unreserved.sql
@@ -3060,14 +3115,14 @@
     "/"  keyword.operator.arithmetic.sql
     "myTestService"  entity.name.identifier.sql
     ";"  punctuation.terminator.statement.sql
-592: 
-593: SHOW REST SERVICES;
+598: 
+599: SHOW REST SERVICES;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICES"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-594: 
-595: ALTER REST SERVICE mike,alfredo@/myTestService
+600: 
+601: ALTER REST SERVICE mike,alfredo@/myTestService
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
@@ -3077,7 +3132,7 @@
     "@"  punctuation.separator.host.sql
     "/"  keyword.operator.arithmetic.sql
     "myTestService"  entity.name.identifier.sql
-596:     NEW REQUEST PATH mike@/myTestService;
+602:     NEW REQUEST PATH mike@/myTestService;
     "NEW"  keyword.other.rest.sql
     "REQUEST"  keyword.other.rest.sql
     "PATH"  keyword.other.unreserved.sql
@@ -3086,8 +3141,8 @@
     "/"  keyword.operator.arithmetic.sql
     "myTestService"  entity.name.identifier.sql
     ";"  punctuation.terminator.statement.sql
-597: 
-598: CLONE REST SERVICE mike@/myTestService
+603: 
+604: CLONE REST SERVICE mike@/myTestService
     "CLONE"  keyword.other.rest.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
@@ -3095,27 +3150,27 @@
     "@"  punctuation.separator.host.sql
     "/"  keyword.operator.arithmetic.sql
     "myTestService"  entity.name.identifier.sql
-599:     NEW REQUEST PATH /myClonedService;
+605:     NEW REQUEST PATH /myClonedService;
     "NEW"  keyword.other.rest.sql
     "REQUEST"  keyword.other.rest.sql
     "PATH"  keyword.other.unreserved.sql
     "/myClonedService"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-600: 
-601: SHOW REST SERVICES;
+606: 
+607: SHOW REST SERVICES;
     "SHOW"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICES"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-602: 
-603: DROP REST SERVICE /myClonedService;
+608: 
+609: DROP REST SERVICE /myClonedService;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
     "/myClonedService"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-604: 
-605: DROP REST SERVICE mike@/myTestService;
+610: 
+611: DROP REST SERVICE mike@/myTestService;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
@@ -3124,13 +3179,13 @@
     "/"  keyword.operator.arithmetic.sql
     "myTestService"  entity.name.identifier.sql
     ";"  punctuation.terminator.statement.sql
-606: 
-607: CREATE REST SCHEMA /sakila
+612: 
+613: CREATE REST SCHEMA /sakila
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
-608: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService
+614: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "miguel"  entity.name.identifier.sql
@@ -3141,24 +3196,24 @@
     "@"  punctuation.separator.host.sql
     "/"  keyword.operator.arithmetic.sql
     "myTestService"  entity.name.identifier.sql
-609: FROM `sakila`
+615: FROM `sakila`
     "FROM"  keyword.other.reserved.sql
     "`"  punctuation.definition.identifier.begin.sql
     "sakila"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
-610:     ENABLED
+616:     ENABLED
     "ENABLED"  keyword.other.rest.sql
-611:     ITEMS PER PAGE 25
+617:     ITEMS PER PAGE 25
     "ITEMS"  keyword.other.rest.sql
     "PER"  keyword.other.rest.sql
     "PAGE"  keyword.other.unreserved.sql
     "25"  constant.numeric.integer.sql
-612:     COMMENT "The sakila schema"
+618:     COMMENT "The sakila schema"
     "COMMENT"  keyword.other.unreserved.sql
     "\""  punctuation.definition.string.begin.sql
     "The sakila schema"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
-613:     METADATA { "position": 1};
+619:     METADATA { "position": 1};
     "METADATA"  keyword.other.rest.sql
     "{"  punctuation.section.braces.sql
     "\""  punctuation.definition.string.begin.sql
@@ -3168,17 +3223,18 @@
     "1"  constant.numeric.integer.sql
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-614: 
-615: CREATE OR REPLACE REST DATA MAPPING VIEW /actor
+620: 
+621: CREATE OR REPLACE REST JSON RELATIONAL DUALITY VIEW /actor
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/actor"  string.unquoted.path.rest.sql
-616: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService SCHEMA /sakila
+622: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService SCHEMA /sakila
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "miguel"  entity.name.identifier.sql
@@ -3191,7 +3247,7 @@
     "myTestService"  entity.name.identifier.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
-617: AS `sakila`.`actor` CLASS MyServiceSakilaActor {
+623: AS `sakila`.`actor` CLASS MyServiceSakilaActor {
     "AS"  keyword.other.reserved.sql
     "`"  punctuation.definition.identifier.begin.sql
     "sakila"  entity.name.identifier.quoted.sql
@@ -3203,28 +3259,28 @@
     "CLASS"  keyword.other.rest.sql
     "MyServiceSakilaActor"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-618:     actorId: actor_id @SORTABLE,
+624:     actorId: actor_id @SORTABLE,
     "actorId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "actor_id"  entity.name.identifier.sql
     "@SORTABLE"  storage.modifier.annotation.rest.sql
     ","  punctuation.separator.comma.sql
-619:     firstName: first_name,
+625:     firstName: first_name,
     "firstName"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "first_name"  entity.name.identifier.sql
     ","  punctuation.separator.comma.sql
-620:     lastName: last_name,
+626:     lastName: last_name,
     "lastName"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "last_name"  entity.name.identifier.sql
     ","  punctuation.separator.comma.sql
-621:     lastUpdate: last_update,
+627:     lastUpdate: last_update,
     "lastUpdate"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "last_update"  entity.name.identifier.sql
     ","  punctuation.separator.comma.sql
-622:     filmActor: sakila.film_actor @UNNEST {
+628:     filmActor: sakila.film_actor @UNNEST {
     "filmActor"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "sakila"  entity.name.identifier.sql
@@ -3232,7 +3288,7 @@
     "film_actor"  entity.name.identifier.sql
     "@UNNEST"  storage.modifier.annotation.rest.sql
     "{"  punctuation.section.braces.sql
-623:         film: sakila.film @UNNEST {
+629:         film: sakila.film @UNNEST {
     "film"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "sakila"  entity.name.identifier.sql
@@ -3240,26 +3296,27 @@
     "film"  entity.name.identifier.sql
     "@UNNEST"  storage.modifier.annotation.rest.sql
     "{"  punctuation.section.braces.sql
-624:             title: title
+630:             title: title
     "title"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "title"  entity.name.identifier.sql
-625:         }
+631:         }
     "}"  punctuation.section.braces.sql
-626:     }
+632:     }
     "}"  punctuation.section.braces.sql
-627: };
+633: };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-628: 
-629: ALTER REST DATA MAPPING VIEW /actor
+634: 
+635: ALTER REST JSON RELATIONAL DUALITY VIEW /actor
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/actor"  string.unquoted.path.rest.sql
-630: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService SCHEMA /sakila
+636: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService SCHEMA /sakila
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "miguel"  entity.name.identifier.sql
@@ -3272,10 +3329,10 @@
     "myTestService"  entity.name.identifier.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/sakila"  string.unquoted.path.rest.sql
-631: OPTIONS {
+637: OPTIONS {
     "OPTIONS"  keyword.other.unreserved.sql
     "{"  punctuation.section.braces.sql
-632:     "option1": "this is option 1",
+638:     "option1": "this is option 1",
     "\""  punctuation.definition.string.begin.sql
     "option1"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -3284,13 +3341,13 @@
     "this is option 1"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ","  punctuation.separator.comma.sql
-633:     "option2": {
+639:     "option2": {
     "\""  punctuation.definition.string.begin.sql
     "option2"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ":"  punctuation.separator.colon.sql
     "{"  punctuation.section.braces.sql
-634:         "option11": "this is option 1.1"
+640:         "option11": "this is option 1.1"
     "\""  punctuation.definition.string.begin.sql
     "option11"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -3298,19 +3355,19 @@
     "\""  punctuation.definition.string.begin.sql
     "this is option 1.1"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
-635:     }
+641:     }
     "}"  punctuation.section.braces.sql
-636: };
+642: };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-637: 
-638: CREATE REST CONTENT SET /mySet
+643: 
+644: CREATE REST CONTENT SET /mySet
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
     "SET"  keyword.other.reserved.sql
     "/mySet"  string.unquoted.path.rest.sql
-639: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService;
+645: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService;
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "miguel"  entity.name.identifier.sql
@@ -3322,8 +3379,8 @@
     "/"  keyword.operator.arithmetic.sql
     "myTestService"  entity.name.identifier.sql
     ";"  punctuation.terminator.statement.sql
-640: 
-641: CREATE REST CONTENT FILE `/textFile`
+646: 
+647: CREATE REST CONTENT FILE `/textFile`
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
@@ -3331,7 +3388,7 @@
     "`"  punctuation.definition.identifier.begin.sql
     "/textFile"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
-642: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService CONTENT SET /mySet
+648: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService CONTENT SET /mySet
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "miguel"  entity.name.identifier.sql
@@ -3345,14 +3402,14 @@
     "CONTENT"  keyword.other.rest.sql
     "SET"  keyword.other.reserved.sql
     "/mySet"  string.unquoted.path.rest.sql
-643: CONTENT "normal string";
+649: CONTENT "normal string";
     "CONTENT"  keyword.other.rest.sql
     "\""  punctuation.definition.string.begin.sql
     "normal string"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-644: 
-645: CREATE REST CONTENT FILE `/binaryFile1`
+650: 
+651: CREATE REST CONTENT FILE `/binaryFile1`
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
@@ -3360,7 +3417,7 @@
     "`"  punctuation.definition.identifier.begin.sql
     "/binaryFile1"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
-646: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService CONTENT SET /mySet
+652: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService CONTENT SET /mySet
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "miguel"  entity.name.identifier.sql
@@ -3374,15 +3431,15 @@
     "CONTENT"  keyword.other.rest.sql
     "SET"  keyword.other.reserved.sql
     "/mySet"  string.unquoted.path.rest.sql
-647: BINARY CONTENT "aHR0cHM6Ly93d3cuYmFzZTY0ZW5jb2RlLm9yZy8gVGVzdA==";
+653: BINARY CONTENT "aHR0cHM6Ly93d3cuYmFzZTY0ZW5jb2RlLm9yZy8gVGVzdA==";
     "BINARY"  keyword.other.reserved.sql
     "CONTENT"  keyword.other.rest.sql
     "\""  punctuation.definition.string.begin.sql
     "aHR0cHM6Ly93d3cuYmFzZTY0ZW5jb2RlLm9yZy8gVGVzdA=="  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-648: 
-649: CREATE REST CONTENT FILE `/binaryFile2`
+654: 
+655: CREATE REST CONTENT FILE `/binaryFile2`
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
@@ -3390,7 +3447,7 @@
     "`"  punctuation.definition.identifier.begin.sql
     "/binaryFile2"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
-650: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService CONTENT SET /mySet
+656: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService CONTENT SET /mySet
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "miguel"  entity.name.identifier.sql
@@ -3404,15 +3461,15 @@
     "CONTENT"  keyword.other.rest.sql
     "SET"  keyword.other.reserved.sql
     "/mySet"  string.unquoted.path.rest.sql
-651: BINARY CONTENT "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+657: BINARY CONTENT "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
     "BINARY"  keyword.other.reserved.sql
     "CONTENT"  keyword.other.rest.sql
     "\""  punctuation.definition.string.begin.sql
     "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-652: 
-653: CREATE REST CONTENT FILE `/binaryFile3`
+658: 
+659: CREATE REST CONTENT FILE `/binaryFile3`
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
@@ -3420,7 +3477,7 @@
     "`"  punctuation.definition.identifier.begin.sql
     "/binaryFile3"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
-654: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService CONTENT SET /mySet
+660: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService CONTENT SET /mySet
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "miguel"  entity.name.identifier.sql
@@ -3434,15 +3491,15 @@
     "CONTENT"  keyword.other.rest.sql
     "SET"  keyword.other.reserved.sql
     "/mySet"  string.unquoted.path.rest.sql
-655: BINARY CONTENT "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+661: BINARY CONTENT "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
     "BINARY"  keyword.other.reserved.sql
     "CONTENT"  keyword.other.rest.sql
     "\""  punctuation.definition.string.begin.sql
     "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-656: 
-657: CREATE REST CONTENT FILE `/binaryFile4`
+662: 
+663: CREATE REST CONTENT FILE `/binaryFile4`
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
@@ -3450,7 +3507,7 @@
     "`"  punctuation.definition.identifier.begin.sql
     "/binaryFile4"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
-658: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService CONTENT SET /mySet
+664: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService CONTENT SET /mySet
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "miguel"  entity.name.identifier.sql
@@ -3464,15 +3521,15 @@
     "CONTENT"  keyword.other.rest.sql
     "SET"  keyword.other.reserved.sql
     "/mySet"  string.unquoted.path.rest.sql
-659: BINARY CONTENT "AAECAwQFBgcICQo=";
+665: BINARY CONTENT "AAECAwQFBgcICQo=";
     "BINARY"  keyword.other.reserved.sql
     "CONTENT"  keyword.other.rest.sql
     "\""  punctuation.definition.string.begin.sql
     "AAECAwQFBgcICQo="  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-660: 
-661: CREATE REST CONTENT FILE `/binaryFile5`
+666: 
+667: CREATE REST CONTENT FILE `/binaryFile5`
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
@@ -3480,7 +3537,7 @@
     "`"  punctuation.definition.identifier.begin.sql
     "/binaryFile5"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
-662: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService CONTENT SET /mySet
+668: ON SERVICE miguel,'alfredo@oracle.com'@/myTestService CONTENT SET /mySet
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "miguel"  entity.name.identifier.sql
@@ -3494,15 +3551,15 @@
     "CONTENT"  keyword.other.rest.sql
     "SET"  keyword.other.reserved.sql
     "/mySet"  string.unquoted.path.rest.sql
-663: CONTENT "SELECT 1;";
+669: CONTENT "SELECT 1;";
     "CONTENT"  keyword.other.rest.sql
     "\""  punctuation.definition.string.begin.sql
     "SELECT 1;"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-664: 
-665: 
-666: DROP REST CONTENT FILE `/textFile`
+670: 
+671: 
+672: DROP REST CONTENT FILE `/textFile`
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
@@ -3510,7 +3567,7 @@
     "`"  punctuation.definition.identifier.begin.sql
     "/textFile"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
-667: FROM SERVICE miguel,'alfredo@oracle.com'@/myTestService CONTENT SET /mySet;
+673: FROM SERVICE miguel,'alfredo@oracle.com'@/myTestService CONTENT SET /mySet;
     "FROM"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "miguel"  entity.name.identifier.sql
@@ -3525,8 +3582,8 @@
     "SET"  keyword.other.reserved.sql
     "/mySet"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-668: 
-669: DROP REST CONTENT FILE `/binaryFile1`
+674: 
+675: DROP REST CONTENT FILE `/binaryFile1`
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
@@ -3534,7 +3591,7 @@
     "`"  punctuation.definition.identifier.begin.sql
     "/binaryFile1"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
-670: FROM SERVICE miguel,'alfredo@oracle.com'@/myTestService CONTENT SET /mySet;
+676: FROM SERVICE miguel,'alfredo@oracle.com'@/myTestService CONTENT SET /mySet;
     "FROM"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "miguel"  entity.name.identifier.sql
@@ -3549,14 +3606,14 @@
     "SET"  keyword.other.reserved.sql
     "/mySet"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-671: 
-672: DROP REST CONTENT SET /mySet
+677: 
+678: DROP REST CONTENT SET /mySet
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "CONTENT"  keyword.other.rest.sql
     "SET"  keyword.other.reserved.sql
     "/mySet"  string.unquoted.path.rest.sql
-673: FROM SERVICE miguel,'alfredo@oracle.com'@/myTestService;
+679: FROM SERVICE miguel,'alfredo@oracle.com'@/myTestService;
     "FROM"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "miguel"  entity.name.identifier.sql
@@ -3568,8 +3625,8 @@
     "/"  keyword.operator.arithmetic.sql
     "myTestService"  entity.name.identifier.sql
     ";"  punctuation.terminator.statement.sql
-674: 
-675: ALTER REST SERVICE miguel,'alfredo@oracle.com'@/myTestService
+680: 
+681: ALTER REST SERVICE miguel,'alfredo@oracle.com'@/myTestService
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
@@ -3581,11 +3638,11 @@
     "@"  punctuation.separator.host.sql
     "/"  keyword.operator.arithmetic.sql
     "myTestService"  entity.name.identifier.sql
-676:     PUBLISHED;
+682:     PUBLISHED;
     "PUBLISHED"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-677: 
-678: DROP REST SERVICE miguel,'alfredo@oracle.com'@/myTestService;
+683: 
+684: DROP REST SERVICE miguel,'alfredo@oracle.com'@/myTestService;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
@@ -3598,10 +3655,10 @@
     "/"  keyword.operator.arithmetic.sql
     "myTestService"  entity.name.identifier.sql
     ";"  punctuation.terminator.statement.sql
-679: 
-680: 
-681: 
-682: CREATE OR REPLACE REST SERVICE /myTest;
+685: 
+686: 
+687: 
+688: CREATE OR REPLACE REST SERVICE /myTest;
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
@@ -3609,8 +3666,8 @@
     "SERVICE"  keyword.other.rest.sql
     "/myTest"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-683: 
-684: CREATE OR REPLACE REST SCHEMA /test ON SERVICE /myTest FROM `test`;
+689: 
+690: CREATE OR REPLACE REST SCHEMA /test ON SERVICE /myTest FROM `test`;
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
@@ -3625,8 +3682,8 @@
     "test"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
     ";"  punctuation.terminator.statement.sql
-685: 
-686: CREATE REST SCHEMA IF NOT EXISTS /test ON SERVICE /myTest FROM `test`;
+691: 
+692: CREATE REST SCHEMA IF NOT EXISTS /test ON SERVICE /myTest FROM `test`;
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
@@ -3642,23 +3699,24 @@
     "test"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
     ";"  punctuation.terminator.statement.sql
-687: 
-688: CREATE OR REPLACE REST DATA MAPPING VIEW /t1
+693: 
+694: CREATE OR REPLACE REST JSON RELATIONAL DUALITY VIEW /t1
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "DATA"  keyword.other.unreserved.sql
-    "MAPPING"  keyword.other.rest.sql
+    "JSON"  keyword.other.unreserved.sql
+    "RELATIONAL"  keyword.other.rest.sql
+    "DUALITY"  keyword.other.rest.sql
     "VIEW"  keyword.other.unreserved.sql
     "/t1"  string.unquoted.path.rest.sql
-689: ON SERVICE /myTest SCHEMA /test
+695: ON SERVICE /myTest SCHEMA /test
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTest"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/test"  string.unquoted.path.rest.sql
-690: AS `test`.`t1` {
+696: AS `test`.`t1` {
     "AS"  keyword.other.reserved.sql
     "`"  punctuation.definition.identifier.begin.sql
     "test"  entity.name.identifier.quoted.sql
@@ -3668,29 +3726,29 @@
     "t1"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
     "{"  punctuation.section.braces.sql
-691:     c1: c1,
+697:     c1: c1,
     "c1"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "c1"  entity.name.identifier.sql
     ","  punctuation.separator.comma.sql
-692:     c2: c2,
+698:     c2: c2,
     "c2"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "c2"  entity.name.identifier.sql
     ","  punctuation.separator.comma.sql
-693:     c3: c3,
+699:     c3: c3,
     "c3"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "c3"  entity.name.identifier.sql
     ","  punctuation.separator.comma.sql
-694:     info: info JSON SCHEMA {
+700:     info: info JSON SCHEMA {
     "info"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "info"  entity.name.identifier.sql
     "JSON"  keyword.other.unreserved.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "{"  punctuation.section.braces.sql
-695:         "id": "https://mariadb.com/mrs/test/test.t1/info",
+701:         "id": "https://mariadb.com/mrs/test/test.t1/info",
     "\""  punctuation.definition.string.begin.sql
     "id"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -3699,7 +3757,7 @@
     "https://mariadb.com/mrs/test/test.t1/info"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ","  punctuation.separator.comma.sql
-696:         "type": "object",
+702:         "type": "object",
     "\""  punctuation.definition.string.begin.sql
     "type"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -3708,19 +3766,19 @@
     "object"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ","  punctuation.separator.comma.sql
-697:         "properties": {
+703:         "properties": {
     "\""  punctuation.definition.string.begin.sql
     "properties"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ":"  punctuation.separator.colon.sql
     "{"  punctuation.section.braces.sql
-698:             "friends": {
+704:             "friends": {
     "\""  punctuation.definition.string.begin.sql
     "friends"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ":"  punctuation.separator.colon.sql
     "{"  punctuation.section.braces.sql
-699:                 "type": "array",
+705:                 "type": "array",
     "\""  punctuation.definition.string.begin.sql
     "type"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -3729,13 +3787,13 @@
     "array"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ","  punctuation.separator.comma.sql
-700:                 "items": {
+706:                 "items": {
     "\""  punctuation.definition.string.begin.sql
     "items"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ":"  punctuation.separator.colon.sql
     "{"  punctuation.section.braces.sql
-701:                     "type": "string"
+707:                     "type": "string"
     "\""  punctuation.definition.string.begin.sql
     "type"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -3743,32 +3801,32 @@
     "\""  punctuation.definition.string.begin.sql
     "string"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
-702:                 },
+708:                 },
     "}"  punctuation.section.braces.sql
     ","  punctuation.separator.comma.sql
-703:                 "minItems": 1,
+709:                 "minItems": 1,
     "\""  punctuation.definition.string.begin.sql
     "minItems"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ":"  punctuation.separator.colon.sql
     "1"  constant.numeric.integer.sql
     ","  punctuation.separator.comma.sql
-704:                 "uniqueItems": true
+710:                 "uniqueItems": true
     "\""  punctuation.definition.string.begin.sql
     "uniqueItems"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ":"  punctuation.separator.colon.sql
     "true"  constant.language.sql
-705:             },
+711:             },
     "}"  punctuation.section.braces.sql
     ","  punctuation.separator.comma.sql
-706:             "nickName": {
+712:             "nickName": {
     "\""  punctuation.definition.string.begin.sql
     "nickName"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ":"  punctuation.separator.colon.sql
     "{"  punctuation.section.braces.sql
-707:             "type": "string"
+713:             "type": "string"
     "\""  punctuation.definition.string.begin.sql
     "type"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -3776,12 +3834,12 @@
     "\""  punctuation.definition.string.begin.sql
     "string"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
-708:             }
+714:             }
     "}"  punctuation.section.braces.sql
-709:         },
+715:         },
     "}"  punctuation.section.braces.sql
     ","  punctuation.separator.comma.sql
-710:         "required": [ "friends" ]
+716:         "required": [ "friends" ]
     "\""  punctuation.definition.string.begin.sql
     "required"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -3791,17 +3849,17 @@
     "friends"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     "]"  punctuation.section.brackets.sql
-711:     },
+717:     },
     "}"  punctuation.section.braces.sql
     ","  punctuation.separator.comma.sql
-712:     data: data JSON SCHEMA {
+718:     data: data JSON SCHEMA {
     "data"  keyword.other.unreserved.sql
     ":"  punctuation.separator.colon.sql
     "data"  keyword.other.unreserved.sql
     "JSON"  keyword.other.unreserved.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "{"  punctuation.section.braces.sql
-713:         "id": "https://mariadb.com/mrs/test/test.t1/data",
+719:         "id": "https://mariadb.com/mrs/test/test.t1/data",
     "\""  punctuation.definition.string.begin.sql
     "id"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -3810,7 +3868,7 @@
     "https://mariadb.com/mrs/test/test.t1/data"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ","  punctuation.separator.comma.sql
-714:         "type": "object",
+720:         "type": "object",
     "\""  punctuation.definition.string.begin.sql
     "type"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -3819,19 +3877,19 @@
     "object"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ","  punctuation.separator.comma.sql
-715:         "properties": {
+721:         "properties": {
     "\""  punctuation.definition.string.begin.sql
     "properties"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ":"  punctuation.separator.colon.sql
     "{"  punctuation.section.braces.sql
-716:             "hobbies": {
+722:             "hobbies": {
     "\""  punctuation.definition.string.begin.sql
     "hobbies"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ":"  punctuation.separator.colon.sql
     "{"  punctuation.section.braces.sql
-717:                 "type": "array",
+723:                 "type": "array",
     "\""  punctuation.definition.string.begin.sql
     "type"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -3840,13 +3898,13 @@
     "array"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ","  punctuation.separator.comma.sql
-718:                 "items": {
+724:                 "items": {
     "\""  punctuation.definition.string.begin.sql
     "items"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ":"  punctuation.separator.colon.sql
     "{"  punctuation.section.braces.sql
-719:                     "type": "string"
+725:                     "type": "string"
     "\""  punctuation.definition.string.begin.sql
     "type"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -3854,32 +3912,32 @@
     "\""  punctuation.definition.string.begin.sql
     "string"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
-720:                 },
+726:                 },
     "}"  punctuation.section.braces.sql
     ","  punctuation.separator.comma.sql
-721:                 "minItems": 0,
+727:                 "minItems": 0,
     "\""  punctuation.definition.string.begin.sql
     "minItems"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ":"  punctuation.separator.colon.sql
     "0"  constant.numeric.integer.sql
     ","  punctuation.separator.comma.sql
-722:                 "uniqueItems": true
+728:                 "uniqueItems": true
     "\""  punctuation.definition.string.begin.sql
     "uniqueItems"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ":"  punctuation.separator.colon.sql
     "true"  constant.language.sql
-723:             },
+729:             },
     "}"  punctuation.section.braces.sql
     ","  punctuation.separator.comma.sql
-724:             "height": {
+730:             "height": {
     "\""  punctuation.definition.string.begin.sql
     "height"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ":"  punctuation.separator.colon.sql
     "{"  punctuation.section.braces.sql
-725:                 "type": "number"
+731:                 "type": "number"
     "\""  punctuation.definition.string.begin.sql
     "type"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -3887,12 +3945,12 @@
     "\""  punctuation.definition.string.begin.sql
     "number"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
-726:             }
+732:             }
     "}"  punctuation.section.braces.sql
-727:         },
+733:         },
     "}"  punctuation.section.braces.sql
     ","  punctuation.separator.comma.sql
-728:         "required": [ "height" ]
+734:         "required": [ "height" ]
     "\""  punctuation.definition.string.begin.sql
     "required"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
@@ -3902,20 +3960,20 @@
     "height"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     "]"  punctuation.section.brackets.sql
-729:     }
+735:     }
     "}"  punctuation.section.braces.sql
-730: };
+736: };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-731: 
-732: DROP REST SERVICE /myTest;
+737: 
+738: DROP REST SERVICE /myTest;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTest"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-733: 
-734: CREATE OR REPLACE REST SERVICE /testService;
+739: 
+740: CREATE OR REPLACE REST SERVICE /testService;
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
@@ -3923,15 +3981,15 @@
     "SERVICE"  keyword.other.rest.sql
     "/testService"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-735: 
-736: USE REST SERVICE /testService;
+741: 
+742: USE REST SERVICE /testService;
     "USE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
     "/testService"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-737: 
-738: CREATE OR REPLACE REST ROLE "role1";
+743: 
+744: CREATE OR REPLACE REST ROLE "role1";
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
@@ -3941,8 +3999,8 @@
     "role1"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-739: 
-740: GRANT REST READ ON SERVICE `*` TO 'Role1';
+745: 
+746: GRANT REST READ ON SERVICE `*` TO 'Role1';
     "GRANT"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "READ"  keyword.other.reserved.sql
@@ -3956,8 +4014,8 @@
     "Role1"  string.quoted.single.sql
     "'"  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-741: 
-742: GRANT REST READ ON SERVICE /testService TO 'Role1';
+747: 
+748: GRANT REST READ ON SERVICE /testService TO 'Role1';
     "GRANT"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "READ"  keyword.other.reserved.sql
@@ -3969,8 +4027,8 @@
     "Role1"  string.quoted.single.sql
     "'"  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-743: 
-744: GRANT REST READ ON SERVICE /testService SCHEMA /testSchema TO 'Role1';
+749: 
+750: GRANT REST READ ON SERVICE /testService SCHEMA /testSchema TO 'Role1';
     "GRANT"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "READ"  keyword.other.reserved.sql
@@ -3984,8 +4042,8 @@
     "Role1"  string.quoted.single.sql
     "'"  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-745: 
-746: GRANT REST READ ON SERVICE /testService SCHEMA /testSchema
+751: 
+752: GRANT REST READ ON SERVICE /testService SCHEMA /testSchema
     "GRANT"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "READ"  keyword.other.reserved.sql
@@ -3994,7 +4052,7 @@
     "/testService"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/testSchema"  string.unquoted.path.rest.sql
-747:     OBJECT /testObject TO 'Role1';
+753:     OBJECT /testObject TO 'Role1';
     "OBJECT"  keyword.other.unreserved.sql
     "/testObject"  string.unquoted.path.rest.sql
     "TO"  keyword.other.reserved.sql
@@ -4002,8 +4060,8 @@
     "Role1"  string.quoted.single.sql
     "'"  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-748: 
-749: GRANT REST READ ON SERVICE /testService SCHEMA ``
+754: 
+755: GRANT REST READ ON SERVICE /testService SCHEMA ``
     "GRANT"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "READ"  keyword.other.reserved.sql
@@ -4013,7 +4071,7 @@
     "SCHEMA"  keyword.other.unreserved.sql
     "`"  punctuation.definition.identifier.begin.sql
     "`"  punctuation.definition.identifier.end.sql
-750:     OBJECT `` TO 'Role1';
+756:     OBJECT `` TO 'Role1';
     "OBJECT"  keyword.other.unreserved.sql
     "`"  punctuation.definition.identifier.begin.sql
     "`"  punctuation.definition.identifier.end.sql
@@ -4022,8 +4080,57 @@
     "Role1"  string.quoted.single.sql
     "'"  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-751: 
-752: DROP REST ROLE "role1";
+757: 
+758: GRANT REST READ ON CURRENT SERVICE TO 'Role1';
+    "GRANT"  keyword.other.reserved.sql
+    "REST"  keyword.other.rest.sql
+    "READ"  keyword.other.reserved.sql
+    "ON"  keyword.other.reserved.sql
+    "CURRENT"  keyword.other.unreserved.sql
+    "SERVICE"  keyword.other.rest.sql
+    "TO"  keyword.other.reserved.sql
+    "'"  punctuation.definition.string.begin.sql
+    "Role1"  string.quoted.single.sql
+    "'"  punctuation.definition.string.end.sql
+    ";"  punctuation.terminator.statement.sql
+759: 
+760: GRANT REST READ ON CURRENT SERVICE SCHEMA /testSchema
+    "GRANT"  keyword.other.reserved.sql
+    "REST"  keyword.other.rest.sql
+    "READ"  keyword.other.reserved.sql
+    "ON"  keyword.other.reserved.sql
+    "CURRENT"  keyword.other.unreserved.sql
+    "SERVICE"  keyword.other.rest.sql
+    "SCHEMA"  keyword.other.unreserved.sql
+    "/testSchema"  string.unquoted.path.rest.sql
+761:     OBJECT /testObject TO 'Role1';
+    "OBJECT"  keyword.other.unreserved.sql
+    "/testObject"  string.unquoted.path.rest.sql
+    "TO"  keyword.other.reserved.sql
+    "'"  punctuation.definition.string.begin.sql
+    "Role1"  string.quoted.single.sql
+    "'"  punctuation.definition.string.end.sql
+    ";"  punctuation.terminator.statement.sql
+762: 
+763: REVOKE REST READ ON CURRENT SERVICE SCHEMA /testSchema
+    "REVOKE"  keyword.other.reserved.sql
+    "REST"  keyword.other.rest.sql
+    "READ"  keyword.other.reserved.sql
+    "ON"  keyword.other.reserved.sql
+    "CURRENT"  keyword.other.unreserved.sql
+    "SERVICE"  keyword.other.rest.sql
+    "SCHEMA"  keyword.other.unreserved.sql
+    "/testSchema"  string.unquoted.path.rest.sql
+764:     OBJECT /testObject FROM 'Role1';
+    "OBJECT"  keyword.other.unreserved.sql
+    "/testObject"  string.unquoted.path.rest.sql
+    "FROM"  keyword.other.reserved.sql
+    "'"  punctuation.definition.string.begin.sql
+    "Role1"  string.quoted.single.sql
+    "'"  punctuation.definition.string.end.sql
+    ";"  punctuation.terminator.statement.sql
+765: 
+766: DROP REST ROLE "role1";
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "ROLE"  keyword.other.unreserved.sql
@@ -4031,15 +4138,15 @@
     "role1"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ";"  punctuation.terminator.statement.sql
-753: 
-754: DROP REST SERVICE /testService;
+767: 
+768: DROP REST SERVICE /testService;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
     "/testService"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-755: 
-756: CREATE OR REPLACE REST SERVICE /myTest;
+769: 
+770: CREATE OR REPLACE REST SERVICE /myTest;
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
@@ -4047,8 +4154,8 @@
     "SERVICE"  keyword.other.rest.sql
     "/myTest"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-757: 
-758: CREATE OR REPLACE REST SCHEMA /test ON SERVICE /myTest FROM `test`;
+771: 
+772: CREATE OR REPLACE REST SCHEMA /test ON SERVICE /myTest FROM `test`;
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
@@ -4063,54 +4170,54 @@
     "test"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
     ";"  punctuation.terminator.statement.sql
-759: 
-760: CREATE OR REPLACE REST PROCEDURE /filmInStock2
+773: 
+774: CREATE OR REPLACE REST PROCEDURE /filmInStock2
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "PROCEDURE"  keyword.other.reserved.sql
     "/filmInStock2"  string.unquoted.path.rest.sql
-761: ON SERVICE /myTest SCHEMA /test
+775: ON SERVICE /myTest SCHEMA /test
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTest"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/test"  string.unquoted.path.rest.sql
-762: AS sakila.film_in_stock2 FORCE
+776: AS sakila.film_in_stock2 FORCE
     "AS"  keyword.other.reserved.sql
     "sakila"  entity.name.identifier.sql
     "."  punctuation.accessor.sql
     "film_in_stock2"  entity.name.identifier.sql
     "FORCE"  keyword.other.reserved.sql
-763: PARAMETERS MyServiceSakilaFilmInStockParams {
+777: PARAMETERS MyServiceSakilaFilmInStockParams {
     "PARAMETERS"  keyword.other.rest.sql
     "MyServiceSakilaFilmInStockParams"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-764:     pFilmId: p_film_id @IN,
+778:     pFilmId: p_film_id @IN,
     "pFilmId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_film_id"  entity.name.identifier.sql
     "@IN"  storage.modifier.annotation.rest.sql
     ","  punctuation.separator.comma.sql
-765:     pStoreId: p_store_id @IN,
+779:     pStoreId: p_store_id @IN,
     "pStoreId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_store_id"  entity.name.identifier.sql
     "@IN"  storage.modifier.annotation.rest.sql
     ","  punctuation.separator.comma.sql
-766:     pFilmCount: p_film_count @OUT
+780:     pFilmCount: p_film_count @OUT
     "pFilmCount"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_film_count"  entity.name.identifier.sql
     "@OUT"  storage.modifier.annotation.rest.sql
-767: }
+781: }
     "}"  punctuation.section.braces.sql
-768: RESULT MyServiceSakilaFilmInStock {
+782: RESULT MyServiceSakilaFilmInStock {
     "RESULT"  keyword.other.rest.sql
     "MyServiceSakilaFilmInStock"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-769:     inventoryId: inventory_id @DATATYPE("int")
+783:     inventoryId: inventory_id @DATATYPE("int")
     "inventoryId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "inventory_id"  entity.name.identifier.sql
@@ -4120,11 +4227,11 @@
     "int"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ")"  punctuation.section.parens.end.sql
-770: };
+784: };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-771: 
-772: CREATE REST PROCEDURE IF NOT EXISTS /filmInStock2
+785: 
+786: CREATE REST PROCEDURE IF NOT EXISTS /filmInStock2
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "PROCEDURE"  keyword.other.reserved.sql
@@ -4132,46 +4239,46 @@
     "NOT"  keyword.other.reserved.sql
     "EXISTS"  keyword.other.reserved.sql
     "/filmInStock2"  string.unquoted.path.rest.sql
-773: ON SERVICE /myTest SCHEMA /test
+787: ON SERVICE /myTest SCHEMA /test
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTest"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/test"  string.unquoted.path.rest.sql
-774: AS sakila.film_in_stock2 FORCE
+788: AS sakila.film_in_stock2 FORCE
     "AS"  keyword.other.reserved.sql
     "sakila"  entity.name.identifier.sql
     "."  punctuation.accessor.sql
     "film_in_stock2"  entity.name.identifier.sql
     "FORCE"  keyword.other.reserved.sql
-775: PARAMETERS MyServiceSakilaFilmInStockParams {
+789: PARAMETERS MyServiceSakilaFilmInStockParams {
     "PARAMETERS"  keyword.other.rest.sql
     "MyServiceSakilaFilmInStockParams"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-776:     pFilmId: p_film_id @IN,
+790:     pFilmId: p_film_id @IN,
     "pFilmId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_film_id"  entity.name.identifier.sql
     "@IN"  storage.modifier.annotation.rest.sql
     ","  punctuation.separator.comma.sql
-777:     pStoreId: p_store_id @IN,
+791:     pStoreId: p_store_id @IN,
     "pStoreId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_store_id"  entity.name.identifier.sql
     "@IN"  storage.modifier.annotation.rest.sql
     ","  punctuation.separator.comma.sql
-778:     pFilmCount: p_film_count @OUT
+792:     pFilmCount: p_film_count @OUT
     "pFilmCount"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "p_film_count"  entity.name.identifier.sql
     "@OUT"  storage.modifier.annotation.rest.sql
-779: }
+793: }
     "}"  punctuation.section.braces.sql
-780: RESULT MyServiceSakilaFilmInStock {
+794: RESULT MyServiceSakilaFilmInStock {
     "RESULT"  keyword.other.rest.sql
     "MyServiceSakilaFilmInStock"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-781:     inventoryId: inventory_id @DATATYPE("int")
+795:     inventoryId: inventory_id @DATATYPE("int")
     "inventoryId"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "inventory_id"  entity.name.identifier.sql
@@ -4181,45 +4288,45 @@
     "int"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ")"  punctuation.section.parens.end.sql
-782: };
+796: };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-783: 
-784: CREATE OR REPLACE REST FUNCTION /actorFunc
+797: 
+798: CREATE OR REPLACE REST FUNCTION /actorFunc
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "FUNCTION"  keyword.other.unreserved.sql
     "/actorFunc"  string.unquoted.path.rest.sql
-785:     ON SERVICE /myTest SCHEMA /test
+799:     ON SERVICE /myTest SCHEMA /test
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTest"  string.unquoted.path.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
     "/test"  string.unquoted.path.rest.sql
-786:     AS sakila.actor FORCE
+800:     AS sakila.actor FORCE
     "AS"  keyword.other.reserved.sql
     "sakila"  entity.name.identifier.sql
     "."  punctuation.accessor.sql
     "actor"  entity.name.identifier.sql
     "FORCE"  keyword.other.reserved.sql
-787:     PARAMETERS myServiceSakilaActorFuncParams {
+801:     PARAMETERS myServiceSakilaActorFuncParams {
     "PARAMETERS"  keyword.other.rest.sql
     "myServiceSakilaActorFuncParams"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-788:         s: s @IN
+802:         s: s @IN
     "s"  entity.name.identifier.sql
     ":"  punctuation.separator.colon.sql
     "s"  entity.name.identifier.sql
     "@IN"  storage.modifier.annotation.rest.sql
-789:     }
+803:     }
     "}"  punctuation.section.braces.sql
-790:     RESULT myServiceSakilaActorFunc {
+804:     RESULT myServiceSakilaActorFunc {
     "RESULT"  keyword.other.rest.sql
     "myServiceSakilaActorFunc"  entity.name.identifier.sql
     "{"  punctuation.section.braces.sql
-791:         result: result @DATATYPE("char")
+805:         result: result @DATATYPE("char")
     "result"  keyword.other.rest.sql
     ":"  punctuation.separator.colon.sql
     "result"  keyword.other.rest.sql
@@ -4229,14 +4336,14 @@
     "char"  string.quoted.double.sql
     "\""  punctuation.definition.string.end.sql
     ")"  punctuation.section.parens.end.sql
-792:     };
+806:     };
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-793: 
-794: -- Test REST SERVICE Option Handling
+807: 
+808: -- Test REST SERVICE Option Handling
     "-- Test REST SERVICE Option Handling"  comment.line.double-dash.sql
-795: 
-796: ALTER REST SERVICE /myTest MERGE OPTIONS {"test": 1};
+809: 
+810: ALTER REST SERVICE /myTest MERGE OPTIONS {"test": 1};
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
@@ -4251,8 +4358,8 @@
     "1"  constant.numeric.integer.sql
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-797: 
-798: ALTER REST SERVICE /myTest MERGE OPTIONS {"test2": 2};
+811: 
+812: ALTER REST SERVICE /myTest MERGE OPTIONS {"test2": 2};
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
@@ -4267,16 +4374,16 @@
     "2"  constant.numeric.integer.sql
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-799: 
-800: SHOW CREATE REST SERVICE /myTest;
+813: 
+814: SHOW CREATE REST SERVICE /myTest;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTest"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-801: 
-802: ALTER REST SERVICE /myTest MERGE OPTIONS {"test": null};
+815: 
+816: ALTER REST SERVICE /myTest MERGE OPTIONS {"test": null};
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
@@ -4291,16 +4398,16 @@
     "null"  constant.language.sql
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-803: 
-804: SHOW CREATE REST SERVICE /myTest;
+817: 
+818: SHOW CREATE REST SERVICE /myTest;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTest"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-805: 
-806: ALTER REST SERVICE /myTest OPTIONS {"test3": 1};
+819: 
+820: ALTER REST SERVICE /myTest OPTIONS {"test3": 1};
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql
@@ -4314,111 +4421,26 @@
     "1"  constant.numeric.integer.sql
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-807: 
-808: SHOW CREATE REST SERVICE /myTest;
-    "SHOW"  keyword.other.reserved.sql
-    "CREATE"  keyword.other.reserved.sql
-    "REST"  keyword.other.rest.sql
-    "SERVICE"  keyword.other.rest.sql
-    "/myTest"  string.unquoted.path.rest.sql
-    ";"  punctuation.terminator.statement.sql
-809: 
-810: -- Test REST SCHEMA Option Handling
-    "-- Test REST SCHEMA Option Handling"  comment.line.double-dash.sql
-811: 
-812: ALTER REST SCHEMA /test ON SERVICE /myTest MERGE OPTIONS {"test": 1};
-    "ALTER"  keyword.other.reserved.sql
-    "REST"  keyword.other.rest.sql
-    "SCHEMA"  keyword.other.unreserved.sql
-    "/test"  string.unquoted.path.rest.sql
-    "ON"  keyword.other.reserved.sql
-    "SERVICE"  keyword.other.rest.sql
-    "/myTest"  string.unquoted.path.rest.sql
-    "MERGE"  keyword.other.unreserved.sql
-    "OPTIONS"  keyword.other.unreserved.sql
-    "{"  punctuation.section.braces.sql
-    "\""  punctuation.definition.string.begin.sql
-    "test"  string.quoted.double.sql
-    "\""  punctuation.definition.string.end.sql
-    ":"  punctuation.separator.colon.sql
-    "1"  constant.numeric.integer.sql
-    "}"  punctuation.section.braces.sql
-    ";"  punctuation.terminator.statement.sql
-813: 
-814: ALTER REST SCHEMA /test ON SERVICE /myTest MERGE OPTIONS {"test2": 2};
-    "ALTER"  keyword.other.reserved.sql
-    "REST"  keyword.other.rest.sql
-    "SCHEMA"  keyword.other.unreserved.sql
-    "/test"  string.unquoted.path.rest.sql
-    "ON"  keyword.other.reserved.sql
-    "SERVICE"  keyword.other.rest.sql
-    "/myTest"  string.unquoted.path.rest.sql
-    "MERGE"  keyword.other.unreserved.sql
-    "OPTIONS"  keyword.other.unreserved.sql
-    "{"  punctuation.section.braces.sql
-    "\""  punctuation.definition.string.begin.sql
-    "test2"  string.quoted.double.sql
-    "\""  punctuation.definition.string.end.sql
-    ":"  punctuation.separator.colon.sql
-    "2"  constant.numeric.integer.sql
-    "}"  punctuation.section.braces.sql
-    ";"  punctuation.terminator.statement.sql
-815: 
-816: SHOW CREATE REST SCHEMA /test ON SERVICE /myTest;
-    "SHOW"  keyword.other.reserved.sql
-    "CREATE"  keyword.other.reserved.sql
-    "REST"  keyword.other.rest.sql
-    "SCHEMA"  keyword.other.unreserved.sql
-    "/test"  string.unquoted.path.rest.sql
-    "ON"  keyword.other.reserved.sql
-    "SERVICE"  keyword.other.rest.sql
-    "/myTest"  string.unquoted.path.rest.sql
-    ";"  punctuation.terminator.statement.sql
-817: 
-818: ALTER REST SCHEMA /test ON SERVICE /myTest MERGE OPTIONS {"test": null};
-    "ALTER"  keyword.other.reserved.sql
-    "REST"  keyword.other.rest.sql
-    "SCHEMA"  keyword.other.unreserved.sql
-    "/test"  string.unquoted.path.rest.sql
-    "ON"  keyword.other.reserved.sql
-    "SERVICE"  keyword.other.rest.sql
-    "/myTest"  string.unquoted.path.rest.sql
-    "MERGE"  keyword.other.unreserved.sql
-    "OPTIONS"  keyword.other.unreserved.sql
-    "{"  punctuation.section.braces.sql
-    "\""  punctuation.definition.string.begin.sql
-    "test"  string.quoted.double.sql
-    "\""  punctuation.definition.string.end.sql
-    ":"  punctuation.separator.colon.sql
-    "null"  constant.language.sql
-    "}"  punctuation.section.braces.sql
-    ";"  punctuation.terminator.statement.sql
-819: 
-820: SHOW CREATE REST SCHEMA /test ON SERVICE /myTest;
-    "SHOW"  keyword.other.reserved.sql
-    "CREATE"  keyword.other.reserved.sql
-    "REST"  keyword.other.rest.sql
-    "SCHEMA"  keyword.other.unreserved.sql
-    "/test"  string.unquoted.path.rest.sql
-    "ON"  keyword.other.reserved.sql
-    "SERVICE"  keyword.other.rest.sql
-    "/myTest"  string.unquoted.path.rest.sql
-    ";"  punctuation.terminator.statement.sql
 821: 
-822: -- Test REST DB_OBJECT Option Handling
-    "-- Test REST DB_OBJECT Option Handling"  comment.line.double-dash.sql
+822: SHOW CREATE REST SERVICE /myTest;
+    "SHOW"  keyword.other.reserved.sql
+    "CREATE"  keyword.other.reserved.sql
+    "REST"  keyword.other.rest.sql
+    "SERVICE"  keyword.other.rest.sql
+    "/myTest"  string.unquoted.path.rest.sql
+    ";"  punctuation.terminator.statement.sql
 823: 
-824: ALTER REST FUNCTION /actorFunc ON SERVICE /myTest SCHEMA /test
+824: -- Test REST SCHEMA Option Handling
+    "-- Test REST SCHEMA Option Handling"  comment.line.double-dash.sql
+825: 
+826: ALTER REST SCHEMA /test ON SERVICE /myTest MERGE OPTIONS {"test": 1};
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "FUNCTION"  keyword.other.unreserved.sql
-    "/actorFunc"  string.unquoted.path.rest.sql
+    "SCHEMA"  keyword.other.unreserved.sql
+    "/test"  string.unquoted.path.rest.sql
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTest"  string.unquoted.path.rest.sql
-    "SCHEMA"  keyword.other.unreserved.sql
-    "/test"  string.unquoted.path.rest.sql
-825: MERGE OPTIONS {"test": 1};
     "MERGE"  keyword.other.unreserved.sql
     "OPTIONS"  keyword.other.unreserved.sql
     "{"  punctuation.section.braces.sql
@@ -4429,18 +4451,15 @@
     "1"  constant.numeric.integer.sql
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-826: 
-827: ALTER REST FUNCTION /actorFunc ON SERVICE /myTest SCHEMA /test
+827: 
+828: ALTER REST SCHEMA /test ON SERVICE /myTest MERGE OPTIONS {"test2": 2};
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "FUNCTION"  keyword.other.unreserved.sql
-    "/actorFunc"  string.unquoted.path.rest.sql
+    "SCHEMA"  keyword.other.unreserved.sql
+    "/test"  string.unquoted.path.rest.sql
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTest"  string.unquoted.path.rest.sql
-    "SCHEMA"  keyword.other.unreserved.sql
-    "/test"  string.unquoted.path.rest.sql
-828: MERGE OPTIONS {"test2": 2};
     "MERGE"  keyword.other.unreserved.sql
     "OPTIONS"  keyword.other.unreserved.sql
     "{"  punctuation.section.braces.sql
@@ -4452,30 +4471,25 @@
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
 829: 
-830: SHOW CREATE REST FUNCTION /actorFunc ON SERVICE /myTest SCHEMA /test;
+830: SHOW CREATE REST SCHEMA /test ON SERVICE /myTest;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "FUNCTION"  keyword.other.unreserved.sql
-    "/actorFunc"  string.unquoted.path.rest.sql
+    "SCHEMA"  keyword.other.unreserved.sql
+    "/test"  string.unquoted.path.rest.sql
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTest"  string.unquoted.path.rest.sql
-    "SCHEMA"  keyword.other.unreserved.sql
-    "/test"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
 831: 
-832: ALTER REST FUNCTION /actorFunc ON SERVICE /myTest SCHEMA /test
+832: ALTER REST SCHEMA /test ON SERVICE /myTest MERGE OPTIONS {"test": null};
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
-    "FUNCTION"  keyword.other.unreserved.sql
-    "/actorFunc"  string.unquoted.path.rest.sql
+    "SCHEMA"  keyword.other.unreserved.sql
+    "/test"  string.unquoted.path.rest.sql
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTest"  string.unquoted.path.rest.sql
-    "SCHEMA"  keyword.other.unreserved.sql
-    "/test"  string.unquoted.path.rest.sql
-833: MERGE OPTIONS {"test": null};
     "MERGE"  keyword.other.unreserved.sql
     "OPTIONS"  keyword.other.unreserved.sql
     "{"  punctuation.section.braces.sql
@@ -4486,8 +4500,66 @@
     "null"  constant.language.sql
     "}"  punctuation.section.braces.sql
     ";"  punctuation.terminator.statement.sql
-834: 
-835: SHOW CREATE REST FUNCTION /actorFunc ON SERVICE /myTest SCHEMA /test;
+833: 
+834: SHOW CREATE REST SCHEMA /test ON SERVICE /myTest;
+    "SHOW"  keyword.other.reserved.sql
+    "CREATE"  keyword.other.reserved.sql
+    "REST"  keyword.other.rest.sql
+    "SCHEMA"  keyword.other.unreserved.sql
+    "/test"  string.unquoted.path.rest.sql
+    "ON"  keyword.other.reserved.sql
+    "SERVICE"  keyword.other.rest.sql
+    "/myTest"  string.unquoted.path.rest.sql
+    ";"  punctuation.terminator.statement.sql
+835: 
+836: -- Test REST DB_OBJECT Option Handling
+    "-- Test REST DB_OBJECT Option Handling"  comment.line.double-dash.sql
+837: 
+838: ALTER REST FUNCTION /actorFunc ON SERVICE /myTest SCHEMA /test
+    "ALTER"  keyword.other.reserved.sql
+    "REST"  keyword.other.rest.sql
+    "FUNCTION"  keyword.other.unreserved.sql
+    "/actorFunc"  string.unquoted.path.rest.sql
+    "ON"  keyword.other.reserved.sql
+    "SERVICE"  keyword.other.rest.sql
+    "/myTest"  string.unquoted.path.rest.sql
+    "SCHEMA"  keyword.other.unreserved.sql
+    "/test"  string.unquoted.path.rest.sql
+839: MERGE OPTIONS {"test": 1};
+    "MERGE"  keyword.other.unreserved.sql
+    "OPTIONS"  keyword.other.unreserved.sql
+    "{"  punctuation.section.braces.sql
+    "\""  punctuation.definition.string.begin.sql
+    "test"  string.quoted.double.sql
+    "\""  punctuation.definition.string.end.sql
+    ":"  punctuation.separator.colon.sql
+    "1"  constant.numeric.integer.sql
+    "}"  punctuation.section.braces.sql
+    ";"  punctuation.terminator.statement.sql
+840: 
+841: ALTER REST FUNCTION /actorFunc ON SERVICE /myTest SCHEMA /test
+    "ALTER"  keyword.other.reserved.sql
+    "REST"  keyword.other.rest.sql
+    "FUNCTION"  keyword.other.unreserved.sql
+    "/actorFunc"  string.unquoted.path.rest.sql
+    "ON"  keyword.other.reserved.sql
+    "SERVICE"  keyword.other.rest.sql
+    "/myTest"  string.unquoted.path.rest.sql
+    "SCHEMA"  keyword.other.unreserved.sql
+    "/test"  string.unquoted.path.rest.sql
+842: MERGE OPTIONS {"test2": 2};
+    "MERGE"  keyword.other.unreserved.sql
+    "OPTIONS"  keyword.other.unreserved.sql
+    "{"  punctuation.section.braces.sql
+    "\""  punctuation.definition.string.begin.sql
+    "test2"  string.quoted.double.sql
+    "\""  punctuation.definition.string.end.sql
+    ":"  punctuation.separator.colon.sql
+    "2"  constant.numeric.integer.sql
+    "}"  punctuation.section.braces.sql
+    ";"  punctuation.terminator.statement.sql
+843: 
+844: SHOW CREATE REST FUNCTION /actorFunc ON SERVICE /myTest SCHEMA /test;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
@@ -4499,8 +4571,43 @@
     "SCHEMA"  keyword.other.unreserved.sql
     "/test"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-836: 
-837: CREATE OR REPLACE REST SCHEMA /testWithAuth ON SERVICE /myTest FROM `test`
+845: 
+846: ALTER REST FUNCTION /actorFunc ON SERVICE /myTest SCHEMA /test
+    "ALTER"  keyword.other.reserved.sql
+    "REST"  keyword.other.rest.sql
+    "FUNCTION"  keyword.other.unreserved.sql
+    "/actorFunc"  string.unquoted.path.rest.sql
+    "ON"  keyword.other.reserved.sql
+    "SERVICE"  keyword.other.rest.sql
+    "/myTest"  string.unquoted.path.rest.sql
+    "SCHEMA"  keyword.other.unreserved.sql
+    "/test"  string.unquoted.path.rest.sql
+847: MERGE OPTIONS {"test": null};
+    "MERGE"  keyword.other.unreserved.sql
+    "OPTIONS"  keyword.other.unreserved.sql
+    "{"  punctuation.section.braces.sql
+    "\""  punctuation.definition.string.begin.sql
+    "test"  string.quoted.double.sql
+    "\""  punctuation.definition.string.end.sql
+    ":"  punctuation.separator.colon.sql
+    "null"  constant.language.sql
+    "}"  punctuation.section.braces.sql
+    ";"  punctuation.terminator.statement.sql
+848: 
+849: SHOW CREATE REST FUNCTION /actorFunc ON SERVICE /myTest SCHEMA /test;
+    "SHOW"  keyword.other.reserved.sql
+    "CREATE"  keyword.other.reserved.sql
+    "REST"  keyword.other.rest.sql
+    "FUNCTION"  keyword.other.unreserved.sql
+    "/actorFunc"  string.unquoted.path.rest.sql
+    "ON"  keyword.other.reserved.sql
+    "SERVICE"  keyword.other.rest.sql
+    "/myTest"  string.unquoted.path.rest.sql
+    "SCHEMA"  keyword.other.unreserved.sql
+    "/test"  string.unquoted.path.rest.sql
+    ";"  punctuation.terminator.statement.sql
+850: 
+851: CREATE OR REPLACE REST SCHEMA /testWithAuth ON SERVICE /myTest FROM `test`
     "CREATE"  keyword.other.reserved.sql
     "OR"  keyword.other.reserved.sql
     "REPLACE"  keyword.other.reserved.sql
@@ -4514,12 +4621,12 @@
     "`"  punctuation.definition.identifier.begin.sql
     "test"  entity.name.identifier.quoted.sql
     "`"  punctuation.definition.identifier.end.sql
-838: AUTHENTICATION REQUIRED;
+852: AUTHENTICATION REQUIRED;
     "AUTHENTICATION"  keyword.other.rest.sql
     "REQUIRED"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-839: 
-840: SHOW CREATE REST SCHEMA /testWithAuth ON SERVICE /myTest;
+853: 
+854: SHOW CREATE REST SCHEMA /testWithAuth ON SERVICE /myTest;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
@@ -4529,8 +4636,8 @@
     "SERVICE"  keyword.other.rest.sql
     "/myTest"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-841: 
-842: ALTER REST SCHEMA /testWithAuth ON SERVICE /myTest
+855: 
+856: ALTER REST SCHEMA /testWithAuth ON SERVICE /myTest
     "ALTER"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SCHEMA"  keyword.other.unreserved.sql
@@ -4538,13 +4645,13 @@
     "ON"  keyword.other.reserved.sql
     "SERVICE"  keyword.other.rest.sql
     "/myTest"  string.unquoted.path.rest.sql
-843: AUTHENTICATION NOT REQUIRED;
+857: AUTHENTICATION NOT REQUIRED;
     "AUTHENTICATION"  keyword.other.rest.sql
     "NOT"  keyword.other.reserved.sql
     "REQUIRED"  keyword.other.rest.sql
     ";"  punctuation.terminator.statement.sql
-844: 
-845: SHOW CREATE REST SCHEMA /testWithAuth ON SERVICE /myTest;
+858: 
+859: SHOW CREATE REST SCHEMA /testWithAuth ON SERVICE /myTest;
     "SHOW"  keyword.other.reserved.sql
     "CREATE"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
@@ -4554,8 +4661,8 @@
     "SERVICE"  keyword.other.rest.sql
     "/myTest"  string.unquoted.path.rest.sql
     ";"  punctuation.terminator.statement.sql
-846: 
-847: DROP REST SERVICE /myTest;
+860: 
+861: DROP REST SERVICE /myTest;
     "DROP"  keyword.other.reserved.sql
     "REST"  keyword.other.rest.sql
     "SERVICE"  keyword.other.rest.sql

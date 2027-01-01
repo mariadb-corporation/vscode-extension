@@ -69,11 +69,12 @@ import { post } from "../vscodeApi.js";
 import type { IFieldContext } from "./fields.js";
 
 /**
- * The Data Mapping tab of the REST Object dialog: the MySQL Shell's
- * object field editor, row for row. Two columns - the JSON side, with
- * the field names and their flags, and the relational side, with the
- * columns and the tables references lead to - over a tree whose lists
- * open with `{` and close with `}`.
+ * The mapping tab of the REST Object dialog (JSON-Relational Duality for a
+ * view, Data Mapping for a routine): the MySQL Shell's object field
+ * editor, row for row. Two columns - the JSON side, with the field names
+ * and their flags, and the relational side, with the columns and the
+ * tables references lead to - over a tree whose lists open with `{` and
+ * close with `}`.
  *
  * As there: the flags of a field are monochrome icons that show only
  * while the pointer is over its JSON cell - those that are on always -

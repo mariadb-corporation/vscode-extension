@@ -404,12 +404,12 @@ const entryOf = (
             ...flagsOf(words.rest()) };
     }
 
-    // CREATE REST [DATA] [MAPPING] VIEW is a view by its full name.
-    words.take("DATA");
-    words.take("MAPPING");
+    // CREATE REST [JSON [RELATIONAL]] DUALITY VIEW is a view by its full name.
+    const isDuality = words.take("JSON", "RELATIONAL", "DUALITY")
+        || words.take("JSON", "DUALITY") || words.take("DUALITY");
     const objectType = OBJECT_KEYWORDS[
         words.next()?.text.toUpperCase() ?? ""];
-    if (objectType === undefined) {
+    if (objectType === undefined || (isDuality && objectType !== "VIEW")) {
         return undefined;
     }
     words.take("IF", "NOT", "EXISTS");

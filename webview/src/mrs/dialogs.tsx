@@ -80,7 +80,10 @@ export interface IDialogDefinition {
     /** The tab without a strip above it; undefined to start on a tab. */
     main?: (ctx: IFieldContext, extras: IDialogExtras) => preact.JSX.Element;
     tabs: (extras: IDialogExtras) => string[];
-    /** The tab each field is on; one not listed is in the main part. */
+    /**
+     * The tab each field is on; one not listed is in the main part, and one
+     * whose tab is not shown is on the first.
+     */
     fieldTabs: Record<string, string>;
     render(
         tab: string,
@@ -544,6 +547,10 @@ const cacheTimePlaceholder = (context: IObjectContext): string => {
         ? "As the REST schema, or 1s" : "As the REST schema, or OFF";
 };
 
+/** The tab of a view's mapping, and of a routine's parameters and results. */
+const DUALITY_TAB = "JSON-Relational Duality";
+const ROUTINE_MAPPING_TAB = "Data Mapping";
+
 const object: IDialogDefinition = {
     main: (ctx, extras) => {
         const context = extras.context as IObjectContext;
@@ -565,8 +572,12 @@ const object: IDialogDefinition = {
             </section>
         );
     },
-    tabs: () => {
-        return ["Data Mapping", "Settings", "Authorization", "Options"];
+    tabs: (extras) => {
+        return [
+            isRoutine((extras.values.document as IMappingDocument).objectType)
+                ? ROUTINE_MAPPING_TAB : DUALITY_TAB,
+            "Settings", "Authorization", "Options",
+        ];
     },
     onChange: (field, value, _values, context) => {
         return field === "servicePath"
@@ -577,7 +588,7 @@ const object: IDialogDefinition = {
             : undefined;
     },
     fieldTabs: {
-        className: "Data Mapping",
+        className: DUALITY_TAB,
         itemsPerPage: "Settings",
         cacheTime: "Settings",
         comments: "Settings",
@@ -589,7 +600,8 @@ const object: IDialogDefinition = {
     },
     render: (tab, ctx, extras) => {
         switch (tab) {
-            case "Data Mapping": {
+            case DUALITY_TAB:
+            case ROUTINE_MAPPING_TAB: {
                 return (
                     <DataMappingEditor
                         ctx={ctx}

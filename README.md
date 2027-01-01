@@ -48,10 +48,10 @@ which exposes the backend functions over the Model Context Protocol.
 - **MariaDB REST Service**: a connection with REST metadata shows its
   REST services, schemas, views, procedures, functions, MRS scripts,
   content sets, authentication apps, users and REST Daemons in the tree.
-  Dialogs configure the service and add or edit each of them - a REST
-  view's data mapping included - and the context menus copy or dump their
-  REST SQL, export the client SDK, and upload a folder as a content set,
-  whose files then take the set's **Requires Auth** setting, also when it
+  Dialogs configure the service and add or edit each of them - a REST view's
+  JSON-Relational Duality mapping included - and the context menus copy or
+  dump their REST SQL, export the client SDK, and upload a folder as a content
+  set, whose files then take the set's **Requires Auth** setting, also when it
   is edited later. **Deploy OpenAPI Web UI...** on a REST service serves
   its OpenAPI UI (Swagger UI, downloaded once and patched for the service)
   at `/openApiUi`, open to everyone: signing in is the UI's own Authorize.

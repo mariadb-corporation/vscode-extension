@@ -232,8 +232,8 @@ a UI test to catch; the unit tests cover it.
 
 SQL shown read only in a webview (the table editor's SQL Preview and DDL
 tab, the schema editor's SQL Preview, the result view's Preview SQL, the
-New <Object> form's statement, the data mapping view's SQL preview, Object
-Details' code) is coloured as an editor colours it: the server's tokens,
+New <Object> form's statement, the JSON-Relational Duality View's SQL
+preview, Object Details' code) is coloured as an editor colours it: the server's tokens,
 through `mariadb/highlight` (lsp-server #81; first in mariadb-lsp 26.12.1;
 a text's semantic tokens with no document open, so nothing is published
 for it), classed as our TextMate grammar scopes them and coloured as the
@@ -324,8 +324,8 @@ colour theme colours those scopes.
   variables, operators, functions, parameters, and names (`identifier`,
   backticks included; a keyword used as a name, `id`, found from a parse;
   the names of REST paths); REST annotations (`@INSERT`, `id@NOCHECK`) as
-  keywords in `CREATE [OR REPLACE] REST` and `ALTER REST` of a data
-  mapping view, procedure or function only. `(` `)` get no token.
+  keywords in `CREATE [OR REPLACE] REST` and `ALTER REST` of a
+  JSON-Relational Duality View, procedure or function only. `(` `)` get no token.
 - **The messages share the webview's channel**, so each side must leave
   the other's alone. `DialogPanel` keeps `highlightSql` from the dialogs'
   `onMessage`: the schema editor's and the MRS dialogs' `default:` branch

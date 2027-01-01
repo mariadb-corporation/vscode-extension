@@ -151,10 +151,10 @@ export interface IMrsReferenceMapping {
 
 /** The CRUD flags a data mapping or a reference stores in its options. */
 export interface IMrsDataMappingOptions extends JsonObject {
-    dataMappingViewInsert?: boolean;
-    dataMappingViewUpdate?: boolean;
-    dataMappingViewDelete?: boolean;
-    dataMappingViewNoCheck?: boolean;
+    dualityViewInsert?: boolean;
+    dualityViewUpdate?: boolean;
+    dualityViewDelete?: boolean;
+    dualityViewNoCheck?: boolean;
 }
 
 /** A field standing for a referenced table, and how it is joined. */
