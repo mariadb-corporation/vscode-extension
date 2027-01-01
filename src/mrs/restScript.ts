@@ -317,10 +317,13 @@ class Words {
 
 /**
  * @param tokens The words after what a statement creates and where.
+ * @param authDefault Whether what it creates requires authentication when
+ *                    the statement does not say: a REST object does, a
+ *                    REST schema does not.
  *
  * @returns The access flags among them.
  */
-const flagsOf = (tokens: IToken[]): Pick<IRestEntryBase,
+const flagsOf = (tokens: IToken[], authDefault = false): Pick<IRestEntryBase,
     "enabled" | "requiresAuth" | "published" | "comments"> => {
     const words = tokens.map((token) => {
         return token.quoted || token.identifier ? ""
@@ -339,7 +342,8 @@ const flagsOf = (tokens: IToken[]): Pick<IRestEntryBase,
     return {
         enabled: has("DISABLED") ? ENABLED_STATE.disabled
             : has("PRIVATE") ? ENABLED_STATE.private : ENABLED_STATE.enabled,
-        requiresAuth: has("AUTHENTICATION", "REQUIRED"),
+        requiresAuth: has("AUTHENTICATION", "REQUIRED")
+            || (authDefault && !has("AUTHENTICATION", "NOT", "REQUIRED")),
         published: has("PUBLISHED"),
         comments: text?.quoted === true && text.text !== "" ? text.text : null,
     };
@@ -430,7 +434,7 @@ const entryOf = (
         ...(source.parts.length > 1 ? { dbSchema: source.parts[0]! } : {}),
         dbObject: source.parts.at(-1)!,
         objectType,
-        ...flagsOf(words.rest()),
+        ...flagsOf(words.rest(), true),
     };
 };
 

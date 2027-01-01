@@ -142,6 +142,31 @@ describe("parseRestScript", () => {
         expect(schemaEntries(entries, "mike,anna@/svc")).toHaveLength(1);
     });
 
+    it("takes a REST object, but no schema, to require authentication "
+        + "where its statement does not say", () => {
+        const entries = parseRestScript([
+            "CREATE REST SERVICE /s;",
+            "CREATE REST SCHEMA /x FROM `x`;",
+            "CREATE REST VIEW /v AS x.v;",
+            "CREATE REST PROCEDURE /p AS x.p AUTHENTICATION PROCEDURE x.a;",
+            "CREATE REST FUNCTION /f AS x.f AUTHENTICATION REQUIRED;",
+            "CREATE REST VIEW /open AS x.v AUTHENTICATION NOT REQUIRED;",
+            "CREATE REST SCHEMA /y FROM `y` AUTHENTICATION REQUIRED;",
+        ].join("\n"));
+
+        expect(schemaEntries(entries, "/s").map(schemaOf)).toMatchObject([
+            { request_path: "/x", requires_auth: false },
+            { request_path: "/y", requires_auth: true },
+        ]);
+        expect(objectEntries(entries, "/s", "/x").map(objectOf))
+            .toMatchObject([
+                { request_path: "/v", requires_auth: true },
+                { request_path: "/p", requires_auth: true },
+                { request_path: "/f", requires_auth: true },
+                { request_path: "/open", requires_auth: false },
+            ]);
+    });
+
     it("takes no name in backticks for a flag", () => {
         const [entry] = parseRestScript("CREATE REST VIEW /v ON SERVICE /s "
             + "SCHEMA /x AS `x`.`v` CLASS `Disabled` {};");
