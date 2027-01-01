@@ -36,6 +36,7 @@ import {
     contentSetPathFor,
     requestPathFor,
     contentSetStatements,
+    hasCacheTime,
     objectDefaults,
     objectStatements,
     parseCacheTime,
@@ -1093,6 +1094,16 @@ describe("the object dialog", () => {
                 .toEqual(["", { a: 1, result: { cacheTimeToLive: 5 } }]);
         });
 
+    it("takes any cache time in the options for the view's own", () => {
+        for (const cacheTimeToLive of [0, 5, null, "5"]) {
+            expect(hasCacheTime({ result: { cacheTimeToLive } })).toBe(true);
+        }
+        for (const options of [null, undefined, {}, { result: 1 },
+            { result: { includeLinks: true } }]) {
+            expect(hasCacheTime(options)).toBe(false);
+        }
+    });
+
     it("writes the cache time as the clause", () => {
         const sql = (cacheTime: string, existingPath?: string): string => {
             return objectStatements(objectValues({ cacheTime }), {
@@ -1129,6 +1140,12 @@ describe("the object dialog", () => {
         expect(problems({ cacheTime: "", options: inOptions })).toEqual([]);
         expect(problems({ cacheTime: "1s", options: inOptions }))
             .toEqual(["options"]);
+        for (const odd of ["null", "\"5\""]) {
+            expect(problems({ cacheTime: "1s",
+                options: `{"result": {"cacheTimeToLive": ${odd}}}` }))
+                .toEqual(["options"]);
+        }
+        expect(problems({ cacheTime: "", options: "{" })).toEqual(["options"]);
         expect(problems({ cacheTime: "", document: { ...viewDocument,
             objectType: "PROCEDURE" } })).toEqual([]);
     });

@@ -65,8 +65,9 @@ as possible.
   `objectDefaults` takes `result.cacheTimeToLive` out of the options shown,
   `parseCacheTime` reads the field. Empty writes no clause: a CREATE then
   inherits, or gets the shell's 1 second. An ALTER keeps the time the view has,
-  and REST SQL has no way back to the inherited one, so the dialog refuses to
-  clear it there (`cached`); a script's `CREATE OR REPLACE` can.
+  new `OPTIONS` or not (only `MERGE OPTIONS` with a null would remove it), so
+  the dialog refuses to clear it there (`cached`); a script's `CREATE OR
+  REPLACE` can.
 - **In place never prunes**: what a new version removes from Section 180
   stays on servers deployed before, unless a `DROP REST ... IF EXISTS` /
   `REMOVE AUTH APP ... IF EXISTS` says otherwise. The user's decision:

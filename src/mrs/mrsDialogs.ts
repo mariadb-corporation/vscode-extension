@@ -262,21 +262,52 @@ export const parseCacheTime = (text: string): number | null => {
     return isCacheTime(seconds) ? seconds : Number.NaN;
 };
 
-/** @returns The `result` group of a REST object's options, if it has one. */
-const resultOptions = (
-    options: JsonObject | null | undefined,
-): JsonObject | undefined => {
-    const result = options?.result;
+/** Where an option is in its JSON object. */
+type Path = string[];
 
-    return typeof result === "object" && result !== null
-        && !Array.isArray(result) ? result as JsonObject : undefined;
+const read = (options: JsonObject, path: Path): unknown => {
+    let value: unknown = options;
+    for (const key of path) {
+        if (typeof value !== "object" || value === null) {
+            return undefined;
+        }
+        value = (value as JsonObject)[key];
+    }
+
+    return value;
 };
 
-/** @returns Whether a REST object's own options have a cache time. */
+/** Removes a path from a copy of the options, and empty parents with it. */
+const without = (options: JsonObject, path: Path): void => {
+    const parents: JsonObject[] = [options];
+    for (const key of path.slice(0, -1)) {
+        const next = parents.at(-1)![key];
+        if (typeof next !== "object" || next === null) {
+            return;
+        }
+        parents.push(next as JsonObject);
+    }
+    delete parents.at(-1)![path.at(-1)!];
+    for (let i = parents.length - 1; i > 0; i -= 1) {
+        if (Object.keys(parents[i]).length === 0) {
+            delete parents[i - 1][path[i - 1]];
+        }
+    }
+};
+
+/** Where a REST object's options have its cache time. */
+const CACHE_TIME_PATH: Path = ["result", "cacheTimeToLive"];
+
+/**
+ * @param options A REST object's own options.
+ *
+ * @returns Whether they have a cache time: whatever is there counts, as it
+ *          does for the shell.
+ */
 export const hasCacheTime = (
     options: JsonObject | null | undefined,
 ): boolean => {
-    return typeof resultOptions(options)?.cacheTimeToLive === "number";
+    return read(options ?? {}, CACHE_TIME_PATH) !== undefined;
 };
 
 /**
@@ -289,18 +320,15 @@ export const hasCacheTime = (
 const takeCacheTime = (
     options: JsonObject | null | undefined,
 ): { cacheTime: string; options: JsonObject | null | undefined } => {
-    const { cacheTimeToLive: seconds, ...others } = resultOptions(options)
-        ?? {};
+    const seconds = read(options ?? {}, CACHE_TIME_PATH);
     if (typeof seconds !== "number" || !isCacheTime(seconds)) {
         return { cacheTime: "", options };
     }
-    const { result: _, ...rest } = options!;
+    const others = structuredClone(options!);
+    without(others, CACHE_TIME_PATH);
 
-    return {
-        cacheTime: seconds === 0 ? CACHE_OFF : `${seconds}s`,
-        options: Object.keys(others).length === 0
-            ? rest : { ...options, result: others },
-    };
+    return { cacheTime: seconds === 0 ? CACHE_OFF : `${seconds}s`,
+        options: others };
 };
 
 /**
@@ -317,7 +345,8 @@ const cacheTimeProblems = (
         return [];
     }
     const seconds = parseCacheTime(values.cacheTime);
-    const inOptions = hasCacheTime(parseJsonObject(values.options));
+    const options = parseJsonObject(values.options);
+    const inOptions = hasCacheTime(options);
     if (Number.isNaN(seconds)) {
         return [{
             field: "cacheTime",
@@ -333,13 +362,15 @@ const cacheTimeProblems = (
         }];
     }
 
-    // An ALTER without the clause keeps the time the view has.
-    return seconds === null && !inOptions && context?.cached === true
+    // An ALTER without the clause keeps the time the view has. Options that
+    // are no JSON are reported first.
+    return seconds === null && options !== undefined && !inOptions
+        && context?.cached === true
         && context.forScript !== true
         ? [{
             field: "cacheTime",
-            message: "This REST view has a cache time of its own, which can "
-                + "be changed but not removed. Use OFF for no caching.",
+            message: "This REST view has a cache time of its own, which the "
+                + "dialog can change but not remove. Use OFF for no caching.",
         }]
         : [];
 };
@@ -394,20 +425,6 @@ export interface IConfigureContext {
 /** The name the metadata schema gets unless told otherwise. */
 export const DEFAULT_METADATA_SCHEMA = "mariadb_rest_service";
 
-type Path = string[];
-
-const read = (options: JsonObject, path: Path): unknown => {
-    let value: unknown = options;
-    for (const key of path) {
-        if (typeof value !== "object" || value === null) {
-            return undefined;
-        }
-        value = (value as JsonObject)[key];
-    }
-
-    return value;
-};
-
 /** The configuration options the dialog has fields for, by field. */
 const CONFIG_PATHS: Record<string, Path> = {
     perAccountMinimumTime: ["authentication", "throttling", "perAccount",
@@ -432,24 +449,6 @@ const NUMBER_FIELDS = new Set([
     "perHostMinimumTime", "perHostMaximumAttempts", "blockTimeout",
     "gtidRefreshRate", "gtidRefreshWhenIncreasedBy",
 ]);
-
-/** Removes a path from a copy of the options, and empty parents with it. */
-const without = (options: JsonObject, path: Path): void => {
-    const parents: JsonObject[] = [options];
-    for (const key of path.slice(0, -1)) {
-        const next = parents.at(-1)![key];
-        if (typeof next !== "object" || next === null) {
-            return;
-        }
-        parents.push(next as JsonObject);
-    }
-    delete parents.at(-1)![path.at(-1)!];
-    for (let i = parents.length - 1; i > 0; i -= 1) {
-        if (Object.keys(parents[i]).length === 0) {
-            delete parents[i - 1][path[i - 1]];
-        }
-    }
-};
 
 /**
  * @param status The server's REST metadata status.
